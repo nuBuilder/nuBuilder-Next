@@ -14,6 +14,7 @@
 	var layer = null, lastFocus = null;
 	var EMPTY_KEY = 'nunext-rv-empty';
 	var EDIT_KEY = 'nunext-rv-edit';
+	var SUB_KEY = 'nunext-rv-sub:';
 
 	function t(k, a, b) { return String(T[k] || k).replace('{n}', a === undefined ? '' : a).replace('{m}', b === undefined ? '' : b); }
 	function el(tag, cls, text) {
@@ -230,7 +231,7 @@
 		if (!u) return;
 		var x = new URL(u, location.href);
 		x.searchParams.set('view', '1');
-		location.href = x.toString();
+		location.replace(x.toString());   // flipping through records adds no history steps: Back still leads to where the sheet began
 	}
 
 	// ------------------------------------------------------------------ the sheet
@@ -245,12 +246,42 @@
 		d.appendChild(dd);
 		return d;
 	}
+	/** Cards | Table above a sub-form (phones only – CSS hides it from 768 px): remembered per sub-form on this device. */
+	function subSwitch(box, it) {
+		var N = window.nuNext || {}, form = (N.form && N.form.id) || location.pathname;
+		var key = SUB_KEY + form + ':' + (it.id || it.label || '');
+		var seg = el('span', 'btn-group nuSeg nuRvSubSeg');
+		seg.setAttribute('role', 'group');
+		seg.setAttribute('aria-label', t('rv_sub_view'));
+		var btns = {};
+		function set(mode, save) {
+			box.classList.toggle('nuRvAsTable', mode === 'table');
+			Object.keys(btns).forEach(function (k) {
+				btns[k].classList.toggle('active', k === mode);
+				btns[k].setAttribute('aria-pressed', k === mode ? 'true' : 'false');
+			});
+			if (save) store(key, mode === 'table' ? 'table' : null);
+		}
+		[['cards', 'bi-card-list', 'rv_sub_cards'], ['table', 'bi-table', 'rv_sub_table']].forEach(function (b) {
+			var x = el('button', 'btn btn-sm');
+			x.type = 'button';
+			var i = el('i', 'bi ' + b[1]); i.setAttribute('aria-hidden', 'true');
+			x.appendChild(i);
+			x.appendChild(el('span', 'nuRvSubSegTxt', t(b[2])));
+			x.addEventListener('click', function () { set(b[0], true); });
+			btns[b[0]] = x;
+			seg.appendChild(x);
+		});
+		set(store(key) === 'table' ? 'table' : 'cards', false);
+		return seg;
+	}
 	function table(it) {
 		var box = el('div', 'nuRvSub');
 		var h = el('h3', 'nuRvSubHead', it.label || '');
 		h.appendChild(el('span', 'nuRvCount', t('rv_rows_n', it.table.rows.length)));
 		box.appendChild(h);
 		if (!it.table.rows.length) { box.appendChild(el('div', 'nuRvEmpty', '—')); return box; }
+		h.appendChild(subSwitch(box, it));
 		var wrap = el('div', 'nuRvTableWrap'), tb = el('table', 'nuRvTable');
 		var thead = el('thead'), tr = el('tr');
 		it.table.head.forEach(function (x) { tr.appendChild(el('th', '', x)); });
@@ -378,8 +409,27 @@
 		return lab;
 	}
 
+	// Back while the sheet is open: when the user opened it on the page (button, Ctrl+Shift+V) it got a history step of its own, so
+	// the browser's / phone's Back closes it and shows the form again. Opened by itself (?view=1, "Always open in view mode") it has
+	// none – Back goes to the list as before.
+	var pushed = false, skipPop = false;
+	function pushStep() {
+		if (pushed) return;
+		try {
+			history.pushState(Object.assign({}, history.state || {}, {nuRv: 1}), '', location.href);
+			pushed = true;
+		} catch (e) { /* no history API: Back leaves the page */ }
+	}
+	window.addEventListener('popstate', function (e) {
+		if (skipPop) { skipPop = false; return; }
+		if (layer && pushed && !(e.state && e.state.nuRv)) { pushed = false; close(); }
+	});
 	function close() {
 		if (!layer) return;
+		if (pushed) {   // closed with Edit / Esc / the button: take the history step away again
+			pushed = false; skipPop = true;
+			try { history.back(); } catch (e) { skipPop = false; }
+		}
 		// view first: this record stays open for editing (also after Save reloads it), until another record is opened
 		if (cfg.first) store.session(EDIT_KEY, keyOf(location.href));
 		layer.remove(); layer = null;
@@ -392,13 +442,14 @@
 		(lastFocus && document.contains(lastFocus) ? lastFocus : btn).focus();
 	}
 
-	btn.addEventListener('click', function () { if (layer) close(); else open(); });
+	function openHere() { if (layer) return; open(); if (layer) pushStep(); }
+	btn.addEventListener('click', function () { if (layer) close(); else openHere(); });
 	document.addEventListener('keydown', function (e) {
 		var k = (e.key || '').toLowerCase();
 		if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && k === 'v') {
 			if (document.querySelector('.modal.show')) return;
 			e.preventDefault(); e.stopPropagation();
-			if (layer) close(); else open();
+			if (layer) close(); else openHere();
 			return;
 		}
 		if (!layer || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -411,6 +462,8 @@
 	}, true);
 
 	var want = /[?&]view=1(&|$)/.test(location.search);
+	var reopened = !want && !!(history.state && history.state.nuRv);   // reload while the sheet had its own history step
+	if (reopened) want = true;
 	if (!want && cfg.first && !/[?&]view=0(&|$)/.test(location.search)) {
 		var me = keyOf(location.href);
 		if (store.session(EDIT_KEY) === me) want = false;   // Edit was chosen for this record
@@ -424,5 +477,9 @@
 			setTimeout(function () { if (!opened) { opened = true; open(); } }, 3000);   // a form whose code stopped before nuOnLoad ended
 		} else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', open); else open();
 	}
-	window.nuRecordView = {open: open, close: close};
+	if (reopened) {   // the history step is still there: the next Back closes the sheet
+		var mark = setInterval(function () { if (layer) { pushed = true; clearInterval(mark); } }, 50);
+		setTimeout(function () { clearInterval(mark); }, 4000);
+	}
+	window.nuRecordView = {open: openHere, close: close};
 })();

@@ -10,7 +10,7 @@ page) for how to use it.
 - **One header on phones** – every page starts with ‹ previous page and its title; a record's title on its own row with the buttons below; tabs that scroll in one row; icon buttons on tablets; start page notices in one strip that folds.
 - **Fast pages** – own statements sent in one step, compressed pages, minified scripts and styles, form definitions of sub-forms and lookups read together, the help kept ready built.
 - **Tidy lists on phones** – at most three buttons in a list's title bar (the rest in ⋮), folded filters (also on tablets when a list has more than three), cards or table per list; system rows hidden until you ask for them.
-- **View mode of a record** – the whole record as a read-only data sheet: every tab at once, sub-forms as tables, key facts on top, ← / → through the list, prints alone; every form and the user form; per form "Always open in view mode" for each user.
+- **View mode of a record** – the whole record as a read-only data sheet: every tab at once, sub-forms as tables, key facts on top, ← / → through the list, prints alone; every form and the user form; per form "Always open in view mode" for each user; on phones sub-form rows as cards with a Cards | Table switch; Back closes it when you opened it.
 - **Fast lists** – search, filters, sorting and paging; an advanced search with conditions per column and saved searches;
   coloured status badges; cells that open a form, a filtered list, a procedure or a report.
 - **Totals and groups** – a row of totals below a list (sum, average, minimum, maximum, count) over everything the search matches, the totals of ticked rows, and lists grouped by a column with a heading and subtotals per group.

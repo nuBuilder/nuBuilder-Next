@@ -3370,12 +3370,13 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 .nuRvEmpty { color: var(--bs-secondary-color); }
 .nuRvYes { color: var(--bs-success-text-emphasis); }
 .nuRvSub { display: flex; flex-direction: column; gap: .25rem; }
+.nuRvSubSeg { display: none; }
 .nuRvSubHead { display: flex; align-items: baseline; gap: .5rem; font-size: .8125rem; font-weight: 600; color: var(--bs-secondary-color); margin: .25rem 0 0; }
 .nuRvCount { font-weight: 400; }
 .nuRvTableWrap { overflow-x: auto; }
 .nuRvTable { width: 100%; border-collapse: collapse; font-size: .8125rem; }
 .nuRvTable th { text-align: left; font-weight: 500; color: var(--bs-secondary-color); font-size: .75rem; padding: .25rem .5rem; border-bottom: 1px solid var(--bs-border-color); }
-.nuRvTable td { padding: .3125rem .5rem; border-bottom: 1px solid var(--bs-border-color-translucent); overflow-wrap: anywhere; }
+.nuRvTable td { padding: .3125rem .5rem; border-bottom: 1px solid var(--bs-border-color-translucent); overflow-wrap: break-word; }
 .nuRvNothing { color: var(--bs-secondary-color); margin: 0; }
 .nuRvFoot { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; border-top: 1px solid var(--bs-border-color); padding-top: .5rem; font-size: .75rem; color: var(--bs-secondary-color); }
 .nuRvFoot .btn-link { font-size: .75rem; }
@@ -3386,6 +3387,21 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 	.nuRvItem { grid-template-columns: minmax(0, 1fr); gap: 0; }
 	.nuRvItem dt { text-align: left; }
 	.nuRvKeys { display: none; }
+}
+@media screen and (max-width: 767.98px) {
+	/* sub-form rows as cards: one box per row, "column: value" lines (a wide table scrolled sideways and broke every word);
+	   the switch above a sub-form (.nuRvSubSeg) brings the table back – it then scrolls sideways inside its box */
+	.nuRvSub:not(.nuRvAsTable) .nuRvTableWrap { overflow-x: visible; }
+	.nuRvSub:not(.nuRvAsTable) :is(.nuRvTable, .nuRvTable tbody, .nuRvTable tr, .nuRvTable td) { display: block; }
+	.nuRvSub:not(.nuRvAsTable) .nuRvTable thead { display: none; }
+	.nuRvSub:not(.nuRvAsTable) .nuRvTable tr { border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: .375rem .75rem; margin-bottom: .5rem; }
+	.nuRvSub:not(.nuRvAsTable) .nuRvTable td { display: grid; grid-template-columns: minmax(5rem, 35%) minmax(0, 1fr); gap: .75rem; padding: .25rem 0; border-bottom: 1px solid var(--bs-border-color-translucent); }
+	.nuRvSub:not(.nuRvAsTable) .nuRvTable tr > td:last-of-type { border-bottom: 0; }
+	.nuRvSub:not(.nuRvAsTable) .nuRvTable td::before { content: attr(data-label); color: var(--bs-secondary-color); font-size: .75rem; padding-top: .0625rem; }
+	.nuRvSub:not(.nuRvAsTable) .nuRvTable td:empty { display: none; }
+	.nuRvAsTable .nuRvTable td, .nuRvAsTable .nuRvTable th { white-space: nowrap; }
+	.nuRvSubHead .nuRvSubSeg { display: inline-flex; margin-inline-start: auto; align-self: center; }
+	.nuRvSubSeg > .btn { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 500; padding: .2rem .55rem; }
 }
 @media (max-width: 575.98px) {
 	.nuRvTxt { display: none; }

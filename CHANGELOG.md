@@ -3,6 +3,35 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1535 – Release gate
+- Release gate (all test suites).
+
+## 0.8.1534 – View mode: Back closes it when you opened it
+- View mode and Back: when you open view mode yourself (View button or Ctrl+Shift+V), the browser's Back or the phone's
+  back gesture closes it and shows the record again. Closing it with Edit or Esc leaves no extra Back step. When a record
+  opens in view mode by itself (from a list with "Always open in view mode"), Back goes to the list as before.
+- Stepping through records with ‹ / › in view mode no longer adds a Back step per record.
+
+## 0.8.1533 – View mode: Cards | Table switch for sub-forms on phones
+- View mode on phones: a Cards | Table switch above each sub-form. Cards stay the default; Table shows the rows as a table
+  again, which scrolls sideways inside its own box (the page itself does not). The choice is remembered per sub-form on the
+  device. Wide screens and print always show the table.
+
+## 0.8.1532 – View mode: sub-form rows as cards on phones
+- View mode on phones: the rows of a sub-form are shown as cards – one box per row, each column on its own line with its name –
+  instead of a table that had to scroll sideways and broke the text into narrow columns. Wide screens keep the table; there,
+  short values (a date, a short word) are no longer broken in the middle, long text still wraps.
+
+## 0.8.1531 – Lookup code field grows with the cell
+- Lookups in the auto and grid layouts: the code field now grows with the cell. Before, it stayed at its pixel width and only the
+  description grew when the lookup spanned more columns. Code and description now share the cell's width in the proportion of
+  their stored widths (Width : Description width – 100 : 150 gives 40 % code, 60 % description). The fixed layout keeps the pixel
+  widths, as nuBuilder Forte draws them.
+- Tests: lookup_add_record waits for the form's runtime in the dialogue before Save and reports the dialogue's state when it stays open.
+
+## 0.8.1530 – Notes
+- Development notes: v0.8.1529 recorded as the last published release.
+
 ## 0.8.1529 – Release gate
 - Release gate: full test run (smoke, end-to-end, cross-tests against nuBuilder Forte, installer
   wizard, security scan).

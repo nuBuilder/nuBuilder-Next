@@ -620,17 +620,19 @@ final class NuRender
 			. '" data-nu-object-id="' . h($o['zzzzsys_object_id']) . '" data-nu-target="' . h($id) . '"'
 			. ' data-nu-lookup-form="' . h($o['sob_lookup_zzzzsys_form_id']) . '"';
 		$hidden = '<input type="hidden" class="nuLookupId nuHiddenLookup"' . $common . ' value="' . h($value) . '">';
+		// auto / grid layouts: code and description share the width of the cell in the proportion of their stored widths (Width : Description
+		// width, as the fixed layout draws them), so a wider cell (col-md-N) widens both; the fixed layout keeps the pixel widths
 		$flow  = $sizeStyle === '' || str_contains($sizeStyle, '100%');
 		return $hidden . '<div class="input-group input-group-sm nuLookupGroup' . ($flow ? '' : ' nuLookupFixed') . '">'
 			. '<input type="text" class="form-control nuLookupCode ' . h($cls) . '" id="' . h($id) . 'code" data-nu-field="' . h($o['sob_all_id']) . 'code"' . $attrs
 			. $events . $this->ariaRequired($o, $ro) . ' autocomplete="off"'
-				. ($flow ? ' style="max-width:' . max(70, $codeW) . 'px"' : ' style="width:' . $codeW . 'px;flex:none"') . ($ro ? ' readonly' : '') . ' value="'
+				. ($flow ? ($descW === 0 ? '' : ' style="flex:' . max(1, $codeW) . ' 1 0;min-width:70px"') : ' style="width:' . $codeW . 'px;flex:none"') . ($ro ? ' readonly' : '') . ' value="'
 				. h($code) . '">'
 			. '<button type="button" class="btn btn-outline-secondary nuLookupButton" id="' . h($id) . 'button"' . $attrs . ($ro ? ' disabled' : '')
 				. ' aria-label="' . h(t('form_lookup_search')) . '"><i class="bi bi-search"></i></button>'
 			. '<input type="text" class="form-control nuLookupDescription nuReadonly' . ($descW === 0 ? ' d-none' : '') . '" id="' . h($id)
 				. 'description" data-nu-field="' . h($o['sob_all_id']) . 'description"' . $attrs
-			. ' readonly tabindex="-1"' . ($flow || $descW === 0 ? '' : ' style="width:' . $descW . 'px;flex:none"') . ' value="' . h($desc) . '">'
+			. ' readonly tabindex="-1"' . ($descW === 0 ? '' : ($flow ? ' style="flex:' . $descW . ' 1 0"' : ' style="width:' . $descW . 'px;flex:none"')) . ' value="' . h($desc) . '">'
 			. '</div>';
 	}
 

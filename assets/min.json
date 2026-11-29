@@ -1,5 +1,5 @@
 {
-"assets/css/nuapp.css": 285865,
+"assets/css/nuapp.css": 287416,
 "assets/css/nubuilder.css": 3411,
 "assets/css/nudesign.css": 31377,
 "assets/css/nuform.css": 105311,
@@ -113,6 +113,6 @@
 "assets/js/nuuserfields.js": 3095,
 "assets/js/nuuserhelp.js": 9663,
 "assets/js/nuutil.js": 5606,
-"assets/js/nuview.js": 21416,
+"assets/js/nuview.js": 24298,
 "assets/js/nuwebhooks.js": 617
 }

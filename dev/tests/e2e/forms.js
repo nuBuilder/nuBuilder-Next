@@ -1867,9 +1867,15 @@ T.lookup_add_record = async (s) => {
 			await Promise.all([fr.waitForNavigation(), fr.click('#nuAddButton')]);
 			const st = await fr.evaluate(() => ({ lookup: document.body.classList.contains('nuLookupPage'), save: !!(document.getElementById('nuSaveButton') || {}).offsetParent }));
 			expect(!st.lookup && st.save, w + ' px: the new record shows Save: ' + JSON.stringify(st));
+			// the form's runtime must be running before Save (it sends the record and closes the dialogue) – a quick click went nowhere
+			await fr.waitForSelector('#nuRECORD:not(.nuEditJsWait)', { timeout: 10000 }).catch(() => null);
 			await fr.fill('#noc_name', 'E2E lookup cat ' + w);
 			await fr.click('#nuSaveButton');
-			await p.waitForFunction(() => !document.querySelector('#nuLookupModal.show'), null, { timeout: 10000 });
+			await p.waitForFunction(() => !document.querySelector('#nuLookupModal.show'), null, { timeout: 10000 }).catch(async (e) => {
+				const d = await fr.evaluate(() => location.search + ' | ' + document.body.className + ' | ' + (document.querySelector('.alert, .nuMessage, .toast') || {}).textContent).catch((x) => 'frame: ' + x.message);
+				await p.screenshot({ path: require('os').tmpdir() + '/lk_stuck.png' });
+				throw new Error(w + ' px, dialogue still open: ' + d);
+			});
 			// the code is filled in by the lookup's answer, which may arrive just after the dialogue closed
 			await p.waitForFunction((v) => document.getElementById('not_zzzzsys_note_category_idcode').value === v, 'E2E lookup cat ' + w, { timeout: 5000 }).catch(() => null);
 			const got = await p.inputValue('#not_zzzzsys_note_category_idcode');
@@ -2294,4 +2300,112 @@ T.launch_no_title = async (s) => {
 		if (q) await q.context().close();
 		sql(`UPDATE zzzzsys_user SET sus_login_password = '${old}' WHERE sus_login_name = 'sample_anna'`);
 	}
+};
+
+// grid / auto layout: a lookup's code and description share the cell's width in the proportion of their stored widths (a report: the
+// code field stayed at its pixel width and only the description grew with col-md-N); the fixed layout keeps the pixel widths
+T.lookup_grid_share = async (s) => {
+	const p = s.ga;
+	const was = sql("SELECT IFNULL(sob_all_json, '') FROM zzzzsys_object WHERE sob_all_id = 'ord_sample_customer_id'");
+	const m = () => p.evaluate(() => {
+		const g = document.querySelector('#ord_sample_customer_idcode').closest('.nuLookupGroup');
+		const w = (c) => g.querySelector(c).getBoundingClientRect().width;
+		return {code: w('.nuLookupCode'), desc: w('.nuLookupDescription')};
+	});
+	try {
+		const ratio = (x) => x.code / (x.code + x.desc);
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1&layout=grid');
+		const a = await m();
+		sql("UPDATE zzzzsys_object SET sob_all_json = '{\"nunext\":{\"span\":8}}' WHERE sob_all_id = 'ord_sample_customer_id'");
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1&layout=grid');
+		const b = await m();
+		// stored 100 : 150 → 40 % each time; the wider cell widens the code field too
+		expect(Math.abs(ratio(a) - 0.4) < 0.03 && Math.abs(ratio(b) - 0.4) < 0.03 && b.code > a.code * 1.5, 'grid: ' + JSON.stringify([a, b]));
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1&layout=absolute');
+		const c = await m();
+		expect(Math.round(c.code) === 100 && Math.round(c.desc) === 150, 'absolute: ' + JSON.stringify(c));
+	} finally {
+		sql("UPDATE zzzzsys_object SET sob_all_json = " + (was === '' ? 'NULL' : "'" + was.replace(/'/g, "''") + "'") + " WHERE sob_all_id = 'ord_sample_customer_id'");
+	}
+};
+
+// view mode on phones: the rows of a sub-form are cards ("column: value" lines, no table head, no sideways scrolling); on wide screens
+// the table stays and short values are not broken inside a word
+T.record_view_sub_cards = async (s) => {
+	const p = s.ga;
+	const vp = p.viewportSize();
+	const m = () => p.evaluate(() => {
+		const t = document.querySelector('#nuRecView .nuRvTable'), td = t.querySelector('tbody td'), tr = t.querySelector('tbody tr');
+		return {head: getComputedStyle(t.querySelector('thead')).display, tr: getComputedStyle(tr).display, radius: getComputedStyle(tr).borderTopLeftRadius,
+			label: getComputedStyle(td, '::before').content, wrap: getComputedStyle(td).overflowWrap,
+			wide: document.querySelector('#nuRecView .nuRvTableWrap').scrollWidth > document.querySelector('#nuRecView .nuRvTableWrap').clientWidth + 1};
+	});
+	try {
+		await p.setViewportSize({ width: 390, height: 800 });
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1&view=1');
+		await p.waitForSelector('#nuRecView .nuRvTable');
+		const a = await m();
+		expect(a.head === 'none' && a.tr === 'block' && a.radius !== '0px' && /Product/.test(a.label) && !a.wide, 'phone: ' + JSON.stringify(a));
+		// the switch above the sub-form: Table brings the table back, remembered after a reload
+		const seg = '#nuRecView .nuRvSubSeg';
+		expect(await p.isVisible(seg), 'switch shown on phones');
+		await p.click(seg + ' > .btn:nth-child(2)');
+		const c = await m();
+		expect(c.head === 'table-header-group' && c.tr === 'table-row', 'table on phone: ' + JSON.stringify(c));
+		const sw = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+		expect(sw, 'page itself does not scroll sideways');
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1&view=1');
+		await p.waitForSelector('#nuRecView .nuRvTable');
+		expect((await m()).tr === 'table-row', 'table kept after reload');
+		await p.click(seg + ' > .btn:nth-child(1)');
+		expect((await m()).tr === 'block', 'cards again');
+		expect(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf('nunext-rv-sub:') === 0).length === 0), 'cards = nothing stored');
+		await p.setViewportSize({ width: 1300, height: 900 });
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1&view=1');
+		await p.waitForSelector('#nuRecView .nuRvTable');
+		const b = await m();
+		expect(b.head === 'table-header-group' && b.tr === 'table-row' && b.wrap === 'break-word', 'wide: ' + JSON.stringify(b));
+		expect(!(await p.isVisible('#nuRecView .nuRvSubSeg')), 'no switch on wide screens');
+	} finally {
+		await p.setViewportSize(vp);
+	}
+};
+
+T.record_view_back = async (s) => {
+	const p = s.ga;
+	const isOpen = () => p.evaluate(() => !!document.getElementById('nuRecView'));
+	// list → record → View: Back closes the sheet and stays on the record
+	await open(p, 'index.php?p=form&f=sampleorder');
+	await p.waitForSelector('#nuBrowseTable tr.nuBrowseRow');
+	await Promise.all([p.waitForNavigation(), p.click('#nuBrowseTable tr.nuBrowseRow')]);
+	await p.waitForSelector('#nuViewButton');
+	await p.waitForFunction(() => !document.querySelector('#nuRECORD.nuEditJsWait'));
+	const rec = p.url();
+	await p.click('#nuViewButton');
+	await p.waitForSelector('#nuRecView');
+	await p.goBack();
+	await p.waitForTimeout(300);
+	expect(!(await isOpen()) && p.url() === rec, 'Back closed the sheet: ' + p.url());
+	// View → Edit: no history step left – Back now goes to the list
+	await p.click('#nuViewButton');
+	await p.waitForSelector('#nuRecView');
+	await p.click('#nuRecView .nuRvEdit');
+	await p.waitForTimeout(300);
+	expect(!(await isOpen()), 'Edit closed the sheet');
+	await Promise.all([p.waitForNavigation(), p.goBack()]);
+	expect(/[?&]f=sampleorder/.test(p.url()) && !/[?&]r=/.test(p.url()), 'Back after Edit = list: ' + p.url());
+	// opened by itself (?view=1) and flipped with →: the flip replaces the step, Back goes to the page before the sheet
+	await p.waitForSelector('#nuBrowseTable tr.nuBrowseRow');
+	await Promise.all([p.waitForNavigation(), p.click('#nuBrowseTable tr.nuBrowseRow')]);
+	await p.waitForSelector('#nuViewButton');
+	const first = p.url();
+	await p.goto(first + '&view=1');
+	await p.waitForSelector('#nuRecView .nuRvNext');
+	expect(await p.isEnabled('#nuRecView .nuRvNext'), 'list has a next record');
+	await Promise.all([p.waitForNavigation(), p.click('#nuRecView .nuRvNext')]);
+	await p.waitForSelector('#nuRecView');
+	const second = p.url();
+	expect(second !== first + '&view=1', 'moved to the next record');
+	await Promise.all([p.waitForNavigation(), p.goBack()]);
+	expect(p.url() === first, 'Back after flipping = the record before the sheet, not the flipped ones: ' + p.url());
 };

@@ -90,7 +90,7 @@ final class NuRecordView
 	public static function texts(): array
 	{
 		$k = ['rv_mode', 'edit', 'close', 'rv_prev', 'rv_next', 'rv_pos', 'rv_empty_n', 'rv_show_empty', 'rv_hide_empty', 'rv_nothing',
-			'rv_rows_n', 'yes', 'no', 'rv_keys', 'rv_first', 'rv_first_short', 'rv_first_tip', 'rv_first_on', 'rv_first_off'];
+			'rv_rows_n', 'rv_sub_view', 'rv_sub_cards', 'rv_sub_table', 'yes', 'no', 'rv_keys', 'rv_first', 'rv_first_short', 'rv_first_tip', 'rv_first_on', 'rv_first_off'];
 		$out = [];
 		foreach ($k as $key) $out[$key] = t($key);
 		return $out;
