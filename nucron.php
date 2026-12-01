@@ -163,6 +163,7 @@ if (($args[0] ?? '') === 'restore') {
 	echo "\n";
 	if ($r['safety'] !== '') echo str_pad('safety', 14) . $r['safety'] . "\n";
 	echo str_pad('dropped', 14) . $r['dropped'] . "\n" . str_pad('statements', 14) . $r['statements'] . "\n" . str_pad('steps', 14) . count($r['steps']) . "\n";
+	if ($r['from_file']) echo str_pad('from', 14) . "the database file of the backup (SQLite)\n";
 	if ($r['checked']) echo str_pad('row counts', 14) . ($r['mismatch'] ? count($r['mismatch']) . ' of ' . $r['checked'] . ' table(s) differ (backup → now): '
 		. implode(', ', array_map(static fn($t, $c) => $t . ' ' . $c[0] . ' → ' . $c[1], array_keys($r['mismatch']), $r['mismatch'])) : $r['checked'] . ' table(s) as in the backup') . "\n";
 	echo "Done.\n";

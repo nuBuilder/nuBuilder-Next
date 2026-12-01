@@ -2929,3 +2929,76 @@ T.access_start_col = async (s) => {
 		else sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'start_page'");
 	}
 };
+
+// user form in view mode: the link "Reset password" opens the reset dialogue above the sheet; Esc closes the dialogue, not the sheet
+T.user_view_pw_reset = async (s) => {
+	const p = s.ga;
+	const uid = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_eva'");
+	if (!uid) { s.skip = 'no sample user'; return; }
+	await open(p, 'index.php?p=user&id=' + uid + '&view=1');
+	await p.waitForSelector('#nuRecView .nuRvAct');
+	expect(await p.locator('#nuRecView .nuRvAct').count() === 1, 'one action link in the view');
+	await p.click('#nuRecView .nuRvAct');
+	await p.waitForSelector('#pwrDlg.show');
+	await p.waitForTimeout(400);
+	const top = await p.evaluate(() => { const r = document.querySelector('#pwrDlg .modal-content').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return !!(e && e.closest('#pwrDlg')); });
+	expect(top, 'the dialogue lies above the sheet');
+	await p.keyboard.press('Escape');
+	await p.waitForSelector('#pwrDlg', { state: 'hidden' });
+	expect(await p.locator('#nuRecView').count() === 1, 'the sheet stays open after the dialogue');
+	await p.keyboard.press('Escape');
+	expect(await p.locator('#nuRecView').count() === 0, 'Esc then closes the sheet');
+};
+
+// Security setting "Users hand out only their own access levels": a user who manages users offers / saves only his own levels
+T.assign_own_levels = async (s) => {
+	const dario = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_dario'");
+	const eva = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_eva'");
+	if (!dario || !eva || !SITE) { s.skip = 'needs the sample users and SITE'; return; }
+	const mine = sql(`SELECT sus_zzzzsys_access_id FROM zzzzsys_user WHERE zzzzsys_user_id = '${dario}'`);
+	const evaLv = sql(`SELECT sus_zzzzsys_access_id FROM zzzzsys_user WHERE zzzzsys_user_id = '${eva}'`);
+	const free = sql(`SELECT zzzzsys_access_id FROM zzzzsys_access WHERE zzzzsys_access_id NOT IN ('${mine}', '${evaLv}') ORDER BY 1 LIMIT 2`).split('\n');
+	const held = free[0], other = free[1];   // held: an additional level of the manager (his main level has admin rights here)
+	if (!held || !other) { s.skip = 'needs four access levels'; return; }
+	const setOn = (on) => execSync(`php -r 'chdir(${JSON.stringify(SITE)}); require "core/nuapp.php"; NuSecurity::save(["assign_own_levels" => ${on ? 'true' : 'false'}]);'`);
+	const afId = 'e2eownlv';
+	try {
+		sql(`DELETE FROM zzzzsys_access_form WHERE zzzzsys_access_form_id = '${afId}';
+			INSERT INTO zzzzsys_access_form (zzzzsys_access_form_id, slf_zzzzsys_access_id, slf_zzzzsys_form_id, slf_add_button, slf_save_button)
+			VALUES ('${afId}', '${mine}', 'nuuser', '1', '1')`);
+		sql(`DELETE FROM zzzzsys_nunext_user_access WHERE user_id IN ('${dario}', '${eva}');
+			INSERT INTO zzzzsys_nunext_user_access (zzzzsys_nunext_user_access_id, user_id, access_id) VALUES ('e2eownlvx', '${dario}', '${held}')`);
+		const opts = async (pg) => pg.evaluate(() => Array.from(document.querySelectorAll('#sus_zzzzsys_access_id option')).map(o => o.value).filter(Boolean));
+		setOn(false);
+		let u = await login('sample_dario', 'Test1234!');
+		await u.goto(BASE + 'index.php?p=user&id=' + eva);
+		let o = await opts(u);
+		expect(o.includes(other), 'setting off: other levels offered (' + o.join(',') + ')');
+		await u.context().close();
+		setOn(true);
+		u = await login('sample_dario', 'Test1234!');
+		await u.goto(BASE + 'index.php?p=user&id=' + eva);
+		o = await opts(u);
+		expect(o.includes(mine) && o.includes(held) && o.includes(evaLv) && !o.includes(other), 'setting on: own levels + the current one only (' + o.join(',') + ')');
+		// a level not held, sent anyway → refused
+		await u.evaluate((lv) => { const s = document.getElementById('sus_zzzzsys_access_id'); if (s.tomselect) s.tomselect.destroy(); const op = document.createElement('option'); op.value = lv; op.textContent = lv; s.appendChild(op); s.value = lv; }, other);
+		await Promise.all([u.waitForLoadState('load'), u.click('[data-nu-save]')]);
+		await u.waitForTimeout(300);
+		expect(sql(`SELECT sus_zzzzsys_access_id FROM zzzzsys_user WHERE zzzzsys_user_id = '${eva}'`) === evaLv, 'not saved');
+		const msg = await u.textContent('body');
+		expect(/only hand out access levels you hold/i.test(msg), 'error message shown');
+		await u.context().close();
+		// a level he holds as an additional level → saved
+		u = await login('sample_dario', 'Test1234!');
+		await u.goto(BASE + 'index.php?p=user&id=' + eva);
+		await u.click('#xaAdd');
+		await u.evaluate((lv) => { const s = document.querySelector('#xaRows .xaRow:last-child select'); if (s.tomselect) s.tomselect.setValue(lv); else s.value = lv; }, held);
+		await Promise.all([u.waitForNavigation(), u.click('[data-nu-save]')]);
+		expect(sql(`SELECT access_id FROM zzzzsys_nunext_user_access WHERE user_id = '${eva}'`) === held, 'own level saved as additional level');
+		await u.context().close();
+	} finally {
+		setOn(false);
+		sql(`DELETE FROM zzzzsys_access_form WHERE zzzzsys_access_form_id = '${afId}'; DELETE FROM zzzzsys_nunext_user_access WHERE user_id IN ('${dario}', '${eva}')`);
+		sql(`UPDATE zzzzsys_user SET sus_zzzzsys_access_id = '${evaLv}' WHERE zzzzsys_user_id = '${eva}'`);
+	}
+};

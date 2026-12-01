@@ -36,8 +36,8 @@
 	}
 	function norm(s) { return String(s || '').toLowerCase(); }
 
-	var TAB_KEY = 'nunext-hf-tab';
-	function savedTab() { try { return localStorage.getItem(TAB_KEY) === 'tiles' ? 'tiles' : 'forms'; } catch (e) { return 'forms'; } }
+	var TAB_STORE = 'nunext-hf-tab';
+	function savedTab() { try { return localStorage.getItem(TAB_STORE) === 'tiles' ? 'tiles' : 'forms'; } catch (e) { return 'forms'; } }
 
 	// one list row (a Home form or a tile page): title + count, folded code / chips, Open (+ Design)
 	function makeRow(f, T, chipUrl) {
@@ -191,7 +191,7 @@
 			var ph = k === 'tiles' ? T.hf_search_tiles : T.hf_search;
 			q.placeholder = ph; q.setAttribute('aria-label', ph);
 			keysHint.textContent = k === 'tiles' ? T.hf_keys_tiles : T.hf_keys;
-			nuStore.set(TAB_KEY, k);
+			nuStore.set(TAB_STORE, k);
 			filter();
 			if (focus) focusSearch();
 		}

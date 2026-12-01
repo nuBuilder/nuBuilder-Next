@@ -3354,6 +3354,10 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 	padding: 1.75rem 2.5rem; display: flex; flex-direction: column; gap: 1.125rem; }
 .nuRvKind { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--bs-secondary-color); }
 .nuRvTitle { font-size: 1.625rem; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.nuRvActs { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .375rem; }
+.nuRvAct { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; text-decoration: none; }
+.nuRvAct:hover { text-decoration: underline; }
+@media print { .nuRvActs { display: none; } }
 .nuRvFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); border: 1px solid var(--bs-border-color); border-radius: .5rem; overflow: hidden; }
 .nuRvFact { padding: .625rem .875rem; box-shadow: -1px 0 0 var(--bs-border-color); min-width: 0; }
 .nuRvFactL { font-size: .8125rem; color: var(--bs-secondary-color); }

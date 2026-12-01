@@ -59,8 +59,13 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **SQLite installation on a real host** (0.8.1521) – install with *SQLite (one database file)*, file outside the web folder; sample
   application, a few forms, a report, a backup + restore, Reset database, Adminer. Report SQL of your own forms that fails on SQLite (the
   translation of MySQL's spellings is in core/nusqlite.php).
-- [ ] **Not on SQLite** (0.8.1521) – App cloner, phpMyAdmin, InnoDB conversion, MySQL routines / triggers / user variables, `UPDATE … JOIN`;
-  decide later whether any of these is wanted.
+- [ ] **Not on SQLite** (0.8.1540) – phpMyAdmin, InnoDB conversion, MySQL routines / MySQL triggers; moving an SQLite installation to
+  SQL Server (only MySQL / MariaDB is offered – SQL Server could not be tested here).
+- [ ] **Move to MySQL / MariaDB, App cloner from SQLite, backups with the database file** (0.8.1540 / 0.8.1541) – walked through here in
+  the browser on a copy of the SQLite installation (file copy, MySQL copy, Download SQL imported with the mysql client, Move with two
+  signed-in users, backup + restore from the file; e2e app_cloner_run / app_cloner_move / backup_restore). Left for a real host: the
+  web server's write rights on nuconfig.php and the database folder, Download SQL imported with phpMyAdmin; `UPDATE … JOIN`, user
+  variables (`@x`) in your own SQL.
 
 ## Live server, e-mail and deployment
 - [ ] **One-step statements, compressed pages, minified files** (0.8.1342) – please verify on the live server: pages load as before
@@ -78,14 +83,15 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       integrity check reports, Install with the backup tick, sign in to Next, then two or three forms in nuBuilder Forte on the same copy;
       a hand-written nuconfig.php on a second copy shows the backup note. (Forte's demo database: covered by dev/tests/install.js, which
       now also signs in to nuBuilder Forte afterwards and saves an access level without a change, and e2e.)
-- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.2.0 (0.8.1257) with that server.
+- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.3.0 (0.8.1542) with that server.
 - [ ] **Cron and unattended updates**: `php nucron.php update` as the web server's user (--url over https, proxy), unattended update from
       GitHub; after the entry file rename (0.8.825 / 0.8.826) the crontab line (`nucron.php`) and Adminer bookmarks – `api.php` and
       `oauth.php` unchanged, a REST client and the OAuth 2 mail login still work.
 - [ ] **nginx rules** from Help → Security.
 - [ ] **mod_deflate rules** (0.8.765): pages still load with the rules in assets/.htaccess and vendor/bundled/.htaccess (needs
       "AllowOverride FileInfo"); a .js file's response headers show Content-Encoding: gzip.
-- [ ] **Uploads with Uppy** into the real upload folder.
+- [ ] **Uploads with Uppy** into the real upload folder – with the Uppy 6.0.8 pack (0.8.1542, was nuBuilder Forte's 4.2.0: same look,
+      tested with the upload template and the 20 languages; also nuBuilder Forte's own upload forms on the same server).
 - [ ] **Webhooks with a real receiver** (0.8.715): n8n, Teams workflow, Zapier over https; the call is sent after the answer on PHP-FPM
       (fastcgi_finish_request – the test server is PHP's built-in one); retries with the real cron; a CSV import into a form's table = one
       call per row (not covered by the e2e test).
@@ -131,6 +137,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       protect_fields is off.
 
 ## Forms and design mode
+- [ ] **Please verify 0.8.1537–0.8.1539** – start page search row stays at the top on a phone, all in one row (0.8.1537); user form → View → *Reset password…* opens the dialogue above the sheet (0.8.1538); Security check setting *Users hand out only their own access levels* with an admin-role user who manages users: only own levels offered (main + additional, import, REST), Forte's user form refused for them (0.8.1539).
 - [ ] **Please verify: lookups in grid layouts and view mode on phones** (0.8.1531–0.8.1534) – a lookup in an auto / grid layout keeps its code / description proportion when the column span changes; view mode on a phone: sub-form rows as cards, Cards | Table switch (remembered per sub-form), Back closes the sheet only when it was opened with the View button, ‹ / › add no Back steps
 - [ ] **Please verify 0.8.1497–0.8.1514** – sign-in page without the version (0.8.1497); *Act as user* menu in a short list (0.8.1498); Update → System → Database steps grouped by area with search (0.8.1499); Design ▾ joined as one button (0.8.1500); access levels list column Start page (0.8.1501); filters ≤ 250 px (0.8.1502); SQL builder Code required, preview one line per row (0.8.1503–0.8.1505); nuconfig.php editor fills the window (0.8.1506); ⋮ after the own buttons, form code's buttons on their own line on phones (0.8.1507 / 0.8.1508); e-mail check result in view on phones (0.8.1509); e-mail template preview on phones (0.8.1510); Compatibility check → Hash variables outside quotes → Fix, Undo (0.8.1511 / 0.8.1512); ☰ smaller (0.8.1513); objects of absolute forms in nuBuilder Forte's order for form code (0.8.1514).
 - [ ] **Please verify 0.8.1452–0.8.1494** – Customise → Content as the editor (tiles to add, leave question, Personalise, phone sheet) (0.8.1491);
@@ -333,7 +340,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Reports with AI** (0.8.1097) – please verify with a real AI chat: a new report from a table (grouping, totals, page numbers), a
       change to an existing report (ids kept – untouched objects stay as they were), the variant with a query written by the AI, the preview
       of a report with a launch form (criteria are empty), Restore on the History tab; on SQL Server the query check is untested.
-- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.0.24 pack (0.8.1251); Roll back to 6 if anything is left out
+- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.0.28 pack (0.8.1542); Roll back to 6 if anything is left out
 - [ ] **Report pictures with TCPDF 7** (0.8.1062): a report with photos (`<img src="/folder/x.jpg">` in an HTML field, an image object with an
       address of the own server) on a server with the TCPDF 7 pack – they were left out before. Pictures from another host stay blocked
       with TCPDF 7 (decision: a setting for further hosts?).
@@ -363,7 +370,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       window / workspace, form page code window (double-click), code snippets, File Manager editor – typing, Ctrl+F, Ctrl+/, Ctrl+- / Ctrl++
       shortcuts (0.8.905), Tab, suggestions (nu…), Format, syntax check marks, dark mode, phones; custom pages that load
       `vendor('codemirror', …)` and call more of the CodeMirror 5 API than the adapter offers.
-- [ ] **Updated libraries** (0.8.893–0.8.902): TinyMCE 8.10.1 pack (editor objects, notifications), Font Awesome 7.3.1 fallback,
+- [ ] **Updated libraries** (0.8.893–0.8.902): TinyMCE 8.11.0 pack (0.8.1542; editor objects, notifications), Font Awesome 7.3.1 fallback,
       js-beautify 2 / Prettier 3.9 formatting of your own code, ApexCharts 4.7 dashboards.
 - [ ] **jQuery 4** (0.8.741): Settings → Code → jQuery – as globeadmin with jQuery 4 + Migrate warnings on the live forms, look at the
       collected messages and the Compatibility check point J4; then decide when to switch everyone (default for new installations =

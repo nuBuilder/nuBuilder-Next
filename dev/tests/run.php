@@ -1797,6 +1797,28 @@ check('SQLite: CREATE TABLE with MySQL types, INSERT IGNORE, ON DUPLICATE KEY, N
 	($zc['a']['length'] ?? 0) === 20 && (int)$sq->value("SELECT n FROM zt WHERE a = 'a'") === 2 && $sq->value("SELECT DATE_FORMAT('2026-03-04', '%d.%m.%Y')") === '04.03.2026'
 	&& (int)$sq->value("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_NAME = 'zt'") === 3 && in_array('zt', NuSqlite::tables($sq), true));
 
+// SQLite: MySQL's multi-table UPDATE / DELETE and user variables
+$sq->run('CREATE TABLE zu (id varchar(5) PRIMARY KEY, total int, name varchar(10))');
+$sq->run('CREATE TABLE zv (id varchar(5) PRIMARY KEY, u varchar(5), amount int)');
+$sq->run("INSERT INTO zu VALUES ('1', 0, 'x'), ('2', 0, 'y'), ('3', 5, 'z')");
+$sq->run("INSERT INTO zv VALUES ('a', '1', 10), ('b', '1', 5), ('c', '2', 7)");
+$sq->run("UPDATE zu u JOIN (SELECT u, SUM(amount) s FROM zv GROUP BY u) v ON v.u = u.id SET u.total = v.s, name = CONCAT(u.name, '!') WHERE u.id <> '3'");
+$sq->run("UPDATE zu u LEFT JOIN zv v ON v.u = u.id SET u.total = -1 WHERE v.id IS NULL");
+$sq->run("UPDATE zu, zv SET zu.name = zv.id WHERE zv.u = zu.id AND zv.id = 'c'");
+$zu = $sq->all('SELECT id, total, name FROM zu ORDER BY id');
+check('SQLite: UPDATE … JOIN / LEFT JOIN / comma list as in MySQL', array_map(static fn($r) => $r['total'] . $r['name'], $zu) === ['15x!', '7c', '-1z']);
+$sq->run("DELETE u FROM zu u JOIN zv v ON v.u = u.id WHERE v.id = 'c'");
+check('SQLite: DELETE … JOIN', array_column($sq->all('SELECT id FROM zu ORDER BY id'), 'id') === ['1', '3']);
+$sq->run("SET @n = 0, @p := 'X'");
+$rn = $sq->all('SELECT @n := @n + 1 AS rn, CONCAT(@p, id) AS k FROM zv ORDER BY id');
+$rn2 = $sq->all('SELECT (@r := @r + 1) AS rn, id FROM zv, (SELECT @r := 10) init ORDER BY id');
+check('SQLite: user variables (SET @x, @x := …, an initialising sub-query)', array_column($rn, 'rn') === [1, 2, 3] && $rn[0]['k'] === 'Xa'
+	&& (int)$sq->value('SELECT @n') === 3 && array_column($rn2, 'rn') === [11, 12, 13] && $sq->value("SELECT 'a@b'") === 'a@b');
+
+[$zch, $zgen] = NuPrompt::sqliteChecks('CREATE TABLE "x" ("a" int CHECK (a > 0), "b" text, "c" int GENERATED ALWAYS AS (a * 2) VIRTUAL, d int AS (a+1), CONSTRAINT ck_b CHECK (length(b) < 10), PRIMARY KEY ("a"))');
+check('SQLite: checks and generated columns read from CREATE TABLE', array_column($zch, 'n') === ['a', 'ck_b'] && $zch[1]['x'] === 'length(b) < 10'
+	&& array_column($zgen, 'x') === ['a * 2', 'a+1']);
+
 @unlink($cfg);
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

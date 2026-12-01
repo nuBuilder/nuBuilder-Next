@@ -194,6 +194,8 @@ final class NuUserPage
 			$errors['sus_zzzzsys_access_id'] = t('err_required');
 		} elseif (!NuAcl::levelExists((string)$v['sus_zzzzsys_access_id'])) {
 			$errors['sus_zzzzsys_access_id'] = t('err_invalid');
+		} elseif (($existing['sus_zzzzsys_access_id'] ?? '') !== $v['sus_zzzzsys_access_id'] && !NuSecurity::mayAssign((string)$v['sus_zzzzsys_access_id'])) {
+			$errors['sus_zzzzsys_access_id'] = t('secchk_err_not_own_level');
 		} elseif (NuSecurity::restricted()) {
 			// nobody changes his own access level; admin-equivalent levels are given by the globeadmin only (Admin tools → Security check)
 			$oldLevel = (string)($existing['sus_zzzzsys_access_id'] ?? '');
@@ -215,6 +217,7 @@ final class NuUserPage
 			if (!NuAcl::levelExists((string)$xa)) { $errors['xa'] = t('err_invalid'); break; }
 			if ($xu !== '' && !nu_valid_date($xu)) { $errors['xa'] = t('xa_err_date'); break; }
 			if (NuSecurity::restricted() && !in_array($xa, $xaOldIds, true) && NuSecurity::adminRightsOf($xa)) { $errors['xa'] = t('secchk_err_admin_level'); break; }
+			if (!in_array($xa, $xaOldIds, true) && !NuSecurity::mayAssign((string)$xa)) { $errors['xa'] = t('secchk_err_not_own_level'); break; }
 		}
 		if (!isset($errors['xa']) && NuSecurity::restricted() && $existing && $existing['zzzzsys_user_id'] === $me['id'] && $xaSel != $xaOld) $errors['xa'] = t('secchk_err_own_level');
 

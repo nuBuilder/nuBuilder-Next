@@ -3802,12 +3802,12 @@
 
 	// width of the properties panel: drag its left edge (or ← / → on it), double-click / Home = standard width; stored per browser,
 	// 320 px … 60 % of the window. From about 620 px the sections flow into two columns (nudesign.css). Wide screens only.
-	var PW_KEY = 'nunext-ds-panel-w', PW_DEF = 340;
+	var PANEL_W_STORE = 'nunext-ds-panel-w', PW_DEF = 340;
 	function panelW(w, save) {
 		w = Math.round(Math.max(320, Math.min(w, Math.max(320, window.innerWidth * 0.6))));
 		document.body.style.setProperty('--nu-ds-panel', w + 'px');
 		var sp = document.getElementById('nuDsSplit'); if (sp) sp.setAttribute('aria-valuenow', String(w));
-		if (save) nuStore.set(PW_KEY, w === PW_DEF ? null : String(w));
+		if (save) nuStore.set(PANEL_W_STORE, w === PW_DEF ? null : String(w));
 		window.dispatchEvent(new Event('resize'));              // the selection marks of the objects follow the narrower form
 		return w;
 	}
@@ -3815,7 +3815,7 @@
 		var sp = el('div', {'class': 'nuDsSplit', id: 'nuDsSplit', role: 'separator', 'aria-orientation': 'vertical', tabindex: '0',
 			'aria-valuemin': '320', 'aria-label': t('ds_panel_resize'), title: t('ds_panel_resize')});
 		document.body.appendChild(sp);
-		var saved = parseInt(nuStore.get(PW_KEY) || '0', 10) || 0;
+		var saved = parseInt(nuStore.get(PANEL_W_STORE) || '0', 10) || 0;
 		if (saved && !phone.matches) panelW(saved, false);
 		sp.addEventListener('pointerdown', function (e) {
 			if (e.button !== 0) return;

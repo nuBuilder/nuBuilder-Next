@@ -379,9 +379,14 @@ final class NuCalendar
 		return $out;
 	}
 
-	/** <script> of the calendar (loads FullCalendar on first use). */
+	/** Printed already in this request (a form page with calendar objects and a dashboard asks twice). */
+	private static bool $tagged = false;
+
+	/** <script> of the calendar (loads FullCalendar on first use); '' the second time in a request. */
 	public static function scriptTag(): string
 	{
+		if (self::$tagged) return '';
+		self::$tagged = true;
 		return '<script src="' . nu_asset('assets/js/nu/nucalendar.js') . '" data-fc="' . h(nu_asset(NU_FULLCALENDAR . '/fullcalendar.min.js'))
 			. '" data-fc-css="' . h(nu_asset(NU_FULLCALENDAR . '/fullcalendar.css')) . '" data-fc-locales="' . h(nu_asset(NU_FULLCALENDAR . '/locales-all.min.js'))
 			. '" data-url="' . h(nu_url('calendar')) . '" data-csrf="' . h(nu_csrf_token()) . '" data-texts="' . h(json_encode(self::texts(), JSON_UNESCAPED_UNICODE)) . '"></script>';

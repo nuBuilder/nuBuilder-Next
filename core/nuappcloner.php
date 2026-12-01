@@ -66,6 +66,8 @@ final class NuAppCloner
 	private string $srcDb;
 	/** SQL Server instead of MySQL / MariaDB (source and target are the same kind). */
 	private bool $ms = false;
+	/** SQLite source: the whole database goes into a MySQL / MariaDB database (as its dump) or another SQLite file (a copy). */
+	private bool $sq = false;
 	private static bool $brackets = false;
 	private string $srcCollation = '';
 	/** MariaDB sequences of the source (TABLE_TYPE SEQUENCE): created with CREATE SEQUENCE + SETVAL, no rows copied. */
@@ -76,6 +78,8 @@ final class NuAppCloner
 	private bool $snapshot = false;
 	private ?string $srcTz = null;
 	private int $maxBytes = self::BATCH_BYTES;
+	/** compare() found tables whose row counts differ. */
+	private bool $countMismatch = false;
 
 	public function __construct(NuDB $src, array $options)
 	{
@@ -85,8 +89,10 @@ final class NuAppCloner
 			'files' => false, 'source_path' => '', 'target_path' => '', 'file_mode' => 'fail', 'excludes' => self::DEFAULT_EXCLUDES, 'dry' => false, 'export' => false, 'skip_sessions' => true,
 			'skip_rows' => [], 'title' => ''];   // skip_rows: tables created without their rows (backup "without logs"); title: first line of the SQL file
 		$this->ms = $src->type === 'sqlsrv';
+		$this->sq = $src->type === 'sqlite';
 		self::$brackets = $this->ms;
-		$this->srcDb = (string)$this->s->query($this->ms ? 'SELECT DB_NAME()' : 'SELECT DATABASE()')->fetchColumn();
+		$this->srcDb = $this->sq ? basename((string)nu_cfg('nuConfigDBName'))
+			: (string)$this->s->query($this->ms ? 'SELECT DB_NAME()' : 'SELECT DATABASE()')->fetchColumn();
 		if ($this->ms) $this->srcCollation = (string)$this->s->query("SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'))")->fetchColumn();
 	}
 
@@ -96,6 +102,13 @@ final class NuAppCloner
 	public static function objects(NuDB $db): array
 	{
 		$out = [];
+		if ($db->type === 'sqlite') {
+			foreach ($db->all("SELECT name AS n, type AS t FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite!_%' ESCAPE '!' ORDER BY name") as $r) {
+				$n = (string)$r['n'];
+				$out[] = ['name' => $n, 'type' => strtoupper((string)$r['t']), 'rows' => 0, 'system' => str_starts_with($n, 'zzzzsys')];
+			}
+			return $out;
+		}
 		if ($db->type === 'sqlsrv') {                                         // own schema (usually dbo), no system objects
 			foreach ($db->all("SELECT o.name n, CASE o.type WHEN 'V' THEN 'VIEW' ELSE 'TABLE' END t, (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)) r
 				FROM sys.objects o WHERE o.type IN ('U', 'V') AND o.schema_id = SCHEMA_ID() AND o.is_ms_shipped = 0 ORDER BY o.name") as $r) {
@@ -117,6 +130,7 @@ final class NuAppCloner
 	public static function charset(NuDB $db): array
 	{
 		if ($db->type === 'sqlsrv') return ['', (string)$db->value("SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'))")];
+		if ($db->type === 'sqlite') return ['utf8mb4', 'utf8mb4_unicode_ci'];   // for a MySQL / MariaDB target
 		$r = $db->one('SELECT DEFAULT_CHARACTER_SET_NAME c, DEFAULT_COLLATION_NAME l FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()');
 		return [(string)($r['c'] ?? 'utf8mb4'), (string)($r['l'] ?? 'utf8mb4_unicode_ci')];
 	}
@@ -132,13 +146,16 @@ final class NuAppCloner
 		$this->validate();
 		$parts = array_flip($this->o['parts']);
 
-		if (!$this->o['export']) $this->prepareTarget();
-		else $this->emitHeader();
-		$this->beginSource();
-		try {
-			$this->runParts($parts);
-		} finally {
-			$this->endSource();
+		if ($this->sq) $this->runSqlite();
+		else {
+			if (!$this->o['export']) $this->prepareTarget();
+			else $this->emitHeader();
+			$this->beginSource();
+			try {
+				$this->runParts($parts);
+			} finally {
+				$this->endSource();
+			}
 		}
 
 		if ($this->o['files'] && !$this->o['export']) $this->copyFiles();
@@ -229,26 +246,166 @@ final class NuAppCloner
 	/** SQL Server: Unicode string literal. */
 	private static function nq(string $s): string { return "N'" . str_replace("'", "''", $s) . "'"; }
 
+	/** The target "database" names a file (a path or a name ending .sqlite / .sqlite3 / .db): an SQLite copy. */
+	public static function isFileTarget(string $db): bool
+	{
+		return str_contains($db, '/') || str_contains($db, '\\') || preg_match('/\.(sqlite3?|db)$/i', $db) === 1;
+	}
+
+	/** Full path of a file target: a bare file name goes next to this installation's SQLite file. */
+	public static function filePath(string $db): string
+	{
+		$db = trim($db);
+		if (!str_contains($db, '/') && !str_contains($db, '\\')) $db = dirname((string)nu_cfg('nuConfigDBName')) . '/' . $db;
+		return self::normPath($db);
+	}
+
 	private function validate(): void
 	{
-		if (!in_array($this->src->type, ['mysql', 'sqlsrv'], true)) throw new RuntimeException(t('ac_err_mysql'));
+		if (!in_array($this->src->type, ['mysql', 'sqlsrv', 'sqlite'], true)) throw new RuntimeException(t('ac_err_mysql'));
 		if (!$this->o['parts'] && !$this->o['files']) throw new RuntimeException(t('ac_err_nothing'));
 		if ($this->o['export']) return;
 		$t = $this->o['target'];
-		if (!preg_match('/^[A-Za-z0-9_$-]{1,64}$/', (string)($t['db'] ?? ''))) throw new RuntimeException(t('ac_err_dbname'));
+		if ($this->sq && self::isFileTarget((string)($t['db'] ?? ''))) {
+			$tp = self::filePath((string)$t['db']);
+			$sp = self::normPath((string)nu_cfg('nuConfigDBName'));
+			if ($tp === $sp) throw new RuntimeException(t('ac_err_same_db'));
+			if (!is_dir(dirname($tp))) throw new RuntimeException(t('ac_err_sq_folder', dirname($tp)));
+		} elseif (!preg_match('/^[A-Za-z0-9_$-]{1,64}$/', (string)($t['db'] ?? ''))) throw new RuntimeException(t('ac_err_dbname'));
+		if ($this->sq) {
+			if ($this->o['files']) $this->validateFiles();
+			return;
+		}
 		$cfg = nu_config();
 		$local = ['localhost', '127.0.0.1', '::1'];
 		$h1 = strtolower((string)$cfg['nuConfigDBHost']); $h2 = strtolower((string)$t['host']);
 		$sameHost = ($h1 === $h2 || (in_array($h1, $local, true) && in_array($h2, $local, true)))
 			&& (int)($cfg['nuConfigDBPort'] ?: ($this->ms ? 1433 : 3306)) === (int)($t['port'] ?: ($this->ms ? 1433 : 3306));
 		if ($this->o['parts'] && $sameHost && strcasecmp((string)$t['db'], $this->srcDb) === 0) throw new RuntimeException(t('ac_err_same_db'));
-		if ($this->o['files']) {
-			$sp = realpath((string)$this->o['source_path']);
-			if ($sp === false || !is_dir($sp)) throw new RuntimeException(t('ac_err_source_path'));
-			$tp = self::normPath((string)$this->o['target_path']);
-			if ($tp === '' || $tp === $sp || str_starts_with($tp . '/', $sp . '/') || str_starts_with($sp . '/', $tp . '/')) throw new RuntimeException(t('ac_err_target_path'));
-			if ($tp === '/' || preg_match('~^[A-Za-z]:/?$~', $tp)) throw new RuntimeException(t('ac_err_target_path'));
+		if ($this->o['files']) $this->validateFiles();
+	}
+
+	private function validateFiles(): void
+	{
+		$sp = realpath((string)$this->o['source_path']);
+		if ($sp === false || !is_dir($sp)) throw new RuntimeException(t('ac_err_source_path'));
+		$tp = self::normPath((string)$this->o['target_path']);
+		if ($tp === '' || $tp === $sp || str_starts_with($tp . '/', $sp . '/') || str_starts_with($sp . '/', $tp . '/')) throw new RuntimeException(t('ac_err_target_path'));
+		if ($tp === '/' || preg_match('~^[A-Za-z]:/?$~', $tp)) throw new RuntimeException(t('ac_err_target_path'));
+	}
+
+	// ------------------------------------------------------------------ SQLite source
+
+	/**
+	 * SQLite: the whole database (the parts and the table choice are for MySQL / SQL Server sources) –
+	 *   SQL file: the dump in MySQL's form (NuSqlDump with CREATE TABLE as MySQL writes it), for an import into MySQL / MariaDB;
+	 *   an SQLite file: a copy made by VACUUM INTO (consistent while others work);
+	 *   a MySQL / MariaDB database: the same dump imported there (NuSqlImport), then the row counts compared.
+	 */
+	private function runSqlite(): void
+	{
+		$this->say(t('ac_sq_whole'));
+		$t = $this->o['target'];
+		$skip = (bool)$this->o['skip_sessions'];
+		if ($this->o['export']) {
+			$tmp = $this->dumpSqlite($skip);
+			try {
+				$gz = gzopen($tmp, 'rb');
+				while ($gz && !gzeof($gz)) $this->emit((string)gzread($gz, 1 << 20));
+				if ($gz) gzclose($gz);
+			} finally {
+				@unlink($tmp);
+			}
+			return;
 		}
+		if (self::isFileTarget((string)$t['db'])) {
+			$path = self::filePath((string)$t['db']);
+			$this->step(t('ac_s_sq_file', $path));
+			if (is_file($path)) {
+				if ($this->o['db_mode'] !== 'clear') throw new RuntimeException(t('ac_err_sq_exists', $path));
+				$this->say(t('ac_sq_replacing', $path), 'warn');
+				if (!$this->o['dry']) foreach ([$path, $path . '-wal', $path . '-shm'] as $f) if (is_file($f)) @unlink($f);
+			}
+			if ($this->o['dry']) { $this->say(t('ac_sq_would_copy', $path)); return; }
+			$this->s->exec('VACUUM INTO ' . $this->s->quote($path));
+			@chmod($path, 0660);
+			$copy = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+			$tables = $copy->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'")->fetchAll(PDO::FETCH_COLUMN);
+			foreach ($tables as $tb) {
+				if ($skip && in_array($tb, self::SESSION_TABLES, true)) { $copy->exec('DELETE FROM "' . str_replace('"', '""', $tb) . '"'); continue; }
+				$n = (int)$copy->query('SELECT COUNT(*) FROM "' . str_replace('"', '""', $tb) . '"')->fetchColumn();
+				$this->counts[$tb] = $n;
+				$this->stats['rows'] += $n;
+			}
+			$copy = null;
+			$this->stats['tables'] = count($tables);
+			$this->stats['views'] = (int)$this->s->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'view'")->fetchColumn();
+			$this->say(t('ac_sq_copied', $path, round(filesize($path) / 1048576, 1)), 'ok');
+			return;
+		}
+		// MySQL / MariaDB: create / check the target as for a MySQL source, then import the dump
+		$this->prepareTarget();
+		if ($this->o['dry']) { $this->say(t('ac_sq_would_import', (string)$t['db'])); return; }
+		$tmp = $this->dumpSqlite($skip);
+		try {
+			$target = new NuDB(['type' => 'mysql', 'host' => (string)$t['host'], 'port' => (string)($t['port'] ?: 3306), 'name' => (string)$t['db'],
+				'user' => (string)$t['user'], 'password' => (string)$t['password'], 'charset' => (string)($t['charset'] ?: 'utf8mb4')]);
+			$this->step(t('ac_s_sq_import', (string)$t['db']));
+			$n = NuSqlImport::run($target, $tmp);
+			$this->say(t('ac_sq_statements', $n), 'ok');
+		} finally {
+			@unlink($tmp);
+		}
+		$this->t ??= $this->connect((string)$t['db']);
+		$this->compare(array_keys($this->counts));
+	}
+
+	/** The SQLite database as a MySQL-ready dump in a temporary .sql.gz (the caller removes it); fills stats and counts. */
+	private function dumpSqlite(bool $skipSessions): string
+	{
+		$tmp = sys_get_temp_dir() . '/nunext-sqclone-' . bin2hex(random_bytes(6)) . '.sql.gz';
+		$r = NuSqlDump::write($tmp, 'all', false, ['mysql' => true, 'sessions' => !$skipSessions]);
+		if (!$r['complete']) { @unlink($tmp); throw new RuntimeException(t('ac_err_sq_dump', (string)$r['error'])); }
+		$this->stats['tables'] = (int)$r['tables'];
+		$this->stats['views'] = (int)$r['views'];
+		$this->stats['rows'] = (int)$r['rows'];
+		$this->counts = (array)($r['counts'] ?? []);
+		return $tmp;
+	}
+
+	/**
+	 * Moves this SQLite installation to the MySQL / MariaDB database of the target: the database is cloned (with the sessions, so the
+	 * signed-in users stay signed in), the row counts must agree, then nuconfig.php is changed to the target (the old file is kept as
+	 * nuconfig.before-move-<date>.php). @return array{stats: array, warnings: list<string>, counts: array, moved: bool, kept: string}
+	 */
+	public function moveToMysql(callable $log): array
+	{
+		if (!$this->sq) throw new RuntimeException(t('ac_err_move_sqlite'));
+		if (self::isFileTarget((string)($this->o['target']['db'] ?? ''))) throw new RuntimeException(t('ac_err_move_mysql'));
+		$this->o['skip_sessions'] = false;
+		$this->o['files'] = false;
+		$this->o['export'] = false;
+		$r = $this->run($log);
+		$r['moved'] = false; $r['kept'] = '';
+		if ($this->o['dry']) return $r;
+		if ($this->countMismatch) throw new RuntimeException(t('ac_err_move_counts'));
+		// the sessions carry the id of this installation (folder + database): the new database names it, so they stay valid there
+		$t = $this->o['target'];
+		$target = new NuDB(['type' => 'mysql', 'host' => (string)$t['host'], 'port' => (string)($t['port'] ?: 3306), 'name' => (string)$t['db'],
+			'user' => (string)$t['user'], 'password' => (string)$t['password'], 'charset' => (string)($t['charset'] ?: 'utf8mb4')]);
+		nu_setting_save(NuAuth::MOVED_FROM, ['setting_value' => NuSecurity::installId(), 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => 'move'], $target);
+		$cfgFile = nu_config_path();
+		$kept = dirname($cfgFile) . '/nuconfig.before-move-' . date('Ymd-His') . '.php';
+		if (!@copy($cfgFile, $kept)) throw new RuntimeException(t('ac_err_move_keep', $kept));
+		@chmod($kept, 0600);
+		if (!self::updateConfig($cfgFile, $this->o['target'] + ['type' => 'mysql'])) {
+			throw new RuntimeException(t('ac_err_move_config', basename($cfgFile)));
+		}
+		if (function_exists('opcache_invalidate')) @opcache_invalidate($cfgFile, true);
+		$this->say(t('ac_moved', (string)$this->o['target']['db'], basename($kept)), 'ok');
+		NuLog::write('database_moved', 'database', (string)$this->o['target']['db'], ['from' => $this->srcDb, 'kept' => basename($kept), 'rows' => $this->stats['rows']]);
+		$r['moved'] = true; $r['kept'] = $kept;
+		return $r;
 	}
 
 	/** Absolute, normalised path (also for folders that do not exist yet). */
@@ -293,8 +450,9 @@ final class NuAppCloner
 			if (!$this->o['create_db']) throw new RuntimeException(t('ac_err_db_missing', $t['db']));
 			if ($this->o['dry']) $this->say(t('ac_would_create_db', $t['db']));
 			else {
-				$server->exec('CREATE DATABASE ' . self::q((string)$t['db']) . ' CHARACTER SET ' . preg_replace('/\W/', '', (string)$t['charset']) . ' COLLATE '
-					. preg_replace('/\W/', '', (string)$t['collation']));
+				$coll = preg_replace('/\W/', '', (string)($t['collation'] ?? ''));
+				$server->exec('CREATE DATABASE ' . self::q((string)$t['db']) . ' CHARACTER SET ' . preg_replace('/\W/', '', (string)($t['charset'] ?: 'utf8mb4'))
+					. ($coll !== '' ? ' COLLATE ' . $coll : ''));
 				$this->say(t('ac_db_created', $t['db']), 'ok');
 			}
 		}
@@ -577,6 +735,7 @@ final class NuAppCloner
 			} catch (Throwable) { continue; }
 			if ($a !== $b) { $diff++; $this->warn(t('ac_count_diff', $tb, $a, $b)); }
 		}
+		$this->countMismatch = $diff > 0;
 		if (!$diff && $tables) $this->say(t('ac_counts_ok', count($tables)), 'ok');
 	}
 
@@ -1011,7 +1170,8 @@ final class NuAppCloner
 			$file = $tp . '/' . $cfg;
 			if ($this->o['dry']) { if (is_file($sp . '/' . $cfg)) $this->say(t('ac_would_config', $cfg)); continue; }
 			if (!is_file($file)) continue;
-			if (self::updateConfig($file, $this->o['target'])) $this->say(t('ac_config_done', $cfg), 'ok'); else $this->warn(t('ac_config_failed', $cfg));
+			$tg = $this->o['target'] + ($this->sq && !self::isFileTarget((string)$this->o['target']['db']) ? ['type' => 'mysql'] : []);
+			if (self::updateConfig($file, $tg)) $this->say(t('ac_config_done', $cfg), 'ok'); else $this->warn(t('ac_config_failed', $cfg));
 		}
 	}
 
@@ -1026,12 +1186,24 @@ final class NuAppCloner
 	{
 		$src = (string)@file_get_contents($file);
 		if ($src === '') return false;
-		$set = ['nuConfigDBHost' => (string)$t['host'], 'nuConfigDBName' => (string)$t['db'], 'nuConfigDBUser' => (string)$t['user'], 'nuConfigDBPassword' => (string)$t['password'],
-			'nuConfigDBPort' => (int)($t['port'] ?: 3306), 'nuConfigDBCharacterSet' => (string)$t['charset'], 'nuConfigDBCollate' => (string)$t['collation']];
+		// $t['type']: the database type of the copy when it differs from the source's (SQLite → MySQL); a file target: only the path
+		if (self::isFileTarget((string)$t['db'])) $set = ['nuConfigDBType' => 'sqlite', 'nuConfigDBName' => self::filePath((string)$t['db'])];
+		else $set = (isset($t['type']) ? ['nuConfigDBType' => (string)$t['type']] : []) + ['nuConfigDBHost' => (string)$t['host'], 'nuConfigDBName' => (string)$t['db'],
+			'nuConfigDBUser' => (string)$t['user'], 'nuConfigDBPassword' => (string)$t['password'],
+			'nuConfigDBPort' => (int)($t['port'] ?: 3306), 'nuConfigDBCharacterSet' => (string)($t['charset'] ?? ''), 'nuConfigDBCollate' => (string)($t['collation'] ?? '')];
 		$changed = 0;
+		$add = [];
 		foreach ($set as $var => $val) {
 			$lit = is_int($val) ? (string)$val : '"' . addcslashes($val, "\"\\\$") . '"';
-			$src = preg_replace_callback('/(\$' . $var . '\s*=\s*)("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[0-9]+)(\s*;)/', static function ($m) use ($lit, &$changed) { $changed++; return $m[1] . $lit . $m[3]; }, $src, 1) ?? $src;
+			$n = 0;
+			$src = preg_replace_callback('/^(\s*\$' . $var . '\s*=\s*)("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[0-9]+)(\s*;)/m', static function ($m) use ($lit, &$changed, &$n) {
+				$changed++; $n++; return $m[1] . $lit . $m[3]; }, $src, 1) ?? $src;
+			// a variable the file does not set yet (an SQLite nuconfig.php has no host / user): added below the opening tag
+			if ($n === 0 && (isset($t['type']) || $var === 'nuConfigDBType')) $add[] = '$' . $var . ' = ' . $lit . ';';
+		}
+		if ($add) {
+			$src = (string)preg_replace('/^<\?php[^\n]*\n/', "\$0" . implode("\n", $add) . "\n", $src, 1, $c);
+			if ($c) $changed += count($add);
 		}
 		return $changed > 0 && @file_put_contents($file, $src) !== false;
 	}

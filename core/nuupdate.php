@@ -565,6 +565,19 @@ final class NuUpdate
 				$z->addFile($tmp, self::SQL_ENTRY);
 				$z->setCompressionName(self::SQL_ENTRY, ZipArchive::CM_STORE);   // already gzip
 			}
+			// SQLite, whole database: also a copy of the database file (VACUUM INTO – consistent while others work); restored without reading SQL
+			if ($sql !== null && $sqlScope === 'all' && $db->type === 'sqlite' && !empty($sql['complete'])) {
+				$fileCopy = $dir . '/.' . $name . '.sqlite.tmp';
+				try {
+					$db->exec('VACUUM INTO ' . $db->quote($fileCopy));
+					$z->addFile($fileCopy, self::DB_FILE_ENTRY);
+					$tmpJson[] = $fileCopy;
+					$sql['file'] = (int)filesize($fileCopy);
+				} catch (Throwable $e) {
+					if (is_file($fileCopy)) @unlink($fileCopy);
+					error_log('nuBuilder Next backup: SQLite file copy left out – ' . $e->getMessage());
+				}
+			}
 			$z->addFromString('backup.json', json_encode(['product' => 'nuNext', 'version' => NU_VERSION, 'created' => date('c'), 'reason' => $reason,
 				'by' => (string)(NuAuth::currentRaw()['login'] ?? ''), 'files' => $files, 'tables' => $tables, 'table_errors' => (object)$tableErrors, 'sql' => $sql, 'custom' => $pages],
 					JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
@@ -616,6 +629,8 @@ final class NuUpdate
 	}
 
 	public const SQL_ENTRY = 'db/database.sql.gz';
+	/** SQLite: copy of the database file next to the dump (backups of the whole database). */
+	public const DB_FILE_ENTRY = 'db/database.sqlite';
 
 	public static function loadDump(): bool
 	{
@@ -683,6 +698,7 @@ final class NuUpdate
 			if (!$f || $z->open($f) !== true) continue;
 			$meta = json_decode((string)$z->getFromName('backup.json'), true) ?: [];
 			if ($z->locateName(self::SQL_ENTRY) !== false) $z->deleteName(self::SQL_ENTRY);
+			if ($z->locateName(self::DB_FILE_ENTRY) !== false) $z->deleteName(self::DB_FILE_ENTRY);
 			$meta['sql'] = (array)($meta['sql'] ?? []) + ['removed' => ''];
 			$meta['sql']['removed'] = date('c');
 			$z->addFromString('backup.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));

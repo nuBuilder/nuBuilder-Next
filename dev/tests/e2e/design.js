@@ -33,7 +33,11 @@ T.bsq_as_run = async (s) => {
 		await p.evaluate(() => { try { localStorage.removeItem('nunext-bsq-run'); } catch (e) { /* */ } });
 		await open(p, 'index.php?p=form&f=' + F);
 		await p.keyboard.press('Control+Shift+B'); await p.waitForSelector('#nuBsqPane .nuBsqMode', { timeout: 8000 });
-		expect(await p.locator('.nuBsqMode [data-mode="written"].active').count() === 1 && await p.isVisible('#nuBsqPane .nuBsqBody[data-code="sql"] .cm-content'), 'starts on Written');
+		await p.waitForSelector('#nuBsqPane .nuBsqBody[data-code="sql"] .cm-content', { timeout: 5000 }).catch(() => {});
+		const st = await p.evaluate(() => ({active: [...document.querySelectorAll('.nuBsqMode .active')].map((b) => b.dataset.mode).join(),
+			tab: (document.querySelector('#nuBsqPane .nuBsqTab.active, #nuBsqPane [aria-selected="true"]') || {}).id || '',
+			cm: !!document.querySelector('#nuBsqPane .nuBsqBody[data-code="sql"] .cm-content'), store: localStorage.getItem('nunext-bsq-tab')}));
+		expect(await p.locator('.nuBsqMode [data-mode="written"].active').count() === 1 && await p.isVisible('#nuBsqPane .nuBsqBody[data-code="sql"] .cm-content'), 'starts on Written: ' + JSON.stringify(st));
 		await p.click('.nuBsqMode [data-mode="run"]'); await p.waitForTimeout(200);
 		const r = await p.evaluate(() => {
 			const box = document.querySelector('#nuBsqPane .nuBsqRun');

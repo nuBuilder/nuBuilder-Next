@@ -53,7 +53,7 @@ T.record_clone = async (s) => {
 	const keep = path.join(os.tmpdir(), 'nunext-e2e-clone.sql');
 	execSync('mysqldump ' + DB + ' ' + tabs.join(' ') + ' > ' + keep);
 	try {
-		sql("INSERT INTO zzzzsys_prompt_generator (zzzzsys_prompt_generator_id, pge_code, pge_description, pge_prompt, pge_template) VALUES ('e2e_pg', 'e2e_prompt', 'E2E prompt', 'Write a test', '0')");
+		if (tabs.includes('zzzzsys_prompt_generator')) sql("INSERT INTO zzzzsys_prompt_generator (zzzzsys_prompt_generator_id, pge_code, pge_description, pge_prompt, pge_template) VALUES ('e2e_pg', 'e2e_prompt', 'E2E prompt', 'Write a test', '0')");
 		sql("INSERT INTO zzzzsys_cloner (zzzzsys_cloner_id, clo_form_source) VALUES ('e2e_cl', 'samplecustomer')");
 		sql("INSERT INTO zzzzsys_app_cloner (zzzzsys_app_cloner_id, cla_code, cla_description, cla_target_db, cla_target_password) VALUES ('e2e_ac', 'e2e_app', 'E2E', 'nutest_cl', 'secret')");
 		const cases = [
@@ -67,7 +67,7 @@ T.record_clone = async (s) => {
 			['prompts', 'zzzzsys_prompt_generator', 'zzzzsys_prompt_generator_id', '1 = 1', 'pge_prompt'],
 			['cloner', 'zzzzsys_cloner', 'zzzzsys_cloner_id', '1 = 1', 'clo_form_source'],
 			['appcloner', 'zzzzsys_app_cloner', 'zzzzsys_app_cloner_id', '1 = 1', 'cla_target_password'],
-		].filter(c => !(SQLITE && c[0] === 'appcloner'));          // the App cloner copies to MySQL / SQL Server only
+		];
 		const done = [];
 		for (const [route, t, pk, where, col] of cases) {
 			if (!tabs.includes(t)) continue;
@@ -836,9 +836,18 @@ T.calendar_object = async (s) => {
 			await p.waitForTimeout(800);
 			const n = await p.evaluate((id) => { const h = document.querySelector(`#${id} .nuCalHost`); return h._nuCal.getEvents().length; }, id);
 			expect(n >= 1 && n <= Number(first[1]), id + ': events of this customer only: ' + n + ' / ' + first[1]);
+			// one calendar per box (the script came twice when the form also had a dashboard: two calendars, one drawn, the other moved)
+			expect(await p.locator(`#${id} .fc`).count() === 1, id + ': calendars in the box: ' + await p.locator(`#${id} .fc`).count());
 		}
+		expect(await p.locator('script[src*="nucalendar"]').count() <= 1, 'calendar script loaded twice');
 		// SQL source: the group filter chips and a click opening the record of the edit form
-		await p.locator('#e2e_cal_s .fc-event').first().click();
+		// a visible event: a day with many orders (added by earlier tests) folds the rest behind "+ more"
+		await p.locator('#e2e_cal_s .fc-event:visible').first().waitFor({ timeout: 8000 }).catch(() => {});
+		const ev = p.locator('#e2e_cal_s .fc-event:visible').first();
+		if (!await ev.count()) throw new Error('no visible event: ' + JSON.stringify(await p.evaluate(() => { const h = document.querySelector('#e2e_cal_s .nuCalHost'), c = h._nuCal;
+			return {n: c.getEvents().length, view: c.view.title, shown: (h.querySelector('.fc-toolbar-title') || {}).textContent, calendars: h.querySelectorAll('.fc').length}; })));
+		await ev.scrollIntoViewIfNeeded();
+		await ev.click({ timeout: 10000 });
 		await p.waitForSelector('.nuCalRecDlg.show iframe');
 		await p.frameLocator('.nuCalRecDlg.show iframe').locator('#ord_number').waitFor();
 		await p.click('.nuCalRecDlg .btn-close');

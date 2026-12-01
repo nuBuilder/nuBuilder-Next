@@ -226,6 +226,7 @@
 			<li><strong>Valid until</strong>: the login works through that day. <strong>Archive</strong> sets it to yesterday – the user can no longer sign in, but all data stays. <strong>Delete</strong> removes the user for good.</li>
 			<li><strong>Language</strong>: the user's interface language (empty = browser). <strong>Position, department, team</strong> suggest values of the other users.</li>
 			<li><strong>Reset 2FA</strong> removes the user's authenticator app – e.g. after a lost phone.</li>
+			<li><strong>View</strong> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>) shows the user as a read-only data sheet; <em>Reset password…</em> is there too.</li>
 			<li><strong>Import…</strong> in the users list creates many users at once from a CSV or Excel file, with the same checks as the user form; existing logins are skipped.</li>
 			<li>The <i class="bi bi-layout-three-columns"></i> <strong>View</strong> button switches the list's layout: <em>Default</em>, <em>Compact</em>, <em>All columns</em> or your own views – columns, order, filters and the cards on a phone. Shared views can be limited to access levels.</li>
 		</ul>
@@ -235,6 +236,7 @@
 				<li>Archive the user, look at the list with the filter <em>All</em>, then clear <em>Valid until</em> again.</li>
 			</ol>
 		</div>
+		<div class="tut-tip" data-level="advanced">Local managers who look after their own members: switch on <em>Users hand out only their own access levels</em> in the <a data-open="securitycheck">Security check</a> settings – then they can give users only the access levels they hold themselves.</div>
 		<p><a data-help="users">Users</a> · <a data-help="welcome-mail">Welcome e-mail</a> · <a data-help="pw-reset-admin">Resetting a password</a> · <a data-help="csv-import-users">Importing users</a></p>
 	</section>
 
@@ -625,6 +627,7 @@
 			<li>The <em>Change history</em> card lists what changed in every version.</li>
 			<li><em>Back up now</em> makes a backup by hand – before larger changes, choose <em>the whole database</em>.</li>
 			<li>Updates can also run unattended (command line or REST API) – see the documentation.</li>
+			<li>On an SQLite installation a backup of the whole database also holds a copy of the database file – a restore puts back every table exactly as it was.</li>
 		</ul>
 		<div class="tut-tip" data-level="advanced">The tab <em>Plugins</em> (globeadmin) adds extensions written by other developers – pages, tiles, rights, events. A plugin's PHP runs with full rights: install only plugins whose author you trust; a plugin that causes an error switches itself off (<a data-help="plugins">Plugins</a>).</div>
 		<div class="tut-task">
@@ -674,6 +677,7 @@
 			<li><strong>Dry run</strong> shows every step without changing anything; <strong>Run</strong> copies and compares the record counts at the end.</li>
 			<li><strong>Download SQL</strong> exports the database as one file instead – for an import elsewhere.</li>
 			<li>Configurations are saved in nuBuilder Forte's table, so nuBuilder Forte's App cloner opens them too.</li>
+			<li>On an <strong>SQLite</strong> installation it copies the whole database into another SQLite file or into MySQL / MariaDB; <em>Move to MySQL / MariaDB</em> switches the installation over in one step – the users stay signed in.</li>
 		</ul>
 		<div class="tut-tip">Set the environment label of a test copy in its <code>nuconfig.php</code> (<code>$nuConfigEnvironmentLabel = "TEST";</code>) – a label stored in the database would be copied along with it.</div>
 		<p><a data-help="appcloner">App cloner in the documentation</a></p>

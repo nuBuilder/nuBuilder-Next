@@ -545,11 +545,11 @@ T.ai_providers = async (s) => {
 // 0.8.1102: prompt generator – a picked table also lists its keys over several columns, unique keys, foreign keys in both
 // directions, checks, generated columns, triggers, a view's SELECT, and the relations nuBuilder knows (lookups, sub-forms)
 T.prompt_table_details = async (s) => {
-	if (SQLITE) { s.skip = 'MySQL catalogue: triggers, checks, generated columns'; return; }
 	const ga = s.ga;
 	const drop = () => sql('DROP VIEW IF EXISTS e2e_pd_view; DROP TABLE IF EXISTS e2e_pd_child; DROP TABLE IF EXISTS e2e_pd_parent');
 	drop();
 	try {
+		if (SQLITE) return await promptDetailsSqlite(ga);   // SQLite's catalogue: what sqlite_master and the PRAGMAs tell
 		sql(`CREATE TABLE e2e_pd_parent (id INT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(20) NOT NULL, region VARCHAR(10), UNIQUE KEY uq_code_region (code, region)) COMMENT = 'parents of the test';
 			CREATE TABLE e2e_pd_child (id INT PRIMARY KEY AUTO_INCREMENT, parent_id INT NOT NULL, qty INT NOT NULL DEFAULT 1, price DECIMAL(10,2), total DECIMAL(12,2) AS (qty * price) STORED, a INT, b INT, KEY ix_ab (a, b),
 				CONSTRAINT fk_pd_parent FOREIGN KEY (parent_id) REFERENCES e2e_pd_parent (id) ON DELETE CASCADE, CONSTRAINT chk_qty CHECK (qty > 0));
@@ -575,6 +575,31 @@ T.prompt_table_details = async (s) => {
 		expect(/nuBuilder looked up from: .*`sample_order`\.`ord_sample_customer_id`/.test(prompt), 'and the other direction on the looked-up table');
 	} finally { drop(); }
 };
+
+// SQLite: the same tables through NuSqlite (its CREATE TABLE keeps no foreign key) and an SQLite trigger
+async function promptDetailsSqlite(ga) {
+	sql(`CREATE TABLE e2e_pd_parent (id INT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(20) NOT NULL, region VARCHAR(10), UNIQUE KEY uq_code_region (code, region));
+		CREATE TABLE e2e_pd_child (id INT PRIMARY KEY AUTO_INCREMENT, parent_id INT NOT NULL, qty INT NOT NULL DEFAULT 1, price DECIMAL(10,2), total DECIMAL(12,2) AS (qty * price) STORED, a INT, b INT, KEY ix_ab (a, b), CONSTRAINT chk_qty CHECK (qty > 0));
+		DELIMITER $$
+		CREATE TRIGGER e2e_pd_trg BEFORE INSERT ON e2e_pd_child FOR EACH ROW BEGIN SELECT 1; END$$
+		DELIMITER ;
+		CREATE VIEW e2e_pd_view AS SELECT c.id, p.code FROM e2e_pd_child c JOIN e2e_pd_parent p ON p.id = c.parent_id`);
+	await open(ga, 'index.php?p=prompts&id=new');
+	const prompt = await ga.evaluate(async (tables) => {
+		const f = document.getElementById('pgForm'), d = new FormData(f);
+		d.delete('pge_table[]'); d.delete('pge_table');
+		const name = (f.querySelector('[name^="pge_table"]') || {}).name || 'pge_table[]';
+		tables.forEach(t => d.append(name, t));
+		d.set('action', 'build');
+		const r = await fetch(f.getAttribute('action'), { method: 'POST', body: d, headers: { Accept: 'application/json' } });
+		const j = await r.json();
+		return j.prompt || j.text || j.result || JSON.stringify(j);
+	}, ['e2e_pd_parent', 'e2e_pd_child', 'e2e_pd_view']);
+	const has = (t) => prompt.includes(t);
+	expect(has('Unique: (`code`, `region`)') && has('Indexes over several columns: (`a`, `b`)'), 'unique key, index: ' + prompt.slice(0, 300));
+	expect(/Checks: .*qty ?> ?0/.test(prompt) && /Generated columns: `total` = qty \* price/.test(prompt) && has('Triggers: `e2e_pd_trg` (before insert)'), 'check, generated column, trigger');
+	expect(/View: SELECT .* FROM e2e_pd_child/.test(prompt), 'the view with its SELECT');
+}
 
 T.help_ai_form_search = async (s) => {
 	// 0.8.1050: Draft with AI – "Form the page is about" is a Tom Select with a search field in the open list

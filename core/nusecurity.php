@@ -16,6 +16,7 @@ final class NuSecurity
 
 	public const DEFAULTS = [
 		'rights_globeadmin_only' => true,   // only the globeadmin grants rights on ADMIN_FORMS; nobody changes his own access level / rights
+		'assign_own_levels'      => false,  // users who manage users hand out only access levels they hold themselves (main or additional)
 		'protect_fields'         => false,  // read-only / hidden objects are not saved from the browser
 		'record_check'           => false,  // a record must be found through the form's browse SQL before it is opened, saved or deleted
 		'field_access_ga'        => false,  // field data access / column visibility rules apply to the globeadmin too (testing)
@@ -161,6 +162,19 @@ final class NuSecurity
 		return $u && !$u['globeadmin'] && (bool)self::get('rights_globeadmin_only');
 	}
 
+	/** Does the signed-in user hand out only access levels he holds himself (Security setting assign_own_levels; not the globeadmin)? */
+	public static function ownLevelsOnly(): bool
+	{
+		$u = NuAuth::user();
+		return $u && !$u['globeadmin'] && (bool)self::get('assign_own_levels');
+	}
+
+	/** May the signed-in user give this access level to a user (main or additional level)? */
+	public static function mayAssign(string $accessId): bool
+	{
+		return !self::ownLevelsOnly() || NuUserAccess::holds($accessId);
+	}
+
 	/** Tables behind the admin-equivalent system forms: written through the form runtime only by the globeadmin (when restricted). */
 	public const ADMIN_TABLES = ['zzzzsys_user', 'zzzzsys_access', 'zzzzsys_access_form', 'zzzzsys_access_php', 'zzzzsys_access_report', 'zzzzsys_php',
 		'zzzzsys_form', 'zzzzsys_object', 'zzzzsys_event', 'zzzzsys_browse', 'zzzzsys_tab', 'zzzzsys_select', 'zzzzsys_select_clause',
@@ -169,6 +183,7 @@ final class NuSecurity
 	/** A form on one of ADMIN_TABLES (or with such a subform) saved / deleted by a restricted user? */
 	public static function runtimeBlocked(NuFormMeta $meta): bool
 	{
+		if (self::ownLevelsOnly() && in_array(strtolower($meta->table()), ['zzzzsys_user', 'zzzzsys_user_permission'], true)) return true;
 		if (!self::restricted()) return false;
 		if (in_array(strtolower($meta->table()), self::ADMIN_TABLES, true)) return true;
 		foreach ($meta->objects as $o) {

@@ -3,6 +3,72 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1546 – Release gate
+- Release gate (docs: tutorial – users view / own access levels, SQLite backups and the App cloner's move; FEATURES; README: SQLite
+  moved to MySQL, PHP tested up to 8.6; TODO please-verify 0.8.1537–0.8.1539).
+
+## 0.8.1545 – Calendars mounted once
+- Calendars: a form with a calendar object and a dashboard loaded the calendar script twice, so one box could end up with two calendars –
+  the one drawn stayed on today's month while the arrows and Today moved the other (empty grid, events not shown). The script is printed
+  and run once now, a calendar still loading is not started a second time, and a calendar mounted while hidden (a tab not shown yet)
+  draws itself again once its box gets a size.
+- Tests: the side pane's "As run" test waits for the SQL editor; the calendar test checks one calendar per box.
+
+## 0.8.1544 – Secrets scan: storage names renamed
+- Code clean-up: storage names of a few scripts renamed (*_KEY → *_STORE), which a secrets scanner read as credentials; no change
+  of behaviour, the stored values keep their names.
+
+## 0.8.1543 – Notes: new library packs on GitHub
+- Notes only: the library packs PHPMailer 7.3.0, TCPDF 7.0.28, TinyMCE 8.11.0 and Uppy 6.0.8 are now in the GitHub release
+  "libraries" – Update → Libraries offers them.
+
+## 0.8.1542 – Library packs: PHPMailer 7.3, TCPDF 7.0.28, TinyMCE 8.11, Uppy 6
+- Library packs: PHPMailer 7.3.0 (fixes – among them SMTP errors that name the cause, e.g. a TLS certificate failure, and no duplicate
+  mails when an instance is reused), TCPDF 7.0.28 (tc-lib-pdf 8.89.1 – a security fix: untrusted values written into generated
+  JavaScript and PDF syntax are escaped; HTML cells no longer lose their text when the server's locale is e.g. German; line baselines
+  after sub / superscript; tables with nested tables break pages later), TinyMCE 8.11.0 (fixes – among them image resize on devices
+  with touch and mouse, Firefox font names, accordions) and Uppy 6.0.8 (was nuBuilder Forte's 4.2.0; the same look and the same 20
+  languages). Install them under Update → Libraries once they are in the GitHub release "libraries".
+- Update → Libraries: the self-check of Uppy named it "TinyMCE"; the version of an Uppy 6 pack is read from the pack.
+
+## 0.8.1541 – SQLite move: sessions stay, restore message
+- Move to MySQL / MariaDB (SQLite installations): users signed in during the move now stay signed in, as promised – before, the move
+  ended every session, because a session belongs to one installation and the new database counted as another one.
+- Restore database (SQLite): the message says that the database file of the backup was used (every table, index, view and trigger
+  as it was) instead of counting SQL statements; `nucron.php restore` names it too.
+- App cloner: a new target database is created without a collation when none is given (the server's default) instead of failing.
+
+## 0.8.1540 – SQLite: joins, variables, file backups, move to MySQL
+- SQLite: `UPDATE … JOIN` (also a comma list of tables) and `DELETE … JOIN` work with one target table, and user variables (`@x`,
+  `SET @x = …`, `@n := @n + 1`, numbering rows with `(SELECT @r := 0)`) live for the request – SQL written for MySQL needs no change.
+- SQLite: a backup of the whole database also holds a copy of the database file (made while others go on working); Restore database takes
+  that file when it is intact – every table, index, view and SQLite trigger exactly as it was, in one transaction.
+- SQLite: the prompt generator describes a table as on MySQL – foreign keys in both directions, checks, generated columns, triggers,
+  a view's SELECT, number of rows.
+- App cloner on SQLite: copies the whole database into another SQLite file, into a MySQL / MariaDB database (row counts compared) or as
+  an SQL file MySQL imports. New card *Move to MySQL / MariaDB*: copies everything with the sessions, compares the row counts, then
+  switches nuconfig.php to the new database (the old file is kept as nuconfig.before-move-<date>.php). Moving to SQL Server is not offered.
+- Fix: the App cloner's log of a dry run / run was cut off after the first line on servers where pages are compressed – the rest of
+  the page (and the form) did not arrive.
+
+## 0.8.1539 – Users hand out only their own access levels
+- New Security setting "Users hand out only their own access levels" (off by default): everyone who manages users,
+  except the globeadmin, can give a user – as main or additional level – only access levels they hold themselves.
+  Levels a user already has stay. The user form offers only those levels; the user import and the REST API follow
+  the same rule. While it is on, such users manage users on nuBuilder Next's user page only (nuBuilder Forte's user
+  form cannot check the rule).
+
+## 0.8.1538 – Reset password from the user's view mode
+- User form in view mode: a "Reset password…" link below the user's name opens the reset dialogue above the view
+  (shown with the same rights as the button in the summary). Esc closes the dialogue first, then the view.
+
+## 0.8.1537 – Start page search row sticky on phones
+- Start page on phones: the row with the search field, Customise and Start pages stays below the top bar while
+  scrolling (as on wide screens) and keeps all its buttons in one line – the search field shrinks to make room.
+
+## 0.8.1536 – Notes
+- Notes: v0.8.1535 published on GitHub.
+
 ## 0.8.1535 – Release gate
 - Release gate (all test suites).
 

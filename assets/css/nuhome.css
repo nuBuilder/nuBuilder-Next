@@ -18,10 +18,9 @@
 .nuHomeSearchRow .nuHomeSearchBox { flex: 1 1 auto; min-width: 0; max-width: 300px; }   /* Customise right next to it */
 @media (min-width: 768px) { .nuHomeSearchRow .nuHomeSearchBox { max-width: 480px; } }   /* desktop: the field 180 px wider */
 /* desktop: the search row stays below the top bar while scrolling – the results list (#nuHomeSearchMore) sits below it */
-@media (min-width: 768px) {
-	.nuHomeSearchRow { position: sticky; top: var(--nu-nav-h, 57px); z-index: 1005; background: var(--nu-page, var(--bs-body-bg)); padding-block: .5rem; margin-top: -.5rem; margin-bottom: .75rem; }
-	html.nuNoNavbar .nuHomeSearchRow { top: 0; }
-}
+.nuHomeSearchRow { flex-wrap: nowrap; position: sticky; top: var(--nu-nav-h, 57px); z-index: 1005; background: var(--nu-page, var(--bs-body-bg)); padding-block: .5rem; margin-top: -.5rem; margin-bottom: .75rem; }
+html.nuNoNavbar .nuHomeSearchRow { top: 0; }
+@media (max-width: 575.98px) { .nuHomeSearchRow { gap: .375rem; } .nuHomeTools { gap: .375rem; } .nuHomeSearchRow .nuHomeSearchBox { max-width: none; } }
 .nuHomeTools { display: flex; gap: .5rem; flex: none; }
 .nuHomeTools .btn { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 #nuHomeViewBtn .nuHomeBtnTx, #nuHfToggle .nuHomeBtnTx { display: none; }   /* icon only – name in title / aria-label */

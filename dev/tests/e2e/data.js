@@ -817,3 +817,97 @@ T.sample_tile_icons = async (s) => {                   // 0.8.1416: every tile o
 	expect(no.length === 0, 'tiles without an icon: ' + no.join(', '));
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
+
+// App cloner: the run log is shown while it runs (it was cut off once pages were compressed); SQLite source: a copy into another
+// SQLite file, into a MySQL / MariaDB database (needs CL_DB, a database the MySQL user nu may create / fill) and the SQL file
+T.app_cloner_run = async (s) => {
+	const p = s.ga;
+	const form = async () => {
+		await open(p, 'index.php?p=appcloner&id=new');
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=appcloner&id=new'); }
+	};
+	const run = async (db, action, mode, login) => {
+		await form();
+		await p.fill('#acDb', db);
+		if (login) for (const [k, v] of Object.entries(login)) await p.fill('#acForm [name="' + k + '"]', v);
+		if (mode) await p.selectOption('#acMode', mode);
+		await Promise.all([p.waitForNavigation({ timeout: 120000 }), p.click('button[name=action][value=' + action + ']')]);
+		return { log: (await p.$$eval('#acLog li', l => l.map(x => x.innerText))).join(' / '), foot: await p.$$eval('.card-footer', l => l.map(x => x.innerText).join(' / ')) };
+	};
+	const r = await run(SQLITE ? 'e2e_copy.sqlite' : 'e2e_clone_none', 'dry');
+	expect(/Done in/.test(r.log), 'the whole log arrives: ' + r.log.slice(0, 300));
+	expect(await p.locator('#acForm').count() === 1, 'the form below the log');
+	if (!SQLITE) return;
+	expect(await p.locator('#acSqWhole').count() === 1 && await p.locator('#acMoveCard').count() === 1, 'SQLite: whole database note and Move card');
+	const file = path.join(path.dirname(execSync(`php -r 'chdir($argv[1]); require "core/nuapp.php"; echo nu_cfg("nuConfigDBName");' ${JSON.stringify(SITE)}`).toString()), 'e2e_copy.sqlite');
+	try {
+		const c = await run('e2e_copy.sqlite', 'run', 'clear');
+		expect(/Copied into/.test(c.log) && fs.existsSync(file), 'copied into the file: ' + c.log.slice(0, 300));
+		const n = execSync(`php -r '$d = new PDO("sqlite:" . $argv[1]); echo $d->query("SELECT COUNT(*) FROM zzzzsys_user")->fetchColumn();' ${JSON.stringify(file)}`).toString();
+		expect(n === sql('SELECT COUNT(*) FROM zzzzsys_user'), 'the copy has the users: ' + n);
+		const again = await run('e2e_copy.sqlite', 'run', 'fail');
+		expect(/exists/.test(again.log), 'an existing file is not replaced unless asked: ' + again.log.slice(0, 200));
+		// the SQL file (MySQL's form)
+		await form();
+		const dump = await p.evaluate(async () => {
+			const f = document.getElementById('acForm'), d = new FormData(f);
+			d.set('action', 'export');
+			return (await fetch(f.getAttribute('action'), { method: 'POST', body: d })).text();
+		});
+		expect(/CREATE TABLE `zzzzsys_user`/.test(dump) && /ENGINE|DEFAULT CHARSET=utf8mb4/.test(dump) && !/NOCASE/.test(dump), 'dump in MySQL form: ' + dump.slice(0, 200));
+		if (process.env.CL_DB) {
+			const m = await run(process.env.CL_DB, 'run', 'clear', { host: '127.0.0.1', user: 'nu', password: 'nu' });
+			expect(/Record counts of \d+ tables agree/.test(m.log), 'imported into MySQL / MariaDB: ' + m.log.slice(-300));
+		}
+	} finally {
+		for (const f of [file, file + '-wal', file + '-shm']) fs.rmSync(f, { force: true });
+	}
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// SQLite → Move to MySQL / MariaDB on a copy of the test site (own folder, own database file – the test site itself is never switched):
+// nuconfig.php points to MySQL afterwards, the old file is kept, the globeadmin and another signed-in user stay signed in. Needs CL_DB.
+T.app_cloner_move = async (s) => {
+	if (!SQLITE || !SITE) { s.skip = 'SQLite test site (SQLITE=1, SITE)'; return; }
+	if (!process.env.CL_DB) { s.skip = 'CL_DB not set (a MySQL database the user nu may fill)'; return; }
+	const name = 'e2emove' + Date.now() % 100000, copy = path.join(path.dirname(SITE), name), base = BASE.replace(/[^/]+\/$/, name + '/');
+	const cfg = fs.readFileSync(path.join(SITE, 'nuconfig.php'), 'utf8');
+	const dbFile = (cfg.match(/\$nuConfigDBName\s*=\s*"([^"]+)"/) || [])[1];
+	const dbCopy = path.join(path.dirname(dbFile), name + '.db');
+	const my = (q) => execSync('mysql -unu -pnu -N ' + process.env.CL_DB, { input: q }).toString().trim();
+	const browser = s.ga.context().browser();
+	const ctxs = [];
+	try {
+		execSync(`php -r '$d = new PDO("sqlite:" . $argv[1]); $d->exec("VACUUM INTO " . $d->quote($argv[2]));' ${JSON.stringify(dbFile)} ${JSON.stringify(dbCopy)}`);
+		execSync(`cp -a ${JSON.stringify(SITE)} ${JSON.stringify(copy)}`);
+		fs.writeFileSync(path.join(copy, 'nuconfig.php'), cfg.replace(dbFile, dbCopy));
+		my('DROP TABLE IF EXISTS e2e_none');           // the database exists and is reachable
+		const sign = async (u, pw) => {
+			const c = await browser.newContext(); ctxs.push(c); const p = await c.newPage(); p.on('dialog', d => d.accept());
+			await p.goto(base + 'index.php?p=login'); await p.fill('input[name=username]', u); await p.fill('input[name=password]', pw);
+			await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]); return p;
+		};
+		const user = await sign('sample_anna', UPW);
+		const ga = await sign(GA[0], GA[1]);
+		await ga.goto(base + 'index.php?p=appcloner&id=new');
+		if (/p=reauth/.test(ga.url())) { await ga.fill('#reauthPassword', GA[1]); await Promise.all([ga.waitForNavigation(), ga.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await ga.goto(base + 'index.php?p=appcloner&id=new'); }
+		await ga.fill('#acDb', process.env.CL_DB);
+		for (const [k, v] of [['host', '127.0.0.1'], ['user', 'nu'], ['password', 'nu']]) await ga.fill('#acForm [name="' + k + '"]', v);
+		await ga.selectOption('#acMode', 'clear');
+		await Promise.all([ga.waitForNavigation({ timeout: 120000 }), ga.click('button[name=action][value=move]')]);
+		const log = (await ga.$$eval('#acLog li', l => l.map(x => x.innerText))).join(' / ');
+		expect(await ga.locator('#acMoved').count() === 1, 'moved: ' + log.slice(-300));
+		const now = fs.readFileSync(path.join(copy, 'nuconfig.php'), 'utf8');
+		expect(/\$nuConfigDBType = "mysql"/.test(now) && now.includes('"' + process.env.CL_DB + '"'), 'nuconfig.php points to MySQL');
+		expect(fs.readdirSync(copy).some(n => /^nuconfig\.before-move-.*\.php$/.test(n)), 'old nuconfig.php kept');
+		await Promise.all([ga.waitForNavigation(), ga.click('#acMoved a.btn')]);
+		expect(!/p=login/.test(ga.url()), 'globeadmin still signed in: ' + ga.url());
+		await user.goto(base + 'index.php?p=home');
+		expect(!/p=login/.test(user.url()), 'another user still signed in: ' + user.url());
+		expect(my("SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'database_moved'") === '1', 'move logged in the new database');
+	} finally {
+		for (const c of ctxs) await c.close().catch(() => {});
+		fs.rmSync(copy, { recursive: true, force: true });
+		for (const f of [dbCopy, dbCopy + '-wal', dbCopy + '-shm']) fs.rmSync(f, { force: true });
+	}
+};

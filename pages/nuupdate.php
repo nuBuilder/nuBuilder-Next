@@ -568,6 +568,7 @@ if (!$devUploadFirst) echo $finishedHtml; ?>
 						<?php if ($rc['version'] !== NU_VERSION): ?><li><?= h(t('rst_version_note', $rc['version'])) ?></li><?php endif; ?>
 						<li id="rstSafetyNote"><?= h(t('rst_backup_always')) ?></li>
 						<?php if (!empty($rc['counts'])): ?><li id="rstVerifyNote"><?= h(t('rst_verify_note', (int)$rc['counts'])) ?></li><?php endif; ?>
+						<?php if (!empty($rc['file'])): ?><li id="rstFileNote"><?= h(t('rst_file_note')) ?></li><?php endif; ?>
 					</ul>
 					<form method="post" action="<?= h(nu_url('update')) ?>" id="updRestoreForm" class="d-flex flex-wrap gap-2 align-items-center" data-nu-once
 						data-confirm="<?= h(t('rst_confirm', $rc['version'])) ?>" data-confirm-ok="<?= h(t('rst_open')) ?>" data-confirm-class="btn btn-danger">

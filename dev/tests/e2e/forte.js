@@ -1318,7 +1318,7 @@ nuAddJavascript('window.e2eAlign = ' . json_encode(['again' => $again, 'kept' =>
 		expect(ph.again === 'refused' && String(ph.kept) === '1', 'nuCreateTableFromSelect keeps an existing table: ' + JSON.stringify(ph));
 		expect(ph.has === 'north' && ph.zero === false && ph.arr === 'v', 'nuHasProperty / nuGetProperty: ' + JSON.stringify(ph));
 		expect(JSON.stringify(ph.rows) === '[["x"],[7],[8]]' || JSON.stringify(ph.rows) === '[["x"],["7"],["8"]]', 'nuEncodeQueryRowResults: ' + JSON.stringify(ph.rows));
-		expect((SQLITE || String(ph.set) === '42') && ph.proc === true,     // SQLite has no user variables (@x)
+		expect(String(ph.set) === '42' && ph.proc === true,
 			 '# commands / nuProcedure by id: ' + JSON.stringify(ph));
 		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 	} finally {

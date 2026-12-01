@@ -9,6 +9,7 @@
  */
 (function () {
 	'use strict';
+	if (window.NuCalendar) return;   // loaded twice: the first copy mounts every calendar
 	var me = document.currentScript;
 	var A = function (k) { return me ? me.getAttribute(k) || '' : ''; };
 	var URL_ = A('data-url'), T = {};
@@ -97,6 +98,12 @@
 
 	function mount(host, cfg) {
 		if (host._nuCal) return Promise.resolve(host._nuCal);
+		if (host._nuCalMounting) return host._nuCalMounting;   // still loading FullCalendar: one calendar per box
+		host._nuCalMounting = mountNow(host, cfg);
+		return host._nuCalMounting;
+	}
+
+	function mountNow(host, cfg) {
 		host.innerHTML = '';
 		var bar = el('div', 'nuCalGroups'); bar.hidden = true;
 		var box = el('div', 'nuCalBox');
@@ -206,6 +213,15 @@
 				});
 			}
 			cal.render();
+			// mounted while hidden (a tab not shown, the record still waiting for the form's code): the grid has no size and stays
+			// empty – draw it again once the box gets one
+			if (window.ResizeObserver) {
+				var lastW = host.offsetWidth, lastH = host.offsetHeight;
+				new ResizeObserver(function () {
+					var w = host.offsetWidth, hh = host.offsetHeight;
+					if (w && hh && (w !== lastW || hh !== lastH)) { lastW = w; lastH = hh; cal.updateSize(); }
+				}).observe(host);
+			}
 			host._nuCal = cal;
 			host.nuCalRefresh = refresh;
 			return cal;
@@ -233,7 +249,7 @@
 		}
 		DLG.querySelector('#nuCalTitle').textContent = cfg.title || btn.textContent.trim();
 		var host = DLG.querySelector('#nuCalListHost');
-		if (host._nuCal && JSON.stringify(DLG._cfg) !== JSON.stringify(cfg)) { host._nuCal.destroy(); host._nuCal = null; }
+		if (host._nuCal && JSON.stringify(DLG._cfg) !== JSON.stringify(cfg)) { host._nuCal.destroy(); host._nuCal = null; host._nuCalMounting = null; }
 		DLG._cfg = cfg;
 		nuBs.modal(DLG).show();
 	}

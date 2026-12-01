@@ -1854,7 +1854,7 @@ T.sidebar = async (s) => {
 	}
 };
 
-// start page (0.8.746): on desktop the search row stays below the top bar while scrolling; phones scroll it away
+// start page: the search row stays below the top bar while scrolling, on phones too, with its buttons in one line
 T.home_search_sticky = async (s) => {
 	const p = s.ga;
 	await p.setViewportSize({ width: 1300, height: 600 });
@@ -1865,8 +1865,15 @@ T.home_search_sticky = async (s) => {
 	await p.setViewportSize({ width: 390, height: 700 });
 	await open(p, 'index.php?p=home');
 	await p.mouse.wheel(0, 1500); await p.waitForTimeout(400);
-	const m = await p.evaluate(() => document.querySelector('.nuHomeSearchRow').getBoundingClientRect().bottom);
-	expect(m < 0, 'phones: the row scrolls away (' + m + ')');
+	const m = await p.evaluate(() => {
+		const row = document.querySelector('.nuHomeSearchRow'), rr = row.getBoundingClientRect();
+		const kids = [row.querySelector('.nuHomeSearchBox'), ...row.querySelectorAll('.nuHomeTools > *')].filter(e => e && e.offsetParent);
+		const tops = kids.map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
+		return { y: scrollY, top: rr.top, nav: document.querySelector('.nu-navbar').getBoundingClientRect().bottom, n: kids.length,
+			line: Math.max(...tops) - Math.min(...tops), right: Math.max(...kids.map(e => e.getBoundingClientRect().right)), w: innerWidth };
+	});
+	expect(m.y > 200 && Math.abs(m.top - Math.round(m.nav)) <= 2, 'phones: the row sticks below the top bar: ' + JSON.stringify(m));
+	expect(m.n >= 2 && m.line <= 2 && m.right <= m.w, 'phones: search and buttons in one line: ' + JSON.stringify(m));
 	await p.setViewportSize({ width: 1300, height: 900 });
 };
 

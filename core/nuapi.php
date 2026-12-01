@@ -435,7 +435,9 @@ final class NuApi
 			if ($a === '') $errors['access_level_id'] = 'required';
 			elseif (!NuAcl::levelExists((string)$a)) $errors['access_level_id'] = 'unknown access level';
 			elseif (in_array($a, NuApiClient::serviceAccessLevels(), true)) $errors['access_level_id'] = 'access level of an API service user';
-			elseif (NuSecurity::restricted() && $a !== (string)($old['sus_zzzzsys_access_id'] ?? '') && NuSecurity::adminRightsOf($a)) {
+			elseif ($a !== (string)($old['sus_zzzzsys_access_id'] ?? '') && !NuSecurity::mayAssign($a)) {
+				$errors['access_level_id'] = 'access level you do not hold yourself – you hand out only your own levels';
+			} elseif (NuSecurity::restricted() && $a !== (string)($old['sus_zzzzsys_access_id'] ?? '') && NuSecurity::adminRightsOf($a)) {
 				$errors['access_level_id'] = 'access level with admin-equivalent rights – only the globeadmin assigns it';
 			}
 			$row['sus_zzzzsys_access_id'] = $a;

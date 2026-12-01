@@ -122,6 +122,11 @@ if (nu_is_post() && nu_post('action') === 'save') {
 
 // ------------------------------------------------------------------ view data
 $accessLevels = array_values(NuAcl::levelsByGroup());
+if (NuSecurity::ownLevelsOnly()) {   // Security setting: only the levels the signed-in user holds, plus what this user already has
+	$keepLv = array_merge([(string)($existing['sus_zzzzsys_access_id'] ?? ''), $v['sus_zzzzsys_access_id']], array_column($xaOld, 0));
+	$accessLevels = array_values(array_filter($accessLevels,
+		static fn($a) => NuSecurity::mayAssign((string)$a['zzzzsys_access_id']) || in_array((string)$a['zzzzsys_access_id'], $keepLv, true)));
+}
 // Position / Department / Team: HTML5 datalist with the values of the OTHER, ACTIVE users (Valid until empty, a zero date or today
 // or later – archived / expired users are left out), trimmed, without duplicates (ignoring case), sorted alphabetically
 $suggest = [];
@@ -207,7 +212,9 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 		<?php if ($canSave): ?><button data-nu-save class="btn nuBtnAct nuBtnSave" type="submit" form="nuRecordForm"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
 		<?php if (!$isNew): // view mode: the user as a read-only data sheet (assets/js/nuview.js) ?>
 			<?= NuRecordView::button(['title' => trim((string)($existing['sus_name'] ?? '')) ?: $title, 'kind' => t('user'), 'list' => 'users', 'key' => 'user', 'edit' => $canSave,
-				'head' => ['sus_login_name', 'sus_zzzzsys_access_id', 'sus_department', 'sus_position']]) ?>
+				'head' => ['sus_login_name', 'sus_zzzzsys_access_id', 'sus_department', 'sus_position'],
+				'actions' => $rights['save'] && NuPwReset::refusal($existing, $me) === null
+					? [['label' => t('pwr_button'), 'icon' => 'bi-key', 'click' => '#pwrOpen']] : []]) ?>
 		<?php endif; ?>
 		<?php if (!$isNew): ?>
 			<?php if ($rights['save'] && (NuTwoFA::hasTotp($id) || NuTwoFA::deviceCount($id) > 0)): ?>

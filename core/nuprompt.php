@@ -235,6 +235,51 @@ final class NuPrompt
 	 * nuBuilder itself knows (forms on the table, lookups, sub-forms), since nuBuilder applications rarely declare foreign keys.
 	 * @return string[] Markdown lines "label: text" – only what exists.
 	 */
+	/**
+	 * Checks and generated columns of an SQLite table, read from its CREATE TABLE statement (SQLite keeps no catalogue of them).
+	 * @return array{0: list<array{n: string, x: string}>, 1: list<array{n: string, x: string}>}
+	 */
+	public static function sqliteChecks(string $create): array
+	{
+		$open = strpos($create, '(');
+		if ($open === false) return [[], []];
+		// the parts of the column list at depth 1, quotes respected
+		$parts = []; $cur = ''; $d = 0; $quote = '';
+		for ($i = $open + 1, $n = strlen($create); $i < $n; $i++) {
+			$c = $create[$i];
+			if ($quote !== '') { $cur .= $c; if ($c === $quote) $quote = ''; continue; }
+			if ($c === "'" || $c === '"' || $c === '`' || $c === '[') { $quote = $c === '[' ? ']' : $c; $cur .= $c; continue; }
+			if ($c === '(') $d++;
+			if ($c === ')') { if ($d === 0) break; $d--; }
+			if ($c === ',' && $d === 0) { $parts[] = trim($cur); $cur = ''; continue; }
+			$cur .= $c;
+		}
+		if (trim($cur) !== '') $parts[] = trim($cur);
+		$inner = static function (string $s, int $from): string {
+			$p = strpos($s, '(', $from);
+			if ($p === false) return '';
+			$d = 0;
+			for ($i = $p, $n = strlen($s); $i < $n; $i++) {
+				if ($s[$i] === '(') $d++;
+				elseif ($s[$i] === ')' && --$d === 0) return trim(substr($s, $p + 1, $i - $p - 1));
+			}
+			return '';
+		};
+		$checks = []; $gen = []; $k = 0;
+		foreach ($parts as $part) {
+			$clean = trim($part, " \t\r\n");
+			if (preg_match('/^(?:CONSTRAINT\s+(\S+)\s+)?CHECK\s*\(/i', $clean, $m, PREG_OFFSET_CAPTURE)) {
+				$checks[] = ['n' => trim((string)($m[1][0] ?? ''), '"`[]') ?: 'check' . (++$k), 'x' => $inner($clean, $m[0][1] + strlen($m[0][0]) - 1)];
+				continue;
+			}
+			if (preg_match('/^(?:PRIMARY|UNIQUE|FOREIGN|CONSTRAINT)\b/i', $clean)) continue;
+			$col = trim((string)preg_replace('/\s.*$/s', '', $clean), '"`[]');
+			if (preg_match('/\bCHECK\s*\(/i', $clean, $m, PREG_OFFSET_CAPTURE)) $checks[] = ['n' => $col, 'x' => $inner($clean, $m[0][1])];
+			if (preg_match('/\b(?:GENERATED\s+ALWAYS\s+)?AS\s*\(/i', $clean, $m, PREG_OFFSET_CAPTURE)) $gen[] = ['n' => $col, 'x' => $inner($clean, $m[0][1])];
+		}
+		return [$checks, $gen];
+	}
+
 	public static function details(string $table): array
 	{
 		$db = nu_db();
@@ -289,6 +334,24 @@ final class NuPrompt
 				if ($cols) $idx[(string)$i['name']] = [(int)$i['unique'] === 1, ($i['origin'] ?? '') === 'pk', $cols];
 			}
 			foreach ($try(fn() => $db->all("PRAGMA foreign_key_list($q)")) as $r) $fk[] = ['n' => 'fk' . $r['id'], 't' => $table, 'c' => $r['from'], 'rt' => $r['table'], 'rc' => $r['to'], 'd' => $r['on_delete'], 'u' => $r['on_update']];
+			$master = $try(fn() => $db->all("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite!_%' ESCAPE '!'"));
+			foreach ($master as $m) {
+				// referenced by: the foreign keys of the other tables
+				if ($m['type'] === 'table' && strcasecmp((string)$m['name'], $table) !== 0) {
+					foreach ($try(fn() => $db->all('PRAGMA foreign_key_list("' . str_replace('"', '""', (string)$m['name']) . '")')) as $r) {
+						if (strcasecmp((string)$r['table'], $table) === 0) $in[] = ['n' => 'fk' . $r['id'], 't' => $m['name'], 'c' => $r['from'], 'rt' => $table, 'rc' => (string)($r['to'] ?? ''), 'd' => $r['on_delete'], 'u' => $r['on_update']];
+					}
+				}
+				if (strcasecmp((string)$m['tbl_name'], $table) !== 0) continue;
+				if ($m['type'] === 'trigger' && preg_match('/\b(BEFORE|AFTER|INSTEAD\s+OF)\s+(INSERT|DELETE|UPDATE)\b/i', (string)$m['sql'], $tm)) {
+					$trig[] = ['n' => $m['name'], 'w' => strtoupper((string)preg_replace('/\s+/', ' ', $tm[1])), 'e' => strtoupper($tm[2])];
+				}
+				if ($m['type'] === 'view' && strcasecmp((string)$m['name'], $table) === 0) $view = (string)preg_replace('/^\s*CREATE\s+(?:TEMP(?:ORARY)?\s+)?VIEW\s+\S+\s+AS\s+/is', '', (string)$m['sql']);
+				if ($m['type'] === 'table' && strcasecmp((string)$m['name'], $table) === 0) {
+					[$checks, $gen] = self::sqliteChecks((string)$m['sql']);
+					$rows = (int)$db->value('SELECT COUNT(*) FROM ' . $q);
+				}
+			}
 		}
 
 		$name = static fn(string $n) => '`' . $n . '`';

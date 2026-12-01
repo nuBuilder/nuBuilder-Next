@@ -64,14 +64,14 @@ final class NuSqlDump
 	 * Writes the dump to $file (gzip). @return array{complete: bool, bytes: int, tables: int, views: int, rows: int, routines: int, error: string}
 	 * An error does not throw: the result says incomplete, with the message.
 	 */
-	public static function write(string $file, string $scope, bool $withoutLogs): array
+	public static function write(string $file, string $scope, bool $withoutLogs, array $opt = []): array
 	{
 		$res = ['scope' => $scope, 'without_logs' => $withoutLogs, 'complete' => false, 'bytes' => 0, 'tables' => 0, 'views' => 0, 'rows' => 0, 'routines' => 0, 'error' => ''];
 		$gz = gzopen($file, 'wb6');
 		if ($gz === false) { $res['error'] = 'gzopen'; return $res; }
 		$all = $scope === 'all';
 		$parts = $all ? array_keys(NuAppCloner::PARTS) : ['sys_struct', 'sys_rows', 'app_rows'];
-		if (nu_db()->type === 'sqlite') return self::writeSqlite($gz, $file, $scope, $withoutLogs, $res);
+		if (nu_db()->type === 'sqlite') return self::writeSqlite($gz, $file, $scope, $withoutLogs, $res + ['opt' => $opt]);
 		try {
 			$c = new NuAppCloner(nu_db(), ['export' => true, 'parts' => $parts, 'tables' => self::tables($scope), 'insert' => 'INSERT',
 				'skip_rows' => $withoutLogs ? self::LOG_TABLES : [], 'title' => 'nuBuilder Next backup' . ($all ? '' : ($scope === 'nubuilder' ? ' (nuBuilder tables zzzzsys_*)' : ' (nuBuilder Next tables)'))]);
@@ -123,7 +123,11 @@ final class NuSqlDump
 	{
 		$db = nu_db();
 		$pdo = $db->pdo();
-		$skipRows = array_flip(array_map('strtolower', array_merge(NuAppCloner::SESSION_TABLES, $withoutLogs ? self::LOG_TABLES : [])));
+		// opt mysql: CREATE TABLE as MySQL writes it (NuSqlite::mysqlCreate – for a MySQL / MariaDB target); sessions: keep the session rows
+		$opt = (array)($res['opt'] ?? []);
+		unset($res['opt']);
+		$forMysql = !empty($opt['mysql']);
+		$skipRows = array_flip(array_map('strtolower', array_merge(empty($opt['sessions']) ? NuAppCloner::SESSION_TABLES : [], $withoutLogs ? self::LOG_TABLES : [])));
 		$only = self::tables($scope);
 		$only = $only === null ? null : array_flip(array_map('strtolower', $only));
 		$q = static fn(string $n) => '`' . str_replace('`', '``', $n) . '`';
@@ -137,14 +141,16 @@ final class NuSqlDump
 		$counts = [];
 		try {
 			gzwrite($gz, '-- ' . ($res['title'] ?? 'nuBuilder Next backup') . ' – SQLite ' . (string)$db->value('SELECT sqlite_version()') . ' · ' . date('Y-m-d H:i:s') . "\n");
+			if ($forMysql) gzwrite($gz, "SET FOREIGN_KEY_CHECKS = 0;\nSET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';\n");
 			$pdo->exec('BEGIN');                                     // one snapshot of the whole file (WAL: writers go on)
 			try {
 				foreach ($db->all("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!' ORDER BY name") as $t) {
 					$n = (string)$t['name'];
 					if ($only !== null && !isset($only[strtolower($n)])) continue;
-					$def = (string)preg_replace('/^CREATE\s+TABLE\s+("(?:[^"]|"")*"|`[^`]*`|\[[^\]]*\]|\S+)/i', 'CREATE TABLE ' . $q($n), NuSqlite::backticks((string)$t['sql']));
+					$def = $forMysql ? NuSqlite::mysqlCreate($db, $n) . ' DEFAULT CHARSET=utf8mb4'
+						: (string)preg_replace('/^CREATE\s+TABLE\s+("(?:[^"]|"")*"|`[^`]*`|\[[^\]]*\]|\S+)/i', 'CREATE TABLE ' . $q($n), NuSqlite::backticks((string)$t['sql']));
 					gzwrite($gz, "\nDROP TABLE IF EXISTS " . $q($n) . ";\n" . $def . ";\n");
-					foreach ($db->all("SELECT il.name AS n, il.`unique` AS u FROM pragma_index_list(?) il WHERE il.origin = 'c'", [$n]) as $ix) {
+					foreach ($forMysql ? [] : $db->all("SELECT il.name AS n, il.`unique` AS u FROM pragma_index_list(?) il WHERE il.origin = 'c'", [$n]) as $ix) {
 						$cols = array_map(static fn($r) => $q((string)$r['name']), $db->all('SELECT name FROM pragma_index_info(?) ORDER BY seqno', [(string)$ix['n']]));
 						if (!$cols) continue;
 						$short = (string)preg_replace('/^' . preg_quote($n . '__', '/') . '/', '', (string)$ix['n']);
@@ -218,6 +224,82 @@ final class NuSqlDump
 		return $tmp;
 	}
 
+	/**
+	 * SQLite: the database file of a backup (whole database) into a temporary file, checked with PRAGMA integrity_check; '' when the backup
+	 * has none, the database is not SQLite or the copy is not sound (then the dump is used).
+	 */
+	public static function extractFile(string $zip, string $scope): string
+	{
+		if ($scope !== 'all' || nu_db()->type !== 'sqlite') return '';
+		$z = new ZipArchive();
+		if ($z->open($zip) !== true) return '';
+		$in = $z->locateName(NuUpdate::DB_FILE_ENTRY) !== false ? $z->getStream(NuUpdate::DB_FILE_ENTRY) : false;
+		if (!$in) { $z->close(); return ''; }
+		$tmp = NuUpdate::backupDir() . '/.restore-' . bin2hex(random_bytes(8)) . '.sqlite';
+		$out = @fopen($tmp, 'wb');
+		if (!$out) { fclose($in); $z->close(); return ''; }
+		stream_copy_to_stream($in, $out);
+		fclose($in); fclose($out);
+		$z->close();
+		@chmod($tmp, 0600);
+		try {
+			$p = new PDO('sqlite:' . $tmp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+			$ok = (string)$p->query('PRAGMA integrity_check')->fetchColumn() === 'ok';
+			$p = null;
+		} catch (Throwable) {
+			$ok = false;
+		}
+		if (!$ok) { @unlink($tmp); return ''; }
+		return $tmp;
+	}
+
+	/**
+	 * SQLite: the database put back from a database file – in ONE transaction (SQLite's DDL is transactional): every table and view
+	 * dropped, then tables, rows, indexes, views and triggers copied from the attached file. A failure leaves the database as it was.
+	 * @return array{0: int, 1: int} dropped, statements
+	 */
+	private static function loadFile(NuDB $db, string $file): array
+	{
+		$pdo = $db->pdo();
+		$q = static fn(string $n) => '"' . str_replace('"', '""', $n) . '"';
+		$pdo->exec('ATTACH DATABASE ' . $pdo->quote($file) . ' AS nu_bak');
+		$dropped = 0; $n = 0;
+		try {
+			$pdo->exec('PRAGMA foreign_keys = OFF');
+			$pdo->beginTransaction();
+			try {
+				foreach ($pdo->query("SELECT type, name FROM main.sqlite_master WHERE type IN ('view', 'table') AND name NOT LIKE 'sqlite!_%' ESCAPE '!' ORDER BY type = 'table'")
+					->fetchAll(PDO::FETCH_ASSOC) as $r) {
+					$pdo->exec('DROP ' . strtoupper($r['type']) . ' IF EXISTS main.' . $q($r['name']));
+					$dropped++;
+				}
+				$objs = $pdo->query("SELECT type, name, tbl_name, sql FROM nu_bak.sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite!_%' ESCAPE '!'"
+					. " ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 2 WHEN 'view' THEN 3 ELSE 4 END, name")->fetchAll(PDO::FETCH_ASSOC);
+				foreach ($objs as $o) {
+					$pdo->exec((string)$o['sql']);
+					$n++;
+					if ($o['type'] === 'table') {
+						$pdo->exec('INSERT INTO main.' . $q($o['name']) . ' SELECT * FROM nu_bak.' . $q($o['name']));
+						$n++;
+					}
+				}
+				$seq = (int)$pdo->query("SELECT COUNT(*) FROM nu_bak.sqlite_master WHERE name = 'sqlite_sequence'")->fetchColumn();
+				if ($seq) {
+					$pdo->exec('DELETE FROM main.sqlite_sequence');
+					$pdo->exec('INSERT INTO main.sqlite_sequence SELECT * FROM nu_bak.sqlite_sequence');
+				}
+				$pdo->commit();
+			} catch (Throwable $e) {
+				$pdo->rollBack();
+				throw $e;
+			}
+		} finally {
+			$pdo->exec('DETACH DATABASE nu_bak');
+		}
+		NuDB::forgetColumns('');
+		return [$dropped, $n];
+	}
+
 	/** Tables / views the restore drops first: the dump's scope ('all': everything, also routines and events). @return list<array{0: string, 1: string}> [name, TABLE|VIEW|PROCEDURE|FUNCTION|EVENT] */
 	public static function dropList(string $scope): array
 	{
@@ -253,7 +335,8 @@ final class NuSqlDump
 			$scope = (string)($sql['scope'] ?? 'all');
 			$chk = NuInstall::checkDump(NuSqlImport::statements($tmp), true, $scope !== 'nunext');
 			return $chk + ['scope' => $scope, 'version' => (string)($meta['version'] ?? '?'), 'created' => (string)($meta['created'] ?? ''), 'rows' => (int)($sql['rows'] ?? 0),
-				'bytes' => NuSqlImport::size($tmp), 'drops' => count(self::dropList($scope)), 'without_logs' => !empty($sql['without_logs']), 'counts' => count((array)($sql['counts'] ?? []))];
+				'bytes' => NuSqlImport::size($tmp), 'drops' => count(self::dropList($scope)), 'without_logs' => !empty($sql['without_logs']), 'counts' => count((array)($sql['counts'] ?? [])),
+				'file' => $scope === 'all' && nu_db()->type === 'sqlite' && !empty($sql['file'])];
 		} catch (Throwable $e) {
 			return ['ok' => false, 'error' => $e->getMessage()];
 		} finally {
@@ -266,7 +349,7 @@ final class NuSqlDump
 	 * drops the tables of the scope, runs the dump, compares the row count of every table with the backup, then nuBuilder Next's tables
 	 * and database steps of THIS version. If the restore fails after the drop, the backup made first is put back by itself.
 	 * $backupFirst false only from the command line (--no-backup): then there is no way back.
-	 * @return array{safety: string, dropped: int, statements: int, steps: array, scope: string, version: string, checked: int, mismatch: array<string, array{0: int, 1: int}>,
+	 * @return array{safety: string, dropped: int, statements: int, from_file: bool, steps: array, scope: string, version: string, checked: int, mismatch: array<string, array{0: int, 1: int}>,
 	 *   skipped: list<string>, skipped_sql: array<string, string>}
 	 */
 	public static function restore(string $zip, bool $backupFirst, string $via = 'page', ?callable $progress = null): array
@@ -278,7 +361,8 @@ final class NuSqlDump
 		$scope = in_array($sql['scope'] ?? '', ['nubuilder', 'nunext', 'all'], true) ? (string)$sql['scope'] : 'all';
 		if ($p = self::spaceProblem(NuUpdate::backupDir(), self::entrySize($zip) * 2 + ($backupFirst ? self::backupNeed($scope, false) : 0))) throw new RuntimeException($p);
 		$tmp = self::extract($zip);                        // before the safety backup: the keep rule may take the SQL out of older backups
-		$out = ['safety' => '', 'dropped' => 0, 'statements' => 0, 'steps' => [], 'scope' => $scope, 'version' => (string)($meta['version'] ?? '?'), 'checked' => 0, 'mismatch' => [], 'skipped' => [], 'skipped_sql' => []];
+		$fileTmp = self::extractFile($zip, $scope);        // SQLite: the database file of the backup, when it has one
+		$out = ['safety' => '', 'dropped' => 0, 'statements' => 0, 'from_file' => false, 'steps' => [], 'scope' => $scope, 'version' => (string)($meta['version'] ?? '?'), 'checked' => 0, 'mismatch' => [], 'skipped' => [], 'skipped_sql' => []];
 		$db = nu_db();
 		$dbName = $db->type === 'sqlite' ? basename((string)nu_cfg('nuConfigDBName')) : (string)$db->value('SELECT DATABASE()');
 		try {
@@ -293,7 +377,8 @@ final class NuSqlDump
 			NuUpdate::maintenanceOn('restore');
 			try {
 				try {
-					[$out['dropped'], $out['statements']] = self::load($db, $tmp, $scope, $progress);
+					$out['from_file'] = $fileTmp !== '';
+					[$out['dropped'], $out['statements']] = $fileTmp !== '' ? self::loadFile($db, $fileTmp) : self::load($db, $tmp, $scope, $progress);
 					$out['skipped'] = NuSqlImport::$skipped;              // views / routines the database user may not create here
 					$out['skipped_sql'] = NuSqlImport::$skippedSql;
 				} catch (Throwable $e) {
@@ -332,6 +417,7 @@ final class NuSqlDump
 			}
 		} finally {
 			@unlink($tmp);
+			if ($fileTmp !== '') @unlink($fileTmp);
 		}
 		self::stayIn();
 		NuLog::write('database_restore', $dbName, '', ['backup' => basename($zip), 'version' => $out['version'], 'scope' => $scope, 'dropped' => $out['dropped'],

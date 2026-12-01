@@ -9,6 +9,9 @@ defined('NU_ROOT') || exit;
  */
 final class NuAuth
 {
+	/** Setting row: the installation id (NuSecurity::installId) of before a move to another database – its sessions stay valid. */
+	public const MOVED_FROM = 'moved_from';
+
 	private const PENDING_TTL  = 900;      // seconds to finish the second factor
 
 	private static ?array $user = null;
@@ -746,8 +749,14 @@ final class NuAuth
 
 		// a session of another copy of nuBuilder Next (other folder or database) is not a login here
 		if (isset($s['inst']) && $s['inst'] !== NuSecurity::installId()) {
-			self::logout();
-			return null;
+			// … unless this installation was moved to another database (App cloner → Move): sessions of before the move go on
+			$moved = null;
+			try { $moved = nu_setting_value(self::MOVED_FROM); } catch (Throwable $ig) { nu_ignored($ig, 'moved_from'); }
+			if ($moved === null || !hash_equals($moved, (string)$s['inst'])) {
+				self::logout();
+				return null;
+			}
+			$_SESSION[NuSess::AUTH]['inst'] = $s['inst'] = NuSecurity::installId();
 		}
 
 		if (time() - (int)$s['last'] > nu_session_timeout(!empty($s['globeadmin']))) {

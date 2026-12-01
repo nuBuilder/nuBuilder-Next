@@ -286,7 +286,7 @@ final class NuUpdatePage
 		$f = NuUpdate::backupPath(nu_post('name'));
 		if (!$f) throw new RuntimeException(t('upd_err_backup_invalid'));
 		$r = NuSqlDump::restore($f, true);   // always with a backup first: the way back if the restore fails
-		nu_flash('success', t('rst_done', $r['version'], $r['statements'], count($r['steps'])));
+		nu_flash('success', $r['from_file'] ? t('rst_done_file', $r['version'], count($r['steps'])) : t('rst_done', $r['version'], $r['statements'], count($r['steps'])));
 		if ($r['mismatch']) nu_flash('warning',
 			t('rst_verify_diff', count($r['mismatch']), implode(', ', array_map(static fn($t, $c) => $t . ' ' . $c[0] . ' → ' . $c[1], array_keys($r['mismatch']), $r['mismatch']))));
 		elseif ($r['checked']) nu_flash('success', t('rst_verify_ok', $r['checked']));

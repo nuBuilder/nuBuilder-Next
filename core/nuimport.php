@@ -657,6 +657,7 @@ final class NuImport
 		foreach (NuAcl::levels() as $a) {
 			$id = (string)$a['zzzzsys_access_id'];
 			if (NuSecurity::restricted() && NuSecurity::adminRightsOf($id)) continue;
+			if (!NuSecurity::mayAssign($id)) continue;
 			$out[(string)($a['sal_code'] ?: $id)] = $id;
 		}
 		return $out;

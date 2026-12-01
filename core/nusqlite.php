@@ -174,6 +174,9 @@ final class NuSqlite
 			'unhex' => [static fn($v) => $v === null ? null : (hex2bin((string)$v) ?: null), 1],
 			'from_base64' => [static fn($v) => $v === null ? null : base64_decode((string)$v), 1], 'to_base64' => [static fn($v) => $v === null ? null : base64_encode((string)$v), 1],
 			'nu_d' => [static fn($v) => $d::ts($v) === null ? null : date('Y-m-d', (int)$d::ts($v)), 1],
+			// MySQL's user variables (@x): one connection = one request here, so the request keeps them
+			'nu_var_get' => [static fn($n) => self::$vars[strtolower((string)$n)] ?? null, 1],
+			'nu_var_set' => [static function ($n, $v) { self::$vars[strtolower((string)$n)] = $v; return $v; }, 2],
 		];
 	}
 
@@ -501,13 +504,25 @@ final class NuSqlite
 		if ($m['type'] === 'view') return 'CREATE VIEW ' . $q($table) . ' ' . self::backticks((string)preg_replace('/^CREATE\s+VIEW\s+("(?:[^"]|"")*"|`[^`]*`|\S+)\s*/i', '', (string)$m['sql']));
 		$auto = stripos((string)$m['sql'], 'AUTOINCREMENT') !== false;
 		$lines = []; $pk = [];
+		// columns in a key: MySQL needs a length there – a TEXT / BLOB column of a key becomes VARCHAR(255) / VARBINARY(255)
+		$keyed = [];
+		foreach ($db->all("SELECT name FROM pragma_index_list(?)", [$table]) as $ix) {
+			foreach ($db->all('SELECT name FROM pragma_index_info(?)', [(string)$ix['name']]) as $r) $keyed[strtolower((string)$r['name'])] = true;
+		}
 		foreach ($db->all('SELECT * FROM pragma_table_info(?) ORDER BY cid', [$table]) as $c) {
 			$type = (string)$c['type'] !== '' ? strtolower((string)$c['type']) : 'text';
+			if (((int)$c['pk'] > 0 || isset($keyed[strtolower((string)$c['name'])])) && preg_match('/^(tiny|medium|long)?(text|blob)$/', $type, $km)) $type = $km[2] === 'blob' ? 'varbinary(255)' : 'varchar(255)';
 			$isAuto = $auto && (int)$c['pk'] === 1 && strtoupper((string)$c['type']) === 'INTEGER';
 			if ($isAuto) $type = 'int';
 			$type = match ($type) { 'integer' => 'int', 'real' => 'double', 'blob' => 'longblob', default => $type };
-			$d = $q((string)$c['name']) . ' ' . $type . ((int)$c['notnull'] === 1 || $isAuto ? ' NOT NULL' : '');
-			if ($c['dflt_value'] !== null) $d .= ' DEFAULT ' . trim((string)$c['dflt_value'], '()');
+			$d = $q((string)$c['name']) . ' ' . $type . ((int)$c['notnull'] === 1 || $isAuto ? ' NOT NULL' : (preg_match('/^timestamp/', $type) ? ' NULL' : ''));
+			if ($c['dflt_value'] !== null) {
+				$dv = trim((string)$c['dflt_value']);
+				// SQLite's spelling of MySQL's CURRENT_TIMESTAMP (written so by the translation of CREATE TABLE)
+				if (preg_match("/^\\(?\\s*(datetime\\s*\\(\\s*'now'|CURRENT_TIMESTAMP\\b|now\\s*\\()/i", $dv)) $dv = preg_match('/^(timestamp|datetime)/', $type) ? 'CURRENT_TIMESTAMP' : '';
+				elseif (preg_match("/^\\(?\\s*(date\\s*\\(\\s*'now'|CURRENT_DATE\\b|time\\s*\\(\\s*'now'|CURRENT_TIME\\b)/i", $dv)) $dv = '';
+				if ($dv !== '') $d .= ' DEFAULT ' . $dv;
+			}
 			if ($isAuto) $d .= ' AUTO_INCREMENT';
 			$lines[] = '  ' . $d;
 			if ((int)$c['pk'] > 0) $pk[(int)$c['pk']] = $q((string)$c['name']);
@@ -561,6 +576,20 @@ final class NuSqlite
 	private const VERBS = ['CREATE', 'ALTER', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'TRUNCATE', 'RENAME', 'START', 'USE', 'OPTIMIZE', 'ANALYZE',
 		'REPAIR', 'CHECK', 'DROP', 'LOCK', 'UNLOCK', 'SET', 'FLUSH', 'GRANT', 'REVOKE', 'KILL', 'CALL', 'DO'];
 
+	/** @var array<string, mixed> MySQL's user variables (@name) of this request */
+	public static array $vars = [];
+
+	/** The statements dml() collected to run before the translated one (init sub-queries of user variables); the list is emptied. */
+	private static function takePreRun(): array
+	{
+		$pre = self::$preRun;
+		self::$preRun = [];
+		return $pre;
+	}
+
+	/** @var list<string> statements that set user variables before the statement prepare() hands back (see userVars) */
+	private static array $preRun = [];
+
 	/** @var callable(string): void|null runs one SQLite statement (set by NuDB) */
 	private static $raw = null;
 
@@ -575,7 +604,12 @@ final class NuSqlite
 		$verb = strtoupper($m[1]);
 		if (strpbrk($sql, "\"\\") !== false) $sql = self::strings($sql);     // "…" strings or backslash escapes: MySQL's string rules
 		if ($verb === 'SELECT' || $verb === 'INSERT' || $verb === 'UPDATE' || $verb === 'DELETE' || $verb === 'REPLACE' || $verb === 'WITH' || $verb === 'VALUES') {
-			return preg_match(self::HINT, $sql) === 1 ? self::dml(self::tokens($sql)) : $sql;
+			$multi = $verb === 'UPDATE' && preg_match('/\bJOIN\b|^\s*UPDATE\b[^;]*?,[^;]*?\bSET\b/is', $sql) === 1;
+			if (!$multi && preg_match(self::HINT, $sql) !== 1 && preg_match('/@(?!@)[A-Za-z_$]/', $sql) !== 1) return $sql;
+			self::$preRun = [];
+			$out = self::dml(self::tokens($sql));
+			foreach (self::takePreRun() as $pre) $raw($pre);
+			return $out;
 		}
 		if (!in_array($verb, self::VERBS, true)) return $sql;
 		self::$raw = $raw;
@@ -601,6 +635,149 @@ final class NuSqlite
 	private static function run(string $sql): void
 	{
 		(self::$raw)($sql);
+	}
+
+	/** SET @a = expr, @b := expr as one SELECT that stores the values (nu_var_set). */
+	private static function setVars(array $t, int $i): string
+	{
+		$out = [];
+		foreach (self::splitTop(array_slice($t, self::next($t, $i + 1))) as $part) {
+			$k = self::next($part, 0);
+			$name = (string)($part[$k][1] ?? '');
+			$e = self::next($part, $k + 1);
+			if (!str_starts_with($name, '@') || !in_array($part[$e][1] ?? '', ['=', ':='], true)) continue;
+			$expr = trim(self::text(array_slice($part, $e + 1)));
+			$expr = rtrim($expr, "; \t\r\n");
+			$out[] = 'nu_var_set(' . self::lit(ltrim($name, '@')) . ', ' . self::dml(self::tokens($expr)) . ')';
+		}
+		return $out ? 'SELECT ' . implode(', ', $out) : self::NOTHING;
+	}
+
+	/** @name → nu_var_get('name'), @name := expr → nu_var_set('name', expr) (system variables @@x are left alone). */
+	private static function userVars(array $t): array
+	{
+		$n = count($t);
+		$has = false;
+		for ($i = 0; $i < $n; $i++) if ($t[$i][0] === 'w' && preg_match('/^@[A-Za-z_$][\w$]*$/', $t[$i][1])) { $has = true; break; }
+		if (!$has) return $t;
+		// (SELECT @r := 0) AS init – MySQL sets the variables once before the rows; SQLite would drop the unused sub-query,
+		// so it runs first (prepare() hands it over) and the FROM item becomes a plain row
+		for ($i = 0; $i < $n; $i++) {
+			if (($t[$i][1] ?? '') !== '(' || $t[$i][0] !== 'p') continue;
+			$s0 = self::next($t, $i + 1);
+			if (self::up($t[$s0] ?? ['', '']) !== 'SELECT') continue;
+			$c = self::close($t, $i);
+			$inner = array_slice($t, $s0 + 1, $c - $s0 - 1);
+			$plain = true; $assign = false;
+			foreach ($inner as $x) {
+				if (in_array(self::up($x), ['FROM', 'SELECT'], true)) { $plain = false; break; }
+				if ($x[1] === ':=') $assign = true;
+			}
+			if (!$plain || !$assign) continue;
+			self::$preRun[] = 'SELECT ' . self::text(self::userVars($inner));
+			$t[$i][1] = '(SELECT 1 AS nu_init';
+			for ($x = $i + 1; $x < $c; $x++) $t[$x][1] = '';
+			$i = $c;
+		}
+		$out = [];
+		for ($i = 0; $i < $n; $i++) {
+			$tok = $t[$i];
+			if ($tok[0] !== 'w' || preg_match('/^@([A-Za-z_$][\w$]*)$/', $tok[1], $m) !== 1) { $out[] = $tok; continue; }
+			$j = self::next($t, $i + 1);
+			if (($t[$j][1] ?? '') !== ':=') { $out[] = ['w', 'nu_var_get(' . self::lit($m[1]) . ')']; continue; }
+			// the value: up to a comma, a closing bracket or a clause word at this depth
+			$d = 0; $k = $j + 1;
+			for (; $k < $n; $k++) {
+				$x = $t[$k];
+				if ($x[0] === 'p' && $x[1] === '(') { $d++; continue; }
+				if ($x[0] === 'p' && $x[1] === ')') { if ($d === 0) break; $d--; continue; }
+				if ($d > 0) continue;
+				if ($x[0] === 'p' && ($x[1] === ',' || $x[1] === ';')) break;
+				if ($x[0] === 'w' && in_array(strtoupper($x[1]), ['AS', 'FROM', 'WHERE', 'GROUP', 'ORDER', 'HAVING', 'LIMIT', 'UNION', 'INTO', 'THEN', 'ELSE', 'END', 'WHEN'], true)) break;
+			}
+			$val = self::text(self::userVars(array_slice($t, $j + 1, $k - $j - 1)));
+			$out[] = ['w', 'nu_var_set(' . self::lit($m[1]) . ', ' . trim($val) . ') '];
+			$i = $k - 1;
+		}
+		return $out;
+	}
+
+	/**
+	 * MySQL's multi-table UPDATE (UPDATE a JOIN b ON … SET a.x = b.y WHERE …, also UPDATE a, b SET …) as SQLite understands it:
+	 * the join runs once as a sub-query that hands over the rowid of the target and the new values –
+	 * UPDATE t SET x = nu_j.v0 FROM (SELECT a.rowid AS nu_rid, b.y AS v0 FROM a JOIN b ON … WHERE …) AS nu_j WHERE t.rowid = nu_j.nu_rid.
+	 * All columns set must belong to one table (MySQL can set several – then the statement is left as it is).
+	 */
+	private static function multiUpdate(array $t): array
+	{
+		$u = self::next($t, 0);
+		if (self::up($t[$u] ?? ['', '']) !== 'UPDATE') return $t;
+		$a = self::next($t, $u + 1);
+		while (in_array(self::up($t[$a] ?? ['', '']), ['LOW_PRIORITY', 'IGNORE'], true)) $a = self::next($t, $a + 1);
+		// SET at depth 0 and the end of the assignments (WHERE / ORDER BY / LIMIT at depth 0)
+		$n = count($t); $d = 0; $set = -1; $end = $n; $multi = false;
+		for ($i = $a; $i < $n; $i++) {
+			$x = $t[$i];
+			if ($x[0] === 'p' && $x[1] === '(') { $d++; continue; }
+			if ($x[0] === 'p' && $x[1] === ')') { $d--; continue; }
+			if ($d > 0) continue;
+			if ($set < 0) {
+				if (self::up($x) === 'SET') { $set = $i; continue; }
+				if (self::up($x) === 'JOIN' || ($x[0] === 'p' && $x[1] === ',')) $multi = true;
+				continue;
+			}
+			if (in_array(self::up($x), ['WHERE', 'ORDER', 'LIMIT'], true)) { $end = $i; break; }
+		}
+		if ($set < 0 || !$multi) return $t;
+		$refs = array_slice($t, $a, $set - $a);
+		$rw = array_values(array_filter($refs, static fn($x) => $x[0] !== ' ' && $x[0] !== 'c'));
+		// aliases: name → [table, alias]; the first table reference is the default target
+		$alias = [];
+		$first = null;
+		for ($k = 0, $c = count($rw); $k < $c; $k++) {
+			$x = $rw[$k];
+			if (!in_array($x[0], ['w', 'q'], true)) continue;
+			$prev = $k > 0 ? $rw[$k - 1] : null;
+			$starts = $k === 0 || ($prev[0] === 'p' && $prev[1] === ',') || self::up($prev) === 'JOIN';
+			if (!$starts || in_array(self::up($x), ['LEFT', 'RIGHT', 'INNER', 'OUTER', 'CROSS', 'JOIN', 'NATURAL', 'STRAIGHT_JOIN'], true)) continue;
+			if (($rw[$k + 1][1] ?? '') === '.') continue;    // schema.table – keep it simple: not supported
+			$table = self::name($x[1]);
+			$al = $table;
+			$nx = $rw[$k + 1] ?? null;
+			if ($nx !== null && self::up($nx) === 'AS') $nx = $rw[$k + 2] ?? null;
+			if ($nx !== null && in_array($nx[0], ['w', 'q'], true) && !in_array(self::up($nx), ['ON', 'USING', 'JOIN', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'CROSS', 'NATURAL', 'STRAIGHT_JOIN', 'SET'], true)) {
+				$al = self::name($nx[1]);
+			}
+			$alias[strtolower($al)] = [$table, $al];
+			$first ??= strtolower($al);
+		}
+		if ($first === null) return $t;
+		// assignments: col = expr / q.col = expr – all of one table
+		$target = null; $sets = []; $vals = [];
+		foreach (self::splitTop(array_slice($t, $set + 1, $end - $set - 1)) as $k => $part) {
+			$pw = []; foreach ($part as $pi => $x) if ($x[0] !== ' ' && $x[0] !== 'c') $pw[] = $pi;
+			$eq = -1; foreach ($part as $pi => $x) if ($x[0] === 'p' && $x[1] === '=') { $eq = $pi; break; }
+			if ($eq < 0) return $t;
+			$lhs = array_values(array_filter(array_slice($part, 0, $eq), static fn($x) => $x[0] !== ' ' && $x[0] !== 'c'));
+			if (count($lhs) === 3 && $lhs[1][1] === '.') { $q = strtolower(self::name($lhs[0][1])); $col = self::name($lhs[2][1]); }
+			elseif (count($lhs) === 1) { $q = $first; $col = self::name($lhs[0][1]); }
+			else return $t;
+			if (!isset($alias[$q])) return $t;
+			if ($target !== null && $target !== $q) return $t;   // columns of two tables: as it is
+			$target = $q;
+			$sets[] = self::qn($col) . ' = nu_j.v' . $k;
+			$vals[] = trim(self::text(array_slice($part, $eq + 1))) . ' AS v' . $k;
+		}
+		if ($target === null) return $t;
+		[$table, $al] = $alias[$target];
+		$where = $end < $n ? ' ' . self::text(array_slice($t, $end)) : '';
+		$where = (string)preg_replace('/\s*;\s*$/', '', $where);
+		// "UPDATE a, b SET …" – the comma list is a cross join, MySQL's WHERE joins them
+		$from = self::text($refs);
+		$sql = 'UPDATE ' . self::qn($table) . ' SET ' . implode(', ', $sets)
+			. ' FROM (SELECT ' . self::qn($al) . '.rowid AS nu_rid, ' . implode(', ', $vals) . ' FROM ' . trim($from) . $where . ') AS nu_j'
+			. ' WHERE ' . self::qn($table) . '.rowid = nu_j.nu_rid';
+		return self::tokens($sql);
 	}
 
 	/**
@@ -639,6 +816,8 @@ final class NuSqlite
 	public static function dml(array $t): string
 	{
 		$t = self::multiDelete($t);
+		$t = self::multiUpdate($t);
+		$t = self::userVars($t);
 		$n = count($t);
 		$dup = false;
 		for ($i = 0; $i < $n; $i++) {
@@ -1022,6 +1201,8 @@ final class NuSqlite
 			case 'USE': case 'FLUSH': case 'GRANT': case 'REVOKE': case 'KILL': case 'LOCK': case 'UNLOCK': case 'REPAIR': case 'CHECK': case 'DO':
 				return self::NOTHING;
 			case 'SET':
+				// SET @a = 1, @b := (SELECT …) – MySQL's user variables, kept for the request
+				if (str_starts_with($w[1] ?? '', '@') && !str_starts_with($w[1] ?? '', '@@')) return self::setVars($t, $i);
 				// SET NAMES / SET time_zone / SET FOREIGN_KEY_CHECKS / SET SESSION … – SQLite has none of them
 				return self::NOTHING;
 			case 'OPTIMIZE': return 'VACUUM';

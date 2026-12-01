@@ -39,7 +39,8 @@
 		<li><strong>Your SQL</strong> is written as for MySQL: nuBuilder Next translates it on the fly (functions such as <code>NOW()</code>, <code>DATE_FORMAT()</code>, <code>CONCAT()</code>, <code>GROUP_CONCAT()</code>, <code>IFNULL()</code>, <code>INSERT IGNORE</code>, <code>ON DUPLICATE KEY UPDATE</code>, <code>INTERVAL</code>, <code>SHOW TABLES</code>, <code>information_schema</code>, <code>CREATE TABLE</code> / <code>ALTER TABLE</code> with MySQL column types). Text comparisons ignore case and accents as in MySQL. Rarely used MySQL syntax may still fail – write it in plain SQL then.</li>
 		<li><strong>Keep the file outside the web folder</strong>: the installer proposes a folder next to it and warns when the file would lie inside it. The folder must be writable for the web server (SQLite writes a journal next to the file).</li>
 		<li><strong>Backups and dumps</strong>: backups hold an SQL dump in MySQL format; restoring a backup, <a href="#db-reset">Reset database</a> and importing a nuBuilder Forte dump work as on MySQL.</li>
-		<li><strong>Not on SQLite</strong>: the App cloner, phpMyAdmin (Adminer works) and the conversion to InnoDB.</li>
+		<li><strong>Not on SQLite</strong>: phpMyAdmin (Adminer works), the conversion to InnoDB, stored procedures and functions. The App cloner copies the whole database into another SQLite file or into MySQL / MariaDB – and <a href="#appcloner-sqlite">moves the installation</a> there.</li>
+		<li><strong>Translated</strong>: user variables (<code>@x</code>, also <code>SET @x = …</code> and <code>@n := @n + 1</code>) live for the request; <code>UPDATE … JOIN</code> and <code>DELETE … JOIN</code> work with one target table.</li>
 		<li><strong>Many users at once</strong>: SQLite lets one request write at a time; for many users who save often, use MySQL / MariaDB.</li>
 	</ul>
 </div>

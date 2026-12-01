@@ -16,7 +16,9 @@ require_once NU_ROOT . '/core/nuappcloner.php';
 $db  = nu_db();
 $cfg = nu_config();
 $isMs    = $db->type === 'sqlsrv';                                         // SQL Server: same page, a few options differ
-$dbOk = $db->type === 'mysql' || $isMs;                                  // = the cloner supports this database
+$isSq    = $db->type === 'sqlite';                                         // SQLite: the whole database into MySQL / MariaDB or another file
+$dbOk = $db->type === 'mysql' || $isMs || $isSq;                         // = the cloner supports this database
+$mayMove = $isSq && !empty(NuAuth::user()['globeadmin']) && !NuImpersonate::active();   // moving the installation: the real globeadmin
 NuAppClonerConfig::ensureTable();
 $CT = NuAppClonerConfig::TABLE;
 $id  = (string)($_GET['id'] ?? '');
@@ -26,7 +28,8 @@ if ($id !== '' && $id !== 'new') {
 	if (!$row) { http_response_code(404); nu_fatal(t('record_not_found'), '', true); }
 }
 [$srcCharset, $srcCollation] = $dbOk ? NuAppCloner::charset($db) : ['utf8mb4', 'utf8mb4_unicode_ci'];
-$srcDb   = $isMs ? (string)$db->value('SELECT DB_NAME()') : ($dbOk ? (string)$db->value('SELECT DATABASE()') : '');
+$srcDb   = $isSq ? basename((string)$cfg['nuConfigDBName']) : ($isMs ? (string)$db->value('SELECT DB_NAME()') : ($dbOk ? (string)$db->value('SELECT DATABASE()') : ''));
+$srcBase = (string)preg_replace('/[^A-Za-z0-9_$-]+/', '_', (string)preg_replace('/\.(sqlite3?|db)$/i', '', $srcDb));
 $defPort = $isMs ? 1433 : 3306;
 $nubPath = NuBuilderLib::path();
 $stamp   = date('Y-m-d');
@@ -36,9 +39,9 @@ $cloneId = $id === 'new' ? (string)($_GET['clone'] ?? '') : '';
 $src = $cloneId !== '' ? NuAppClonerConfig::get($cloneId) : null;
 if ($cloneId !== '' && !$src) { http_response_code(404); nu_fatal(t('record_not_found'), '', true); }
 $def = [
-	'code' => '', 'description' => '', 'same_login' => true,
-	'host' => (string)$cfg['nuConfigDBHost'], 'port' => (string)($cfg['nuConfigDBPort'] ?: $defPort), 'user' => (string)$cfg['nuConfigDBUser'], 'password' => '',
-	'db' => $srcDb . '_clone_' . str_replace('-', '', $stamp), 'create_db' => true, 'db_mode' => 'fail',
+	'code' => '', 'description' => '', 'same_login' => !$isSq,
+	'host' => $isSq ? 'localhost' : (string)$cfg['nuConfigDBHost'], 'port' => (string)($cfg['nuConfigDBPort'] ?: $defPort), 'user' => (string)($cfg['nuConfigDBUser'] ?? ''), 'password' => '',
+	'db' => $srcBase . '_clone_' . str_replace('-', '', $stamp), 'create_db' => true, 'db_mode' => 'fail',
 	'charset' => $srcCharset, 'collation' => $srcCollation, 'parts' => array_keys(NuAppCloner::PARTS), 'insert' => 'INSERT', 'skip_sessions' => true,
 	'tables_all' => true, 'tables' => [], 'files' => false, 'source_path' => $nubPath,
 	'target_path' => dirname($nubPath) . '/' . basename($nubPath) . '_clone_' . str_replace('-', '', $stamp),
@@ -46,9 +49,10 @@ $def = [
 ];
 ['in' => $in, 'def' => $def, 'isMs' => $isMs, 'row' => $row, 'src' => $src, 'cfg' => $cfg]
 	= NuAppclonerPage::post(get_defined_vars());   // the POST actions (code review R7, nuappclonerpage.php)
+if ($isSq) $in['same_login'] = false;   // SQLite has no server login to reuse
 if ($in['same_login']) { $in['host'] = $def['host']; $in['port'] = $def['port']; $in['user'] = $def['user']; }
 // the target password: nuconfig.php's with "same login", else the one typed – or the one nuBuilder saved in the configuration
-$targetPw = $in['same_login'] ? (string)$cfg['nuConfigDBPassword'] : ($in['password'] !== '' ? $in['password'] : (string)(($row ?? $src)['cla_target_password'] ?? ''));
+$targetPw = $in['same_login'] ? (string)($cfg['nuConfigDBPassword'] ?? '') : ($in['password'] !== '' ? $in['password'] : (string)(($row ?? $src)['cla_target_password'] ?? ''));
 $errors = [];
 
 $action = nu_is_post() ? nu_post('action') : '';
@@ -153,16 +157,15 @@ endif; ?>
 </div>
 <?php
 // ------------------------------------------------------------------ dry run / run: the log is shown while it runs
-if (($action === 'dry' || $action === 'run') && $dbOk):
+if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove)) && $dbOk):
 	session_write_close();
 	nu_time_limit(0);
 	nu_ignore_abort();
 	?>
-	<div class="card shadow-sm mb-3"><div class="card-header fw-semibold"><?= h(t($action === 'dry' ? 'ac_log_dry' : 'ac_log_run')) ?></div>
+	<div class="card shadow-sm mb-3"><div class="card-header fw-semibold"><?= h(t($action === 'dry' ? 'ac_log_dry' : ($action === 'move' ? 'ac_log_move' : 'ac_log_run'))) ?></div>
 	<ol class="list-unstyled small font-monospace mb-0 p-3 nuAcLog" id="acLog">
 	<?php
-	while (ob_get_level()) ob_end_flush();
-	ob_implicit_flush(true);
+	nu_stream_start();
 	$icons = ['step' => 'bi-caret-right-fill text-primary', 'ok' => 'bi-check2 text-success', 'warn' => 'bi-exclamation-triangle text-warning',
 		'info' => 'bi-dot text-body-secondary', 'error' => 'bi-x-octagon text-danger'];
 	$say = static function (string $line, string $kind) use ($icons) {
@@ -170,7 +173,10 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 		flush();
 	};
 	$res = null;
-	try { $res = (new NuAppCloner($db, $options($action === 'dry', false)))->run($say); }
+	try {
+		$cl = new NuAppCloner($db, $options($action === 'dry', false));
+		$res = $action === 'move' ? $cl->moveToMysql($say) : $cl->run($say);
+	}
 	catch (Throwable $e) { error_log('nuBuilder Next app cloner: ' . $e->getMessage()); $say($e instanceof RuntimeException
 		|| $e instanceof PDOException ? $e->getMessage() : t('ac_err_failed'), 'error'); }
 	?>
@@ -180,6 +186,11 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 			<?= h(t('ac_summary', $st['tables'], $st['views'], $st['rows'], $st['functions'] + $st['procedures'], $st['triggers'], $st['events'], $st['files'])) ?>
 			<?php if ($res['warnings']): ?> · <span class="text-warning-emphasis"><?= h(t('ac_n_warnings', count($res['warnings']))) ?></span><?php endif; ?>
 		</div>
+		<?php if (!empty($res['moved'])): ?>
+		<div class="card-footer" id="acMoved"><div class="alert alert-success mb-0 d-flex flex-wrap align-items-center gap-2">
+			<span class="me-auto"><?= h(t('ac_moved_done', (string)$in['db'])) ?></span>
+			<a class="btn btn-success" href="<?= h(nu_url('home')) ?>"><?= h(t('ac_moved_go')) ?></a></div></div>
+		<?php endif; ?>
 	<?php endif; ?>
 	</div>
 <?php endif; ?>
@@ -220,16 +231,16 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 			<div class="card shadow-sm mb-3">
 				<div class="card-header fw-semibold"><i class="bi bi-database me-2"></i><?= h(t('ac_target_db')) ?></div>
 				<div class="card-body">
-					<div class="small text-body-secondary mb-2"><?= h(t('ac_source_db', $srcDb, (string)$cfg['nuConfigDBHost'])) ?></div>
+					<div class="small text-body-secondary mb-2"><?= h($isSq ? t('ac_source_sq', $srcDb) : t('ac_source_db', $srcDb, (string)$cfg['nuConfigDBHost'])) ?></div>
 					<div class="row g-2">
 						<div class="col-md-7"><label class="form-label small"
-							for="acDb"><?= h(t('ac_db_name')) ?> <span class="text-danger">*</span></label><input class="form-control" id="acDb" name="db"
-							value="<?= h($in['db']) ?>" required pattern="[A-Za-z0-9_$\-]{1,64}" autocomplete="off"></div>
+							for="acDb"><?= h(t($isSq ? 'ac_db_or_file' : 'ac_db_name')) ?> <span class="text-danger">*</span></label><?= $isSq ? $tip(t('ac_db_or_file_tip')) : '' ?><input
+							class="form-control" id="acDb" name="db" value="<?= h($in['db']) ?>" required<?= $isSq ? '' : ' pattern="[A-Za-z0-9_$\-]{1,64}"' ?> autocomplete="off"></div>
 						<div class="col-md-5 d-flex align-items-end"><label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="create_db"
 							value="1"<?= $in['create_db'] ? ' checked' : '' ?>> <span class="form-check-label small"><?= h(t('ac_create_db')) ?></span></label></div>
 					</div>
-					<label class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" name="same_login" value="1"
-						id="acSame"<?= $in['same_login'] ? ' checked' : '' ?>> <span class="form-check-label"><?= h(t('ac_same_login')) ?></span></label>
+					<?php if (!$isSq): ?><label class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" name="same_login" value="1"
+						id="acSame"<?= $in['same_login'] ? ' checked' : '' ?>> <span class="form-check-label"><?= h(t('ac_same_login')) ?></span></label><?php endif; ?>
 					<div class="row g-2 mt-1" id="acLogin">
 						<div class="col-8 col-md-5"><label class="form-label small" for="acHost"><?= h(t('ac_host')) ?></label><input class="form-control" id="acHost"
 							name="host" value="<?= h($in['host']) ?>" autocomplete="off"></div>
@@ -261,6 +272,10 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 			<div class="card shadow-sm mb-3">
 				<div class="card-header fw-semibold"><i class="bi bi-list-check me-2"></i><?= h(t('ac_contents')) ?></div>
 				<div class="card-body">
+					<?php if ($isSq): // SQLite: always the whole database ?>
+					<p class="small mb-2" id="acSqWhole"><?= h(t('ac_sq_whole')) ?></p>
+					<?php foreach (array_keys(NuAppCloner::PARTS) as $k): ?><input type="hidden" name="parts[]" value="<?= $k ?>"><?php endforeach; ?>
+					<?php else: ?>
 					<div class="row g-2">
 						<?php foreach ([['ac_g_struct', ['sys_struct', 'user_struct']], ['ac_g_data', ['sys_rows', 'app_rows', 'user_rows']], ['ac_g_prog', ['functions', 'procedures', 'triggers', 'events']]] as [$g, $keys]): ?>
 							<div class="col-md-4"><div class="small fw-semibold mb-1"><?= h(t($g)) ?></div>
@@ -270,10 +285,11 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 							</div>
 						<?php endforeach; ?>
 					</div>
+					<?php endif; ?>
 					<div class="row g-2 mt-1 align-items-end">
 						<div class="col-md-7"><label class="form-check small mb-1"><input class="form-check-input" type="checkbox" name="skip_sessions"
 							value="1"<?= $in['skip_sessions'] ? ' checked' : '' ?>> <span class="form-check-label"><?= h(t('ac_skip_sessions_opt')) ?></span></label></div>
-						<?php if (!$isMs): // INSERT IGNORE / REPLACE exist in MySQL only ?>
+						<?php if (!$isMs && !$isSq): // INSERT IGNORE / REPLACE exist in MySQL only ?>
 						<div class="col-md-5"><label class="form-label small" for="acIns"><?= h(t('ac_insert')) ?></label>
 							<select class="form-select form-select-sm" id="acIns"
 								name="insert"><?php foreach (['INSERT', 'INSERT IGNORE', 'REPLACE'] as $x): ?><option<?= $in['insert'] === $x ? ' selected' : '' ?>><?= $x ?></option><?php endforeach; ?></select></div>
@@ -284,6 +300,7 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 		</div>
 
 		<div class="col-xl-6">
+			<?php if (!$isSq): ?>
 			<div class="card shadow-sm mb-3">
 				<div class="card-header d-flex align-items-center gap-2">
 					<span class="fw-semibold me-auto"><i class="bi bi-table me-2"></i><?= h(t('ac_tables')) ?></span>
@@ -307,6 +324,7 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 					</div>
 				</div>
 			</div>
+			<?php else: ?><input type="hidden" name="tables_all" value="1"><?php endif; ?>
 
 			<div class="card shadow-sm mb-3">
 				<div class="card-header"><label class="form-check form-switch mb-0 fw-semibold"><input class="form-check-input" type="checkbox" name="files"
@@ -337,6 +355,16 @@ if (($action === 'dry' || $action === 'run') && $dbOk):
 	</div>
 	<div class="small text-body-secondary text-end"><?= h(t('ac_hint')) ?></div>
 	<?php if ($isMs): ?><div class="small text-body-secondary text-end mt-1"><i class="bi bi-info-circle me-1"></i><?= h(t('ac_mssql_hint')) ?></div><?php endif; ?>
+	<?php if ($mayMove): ?>
+	<div class="card shadow-sm border-warning mt-4" id="acMoveCard">
+		<div class="card-header fw-semibold"><i class="bi bi-box-arrow-right me-2"></i><?= h(t('ac_move_title')) ?></div>
+		<div class="card-body">
+			<p class="small mb-2"><?= h(t('ac_move_text')) ?></p>
+			<button class="btn btn-warning" type="submit" name="action" value="move" id="acMove"
+				data-confirm-submit="<?= h(t('ac_move_confirm')) ?>"><i class="bi bi-box-arrow-right me-1"></i><?= h(t('ac_move_btn')) ?></button>
+		</div>
+	</div>
+	<?php endif; ?>
 </form>
 <?php endif;
 nu_layout_end('<script src="' . nu_asset('assets/js/nuappcloner.js') . '"></script>');

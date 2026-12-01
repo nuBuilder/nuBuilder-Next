@@ -102,14 +102,14 @@
 	});
 
 	// ------------------------------------------------------------------ remember the tab
-	var TAB_KEY = 'nunext-proc-tab';
+	var TAB_STORE = 'nunext-proc-tab';
 	try {
-		var last = /^#(php|js|access|usage|history)$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem(TAB_KEY);   // #access: link of the procedures list
+		var last = /^#(php|js|access|usage|history)$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem(TAB_STORE);   // #access: link of the procedures list
 		if (/[?&]cl=\d/.test(location.search)) last = null;   // a line link of the code search shows the editor's own tab
 		var tb = last && $('#procTabs [data-tab="' + last + '"]');
 		if (tb && nuBs.ready() && !form.querySelector('.is-invalid')) nuBs.tab(tb).show();
 	} catch (e) { /* ignore */ }
-	$$('#procTabs [data-tab]').forEach(function (b) { b.addEventListener('shown.bs.tab', function () { nuStore.set(TAB_KEY, b.getAttribute('data-tab')); }); });
+	$$('#procTabs [data-tab]').forEach(function (b) { b.addEventListener('shown.bs.tab', function () { nuStore.set(TAB_STORE, b.getAttribute('data-tab')); }); });
 
 	// ------------------------------------------------------------------ test run (saved version), with nuOnProcedureRun() first
 	var dirty = false;

@@ -32,3 +32,6 @@ backup_restore_fail
 db_reset
 sample_ticket
 selftest
+app_cloner_run
+prompt_table_details
+app_cloner_move

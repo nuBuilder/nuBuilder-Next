@@ -12,9 +12,9 @@
 	var T = cfg.texts || {};
 	var isForm = !!(document.body && document.body.dataset.nuPage === 'form');
 	var layer = null, lastFocus = null;
-	var EMPTY_KEY = 'nunext-rv-empty';
-	var EDIT_KEY = 'nunext-rv-edit';
-	var SUB_KEY = 'nunext-rv-sub:';
+	var EMPTY_STORE = 'nunext-rv-empty';
+	var EDIT_STORE = 'nunext-rv-edit';
+	var SUB_STORE = 'nunext-rv-sub:';
 
 	function t(k, a, b) { return String(T[k] || k).replace('{n}', a === undefined ? '' : a).replace('{m}', b === undefined ? '' : b); }
 	function el(tag, cls, text) {
@@ -249,7 +249,7 @@
 	/** Cards | Table above a sub-form (phones only – CSS hides it from 768 px): remembered per sub-form on this device. */
 	function subSwitch(box, it) {
 		var N = window.nuNext || {}, form = (N.form && N.form.id) || location.pathname;
-		var key = SUB_KEY + form + ':' + (it.id || it.label || '');
+		var key = SUB_STORE + form + ':' + (it.id || it.label || '');
 		var seg = el('span', 'btn-group nuSeg nuRvSubSeg');
 		seg.setAttribute('role', 'group');
 		seg.setAttribute('aria-label', t('rv_sub_view'));
@@ -303,6 +303,25 @@
 		var h1 = el('h1', 'nuRvTitle', cfg.title || document.title);
 		h1.id = 'nuRvTitle';
 		head.appendChild(h1);
+		// actions of the page (user form: reset password) – they click the page's own button; its dialogue opens above the sheet
+		var acts = (cfg.actions || []).filter(function (a) { var b = document.querySelector(a.click); return b && !b.disabled; });
+		if (acts.length) {
+			var ar = el('div', 'nuRvActs');
+			acts.forEach(function (a) {
+				var b = el('button', 'btn btn-link p-0 nuRvAct'); b.type = 'button';
+				if (a.icon) { var ic = el('i', 'bi ' + a.icon); ic.setAttribute('aria-hidden', 'true'); b.appendChild(ic); }
+				b.appendChild(el('span', '', a.label));
+				b.addEventListener('click', function () {
+					var target = document.querySelector(a.click);
+					if (!target) return;
+					target.click();
+					var dlg = document.querySelector('.modal.show, .modal.showing') || document.querySelector(target.getAttribute('data-bs-target') || '#none');
+					if (dlg) dlg.addEventListener('hidden.bs.modal', function () { if (layer && document.contains(b)) b.focus(); }, {once: true});
+				});
+				ar.appendChild(b);
+			});
+			head.appendChild(ar);
+		}
 		sheet.appendChild(head);
 		// key facts: fields the form names (sfo_json nunext.view.head)
 		var all = {};
@@ -338,7 +357,7 @@
 			if (hidden) foot.appendChild(el('span', '', t('rv_empty_n', hidden) + ' · '));
 			var tg = el('button', 'btn btn-link btn-sm p-0 nuRvEmptyToggle', showEmpty ? t('rv_hide_empty') : t('rv_show_empty'));
 			tg.type = 'button';
-			tg.addEventListener('click', function () { store(EMPTY_KEY, showEmpty ? null : '1'); render(sheet, sections, !showEmpty); });
+			tg.addEventListener('click', function () { store(EMPTY_STORE, showEmpty ? null : '1'); render(sheet, sections, !showEmpty); });
 			foot.appendChild(tg);
 		}
 		foot.appendChild(el('span', 'nuRvKeys', t('rv_keys')));
@@ -380,7 +399,7 @@
 		layer.appendChild(outer);
 		var scroll = el('div', 'nuRvScroll'), sheet = el('article', 'nuRvSheet');
 		scroll.appendChild(sheet); layer.appendChild(scroll);
-		render(sheet, sections, store(EMPTY_KEY) === '1');
+		render(sheet, sections, store(EMPTY_STORE) === '1');
 		document.body.appendChild(layer);
 		document.documentElement.classList.add('nuRvOpen');
 		btn.setAttribute('aria-pressed', 'true');
@@ -431,7 +450,7 @@
 			try { history.back(); } catch (e) { skipPop = false; }
 		}
 		// view first: this record stays open for editing (also after Save reloads it), until another record is opened
-		if (cfg.first) store.session(EDIT_KEY, keyOf(location.href));
+		if (cfg.first) store.session(EDIT_STORE, keyOf(location.href));
 		layer.remove(); layer = null;
 		document.documentElement.classList.remove('nuRvOpen');
 		btn.setAttribute('aria-pressed', 'false');
@@ -453,6 +472,7 @@
 			return;
 		}
 		if (!layer || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (document.querySelector('.modal.show')) return;   // a dialogue above the sheet (an action) handles its own keys
 		if (k === 'escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
 		var nb = layer._nb;
 		if (nb && (k === 'arrowleft' || k === 'arrowright') && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) {
@@ -466,8 +486,8 @@
 	if (reopened) want = true;
 	if (!want && cfg.first && !/[?&]view=0(&|$)/.test(location.search)) {
 		var me = keyOf(location.href);
-		if (store.session(EDIT_KEY) === me) want = false;   // Edit was chosen for this record
-		else { store.session(EDIT_KEY, null); want = true; }
+		if (store.session(EDIT_STORE) === me) want = false;   // Edit was chosen for this record
+		else { store.session(EDIT_STORE, null); want = true; }
 	}
 	if (!want) document.body.classList.remove('nuRvPending');   // Edit was chosen for this record: show the page at once
 	if (want) {

@@ -887,7 +887,7 @@ final class NuLibs
 					if ($w === '') return ['fail', t('lp_test_missing')];
 					$v = self::uppyVersion(NU_ROOT . '/' . $w . '/uppy.min.js');
 					if (!is_file(NU_ROOT . '/' . $w . '/uppy.min.css')) return ['fail', t('lp_test_tiny_part', 'uppy.min.css')];
-					return $v !== '' ? ['ok', t('lp_test_tiny', $v, $w . '/')] : ['warn', t('lp_test_tiny', '?', $w . '/')];
+					return $v !== '' ? ['ok', t('lp_test_uppy', $v, $w . '/')] : ['warn', t('lp_test_uppy', '?', $w . '/')];
 				case 'phpspreadsheet':
 					if (($pp = self::phpProblem('phpspreadsheet')) !== '') return ['fail', $pp];
 					if ($miss = NuSpreadsheet::missingExtensions()) return ['fail', t('lp_test_ext', implode(', ', $miss))];
@@ -959,12 +959,18 @@ final class NuLibs
 	/**
 	 * Version of an Uppy bundle (uppy.min.js): the version of Uppy's core class – the bundle has no banner. Its minified form is
 	 * `var X={version:"4.2.0"},Y=Z("callbacks")` (core) – the other {version:"…"} objects belong to the plugins. '' = not found.
+	 * Packs from Uppy 6 on have a VERSION file with the bundle's release (6.0.8; its core is 6.3.2).
 	 */
 	public static function uppyVersion(string $file): string
 	{
 		if (!is_file($file)) return '';
+		// a pack from Uppy 6 on: VERSION next to the bundle = the release of the bundle (its core has its own number)
+		$ver = dirname($file) . '/VERSION';
+		if (is_file($ver) && self::validVersion($v = trim((string)@file_get_contents($ver)))) return $v;
 		$src = (string)@file_get_contents($file);
 		if (preg_match('/\{version:"([0-9][0-9.]*)"\},\w+=\w+\("callbacks"\)/', $src, $m)) return $m[1];
+		// Uppy 6 bundles carry the package.json of each part: the core's version
+		if (preg_match('/name:"@uppy\/core",description:"[^"]*",version:"([0-9][0-9.]*)"/', $src, $m)) return $m[1];
 		return preg_match('/Uppy v?([0-9]+\.[0-9]+\.[0-9]+)/', $src, $m) ? $m[1] : '';
 	}
 

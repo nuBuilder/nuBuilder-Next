@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1535');
+define('NU_VERSION', '0.8.1546');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -809,11 +809,22 @@ function nu_compress_start(): void
 	ob_start('nu_compress_output', 4 << 20);   // a larger answer (a download without its own headers) streams on uncompressed
 }
 
+/**
+ * A page that shows its output while it works (a log written line by line): no compression, the output buffers flushed and
+ * every later echo sent at once – a flush would otherwise compress the half page and give it its length.
+ */
+function nu_stream_start(): void
+{
+	$GLOBALS['nu_compress_off'] = true;
+	while (ob_get_level()) ob_end_flush();
+	ob_implicit_flush(true);
+}
+
 /** Output handler of nu_compress_start(). */
 function nu_compress_output(string $buffer, int $phase): string
 {
 	static $pass = false;
-	if ($pass) return $buffer;
+	if ($pass || !empty($GLOBALS['nu_compress_off'])) return $buffer;
 	$whole = ($phase & PHP_OUTPUT_HANDLER_START) && ($phase & PHP_OUTPUT_HANDLER_FINAL);
 	if (!$whole || ($phase & PHP_OUTPUT_HANDLER_CLEAN) || strlen($buffer) < 1400 || headers_sent()) { $pass = true; return $buffer; }
 	$type = 'text/html';

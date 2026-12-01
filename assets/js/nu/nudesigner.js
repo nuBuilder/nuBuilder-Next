@@ -481,15 +481,15 @@
 		panel.appendChild(gapRows);
 		document.body.appendChild(panel);
 	}
-	var GAP_KEY = 'nunext-arrange-gap';
+	var GAP_STORE = 'nunext-arrange-gap';
 	function savedGaps() {
-		try { var v = JSON.parse(window.localStorage.getItem(GAP_KEY) || 'null'); if (v && isFinite(v.h) && isFinite(v.v)) return {h: +v.h, v: +v.v}; } catch (e) { /* no storage */ }
+		try { var v = JSON.parse(window.localStorage.getItem(GAP_STORE) || 'null'); if (v && isFinite(v.h) && isFinite(v.v)) return {h: +v.h, v: +v.v}; } catch (e) { /* no storage */ }
 		return {h: 10, v: 10};
 	}
 	function saveGap(k, val) {
 		var g = savedGaps();
 		g[k] = val;
-		nuStore.set(GAP_KEY, JSON.stringify(g));
+		nuStore.set(GAP_STORE, JSON.stringify(g));
 		document.querySelectorAll('.nuArrangeGapInput[data-gap="' + k + '"]').forEach(function (x) { x.value = String(val); });
 	}
 	// what sits in front of an object outside its box: a label on the left (horizontal) or above (sub-forms, vertical)
@@ -500,7 +500,7 @@
 		return Math.max(0, Math.round(horizontal ? a.left - b.left : a.top - b.top));
 	}
 	// the panel can be dragged by its title row; the place is kept per browser, double-click = back to the corner
-	var POS_KEY = 'nunext-arrange-pos';
+	var POS_STORE = 'nunext-arrange-pos';
 	function placePanel(pos) {
 		if (!pos) { panel.style.left = ''; panel.style.top = ''; panel.style.right = ''; return; }
 		var w = panel.offsetWidth || 250, h = panel.offsetHeight || 40;
@@ -508,10 +508,10 @@
 		panel.style.left = l + 'px'; panel.style.top = t + 'px'; panel.style.right = 'auto';
 	}
 	function savedPos() {
-		try { var v = JSON.parse(window.localStorage.getItem(POS_KEY) || 'null'); return v && isFinite(v.l) && isFinite(v.t) ? v : null; } catch (e) { return null; }
+		try { var v = JSON.parse(window.localStorage.getItem(POS_STORE) || 'null'); return v && isFinite(v.l) && isFinite(v.t) ? v : null; } catch (e) { return null; }
 	}
 	function savePos(v) {
-		try { if (v) window.localStorage.setItem(POS_KEY, JSON.stringify(v)); else window.localStorage.removeItem(POS_KEY); } catch (e) { /* no storage */ }
+		try { if (v) window.localStorage.setItem(POS_STORE, JSON.stringify(v)); else window.localStorage.removeItem(POS_STORE); } catch (e) { /* no storage */ }
 	}
 	function movable(head) {
 		head.addEventListener('pointerdown', function (e) {

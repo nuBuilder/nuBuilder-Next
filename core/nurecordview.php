@@ -104,6 +104,14 @@ final class NuRecordView
 	{
 		$data = ['texts' => self::texts(), 'title' => (string)($opt['title'] ?? ''), 'kind' => (string)($opt['kind'] ?? ''),
 			'head' => array_values($opt['head'] ?? []), 'list' => (string)($opt['list'] ?? ''), 'edit' => ($opt['edit'] ?? true) !== false];
+		// actions of the page shown as links below the title: [label, Bootstrap icon, selector of the page's button they click]
+		$acts = [];
+		foreach ($opt['actions'] ?? [] as $a) {
+			if (is_array($a) && ($a['label'] ?? '') !== '' && preg_match('/^#[A-Za-z][\w-]*$/', (string)($a['click'] ?? ''))) {
+				$acts[] = ['label' => (string)$a['label'], 'icon' => preg_replace('/[^a-z0-9-]/', '', (string)($a['icon'] ?? '')), 'click' => (string)$a['click']];
+			}
+		}
+		if ($acts) $data['actions'] = $acts;
 		// "Always open in view mode": the key the choice is stored under (form id, 'user' …), whether it is on, where to switch it
 		$key = (string)($opt['key'] ?? $opt['list'] ?? '');
 		if (self::validKey($key)) $data += ['key' => $key, 'first' => self::first($key), 'url' => nu_url('viewfirst')];

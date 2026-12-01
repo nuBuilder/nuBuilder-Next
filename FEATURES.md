@@ -10,7 +10,7 @@ page) for how to use it.
 - **One header on phones** – every page starts with ‹ previous page and its title; a record's title on its own row with the buttons below; tabs that scroll in one row; icon buttons on tablets; start page notices in one strip that folds.
 - **Fast pages** – own statements sent in one step, compressed pages, minified scripts and styles, form definitions of sub-forms and lookups read together, the help kept ready built.
 - **Tidy lists on phones** – at most three buttons in a list's title bar (the rest in ⋮), folded filters (also on tablets when a list has more than three), cards or table per list; system rows hidden until you ask for them.
-- **View mode of a record** – the whole record as a read-only data sheet: every tab at once, sub-forms as tables, key facts on top, ← / → through the list, prints alone; every form and the user form; per form "Always open in view mode" for each user; on phones sub-form rows as cards with a Cards | Table switch; Back closes it when you opened it.
+- **View mode of a record** – the whole record as a read-only data sheet: every tab at once, sub-forms as tables, key facts on top, ← / → through the list, prints alone; every form and the user form; per form "Always open in view mode" for each user; on phones sub-form rows as cards with a Cards | Table switch; Back closes it when you opened it; the user form's view has *Reset password…*.
 - **Fast lists** – search, filters, sorting and paging; an advanced search with conditions per column and saved searches;
   coloured status badges; cells that open a form, a filtered list, a procedure or a report.
 - **Totals and groups** – a row of totals below a list (sum, average, minimum, maximum, count) over everything the search matches, the totals of ticked rows, and lists grouped by a column with a heading and subtotals per group.
@@ -99,7 +99,8 @@ page) for how to use it.
 - **Records over the API** – read, create, change and delete the records of your forms (with sub-form rows, filters, lookups)
   exactly as the form does it – rights, validation, Before / After Save; an OpenAPI description per client for Postman or Power Automate.
 - **SQLite** – the whole database in one file, no database server needed: the installer creates it, SQL written for MySQL is
-  translated on the fly, backups, restore and Reset database work as on MySQL (without nuBuilder Forte, which has no SQLite).
+  translated on the fly, backups (with a copy of the database file), restore and Reset database work as on MySQL (without nuBuilder Forte, which has no SQLite);
+  the App cloner copies it into another file or into MySQL / MariaDB and moves the installation there in one step.
 - **Docker** – an image with every PHP extension (also SQL Server) and compose files: one command starts nuBuilder Next with
   MariaDB, optionally with the sample application; a newer image updates the program and keeps the data.
 - **System info** – user menu → System info…: versions of nuBuilder Next, PHP, database and browser at a glance, copied as text for support
@@ -129,7 +130,7 @@ page) for how to use it.
 
 - **Users and rights** – access levels (also extra ones per user, with an end date; a level whose users have all expired can be deleted), admin roles, permission items, custom
   user fields with worked-out defaults (dates, counters, templates, SQL, procedures); user import from CSV or Excel; welcome e-mails; password reset by the administrator without ever seeing a
-  password; *Act as user* to see the application as a user does, and *Test role* to try an admin role on a chosen user before handing it out.
+  password; *Act as user* to see the application as a user does, and *Test role* to try an admin role on a chosen user before handing it out; optionally administrators hand out only the access levels they hold themselves.
 - **Security** – login rate limit, password policy with a leaked-password check, sign-in only from allowed networks, field
   access per user group, records reachable only through a form's list (switchable per form), and a built-in Security check.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).

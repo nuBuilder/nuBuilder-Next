@@ -287,7 +287,7 @@ T.backup_restore = async (s) => {
 	};
 	sql("DROP VIEW IF EXISTS e2e_rst_v; DROP TABLE IF EXISTS e2e_rst, e2e_rst_new; DROP PROCEDURE IF EXISTS e2e_rst_p;\n"
 		+ "CREATE TABLE e2e_rst (id int PRIMARY KEY, n decimal(10,2), s varchar(30));\nINSERT INTO e2e_rst VALUES (1, -12.50, 'a;b'), (2, NULL, 'it''s');\n"
-		+ "CREATE VIEW e2e_rst_v AS SELECT id FROM e2e_rst;\n" + (SQLITE ? '' : "DELIMITER $$\nCREATE TRIGGER e2e_rst_tr BEFORE INSERT ON e2e_rst FOR EACH ROW BEGIN SET NEW.s = CONCAT(NEW.s, ';x'); END $$\n"
+		+ "CREATE VIEW e2e_rst_v AS SELECT id FROM e2e_rst;\n" + (SQLITE ? "DELIMITER $$\nCREATE TRIGGER e2e_rst_tr BEFORE INSERT ON e2e_rst FOR EACH ROW BEGIN SELECT 1; END $$\nDELIMITER ;\n" : "DELIMITER $$\nCREATE TRIGGER e2e_rst_tr BEFORE INSERT ON e2e_rst FOR EACH ROW BEGIN SET NEW.s = CONCAT(NEW.s, ';x'); END $$\n"
 		+ "CREATE PROCEDURE e2e_rst_p() BEGIN SELECT 1; SELECT 2; END $$\nDELIMITER ;\n"));     // SQLite: no MySQL routines / triggers
 	let made = [];
 	try {
@@ -299,6 +299,9 @@ T.backup_restore = async (s) => {
 		const dump = execSync('python3 -', { input: "import zipfile, gzip\nz=zipfile.ZipFile(" + JSON.stringify(path.join(dir, made[0])) + ")\nprint(gzip.decompress(z.read('db/database.sql.gz')).decode('utf-8','replace'))", maxBuffer: 256 << 20 }).toString();
 		expect((SQLITE ? /\(1, -12\.50?, 'a;b'\)/ : /\(1, -12\.50, 'a;b'\)/).test(dump), 'numbers without quotes in the dump');     // SQLite keeps decimals as REAL
 		expect(SQLITE || /DELIMITER \$\$\nCREATE TRIGGER `?e2e_rst_tr`? /.test(dump), 'trigger between DELIMITER lines');
+		// SQLite: the backup also holds the database file, and the restore takes it (triggers, every table as it was)
+		const hasFile = execSync('python3 -', { input: "import zipfile\nprint('db/database.sqlite' in zipfile.ZipFile(" + JSON.stringify(path.join(dir, made[0])) + ").namelist())" }).toString().trim();
+		expect(hasFile === (SQLITE ? 'True' : 'False'), 'database file in the backup: ' + hasFile);
 		// changes after the backup
 		sql("UPDATE e2e_rst SET s = 'changed' WHERE id = 2; " + (SQLITE ? '' : 'DROP PROCEDURE e2e_rst_p; ') + "CREATE TABLE e2e_rst_new (a int);");
 		await reauth('index.php?p=update&tab=backups#backups');
@@ -309,6 +312,7 @@ T.backup_restore = async (s) => {
 		expect(await p.locator('#updRestoreCard #updRestoreForm').count() === 1, 'restore card with the form (' + p.url() + '): ' + (await p.textContent('#updRestoreCard').catch(() => '')).slice(0, 200));
 		expect(/\d+ table/.test(await p.textContent('#updRestoreInfo')), 'what the dump creates');
 		expect(await p.locator('#rstSafetyNote').count() === 1 && await p.locator('#rstVerifyNote').count() === 1, 'notes: backup first, row counts compared');
+		expect(await p.locator('#rstFileNote').count() === (SQLITE ? 1 : 0), 'note: restored from the database file');
 		await p.click('#rstRun');
 		await p.waitForTimeout(400);
 		await Promise.all([p.waitForNavigation({ timeout: 180000 }), p.click('#nuConfirm.show .js-confirm-ok')]);
@@ -318,7 +322,8 @@ T.backup_restore = async (s) => {
 		expect(/Row counts checked/.test(flash), 'row counts compared: ' + flash);
 		expect(sql("SELECT s FROM e2e_rst WHERE id = 2") === "it's", 'row back as it was');
 		expect(SQLITE || sql("SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'e2e_rst_p'") === '1', 'procedure back');
-		expect(SQLITE || sql("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = 'e2e_rst_tr'") === '1', 'trigger back');
+		expect(SQLITE ? sql("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'e2e_rst_tr'") === '1'
+			: sql("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = 'e2e_rst_tr'") === '1', 'trigger back');
 		expect(sql("SELECT COUNT(*) FROM e2e_rst_v") === '2', 'view back');
 		expect(sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'e2e_rst_new'") === '0', 'table made afterwards is gone');
 		expect(list().filter(f => !before.includes(f)).length === 2, 'safety backup made first');
@@ -354,7 +359,7 @@ T.backup_restore_fail = async (s) => {
 		expect(made.length === 1, 'one backup made: ' + made);
 		// a copy whose dump fails half way: a duplicate key just before the end marker (complete and allowed, but it cannot run)
 		execSync('python3 -', { input: "import zipfile, gzip\nsrc=" + JSON.stringify(path.join(dir, made[0])) + "\ndst=" + JSON.stringify(path.join(dir, broken))
-			+ "\nzi=zipfile.ZipFile(src)\nzo=zipfile.ZipFile(dst,'w')\nfor i in zi.infolist():\n  d=zi.read(i.filename)\n  if i.filename=='db/database.sql.gz':\n"
+			+ "\nzi=zipfile.ZipFile(src)\nzo=zipfile.ZipFile(dst,'w')\nfor i in zi.infolist():\n  if i.filename=='db/database.sqlite': continue\n  d=zi.read(i.filename)\n  if i.filename=='db/database.sql.gz':\n"
 			+ "    t=gzip.decompress(d).decode('utf-8')\n    k=t.rindex('\\n-- nuBuilder Next SQL dump completed')\n    t=t[:k]+\"\\nINSERT INTO `e2e_rst` (`id`, `s`) VALUES (1, 'dup');\\n\"+t[k:]\n    d=gzip.compress(t.encode('utf-8'))\n"
 			+ "    zo.writestr(i, d, compress_type=zipfile.ZIP_STORED)\n  else: zo.writestr(i, d, compress_type=zipfile.ZIP_DEFLATED)\nzo.close()\n", maxBuffer: 64 << 20 });
 		sql("UPDATE e2e_rst SET s = 'changed' WHERE id = 2; CREATE TABLE e2e_rst_new (a int);");
@@ -736,8 +741,16 @@ T.uppy_upload = async (s) => {
 		sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_type, sob_all_id, sob_all_label, sob_all_order, sob_all_top, sob_all_left, sob_all_width, sob_all_height, sob_all_access, sob_all_validate, sob_input_type, sob_input_file_target, sob_html_code)
 			VALUES ('e2e_uppy_obj', 'samplecustomer', '${tab}', 'input', 'e2e_uppy', 'Upload', 997, 900, 20, 500, 320, '0', '1', 'file', '1', UNHEX('${hex(html)}'))`);
 		const cust = sql('SELECT MIN(sample_customer_id) FROM sample_customer');
+		const csp = [], onCsp = m => { if (/Content Security Policy|Refused to (apply|load|execute)/.test(m.text())) csp.push(m.text()); };
+		p.on('console', onCsp);
 		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cust);
 		await p.waitForSelector('#e2e_uppy_uppy_div .uppy-Dashboard', { timeout: 10000 });
+		await p.waitForTimeout(300);
+		p.off('console', onCsp);
+		const box = await p.locator('#e2e_uppy_uppy_div .uppy-Dashboard-inner').boundingBox();
+		expect(box && box.height > 100 && box.width > 200, 'dashboard drawn with its styles: ' + JSON.stringify(box));
+		expect(csp.length === 0, 'the page refused parts of Uppy: ' + csp.slice(0, 2).join(' | '));
+		if (process.env.SHOTS) await p.locator('#e2e_uppy_uppy_div').screenshot({ path: path.join(process.env.SHOTS, 'uppy.png') });
 		expect(await p.locator('#e2e_uppy[data-nu-field]').count() === 0 && await p.locator('#e2e_uppy.nuFileUppy').count() === 1, 'Uppy object rendered as a field');
 		expect(await p.locator('#nuUppyMissing').count() === 0, 'missing notice although the pack is installed');
 		const upload = async (name, body) => {
