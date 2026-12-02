@@ -831,21 +831,21 @@ T.calendar_object = async (s) => {
 	try {
 		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus);
 		for (const id of ['e2e_cal_f', 'e2e_cal_s']) {
-			await p.waitForSelector(`#${id} .fc`, {timeout: 8000});
+			await p.waitForSelector(`#${id} .nuCalRoot`, {timeout: 8000});
 			await p.evaluate(([id, d]) => document.querySelector(`#${id} .nuCalHost`)._nuCal.gotoDate(d), [id, first[0]]);
 			await p.waitForTimeout(800);
 			const n = await p.evaluate((id) => { const h = document.querySelector(`#${id} .nuCalHost`); return h._nuCal.getEvents().length; }, id);
 			expect(n >= 1 && n <= Number(first[1]), id + ': events of this customer only: ' + n + ' / ' + first[1]);
 			// one calendar per box (the script came twice when the form also had a dashboard: two calendars, one drawn, the other moved)
-			expect(await p.locator(`#${id} .fc`).count() === 1, id + ': calendars in the box: ' + await p.locator(`#${id} .fc`).count());
+			expect(await p.locator(`#${id} .nuCalRoot`).count() === 1, id + ': calendars in the box: ' + await p.locator(`#${id} .nuCalRoot`).count());
 		}
 		expect(await p.locator('script[src*="nucalendar"]').count() <= 1, 'calendar script loaded twice');
 		// SQL source: the group filter chips and a click opening the record of the edit form
 		// a visible event: a day with many orders (added by earlier tests) folds the rest behind "+ more"
-		await p.locator('#e2e_cal_s .fc-event:visible').first().waitFor({ timeout: 8000 }).catch(() => {});
-		const ev = p.locator('#e2e_cal_s .fc-event:visible').first();
+		await p.locator('#e2e_cal_s .nuCalEv:visible').first().waitFor({ timeout: 8000 }).catch(() => {});
+		const ev = p.locator('#e2e_cal_s .nuCalEv:visible').first();
 		if (!await ev.count()) throw new Error('no visible event: ' + JSON.stringify(await p.evaluate(() => { const h = document.querySelector('#e2e_cal_s .nuCalHost'), c = h._nuCal;
-			return {n: c.getEvents().length, view: c.view.title, shown: (h.querySelector('.fc-toolbar-title') || {}).textContent, calendars: h.querySelectorAll('.fc').length}; })));
+			return {n: c.getEvents().length, view: c.view.title, shown: (h.querySelector('.nuCalTitle') || {}).textContent, calendars: h.querySelectorAll('.nuCalRoot').length}; })));
 		await ev.scrollIntoViewIfNeeded();
 		await ev.click({ timeout: 10000 });
 		await p.waitForSelector('.nuCalRecDlg.show iframe');
@@ -853,9 +853,9 @@ T.calendar_object = async (s) => {
 		await p.click('.nuCalRecDlg .btn-close');
 		// dashboard widget on the sample start page
 		await open(p, 'index.php?p=form&f=samplehome&r=-1');
-		await p.waitForSelector('[data-nu-dashboard] .nuDashCal .fc', {timeout: 10000});
+		await p.waitForSelector('[data-nu-dashboard] .nuDashCal .nuCalRoot', {timeout: 10000});
 		await p.evaluate((d) => document.querySelector('.nuDashCal')._nuCal.gotoDate(d), first[0]);
-		await p.waitForSelector('.nuDashCal .fc-event', {timeout: 5000});
+		await p.waitForSelector('.nuDashCal .nuCalEv', {timeout: 5000});
 		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 	} finally {
 		execSync('mysql ' + DB, {input: `DELETE FROM zzzzsys_object WHERE zzzzsys_object_id IN ('e2e_cal_f', 'e2e_cal_s'); DELETE FROM zzzzsys_nunext_widget WHERE zzzzsys_nunext_widget_id = 'e2e_cal_w';

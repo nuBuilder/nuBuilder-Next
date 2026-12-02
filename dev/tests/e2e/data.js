@@ -256,18 +256,18 @@ T.sample_ticket_calendar = async (s) => {
 	const p = s.ga;
 	if (sql("SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'tktticket'") !== '1') { s.skip = 'no ticket sample'; return; }
 	await open(p, 'index.php?p=form&f=tktticket');
-	await p.click('#nuCalendarOpen'); await p.waitForSelector('#nuCalDlg.show .fc');
+	await p.click('#nuCalendarOpen'); await p.waitForSelector('#nuCalDlg.show .nuCalRoot');
 	const due = sql("SELECT DATE_FORMAT(MAX(tic_due), '%Y-%m-%d') FROM tkt_ticket");
 	await p.evaluate((d) => document.getElementById('nuCalListHost')._nuCal.gotoDate(d), due);
-	await p.waitForSelector('#nuCalDlg .fc-event', {timeout: 8000});
+	await p.waitForSelector('#nuCalDlg .nuCalEv', {timeout: 8000});
 	expect(await p.locator('#nuCalDlg .nuCalChip').count() > 2, 'status chips');
 	const cat = sql('SELECT tic_tkt_category_id FROM tkt_ticket GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1');
 	await open(p, 'index.php?p=form&f=tktcategory&r=' + cat);
-	await p.waitForSelector('.nuCalObj .fc', {timeout: 8000});
+	await p.waitForSelector('.nuCalObj .nuCalRoot', {timeout: 8000});
 	const n = await p.evaluate((d) => new Promise((ok) => { const c = document.querySelector('.nuCalObj .nuCalHost')._nuCal; c.gotoDate(d); setTimeout(() => ok(c.getEvents().length), 1200); }), due);
 	expect(n >= 0, 'calendar object');
 	await open(p, 'index.php?p=form&f=tkthome&r=-1');
-	await p.waitForSelector('.nuDashCal .fc', {timeout: 10000});
+	await p.waitForSelector('.nuDashCal .nuCalRoot', {timeout: 10000});
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
 

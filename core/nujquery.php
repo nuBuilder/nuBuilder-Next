@@ -3,7 +3,7 @@ declare(strict_types=1);
 defined('NU_ROOT') || exit;
 
 /**
- * jQuery of the form pages: the bundled 3.7.1 or 4.0.0, or a file the admin puts into custom/jquery/ (never touched by updates,
+ * jQuery of the form pages: the bundled 3.8.0 or 4.1.0, or a file the admin puts into custom/jquery/ (never touched by updates,
  * served through ?p=jqfile because custom/ is deny-all); jQuery Migrate (bundled 3.6.0 for jQuery 3, 4.0.2 for jQuery 4) off / warn (debug
  * build, messages collected per form through ?p=jqwarn) / restore (production build: removed functions back, no messages); a test for the
  * globeadmin only (own jQuery + warnings while users keep theirs). Setting row 'jquery'. Page ?p=jquery (settings centre → Code).
@@ -16,7 +16,7 @@ final class NuJquery
 	public const WARN_MAX = 300;                       // stored messages (oldest dropped)
 	public const DEFAULTS = ['jq' => 'b3', 'migrate' => 'off', 'ga_jq' => '', 'ga_warn' => false];
 	public const MODES = ['off', 'warn', 'restore'];
-	public const BUNDLED = ['b3' => ['3.7.1', 'NU_JQUERY'], 'b4' => ['4.0.0', 'NU_JQUERY4']];
+	public const BUNDLED = ['b3' => ['3.8.0', 'NU_JQUERY'], 'b4' => ['4.1.0', 'NU_JQUERY4']];
 	public const MIGRATE = [3 => ['3.6.0', 'NU_JQMIGRATE3'], 4 => ['4.0.2', 'NU_JQMIGRATE4']];
 
 	/** jQuery 4 removed these (Compatibility check J4) – name => replacement */
@@ -105,7 +105,7 @@ final class NuJquery
 			'url' => nu_url('jqfile', ['f' => $f, 'v' => base_convert((string)(int)@filemtime(self::dir() . '/' . $f), 10, 36)]), 'missing' => false];
 	}
 
-	/** Is the chosen custom file gone / not a jQuery file (then the bundled 3.7.1 is used)? */
+	/** Is the chosen custom file gone / not a jQuery file (then the bundled 3.x is used)? */
 	public static function missing(string $choice): bool
 	{
 		if (!str_starts_with($choice, 'c:')) return false;

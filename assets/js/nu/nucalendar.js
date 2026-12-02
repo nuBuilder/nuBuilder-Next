@@ -1,6 +1,6 @@
 /* global nuBs */
 /*
- * Calendars (FullCalendar 6 standard, loaded on first use from data-fc / data-fc-css / data-fc-locales of this script).
+ * Calendars (FullCalendar 7, classic theme, loaded on first use from data-fc / data-fc-css / data-fc-locales of this script).
  *  - list view: button #nuCalendarOpen[data-nu-cal] on a form list → full-size dialogue with the list's calendar (search / filters apply)
  *  - calendar objects and dashboard widgets: div.nuCalHost[data-nu-cal] → mounted in place
  * data-nu-cal: {f, o?, r?, state?, rows?, view, edit, drag, add, open (form id of the records), sf / ef (start / end field of a new record),
@@ -119,8 +119,13 @@
 				initialView: view,
 				locale: lang,
 				height: cfg.height ? cfg.height : (host.classList.contains('nuCalFill') ? '100%' : 'auto'),
-				headerToolbar: {left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'},
-				buttonText: {today: t('cal_today'), month: t('cal_month'), week: t('cal_week'), day: t('cal_day'), list: t('cal_list')},
+				headerToolbar: {start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'},
+				buttons: {today: {text: t('cal_today')}, dayGridMonth: {text: t('cal_month')}, timeGridWeek: {text: t('cal_week')},
+					timeGridDay: {text: t('cal_day')}, listWeek: {text: t('cal_list')}},
+				// FullCalendar 7 names its own classes by hash: these are the stable hooks of nuapp.css and the tests
+				class: 'nuCalBox nuCalRoot', toolbarClass: 'nuCalToolbar', toolbarTitleClass: 'nuCalTitle', buttonClass: 'nuCalBtn',
+				viewClass: 'nuCalView', eventClass: 'nuCalEv',
+				dayCellClass: function (d) { return d.isOther ? 'nuCalDay nuCalOther' : 'nuCalDay'; },
 				nowIndicator: true,
 				dayMaxEvents: true,
 				slotMinTime: (cfg.min || '00:00') + ':00',
@@ -144,11 +149,7 @@
 						ok(filter(cache.events));
 					}).catch(function (e) { bad(e); });
 				},
-				datesSet: function (info) {
-					store(key, info.view.type);
-					// the arrow buttons hold only an icon: their hint (title, in the calendar's language) as the name for screen readers
-					box.querySelectorAll('.fc-prev-button, .fc-next-button').forEach(function (b) { if (b.title) b.setAttribute('aria-label', b.title); });
-				},
+				datesSet: function (info) { store(key, info.view.type); },
 				eventClick: function (info) {
 					info.jsEvent.preventDefault();
 					if (!info.event.id) return;
@@ -188,7 +189,7 @@
 				}).catch(function () { info.revert(); toast(t('form_error'), true); });
 			}
 			function drawGroups(list) {
-				list.forEach(function (e) { var g = e.extendedProps && e.extendedProps.group; if (g) groups[g] = e.backgroundColor || groups[g] || ''; });
+				list.forEach(function (e) { var g = e.extendedProps && e.extendedProps.group; if (g) groups[g] = e.color || groups[g] || ''; });
 				var names = Object.keys(groups).sort();
 				bar.hidden = names.length < 2;
 				if (bar.hidden) return;
@@ -213,15 +214,7 @@
 				});
 			}
 			cal.render();
-			// mounted while hidden (a tab not shown, the record still waiting for the form's code): the grid has no size and stays
-			// empty – draw it again once the box gets one
-			if (window.ResizeObserver) {
-				var lastW = host.offsetWidth, lastH = host.offsetHeight;
-				new ResizeObserver(function () {
-					var w = host.offsetWidth, hh = host.offsetHeight;
-					if (w && hh && (w !== lastW || hh !== lastH)) { lastW = w; lastH = hh; cal.updateSize(); }
-				}).observe(host);
-			}
+			// FullCalendar 7 follows the size of its box by itself (a box shown later – a tab, a dialogue – draws then)
 			host._nuCal = cal;
 			host.nuCalRefresh = refresh;
 			return cal;
@@ -244,7 +237,7 @@
 			DLG.querySelector('.btn-close').setAttribute('aria-label', t('close'));
 			DLG.addEventListener('shown.bs.modal', function () {
 				var h = DLG.querySelector('#nuCalListHost');
-				mount(h, DLG._cfg).then(function (cal) { if (cal) cal.updateSize(); });
+				mount(h, DLG._cfg);
 			});
 		}
 		DLG.querySelector('#nuCalTitle').textContent = cfg.title || btn.textContent.trim();

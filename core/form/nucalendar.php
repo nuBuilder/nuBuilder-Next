@@ -3,7 +3,7 @@ declare(strict_types=1);
 defined('NU_ROOT') || exit;
 
 /**
- * Calendars (FullCalendar 6 standard – vendor/bundled/fullcalendar-*, assets/js/nu/nucalendar.js). Three places:
+ * Calendars (FullCalendar 7, classic theme – vendor/bundled/fullcalendar-*, assets/js/nu/nucalendar.js). Three places:
  *  - list view: a form list with sfo_json nunext.calendar {start, end, title, color, group: list column index, allday, view, edit, drag,
  *    min, max} – page ?p=calendar&f=<form>, the list's search / filters / advanced search / column access apply (NuBrowse::filtered);
  *  - calendar object: an HTML object with sob_all_json nunext.calendar {src: form | sql, form, filter, sql, edit_form, start_field,
@@ -226,7 +226,7 @@ final class NuCalendar
 		if ($e !== '' && $e > $s) $ev['end'] = $e;
 		$grp = $group === null ? '' : trim(NuHtmlClean::cellText((string)$group));
 		$col = self::color((string)($color ?? ''), $grp);
-		if ($col !== '') { $ev['backgroundColor'] = $ev['borderColor'] = $col; }
+		if ($col !== '') { $ev['color'] = $col; }
 		if ($grp !== '') $ev['extendedProps'] = ['group' => $grp];
 		return $ev;
 	}

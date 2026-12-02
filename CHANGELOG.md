@@ -3,6 +3,20 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1549 – Release gate
+- Release gate (library updates and FullCalendar 7 of 0.8.1548 tested with the full suite).
+
+## 0.8.1548 – Library updates, FullCalendar 7
+- Libraries updated: jQuery 3.8.0 (form pages, default; security fix of 3.7.x) and jQuery 4.1.0 (optional), the code editor
+  CodeMirror 6.44.2 (search 6.7.3, commands 6.11.2), sql-formatter 15.10.0 and Prettier 3.10.1 for the Format button.
+- Calendars use FullCalendar 7.1.5 (was 6.1.22): the classic theme in the colours of the page, light and dark; it fits its box
+  by itself (a calendar shown later in a tab or dialogue draws then). List view, calendar objects and dashboard calendars work as
+  before – views, dragging, new records from a day, groups, languages.
+- ApexCharts stays on 4.7.0, the last release under the MIT licence.
+
+## 0.8.1547 – Notes
+- Notes: v0.8.1546 published on GitHub.
+
 ## 0.8.1546 – Release gate
 - Release gate (docs: tutorial – users view / own access levels, SQLite backups and the App cloner's move; FEATURES; README: SQLite
   moved to MySQL, PHP tested up to 8.6; TODO please-verify 0.8.1537–0.8.1539).

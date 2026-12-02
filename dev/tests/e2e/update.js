@@ -824,7 +824,7 @@ T.uppy_upload = async (s) => {
 // the globeadmin's test (users keep theirs), point J4 of the Compatibility check
 T.jquery_settings = async (s) => {
 	const p = s.ga;
-	const own = SITE ? SITE + '/custom/jquery/jquery-e2e-4.0.0.min.js' : '';
+	const own = SITE ? SITE + '/custom/jquery/jquery-e2e-4.1.0.min.js' : '';
 	const before = sql("SELECT IFNULL((SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'jquery'), '')");
 	const goto = async () => {
 		await open(p, 'index.php?p=jquery');
@@ -844,32 +844,32 @@ T.jquery_settings = async (s) => {
 	sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'jquery_warnings'");
 	let u = null;
 	try {
-		if (own) { fs.mkdirSync(SITE + '/custom/jquery', { recursive: true }); fs.copyFileSync('vendor/bundled/jquery-4.0.0/jquery.min.js', own); }
+		if (own) { fs.mkdirSync(SITE + '/custom/jquery', { recursive: true }); fs.copyFileSync('vendor/bundled/jquery-4.1.0/jquery.min.js', own); }
 		await goto();
 		expect(await p.locator('#jqUse option[value="b3"]').count() === 1 && await p.locator('#jqUse option[value="b4"]').count() === 1, 'bundled versions offered');
 		if (own) {
-			expect(await p.locator('#jqUse option[value="c:jquery-e2e-4.0.0.min.js"]').count() === 1, 'own file offered');
-			expect(await p.locator('#jqFiles tr[data-file="jquery-e2e-4.0.0.min.js"]').textContent().then(t => /4\.0\.0/.test(t)), 'own file listed with its version');
+			expect(await p.locator('#jqUse option[value="c:jquery-e2e-4.1.0.min.js"]').count() === 1, 'own file offered');
+			expect(await p.locator('#jqFiles tr[data-file="jquery-e2e-4.1.0.min.js"]').textContent().then(t => /4\.1\.0/.test(t)), 'own file listed with its version');
 		}
-		// everyone 3.7.1 + Migrate warnings: Migrate 3 on jQuery 3 reports $.trim (deprecated, removed in 4)
+		// everyone 3.8.0 + Migrate warnings: Migrate 3 on jQuery 3 reports $.trim (deprecated, removed in 4)
 		await save({ '#jqUse': 'b3', '#jqMigrate': 'warn', '#jqGaUse': '', ga_warn: false });
 		let r = await jqOf(p, 'index.php?p=form&f=ttcus&r=-1');
-		expect(r.v === '3.7.1' && /^3\./.test(r.migV || ''), 'jQuery 3.7.1 + Migrate 3: ' + JSON.stringify(r));
+		expect(r.v === '3.8.0' && /^3\./.test(r.migV || ''), 'jQuery 3.8.0 + Migrate 3: ' + JSON.stringify(r));
 		expect(r.msgs > 0, 'Migrate 3 reports $.trim: ' + JSON.stringify(r));
 		await p.evaluate(() => window.nuNextJqMigrateFlush && window.nuNextJqMigrateFlush());
 		await p.waitForTimeout(700);
 		await goto();
 		const rows = await p.locator('#jqWarnings tr.jqWarnRow').allTextContents();
 		expect(rows.some(t => /ttcus/.test(t) && /trim/i.test(t)), 'message collected for ttcus: ' + rows.join(' | '));
-		// the globeadmin's test: own file (jQuery 4) + warnings for the globeadmin, users keep 3.7.1 without Migrate
-		await save({ '#jqUse': 'b3', '#jqMigrate': 'off', '#jqGaUse': own ? 'c:jquery-e2e-4.0.0.min.js' : 'b4', ga_warn: true });
+		// the globeadmin's test: own file (jQuery 4) + warnings for the globeadmin, users keep 3.8.0 without Migrate
+		await save({ '#jqUse': 'b3', '#jqMigrate': 'off', '#jqGaUse': own ? 'c:jquery-e2e-4.1.0.min.js' : 'b4', ga_warn: true });
 		expect(await p.locator('#jqTestBadge').count() === 1, 'test badge: ' + sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'jquery'") + ' ' + (await p.locator('.alert').allTextContents()).join(' / '));
 		r = await jqOf(p, 'index.php?p=form&f=ttcus&r=-1');
-		expect(r.v === '4.0.0' && /^4\./.test(r.migV || ''), 'globeadmin: jQuery 4 + Migrate 4: ' + JSON.stringify(r));
+		expect(r.v === '4.1.0' && /^4\./.test(r.migV || ''), 'globeadmin: jQuery 4 + Migrate 4: ' + JSON.stringify(r));
 		expect(p.errors.length === 0, 'no page errors on jQuery 4: ' + p.errors.join(' | '));
 		if (own) {
 			const src = await p.evaluate(() => [...document.scripts].map(x => x.src).find(x => /p=jqfile/.test(x)) || '');
-			expect(/f=jquery-e2e-4\.0\.0\.min\.js/.test(src), 'own file served through ?p=jqfile: ' + src);
+			expect(/f=jquery-e2e-4\.1\.0\.min\.js/.test(src), 'own file served through ?p=jqfile: ' + src);
 			const res = await p.request.get(src);
 			expect(res.status() === 200 && /javascript/.test(res.headers()['content-type'] || ''), 'jqfile answers JS: ' + res.status());
 			expect((await p.request.get(BASE + 'index.php?p=jqfile&f=..%2Fnuconfig.php')).status() === 404, 'jqfile refuses other names');
@@ -878,7 +878,7 @@ T.jquery_settings = async (s) => {
 		if (ben) {
 			u = await login('sample_ben', UPW);
 			const rb = await jqOf(u, 'index.php?p=form&f=' + ben);
-			expect(rb.v === '3.7.1' && !rb.mig, 'user keeps jQuery 3.7.1 without Migrate: ' + JSON.stringify(rb));
+			expect(rb.v === '3.8.0' && !rb.mig, 'user keeps jQuery 3.8.0 without Migrate: ' + JSON.stringify(rb));
 			expect((await u.goto(BASE + 'index.php?p=jquery')).status() === 403 || !(await u.locator('#jqForm').count()), 'user cannot open the jQuery page');
 		}
 		// J4 in the Compatibility check (grey, preparation)

@@ -508,25 +508,25 @@ T.list_calendar = async (s) => {
 	try {
 		await open(p, 'index.php?p=form&f=' + F);
 		await p.evaluate(() => { try { localStorage.removeItem('nunext-cal-view-sampleorder'); } catch (e) { /* none */ } });
-		await p.click('#nuCalendarOpen'); await p.waitForSelector('#nuCalDlg.show .fc');
+		await p.click('#nuCalendarOpen'); await p.waitForSelector('#nuCalDlg.show .nuCalRoot');
 		await p.evaluate((d) => document.getElementById('nuCalListHost')._nuCal.gotoDate(d), row[1]);
-		await p.waitForSelector(`#nuCalDlg .fc-event:has-text("${row[2]}")`, {timeout: 8000});
+		await p.waitForSelector(`#nuCalDlg .nuCalEv:has-text("${row[2]}")`, {timeout: 8000});
 		const inMonth = Number(sql(`SELECT COUNT(*) FROM sample_order WHERE DATE_FORMAT(ord_date, '%Y-%m') = '${row[1].slice(0, 7)}'`));
-		const shown = await p.locator('#nuCalDlg .fc-daygrid-day:not(.fc-day-other) .fc-event').count();
+		const shown = await p.locator('#nuCalDlg .nuCalDay:not(.nuCalOther) .nuCalEv').count();
 		expect(shown >= inMonth, 'events of the month: ' + shown + ' / ' + inMonth);
 		// group chips: one per status, a click hides that status
 		const chips = await p.locator('#nuCalDlg .nuCalChip:not(.nuCalChipAll)').count();
 		if (chips > 1) {
-			const before = await p.locator('#nuCalDlg .fc-event').count();
+			const before = await p.locator('#nuCalDlg .nuCalEv').count();
 			await p.locator('#nuCalDlg .nuCalChip:not(.nuCalChipAll)').first().click(); await p.waitForTimeout(500);
-			expect(await p.locator('#nuCalDlg .fc-event').count() < before, 'a group hidden');
+			expect(await p.locator('#nuCalDlg .nuCalEv').count() < before, 'a group hidden');
 			await p.click('#nuCalDlg .nuCalChipAll'); await p.waitForTimeout(500);
 		}
 		// drag the event one day on (to the day cell right of it, or left on Sundays)
-		const ev = p.locator(`#nuCalDlg .fc-event:has-text("${row[2]}")`).first();
-		const cell = p.locator(`#nuCalDlg .fc-daygrid-day[data-date="${row[1]}"]`);
+		const ev = p.locator(`#nuCalDlg .nuCalEv:has-text("${row[2]}")`).first();
+		const cell = p.locator(`#nuCalDlg .nuCalDay[data-date="${row[1]}"]`);
 		const cb = await cell.boundingBox(), eb = await ev.boundingBox();
-		const dx = cb.x + cb.width * 1.5 > (await p.locator('#nuCalDlg .fc-daygrid-body').boundingBox()).x + (await p.locator('#nuCalDlg .fc-daygrid-body').boundingBox()).width ? -cb.width : cb.width;
+		const dx = cb.x + cb.width * 1.5 > (await p.locator('#nuCalDlg .nuCalView').boundingBox()).x + (await p.locator('#nuCalDlg .nuCalView').boundingBox()).width ? -cb.width : cb.width;
 		await p.mouse.move(eb.x + 10, eb.y + eb.height / 2); await p.mouse.down();
 		for (let i = 1; i <= 8; i++) { await p.mouse.move(eb.x + 10 + dx * i / 8, eb.y + eb.height / 2); await p.waitForTimeout(40); }
 		await p.mouse.up();
@@ -536,8 +536,8 @@ T.list_calendar = async (s) => {
 		expect(sql(`SELECT ord_date FROM sample_order WHERE sample_order_id = '${row[0]}'`) === want, 'moved to ' + want);
 		expect(sql(`SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'calendar_moved' AND record_id = '${row[0]}'`) !== '0', 'logged');
 		// a click on an empty day opens a new record with the date filled in
-		const empty = await p.evaluate(() => { const c = [...document.querySelectorAll('#nuCalDlg .fc-daygrid-day:not(.fc-day-other)')].find((d) => !d.querySelector('.fc-event')); return c ? c.getAttribute('data-date') : ''; });
-		await p.locator(`#nuCalDlg .fc-daygrid-day[data-date="${empty}"] .fc-daygrid-day-frame`).click({position: {x: 30, y: 40}});
+		const empty = await p.evaluate(() => { const c = [...document.querySelectorAll('#nuCalDlg .nuCalDay:not(.nuCalOther)')].find((d) => !d.querySelector('.nuCalEv')); return c ? c.getAttribute('data-date') : ''; });
+		await p.locator(`#nuCalDlg .nuCalDay[data-date="${empty}"]`).click({position: {x: 30, y: 40}});
 		await p.waitForSelector('.nuCalRecDlg.show iframe');
 		const fr = p.frameLocator('.nuCalRecDlg.show iframe');
 		await fr.locator('#ord_date').waitFor();
@@ -546,7 +546,7 @@ T.list_calendar = async (s) => {
 		expect(v.includes(d) && v.includes(y) || v === empty, 'date filled in: ' + v + ' / ' + empty);
 		await p.click('.nuCalRecDlg .btn-close'); await p.waitForTimeout(400);
 		// a click on an event opens its record
-		await p.locator('#nuCalDlg .fc-event').first().click();
+		await p.locator('#nuCalDlg .nuCalEv').first().click();
 		await p.waitForSelector('.nuCalRecDlg.show iframe');
 		await p.frameLocator('.nuCalRecDlg.show iframe').locator('#ord_number').waitFor();
 		await p.click('.nuCalRecDlg .btn-close');

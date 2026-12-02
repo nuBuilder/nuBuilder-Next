@@ -3,7 +3,7 @@ declare(strict_types=1);
 defined('NU_ROOT') || exit;
 
 /*
- * ?p=jquery – jQuery of the form pages (core/nujquery.php): version for everyone (bundled 3.7.1 / 4.0.0 / a file of custom/jquery/),
+ * ?p=jquery – jQuery of the form pages (core/nujquery.php): version for everyone (bundled 3.8.0 / 4.1.0 / a file of custom/jquery/),
  * jQuery Migrate (off / warnings / restore), a test for the globeadmin, the Migrate messages collected per form. Settings centre → Code.
  * POST actions: save, clear.
  */

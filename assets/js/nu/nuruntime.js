@@ -4289,10 +4289,10 @@
 		}
 		cmLoading = new Promise(function (ok, fail) {
 			var css = document.createElement('link');
-			css.rel = 'stylesheet'; css.href = 'vendor/bundled/codemirror-6.43.15/codemirror.css';
+			css.rel = 'stylesheet'; css.href = 'vendor/bundled/codemirror-6.44.2/codemirror.css';
 			document.head.appendChild(css);
 			var js = document.createElement('script');
-			js.src = 'vendor/bundled/codemirror-6.43.15/codemirror-bundle.js';
+			js.src = 'vendor/bundled/codemirror-6.44.2/codemirror-bundle.js';
 			js.onload = function () {                     // then the editor toolbar (nucodetools.js, review B3)
 				if (window.NuCodeTools || !N.codetools) { ok(); return; }
 				var ct = document.createElement('script');

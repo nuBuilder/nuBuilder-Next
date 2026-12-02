@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1546');
+define('NU_VERSION', '0.8.1549');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -10,14 +10,14 @@ define('NU_PACKS', 'vendor/packs');
 define('NU_BS', NU_VENDOR . '/bootstrap-5.3.9');
 define('NU_BI', NU_VENDOR . '/bootstrap-icons-1.13.2');
 define('NU_APEXCHARTS', NU_VENDOR . '/apexcharts-4.7.0');   // loaded on form pages when $nuConfigIncludeApexCharts is on (as nuBuilder)
-define('NU_FULLCALENDAR', NU_VENDOR . '/fullcalendar-6.1.22');   // calendars: list view, calendar objects, dashboard widgets – assets/js/nu/nucalendar.js
+define('NU_FULLCALENDAR', NU_VENDOR . '/fullcalendar-7.1.5');   // calendars: list view, calendar objects, dashboard widgets – assets/js/nu/nucalendar.js
 define('NU_TOMSELECT', NU_VENDOR . '/tom-select-2.7.0');
-define('NU_CODEMIRROR', NU_VENDOR . '/codemirror-6.43.15');
+define('NU_CODEMIRROR', NU_VENDOR . '/codemirror-6.44.2');
 define('NU_QRCODE', NU_VENDOR . '/qrcode-generator-2.0.4');
 define('NU_ACORN', NU_VENDOR . '/acorn-8.19.0');        // JavaScript parser of the syntax check (loaded by assets/js/nu/nucodetools.js)
 define('NU_JQUERY', NU_VENDOR . '/jquery');
 define('NU_JQCONFIRM', NU_VENDOR . '/jquery-confirm');
-define('NU_JQUERY4', NU_VENDOR . '/jquery-4.0.0');               // jQuery 4 + Migrate (NuJquery)
+define('NU_JQUERY4', NU_VENDOR . '/jquery-4.1.0');               // jQuery 4 + Migrate (NuJquery)
 define('NU_JQMIGRATE3', NU_VENDOR . '/jquery-migrate-3.6.0');
 define('NU_JQMIGRATE4', NU_VENDOR . '/jquery-migrate-4.0.2');
 define('NU_FORMATTER', NU_VENDOR . '/formatter');
