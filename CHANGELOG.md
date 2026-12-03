@@ -3,6 +3,12 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1556 – CI on Ubuntu 24.04
+- CI: the jobs run on Ubuntu 24.04 instead of ubuntu-latest – GitHub's runner moved to Ubuntu 26.04, where Playwright 1.49's
+  install-deps step asks for font packages that no longer exist (fonts-freefont-ttf, fonts-unifont, xfonts-*, fonts-ipafont-gothic,
+  fonts-wqy-zenhei, fonts-tlwg-loma-otf) and failed before any test ran. The SQL Server driver source follows the runner's version.
+- Notes: v0.8.1555 published on GitHub.
+
 ## 0.8.1555 – Release gate
 - Release gate (form designer: new sub-forms, sub-form columns, guides, drop on tabs of 0.8.1553 / 0.8.1554 tested with the full suite).
 

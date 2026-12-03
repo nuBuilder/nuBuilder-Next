@@ -7,7 +7,7 @@ on: [push, pull_request]
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -27,7 +27,7 @@ jobs:
   # type – the same installation, smoke test and self-test on each; the newer PHP versions 8.4 / 8.5 / 8.6 against MariaDB 11.4 only (they
   # check PHP, the database differences are covered by the rows above)
   mysql:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: lint
     strategy:
       fail-fast: false
@@ -108,7 +108,7 @@ jobs:
         run: cat srv.log 2>/dev/null || true
 
   mssql:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: lint
     services:
       mssql:
@@ -170,7 +170,7 @@ jobs:
   # SQLite: one database file, no service – the installation from the CLI, smoke test, self-test and the e2e tests of the areas that
   # work differently on SQLite (dev/tests/e2e/sqlite.txt) with SQLITE=1 (the tests' mysql / mysqldump calls go to dev/tests/sqlq.php)
   sqlite:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: lint
     steps:
       - uses: actions/checkout@v5
@@ -213,7 +213,7 @@ jobs:
 
   # (0.8.1137) the Docker image: build it, start docker/compose.yml with the sample application, smoke test against the container
   docker:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: lint
     steps:
       - uses: actions/checkout@v5
