@@ -2715,7 +2715,7 @@
 	});
 
 	// =================================================================== label menu (globeadmin): quick changes of an object
-	// Right-click on a label or button of the edit form: Object id (click = copy) · Properties… · Rename… · Actions (Delete, Move to tab) · Access · Align · Validation.
+	// Right-click on a label or button of the edit form: Object id (click = copy) · Properties… · Rename… · Clone · Move to tab · Access · Align · Validation · Delete.
 	// Changes are saved through the builder API and the form is reloaded.
 	(function () {
 		var OM = N.objmenu;
@@ -3010,7 +3010,8 @@
 			var tabs = (OM.tabs || []).filter(function (t) { return t[0] !== o.tab; }).map(function (t) {
 				return item('bi-folder2', t[1] || t[0], function () { change(o, {sob_all_zzzzsys_tab_id: t[0]}); });
 			});
-			// Clone: a copy of the object (id <id>_2 …, below the original, same events) – saved at once, the form reloads
+			// Clone: a copy of the object (id <id>_2 …, below the original, same events) – saved at once, the form reloads.
+			// Clone, Move to tab and Delete sit on the menu's first level (they were under Actions – a user test did not find them)
 			var actions = [item('bi-copy', T.clone, function () {
 				if (N.objMenuHook) { N.objMenuHook('clone', o); return; }
 				if (N.edited && !window.confirm(T.unsaved)) return;
@@ -3023,7 +3024,7 @@
 				builderCall('object.delete', {object_id: o.object_id}).then(function () { N.edited = false; window.location.reload(); })
 					.catch(function (e) { nuMessage([esc(e.message)]); });
 			}, {danger: true})];
-			if (tabs.length) actions.push(item('bi-folder-symlink', T.move, null, {sub: tabs}));
+			var moveTab = tabs.length ? item('bi-folder-symlink', T.move, null, {sub: tabs}) : $();
 			var accIcons = ['bi-pencil', 'bi-lock', 'bi-eye-slash', 'bi-person-slash', 'bi-person-lock'];
 			var access = T.access_v.map(function (txt, i) { return item(accIcons[i], txt, function () { change(o, {sob_all_access: String(i)}); }, {current: String(o.access || '0') === String(i)}); });
 			var align = [['left', 'bi-text-left'], ['center', 'bi-text-center'], ['right', 'bi-text-right']].map(function (a) {
@@ -3043,9 +3044,10 @@
 					var v = window.prompt(T.rename_prompt.replace('%s', id), cur);
 					if (v !== null && v.trim() !== '' && v !== cur) change(o, {sob_all_label: v.trim()});
 				}),
-				divider(), item('bi-lightning', T.actions, null, {sub: actions}),
+				actions[0], moveTab,
 				divider(), item('bi-shield-lock', T.access, null, {sub: access}), item('bi-text-left', T.align, null, {sub: align}),
 				item('bi-check2-square', T.validation, null, {sub: validate}),
+				divider(), actions[1],
 				geoRows(id, o)
 			).appendTo('body');
 			placeMenu(x, y);

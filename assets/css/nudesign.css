@@ -1,7 +1,7 @@
 /* z-index: every design layer stays below the sticky navbar (1020) – its menus (theme, language, user) open above them
    Design mode on the form page (assets/js/nu/nudesign.js): bar at the top, properties panel on the right (a bottom sheet on phones and tablets up to 991 px) */
 .nuDesignMode { --nu-ds-panel: 340px; }
-.nuDesignMode .nuFormHeader, .nuDesignMode .nuDraftBanner { display: none !important; }
+.nuDesignMode .nuFormHeader, .nuDesignMode .nuDraftBanner, body.nuDesignMode #nuGrBar { display: none !important; }   /* the Getting ready bar: rail and panel would cover its ends */
 .nuDesignMode .nuFormContainer { padding-top: 0 !important; }
 .nuDesignMode .nuArrange { display: none !important; }   /* the designer's floating Arrange panel: its actions are in the properties panel (Arrange) */
 @media (min-width: 992px) {
@@ -134,6 +134,11 @@ html.nuDsResizing, html.nuDsResizing * { cursor: col-resize !important; user-sel
 .nuDsGrip { color: var(--bs-secondary-color); cursor: grab; }
 .nuDsTreeIcon { color: var(--bs-secondary-color); }
 .nuDsTreeId { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--bs-font-monospace); font-size: .8rem; }
+.nuDsSfnCol { margin-bottom: .35rem; }
+.nuDsSfnCol > select { flex: 0 0 9rem; }
+.nuDsTreeName { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.nuDsTreeLbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nuDsTreeName .nuDsTreeId { font-size: .75rem; color: var(--bs-secondary-color); }
 .nuDsTreeType { color: var(--bs-secondary-color); font-size: .75rem; white-space: nowrap; }
 .nuDsDragging { opacity: .45; }
 .nuDsDropBefore { box-shadow: inset 0 2px 0 var(--bs-primary); }
@@ -170,7 +175,12 @@ html.nuDsResizing, html.nuDsResizing * { cursor: col-resize !important; user-sel
 .nuDsSecTabbed { border-top: 0; }
 .nuDsSecTabbed .nuDsSecBody { padding-top: .8rem; }
 .nuDsPanel .ts-wrapper { font-size: .82rem; }
-@media (min-width: 1200px) { .nuDsFlyOpen .nuDesignMode .nuFormContainer { margin-left: 22.25rem; } }   /* wide screens: the open panel pushes the form */
+@media (min-width: 1200px) {
+	.nuDsFlyOpen .nuDesignMode .nuFormContainer { margin-left: 22.25rem; }   /* wide screens: the open panel pushes the form */
+	/* the narrower bar keeps its buttons: the status and the badge's text give way (else Done ran under the properties panel) */
+	.nuDsFlyOpen .nuDsStatus, .nuDsFlyOpen .nuDsBadge .bi + * { display: none; }
+	.nuDsFlyOpen .nuDsBar { gap: .5rem .4rem; flex-wrap: wrap; }
+}
 
 /* code window */
 .nuDsLabelRow { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
@@ -371,3 +381,37 @@ html.nuDsWorkOpen body { overflow: hidden; }
 .nuDsSecHead > span:first-child { flex: none; }
 .nuDsSecSum { flex: 1; min-width: 0; text-align: end; font-weight: 400; font-size: .78rem; color: var(--bs-secondary-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nuDsChip:focus-visible, .nuDsChipAll:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* a form of type sub-form in design mode: its rows as the table the parent form shows (renderSfGrid) */
+.nuDsSfGrid { margin: 0 0 1rem; padding: .75rem 1rem; border: 1px solid var(--bs-border-color); border-radius: .75rem; background: var(--bs-body-bg); }
+.nuDsSfHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin-bottom: .6rem; }
+.nuDsSfHint { font-size: .82rem; color: var(--bs-secondary-color); }
+.nuDsSfScroll { overflow-x: auto; }
+.nuDsSfTable { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: .875rem; }
+.nuDsSfTable th { position: relative; padding: .4rem .5rem; border-bottom: 1px solid var(--bs-border-color); background: var(--bs-tertiary-bg); cursor: grab; user-select: none;
+	text-align: left; vertical-align: bottom; overflow: hidden; }
+.nuDsSfTable th:first-child { border-top-left-radius: .4rem; }
+.nuDsSfTable th:hover { background: var(--bs-secondary-bg); }
+.nuDsSfTable th.nuDsSfSel { box-shadow: inset 0 -3px 0 var(--bs-primary); background: var(--bs-primary-bg-subtle); }
+.nuDsSfTable th.nuDsSfDragging { opacity: .45; }
+.nuDsSfTable th.nuDsSfBefore { box-shadow: inset 3px 0 0 var(--bs-primary); }
+.nuDsSfTable th.nuDsSfAfter { box-shadow: inset -3px 0 0 var(--bs-primary); }
+.nuDsSfLbl, .nuDsSfId { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nuDsSfId { font-family: var(--bs-font-monospace); font-size: .75rem; font-weight: 400; color: var(--bs-secondary-color); }
+.nuDsSfResize { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; }
+.nuDsSfResize:hover { background: var(--bs-primary); opacity: .35; }
+.nuDsSfTable td { padding: .3rem .25rem; }
+.nuDsSfCell { display: block; height: 1.75rem; border: 1px solid var(--bs-border-color); border-radius: .3rem; background: var(--bs-body-bg); }
+.nuDsSfCell-lookup { background: linear-gradient(90deg, var(--bs-body-bg) 40%, var(--bs-tertiary-bg) 40%); }
+.nuDsSfCell-checkbox { width: 1.1rem; height: 1.1rem; }
+.nuDsSfTable .nuDsSfDel { width: 40px; text-align: center; cursor: default; }
+.nuDsSfEmpty { margin: 0; color: var(--bs-secondary-color); font-size: .875rem; }
+#nuEditForm.nuDsSfCanvasOff { display: none; }
+
+/* a sub-form's columns in its properties: links into the sub-form's design */
+.nuDsSubCols { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .5rem; }
+.nuDsSubColsHead { flex: 0 0 100%; font-size: .78rem; color: var(--bs-secondary-color); }
+.nuDsSubCol { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .5rem; border: 1px solid var(--bs-border-color); border-radius: 1rem;
+	font-size: .8rem; text-decoration: none; color: var(--bs-body-color); }
+.nuDsSubCol:hover { border-color: var(--bs-primary); color: var(--bs-primary); }
+.nuDsSubCol .bi { font-size: .7rem; color: var(--bs-secondary-color); }

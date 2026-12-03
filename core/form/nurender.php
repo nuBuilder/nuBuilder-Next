@@ -990,7 +990,12 @@ final class NuRender
 	{
 		$sub = NuFormMeta::load((string)$o['sob_subform_zzzzsys_form_id']);
 		$sf  = (string)$o['sob_all_id'];
-		if (!$sub) return '<div class="alert alert-warning" id="' . h($sf) . '">' . h(t('form_err_subform_missing', (string)$o['sob_subform_zzzzsys_form_id'])) . '</div>';
+		if (!$sub) {
+			$which = trim((string)$o['sob_subform_zzzzsys_form_id']);
+			// a sub-form just added: no form chosen yet – a hint instead of an error
+			return '<div class="alert alert-' . ($which === '' ? 'secondary nuSfNoForm' : 'warning') . '" id="' . h($sf) . '">'
+				. h($which === '' ? t('form_sf_no_form') : t('form_err_subform_missing', $which)) . '</div>';
+		}
 
 		$cols = array_values(array_filter($sub->objects, static fn($so) => !in_array($so['sob_all_type'], ['contentbox', 'subform'], true) && !NuFieldAccess::withheld($so)));   // withheld: no column
 		usort($cols, static fn($a, $b) => [(int)$a['sob_all_order'], (int)$a['sob_all_left']] <=> [(int)$b['sob_all_order'], (int)$b['sob_all_left']]);

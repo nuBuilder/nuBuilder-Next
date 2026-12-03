@@ -304,11 +304,12 @@ $crumb = '<nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li cla
 					</div>
 					<div class="alert alert-danger mt-3 mb-0 d-none" id="nbNewError" role="alert"></div>
 				</div>
-				<div class="card-footer d-flex flex-wrap justify-content-end gap-2">
-					<a class="btn btn-outline-secondary me-auto" href="<?= h(nu_url('forms')) ?>"><?= h(t('cancel')) ?></a>
+				<?php /* main buttons on the left (Back · Next / Create), Cancel at the right end */ ?>
+				<div class="card-footer d-flex flex-wrap gap-2">
 					<button class="btn btn-outline-secondary" type="button" id="nbStepBack" hidden><i class="bi bi-arrow-left me-1"></i><?= h(t('back')) ?></button>
 					<button class="btn btn-primary" type="button" id="nbStepNext"><?= h(t('nf_next')) ?><i class="bi bi-arrow-right ms-1"></i></button>
 					<button class="btn btn-primary" type="submit" id="nbCreate" hidden<?= $canSave ? '' : ' disabled' ?>><i class="bi bi-check-lg me-1"></i><?= h(t('builder_create')) ?></button>
+					<a class="btn btn-outline-secondary ms-auto" href="<?= h(nu_url('forms')) ?>"><?= h(t('cancel')) ?></a>
 				</div>
 			</form>
 		</div>

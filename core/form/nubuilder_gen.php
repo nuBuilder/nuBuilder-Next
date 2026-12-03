@@ -132,6 +132,60 @@ final class NuBuilderGen
 	}
 
 	/**
+	 * Design mode "New sub-form…": the form of type sub-form for a child table of the form $parentId, in one step. $in: mode existing |
+	 * new, table, fk (the link column; existing table: proposed when empty, add_fk = add it when the table has none), columns (new table:
+	 * [{name, type, label}]), description. The link column gets an index and no object (it is filled by the sub-form itself).
+	 * @return array{form_id: string, fk: string, description: string}
+	 */
+	public static function createSubform(string $parentId, array $in): array
+	{
+		$db = nu_db();
+		$meta = NuFormMeta::load($parentId);
+		$pTable = (string)($meta->form['sfo_table'] ?? '');
+		$pPk = (string)($meta->form['sfo_primary_key'] ?? '');
+		if ($pTable === '' || $pPk === '') NuBuilderApi::err(t('ds_sfn_err_parent'));
+		$new = ($in['mode'] ?? '') === 'new';
+		$table = trim((string)($in['table'] ?? ''));
+		if ($table === '' || !NuDDL::validName($table)) NuBuilderApi::err(t('builder_err_table_name'));
+		$fk = trim((string)($in['fk'] ?? ''));
+		if ($fk !== '' && !NuDDL::validName($fk)) NuBuilderApi::err(t('builder_err_column_name', $fk));
+		$pkType = (int)(($db->columns($pTable)[NuRecord::column($db->columns($pTable), $pPk) ?? $pPk]['length'] ?? 0)) === 36 ? 'uuid' : 'id';
+		$cfg = ['type' => 'subform', 'generate' => 1, 'layout' => null];
+		if ($new) {
+			$rows = is_array($in['columns'] ?? null) ? $in['columns'] : [];
+			if ($fk === '') $fk = $pPk;
+			foreach ($rows as $r) if (is_array($r) && strtolower(trim((string)($r['name'] ?? ''))) === strtolower($fk)) NuBuilderApi::err(t('builder_err_column_dup', $fk));
+			$rows[] = ['name' => $fk, 'type' => $pkType, 'label' => ''];
+			$cfg += ['table_mode' => 'new', 'table' => $table, 'primary_key' => $table . '_id', 'columns' => $rows];
+		} else {
+			if (!$db->tableExists($table)) NuBuilderApi::err(t('form_err_table_missing', $table));
+			if (str_starts_with(strtolower($table), 'zzzzsys')) NuBuilderApi::err(t('builder_err_table_reserved'));
+			if ($fk === '') $fk = NuBuilderApi::proposeFk($pTable, $pPk, $table);
+			if ($fk === '' && !empty($in['add_fk'])) $fk = $pPk;
+			if ($fk === '') NuBuilderApi::err(t('ds_sfn_err_fk'));
+			$cols = $db->columns($table);
+			if (NuRecord::column($cols, $fk) === null) {
+				if (empty($in['add_fk'])) NuBuilderApi::err(t('builder_draft_err_fk_col', $table, $fk, $table));
+				NuDDL::addColumn($table, $fk, $pkType);
+			}
+			$cfg += ['table_mode' => 'existing', 'table' => $table];
+		}
+		$desc = trim((string)($in['description'] ?? ''));
+		if ($desc === '') $desc = (string)($meta->form['sfo_description'] ?? '') . ' – ' . $table;
+		$base = substr(preg_replace('/[^a-z0-9_]/', '_', strtolower((string)($meta->form['sfo_code'] ?? 'form') . '_' . $table)), 0, 50);
+		$code = $base;
+		for ($i = 2; (int)$db->value('SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code = ?', [$code]); $i++) $code = $base . '_' . $i;
+		$formId = self::create($cfg + ['code' => $code, 'description' => $desc]);
+		$fkReal = NuRecord::column($db->columns($table), $fk) ?? $fk;
+		// the link column: filled by the sub-form, never a column of its rows
+		$db->run('DELETE FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ? AND LOWER(sob_all_id) = ?', [$formId, strtolower($fkReal)]);
+		try { NuDDL::ensureIndex($table, $fkReal); } catch (Throwable $ig) { nu_ignored($ig, 'index of the link column'); }
+		NuFormMeta::forget($formId);
+		NuLog::write('subform_created', 'zzzzsys_form', $formId, ['subform_of' => $parentId, 'table' => $table]);
+		return ['form_id' => $formId, 'fk' => $fkReal, 'description' => $desc, 'code' => $code];
+	}
+
+	/**
 	 * All rights on the new form for these access levels (rows of zzzzsys_access_form as the access level form writes them). Needs
 	 * the right to change access levels; with "Only the globeadmin grants admin rights" not for a level the user holds himself.
 	 * @return list<string> the levels that got the rights

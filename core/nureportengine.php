@@ -572,6 +572,16 @@ final class NuReportSection
 		$isReportHeader = $this->group === 1 && $this->section === 0;
 
 		foreach ($this->O as $o) $ids[] = $o->id;
+		// rich text is cut at slices of the object's height, not at its text lines: a section with rich text that fits on a page
+		// but not in the room left starts on the next page instead of being split there
+		if (!$isReportHeader && $top > $this->paperTop() + .25) {
+			$page = $this->paperBottom() - $this->paperTop();
+			foreach ($this->O as $o) {
+				if (!isset($o->html) || $o->height <= 0) continue;
+				$need = $o->top + count($o->LINES) * $o->height;
+				if ($need > $this->paperBottom() - $top && $need <= $page) { $pageBreak = 1; break; }
+			}
+		}
 		foreach ($this->O as $o) {
 			$oid = $o->id;
 			$parts[$oid] ??= [];

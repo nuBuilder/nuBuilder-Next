@@ -40,10 +40,14 @@ final class NuReportXlsx
 			$rows = array_map(static fn($i) => $rows[$i], $idx);
 		}
 
+		self::$html = ($lay->ishtml ?? '') === 'Y';
 		self::reportSheet($x->sheet(t('rpt_sheet_report')), $lay, $rows, $hash, $groups, $title);
 		self::dataSheet($x->sheet(t('rpt_sheet_data')), $source ?: $cols, $rows);
 		return $x->toString();
 	}
+
+	/** The layout's "is HTML" switch of the run: objects without an own content type follow it (as in the PDF). */
+	private static bool $html = false;
 
 	// ----------------------------------------------------------------- sheet "Report"
 
@@ -63,11 +67,14 @@ final class NuReportXlsx
 
 		// column titles: a label of the page header (else the report header, the first group header) above the field, else its name
 		$titles = [];
-		$pool = array_merge($lay->groups[2]->sections[0]->objects, $lay->groups[1]->sections[0]->objects, $groups ? $lay->groups[$groups[0]]->sections[0]->objects : []);
+		// a group header with fields is the group's own line (its labels name the value, not a column)
+		$gh = $groups ? $lay->groups[$groups[0]]->sections[0]->objects : [];
+		foreach ($gh as $o) if ($o->objectType === 'field') { $gh = []; break; }
+		$pool = array_merge($lay->groups[2]->sections[0]->objects, $lay->groups[1]->sections[0]->objects, $gh);
 		foreach ($fields as $f) {
 			$best = null; $bestOv = 0.0;
 			foreach ($pool as $o) {
-				if ($o->objectType !== 'label' || self::isBox($o)) continue;
+				if ($o->objectType !== 'label' || self::isBox($o) || self::spans($o, $fields)) continue;
 				$ov = self::overlap($f, $o);
 				if ($ov > $bestOv) { $best = $o; $bestOv = $ov; }
 			}
@@ -183,6 +190,8 @@ final class NuReportXlsx
 		$fmt = (string)$o->format;
 		$kind = strlen($fmt) > 2 && $fmt[1] === '|' ? strtoupper($fmt[0]) : '';
 		if ($kind === 'T') return NuXlsx::cell(nuAddFormatting($raw, $fmt), $style);
+		$ck = self::kindOf($o);
+		if ($kind === '' && ($ck === 'md' && trim($raw) !== '' || $ck === 'html' && preg_match('/<[a-z!\/]/i', $raw))) return NuXlsx::cell(self::richText($raw, $ck), $style + ['wrap' => true]);
 		if ($kind === 'N' && is_numeric($raw)) return NuXlsx::cell((float)$raw, $style + self::numStyle($fmt));
 		if ($kind === 'D' && ($d = self::date($raw))) return NuXlsx::cell($d, $style + ['format' => self::dateFmt(substr($fmt, 2))]);
 		return NuXlsx::cell(self::typed($raw, ''), $style);
@@ -244,7 +253,9 @@ final class NuReportXlsx
 	{
 		$ls = array_values(array_filter($objs, static fn($o) => $o->objectType === 'label' && !self::isBox($o)));
 		usort($ls, static fn($a, $b) => [$a->top, $a->left] <=> [$b->top, $b->left]);
-		return array_values(array_filter(array_map(static fn($o) => self::labelText($o, $hash), $ls), static fn($t) => $t !== ''));
+		$out = [];
+		foreach ($ls as $o) foreach (explode("\n", self::labelText($o, $hash, true)) as $line) if (trim($line) !== '') $out[] = trim($line);
+		return $out;
 	}
 
 	/** A section as one line: labels and field values from left to right. */
@@ -257,15 +268,49 @@ final class NuReportXlsx
 			$t = $o->objectType === 'label' ? self::labelText($o, $hash) : trim(nuAddFormatting(NuReportEngine::stripFormatting((string)($row[(string)$o->fieldName] ?? ''))[0], (string)$o->format));
 			if ($t !== '') $parts[] = $t;
 		}
-		return implode(' · ', $parts);
+		$out = '';
+		foreach ($parts as $i => $t) $out .= $i === 0 ? $t : (str_ends_with($parts[$i - 1], ':') ? ' ' : ' · ') . $t;
+		return $out;
 	}
 
-	private static function labelText(object $o, array $hash): string
+	/** A label's text with hash variables filled in; rich text as plain text – as lines with $lines, else on one line. */
+	private static function labelText(object $o, array $hash, bool $lines = false): string
 	{
 		$t = str_ireplace(['#page#', '#pages#'], '', (string)$o->fieldName);
 		$t = NuHash::replace($t, $hash, NuHash::RAW);
-		$t = html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />', '</p>'], ' ', $t)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-		return trim((string)preg_replace('/\s+/u', ' ', $t));
+		$k = self::kindOf($o);
+		$t = self::richText($t, $k === 'text' ? 'html' : $k);
+		return $lines ? $t : trim((string)preg_replace('/\s+/u', ' ', str_replace("\n• ", ' · ', $t)));
+	}
+
+	/** Content type of an object as the PDF reads it: text, html or md. */
+	private static function kindOf(object $o): string
+	{
+		$ct = (string)($o->contentType ?? '');
+		if (in_array($ct, ['text', 'html', 'md'], true)) return $ct;
+		return self::$html ? 'html' : 'text';
+	}
+
+	/** Rich text (HTML or Markdown) as plain text for a cell: paragraphs, line breaks and list items as lines, tags gone. */
+	public static function richText(string $v, string $kind): string
+	{
+		if ($kind === 'md') $v = NuMarkdown::toHtml($v);
+		elseif (!preg_match('/<[a-z!\/]/i', $v)) return $v;
+		$v = (string)preg_replace('~<(script|style)\b.*?</\1>~is', '', $v);
+		$v = (string)preg_replace('~<li\b[^>]*>~i', "\n• ", $v);
+		$v = (string)preg_replace('~<br\s*/?>|</(p|div|h[1-6]|li|tr|ul|ol|table|blockquote)>~i', "\n", $v);
+		$v = html_entity_decode(strip_tags($v), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		$v = (string)preg_replace('/[ \t\x{A0}]+/u', ' ', $v);
+		$v = (string)preg_replace('/ *\n */', "\n", $v);
+		return trim((string)preg_replace('/\n{2,}/', "\n", $v));
+	}
+
+	/** A label over more than one detail column (a heading across the page) is no column title. */
+	private static function spans(object $o, array $fields): bool
+	{
+		$n = 0;
+		foreach ($fields as $f) if ($f->width > 0 && self::overlap($o, $f) >= .5 * $f->width) $n++;
+		return $n > 1;
 	}
 
 	private static function isBox(object $o): bool

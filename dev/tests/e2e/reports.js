@@ -295,3 +295,71 @@ T.report_nublank_launch = async (s) => {
 		sql('UPDATE zzzzsys_report SET sre_zzzzsys_form_id = ' + (was === 'NULL' ? 'NULL' : "'" + was.replace(/'/g, "''") + "'") + " WHERE zzzzsys_report_id = 'sample_rpt_customers'");
 	}
 };
+
+// rich text over page ends: a field with HTML that fits on a page starts on the next page instead of being cut between its lines;
+// Excel: rich text as plain lines, a Markdown header as several lines, a heading across the page no column title
+T.report_rich_keep_xlsx = async (s) => {
+	const p = s.ga;
+	if (sql("SELECT COUNT(*) FROM zzzzsys_report WHERE zzzzsys_report_id = 'sample_rpt_customers'") !== '1') { s.skip = 'sample report missing'; return; }
+	const lay = JSON.parse(sql("SELECT sre_layout FROM zzzzsys_report WHERE zzzzsys_report_id = 'sample_rpt_customers'"));
+	const base = { fontWeight: '', textAlign: 'left', backgroundColor: '#FFFFFF', borderColor: '#000000', borderWidth: '0', fontColor: '#000000', fontFamily: 'Helvetica',
+		fontSize: '10', format: '', minRows: 0, maxRows: 0, zIndex: 1 };
+	lay.groups[0].sections[0].height = 6;
+	lay.groups[0].sections[0].objects = [
+		Object.assign({}, base, { id: 'e2e_rk_code', name: 'e2e_rk_code', objectType: 'field', fieldName: 'cus_code', left: 0, top: 1, width: 80, height: 5 }),
+		Object.assign({}, base, { id: 'e2e_rk_html', name: 'e2e_rk_html', objectType: 'field', fieldName: 'notes', left: 90, top: 1, width: 400, height: 5, contentType: 'html' })];
+	lay.groups[1].sections[0].height = 30;
+	lay.groups[1].sections[0].objects = [Object.assign({}, base, { id: 'e2e_rk_head', name: 'e2e_rk_head', objectType: 'label',
+		fieldName: '# E2E heading\n\n- first point\n- second point', left: 0, top: 1, width: 600, height: 6, contentType: 'md' })];
+	lay.groups[2].sections[0].objects = []; lay.groups[2].sections[0].height = 0;
+	lay.ishtml = 'N';
+	const esc = v => v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+	const items = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<li>item ${i} '', cus_code, ''</li>`).join('');
+	try {
+		sql(`INSERT INTO zzzzsys_select (zzzzsys_select_id, sse_code, sse_description, sse_json, sse_sql, sse_edit) VALUES ('e2e_rk_sql', 'e2e_rk', 'rich keep', '',
+			'SELECT cus_code, CONCAT(''<p><b>Row'', cus_code, ''</b></p><ul>${items}</ul>'') AS notes FROM sample_customer', '1')`);
+		sql(`INSERT INTO zzzzsys_report (zzzzsys_report_id, sre_code, sre_description, sre_group, sre_layout, sre_zzzzsys_php_id, sre_zzzzsys_form_id)
+			SELECT 'e2e_rk_rpt', 'e2e_rk_rpt', 'rich keep', '', '${esc(JSON.stringify(lay))}', 'SQL:e2e_rk_sql', sre_zzzzsys_form_id FROM zzzzsys_report WHERE zzzzsys_report_id = 'sample_rpt_customers'`);
+		const codes = sql('SELECT cus_code FROM sample_customer').split('\n').filter(Boolean);
+		const r = await p.context().request.get(BASE + 'index.php?p=reportpdf&c=e2e_rk_rpt&dl=1');
+		const b = await r.body();
+		expect(r.status() === 200 && b.toString('latin1').startsWith('%PDF'), 'PDF: ' + r.status());
+		const pages = (b.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+		expect(pages > 1, 'the report runs over pages: ' + pages);
+		let t = null;
+		try {
+			const f = path.join(os.tmpdir(), 'e2e_rk_' + process.pid + '.pdf');
+			fs.writeFileSync(f, b);
+			t = execSync(`pdftotext "${f}" -`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+			fs.unlinkSync(f);
+		} catch (e) { t = null; }                            // no pdftotext on this computer
+		if (t !== null) {
+			const twice = [];
+			for (const c of codes) for (let i = 1; i <= 9; i++) {
+				// codes left by other tests may end in a space – the PDF text collapses white space
+				const code = c.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+				const n = (t.match(new RegExp('item ' + i + '\\s+' + code + '(?![\\w-])', 'g')) || []).length;
+				if (n !== 1) twice.push(i + ' ' + c + ' ×' + n);
+			}
+			expect(!twice.length, 'every line of the rich text once (none cut at a page end): ' + twice.slice(0, 5).join(', '));
+		}
+		const x = await p.context().request.get(BASE + 'index.php?p=reportpdf&c=e2e_rk_rpt&fmt=xlsx');
+		expect(x.status() === 200, 'Excel: ' + x.status());
+		const f2 = path.join(os.tmpdir(), 'e2e_rk_' + process.pid + '.xlsx');
+		fs.writeFileSync(f2, await x.body());
+		const py = "import openpyxl,sys,json\nws=openpyxl.load_workbook(sys.argv[1])['Report']\nprint(json.dumps([[('' if v is None else str(v)) for v in r] for r in ws.iter_rows(values_only=True)]))";
+		const rows = JSON.parse(execSync('python3 -I -c "$PY" ' + f2, { env: Object.assign({}, process.env, { PY: py }) }).toString());
+		fs.unlinkSync(f2);
+		const flat = rows.map(r => r.join('|')).join('\n');
+		expect(rows[0][0] === 'E2E heading' && rows[1][0] === '• first point', 'Markdown header as lines: ' + JSON.stringify(rows.slice(0, 3)));
+		expect(!/<li>|<b>|#/.test(flat), 'no tags or Markdown in the sheet');
+		const cell = rows.find(r => r[0] === codes[0]);
+		expect(cell && /^Row\S+\n• item 1 /.test(cell[1]), 'HTML field as lines: ' + JSON.stringify(cell));
+		expect(!rows.some(r => r[1] === 'E2E heading'), 'the heading is no column title');
+		s.result = { pages };
+	} finally {
+		sql("DELETE FROM zzzzsys_report WHERE zzzzsys_report_id = 'e2e_rk_rpt'");
+		sql("DELETE FROM zzzzsys_select WHERE zzzzsys_select_id = 'e2e_rk_sql'");
+		sql("DELETE FROM zzzzsys_nunext_report_version WHERE report_id = 'e2e_rk_rpt'");
+	}
+};

@@ -191,7 +191,7 @@ final class NuFormSnapshot
 			$f = $fields($oa[$id], $r, ['sob_all_zzzzsys_form_id', 'sob_input_count']);
 			if (!$f) continue;
 			$real = array_values(array_filter($f, static fn($x) => !in_array($x[0], self::PLACEMENT, true)));
-			if ($real) $d['objects']['changed'][] = ['id' => $id, 'sob_all_id' => $r['sob_all_id'] ?? '', 'fields' => $real];
+			if ($real) $d['objects']['changed'][] = ['id' => $id, 'sob_all_id' => $r['sob_all_id'] ?? '', 'label' => $r['sob_all_label'] ?? '', 'fields' => $real];
 			else $d['objects']['moved']++;
 		}
 		// events: per object and event name

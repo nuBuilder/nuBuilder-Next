@@ -209,24 +209,37 @@
 		var sx = e.clientX, sy = e.clientY, moved = false;
 		if (absolute) {
 			var group = withContents(sel), start = group.map(function (x) { return [x.offsetTop, x.offsetLeft]; });   // a box takes its objects along
+			var edges = guideEdges(group), tabTo = null;
 			drag(function (ev) {
 				var dx = ev.clientX - sx, dy = ev.clientY - sy;
 				if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
 				moved = true;
 				// snap the movement, not the position: existing pixel alignment of migrated forms is kept
+				var mx = snap(dx, ev), my = snap(dy, ev);
+				// alignment with the other objects: an edge or the middle within a few pixels lines up and shows a guide (Alt: free)
+				var g = ev.altKey ? null : alignTo(group, start, mx, my, edges);
+				if (g) { mx += g.dx; my += g.dy; }
 				group.forEach(function (x, i) {
-					x.style.left = Math.max(0, start[i][1] + snap(dx, ev)) + 'px';
-					x.style.top = Math.max(0, start[i][0] + snap(dy, ev)) + 'px';
+					x.style.left = Math.max(0, start[i][1] + mx) + 'px';
+					x.style.top = Math.max(0, start[i][0] + my) + 'px';
 				});
+				showGuides(g);
+				tabTo = tabUnder(ev, w);
 			}, function () {
+				showGuides(null); markTab(null);
 				if (!moved) return;
+				if (tabTo) {                                              // dropped on another tab's title: moved there
+					group.forEach(function (x, i) { x.style.top = start[i][0] + 'px'; x.style.left = start[i][1] + 'px'; });
+					send({nuDesignerTab: {ids: group.map(idOf), tab: tabTo}});
+					return;
+				}
 				if (group.length === 1) send({nuDesigner: {id: idOf(w), top: parseInt(w.style.top, 10), left: parseInt(w.style.left, 10)}});
 				else sendBatch(group);
 			});
 			return;
 		}
 		// flow layouts: find a drop target under the pointer
-		var ghost = null, target = null, side = null;
+		var ghost = null, target = null, side = null, tabTo = null;
 		drag(function (ev) {
 			if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return;
 			if (!moved) {
@@ -240,6 +253,7 @@
 			ghost.style.left = (ev.clientX + 12) + 'px';
 			ghost.style.top = (ev.clientY + 12) + 'px';
 			clearMarks();
+			tabTo = tabUnder(ev, w);
 			var el = document.elementFromPoint(ev.clientX, ev.clientY);
 			var t = el && el.closest ? el.closest('#nuEditForm .nuWrap') : null;
 			if (t && (t === w || w.contains(t) || t.closest('.nuSubformCard'))) t = null;
@@ -251,11 +265,65 @@
 				t.classList.add('nuDrop-' + side);
 			}
 		}, function () {
-			clearMarks();
+			clearMarks(); markTab(null);
 			w.classList.remove('nuDesignDragging');
 			if (ghost) ghost.remove();
-			if (moved && target) send({nuDesignerMove: {id: idOf(w), target: idOf(target), side: side}});
+			if (moved && tabTo) send({nuDesignerTab: {ids: [idOf(w)], tab: tabTo}});
+			else if (moved && target) send({nuDesignerMove: {id: idOf(w), target: idOf(target), side: side}});
 		});
+	}
+
+	// ----------------------------------------------------------------- dropping onto another tab's title moves the objects there
+	function tabUnder(ev, w) {
+		// the moved object follows the pointer (absolute layout): look under it
+		var tb = null;
+		(document.elementsFromPoint ? document.elementsFromPoint(ev.clientX, ev.clientY) : []).some(function (x) {
+			tb = x.closest ? x.closest('#nuTabHolder .nuTab[data-nu-tab-id]') : null;
+			return !!tb;
+		});
+		var pane = w.closest('.tab-pane');
+		var cur = pane ? pane.getAttribute('data-nu-pane-tab') : '';
+		var id = tb ? tb.getAttribute('data-nu-tab-id') : '';
+		if (!id || id === cur) { markTab(null); return null; }
+		markTab(tb);
+		return id;
+	}
+	function markTab(tb) {
+		document.querySelectorAll('#nuTabHolder .nuDesignTabDrop').forEach(function (x) { if (x !== tb) x.classList.remove('nuDesignTabDrop'); });
+		if (tb) tb.classList.add('nuDesignTabDrop');
+	}
+
+	// ----------------------------------------------------------------- alignment guides (absolute layout)
+	// the edges and middles of the other visible objects of the open tab, in the coordinates of the canvas (offsetLeft / offsetTop)
+	var NEAR = 5;
+	function guideEdges(group) {
+		var pane = activePane(), xs = [], ys = [];
+		wraps.forEach(function (o) {
+			if (group.indexOf(o) >= 0 || !visible(o) || !pane.contains(o) || o.offsetParent !== group[0].offsetParent) return;
+			xs.push(o.offsetLeft, o.offsetLeft + o.offsetWidth, o.offsetLeft + o.offsetWidth / 2);
+			ys.push(o.offsetTop, o.offsetTop + o.offsetHeight, o.offsetTop + o.offsetHeight / 2);
+		});
+		return {xs: xs, ys: ys};
+	}
+	function alignTo(group, start, mx, my, edges) {
+		var w = group[0], l = start[0][1] + mx, t = start[0][0] + my, W = w.offsetWidth, H = w.offsetHeight;
+		var best = function (mine, list) {
+			var hit = null;
+			mine.forEach(function (m) { list.forEach(function (v) { var d = v - m; if (Math.abs(d) <= NEAR && (!hit || Math.abs(d) < Math.abs(hit.d))) hit = {d: d, at: v}; }); });
+			return hit;
+		};
+		var hx = best([l, l + W, l + W / 2], edges.xs), hy = best([t, t + H, t + H / 2], edges.ys);
+		if (!hx && !hy) return null;
+		return {dx: hx ? hx.d : 0, dy: hy ? hy.d : 0, x: hx ? hx.at : null, y: hy ? hy.at : null, parent: w.offsetParent};
+	}
+	var guideX = null, guideY = null;
+	function showGuides(g) {
+		var mk = function (cls) { var d = document.createElement('div'); d.className = 'nuDesignGuide ' + cls; d.setAttribute('aria-hidden', 'true'); return d; };
+		if (!guideX) { guideX = mk('nuDesignGuideV'); guideY = mk('nuDesignGuideH'); }
+		[guideX, guideY].forEach(function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
+		if (!g || !g.parent) return;
+		if (g.x !== null) { guideX.style.left = g.x + 'px'; g.parent.appendChild(guideX); }
+		if (g.y !== null) { guideY.style.top = g.y + 'px'; g.parent.appendChild(guideY); }
 	}
 
 	function clearMarks() {

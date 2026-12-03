@@ -269,6 +269,11 @@ img.nuImage { max-width: 100%; height: auto; display: block; }
 .nuDesignHandleRight { width: 8px; top: 20%; bottom: 20%; right: -4px; cursor: ew-resize; border-radius: 4px; }
 .nuDesignDragging { opacity: .4; }
 .nuDesignGhost { position: fixed; z-index: 3000; pointer-events: none; padding: .2rem .5rem; font-size: .8rem; border-radius: .3rem; background: var(--bs-primary); color: #fff; }
+/* alignment guides while moving in the absolute layout; a tab title an object is dragged onto */
+.nuDesignGuide { position: absolute; z-index: 60; pointer-events: none; background: #e83e8c !important; }
+.nuDesignGuideV { top: 0; bottom: 0; width: 1px; }
+.nuDesignGuideH { left: 0; right: 0; height: 1px; }
+#nuTabHolder .nuTab.nuDesignTabDrop { outline: 2px dashed var(--bs-primary); outline-offset: 2px; background: var(--bs-primary-bg-subtle); }
 .nuDrop-before { box-shadow: inset 4px 0 0 var(--bs-primary); }
 .nuDrop-after { box-shadow: inset -4px 0 0 var(--bs-primary); }
 .nuDrop-below { box-shadow: inset 0 -4px 0 var(--bs-primary); }

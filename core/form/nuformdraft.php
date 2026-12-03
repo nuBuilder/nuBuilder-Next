@@ -151,6 +151,28 @@ final class NuFormDraft
 		});
 	}
 
+	/** A short text of what a step changed (NuFormSnapshot::diff of the state before and after): up to three parts, labels before ids. */
+	public static function stepText(array $d): string
+	{
+		$name = static function (array $o): string {
+			$l = trim(html_entity_decode(strip_tags((string)($o['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+			return $l !== '' ? $l : (string)($o['sob_all_id'] ?? '');
+		};
+		$tab = static fn(array $x): string => trim(strip_tags((string)($x['title'] ?? '')));
+		$parts = [];
+		foreach ($d['objects']['added'] ?? [] as $o) $parts[] = t('ds_step_added', $name($o));
+		foreach ($d['objects']['removed'] ?? [] as $o) $parts[] = t('ds_step_removed', $name($o));
+		foreach ($d['objects']['changed'] ?? [] as $o) $parts[] = t('ds_step_changed', $name($o));
+		foreach ($d['tabs']['added'] ?? [] as $x) $parts[] = t('ds_step_added', t('ds_step_tab', $tab($x)));
+		foreach ($d['tabs']['removed'] ?? [] as $x) $parts[] = t('ds_step_removed', t('ds_step_tab', $tab($x)));
+		foreach ($d['tabs']['changed'] ?? [] as $x) $parts[] = t('ds_step_changed', t('ds_step_tab', $tab($x)));
+		if (!$parts && ($d['objects']['moved'] ?? 0)) $parts[] = t('ds_step_geom', (string)$d['objects']['moved']);
+		if (!$parts && (!empty($d['objects']['order']) || !empty($d['tabs']['order']))) $parts[] = t('ds_step_order');
+		if (!empty($d['form'])) $parts[] = t('ds_step_form');
+		$n = count($parts);
+		return $n > 3 ? implode(', ', array_slice($parts, 0, 3)) . ' … (+' . ($n - 3) . ')' : implode(', ', $parts);
+	}
+
 	/** Again the change that undo took back (review H2). */
 	public static function redo(string $id, int $rev): int
 	{
@@ -244,6 +266,16 @@ final class NuFormDraft
 			if (!isset($tabs[(string)($o['sob_all_zzzzsys_tab_id'] ?? '')])) $add($changed, t('builder_draft_err_tab', $oid));
 			foreach (['sob_subform_zzzzsys_form_id' => 'subform', 'sob_lookup_zzzzsys_form_id' => 'lookup'] as $col => $type) {
 				if (($o['sob_all_type'] ?? '') === $type && !$formExists(trim((string)($o[$col] ?? '')))) $add($changed, t('builder_draft_err_ref', $oid, (string)$o[$col]));
+			}
+			// a sub-form without its link column saves rows that belong to no record (the save fails): blocks when new or changed
+			$sfForm = trim((string)($o['sob_subform_zzzzsys_form_id'] ?? ''));
+			if (($o['sob_all_type'] ?? '') === 'subform' && $sfForm !== '' && $formExists($sfForm)) {
+				$fk = trim((string)($o['sob_subform_foreign_key'] ?? ''));
+				$childTable = (string)(nu_form($sfForm)['table'] ?? '');
+				if ($fk === '') $add($changed, t('builder_draft_err_fk', $oid));
+				elseif ($childTable !== '' && $db->tableExists($childTable) && NuRecord::column($db->columns($childTable), $fk) === null) {
+					$add($changed, t('builder_draft_err_fk_col', $oid, $fk, $childTable));
+				}
 			}
 			if (($o['sob_all_type'] ?? '') === 'run' && strtoupper((string)($o['sob_run_type'] ?? '')) === 'F' && !$formExists(trim((string)($o['sob_run_zzzzsys_form_id'] ?? '')))) {
 				$add($changed, t('builder_draft_err_ref', $oid, (string)$o['sob_run_zzzzsys_form_id']));

@@ -14,12 +14,12 @@ from pathlib import Path
 
 
 def read(path: Path) -> str:
-    with open(path, encoding='utf-8') as fh:
+    with open(path, encoding='utf-8') as fh:  # skipcq: PTC-W6004 – files of the folders the developer names on the command line
         return fh.read()
 
 
 def write(path: Path, text: str) -> None:
-    with open(path, 'w', encoding='utf-8') as fh:
+    with open(path, 'w', encoding='utf-8') as fh:  # skipcq: PTC-W6004 – files of the folders the developer names on the command line
         fh.write(text)
 
 

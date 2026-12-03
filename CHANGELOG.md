@@ -3,6 +3,61 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1555 – Release gate
+- Release gate (form designer: new sub-forms, sub-form columns, guides, drop on tabs of 0.8.1553 / 0.8.1554 tested with the full suite).
+
+## 0.8.1554 – Form designer: new sub-forms, sub-form columns, guides, drop on tabs
+- Design mode, new sub-form: a click on Sub-form in Add opens "New sub-form" – an existing sub-form form, a table of the database (the
+  sub-form form is made from its columns) or a new table (name, columns with their types; the table gets its key and the link column
+  with an index). The link column is proposed and can be added to a table that lacks it. Dragging the tile still places an empty
+  sub-form. The table and the sub-form form made this way stay when the draft is discarded.
+- Design mode, sub-form forms: a form of type sub-form is designed as the table it shows – click a column title to select it, drag it to
+  change the order, drag its right edge to change the width; the edit form's canvas is folded away below. The panel of a sub-form
+  object lists its columns; a click on one (or a double-click on a column title on the form) opens the sub-form's design with that
+  column selected.
+- Design mode, absolute layout: guide lines while dragging, the objects snap to the edges and centres of the others (Alt = free).
+- Design mode: drop an object on the title of another tab to move it there.
+- Right-click menu of objects: Clone and Move to tab at the top level, Delete at the end (no Actions submenu).
+- Undo / Redo in design mode show what was taken back or done again (e.g. "Undone: moved Name (cus_name)").
+- Wording: the Arrange buttons, the delete question (label and id), the input types (name · type) and the layout change question say
+  plainly what they do.
+
+## 0.8.1553 – Design mode: sub-form foreign key, Undo in Structure, user test fixes
+- Design mode, found by testing it as a user: choosing the form of a sub-form now proposes its foreign key (a foreign key of the
+  sub-form's table to this form's table, a column named like this form's primary key, or one ending in _ + it); when none is found the
+  bar says so. Before, the field stayed empty and the sub-form could be published that way – saving a record then failed with a
+  technical message.
+- Design mode: publishing is refused for a sub-form without a foreign key or with one that is not a column of the sub-form's table.
+- Design mode: a sub-form just added shows a hint to choose its form instead of the warning `Sub-form form "" not found.`
+- Design mode: Undo and Redo update the Structure flyout and the panel (they showed the state before the step).
+- Design mode: calculated objects keep their value after a change (they were empty until the page was loaded again).
+- Design mode: the Getting ready bar is hidden (the icon bar and the properties panel covered its ends); with the Add or Structure flyout
+  open the bar wraps and leaves out the status text, so Done no longer runs under the properties panel.
+- Design mode: Structure shows each object's label with its ID below.
+- New form wizard: Back · Next / Create form on the left, Cancel at the right end; a new table's name is proposed from the form's code.
+- e2e test design_subform_fk_undo; new_form_steps checks the proposed table name.
+
+## 0.8.1552 – Reports: rich text at page ends, Excel content
+- Reports: a band with rich text (HTML or Markdown) that does not fit in the room left on the page but fits on a page of its own now
+  starts on the next page as a whole – before, it was cut at a slice of its height, so a line of text was printed half at the bottom of
+  one page and again at the top of the next.
+- Reports as Excel: rich text is written as plain text – paragraphs, line breaks and list items (•) become lines of the cell, a
+  Markdown report header becomes several lines (before: raw tags and Markdown in the cells, list items run together).
+- Reports as Excel: a heading across the page (a label over several detail columns) and the labels of a group header that holds
+  fields are no longer used as column titles; a group header label ending in ":" is joined to its value with a space ("Country: AT").
+- Found by building a set of typical reports on the sample tables (lists, one and two group levels with sums and averages, page break
+  per group, landscape, criteria, conditional colours, fonts, HTML / Markdown content, an empty report) and comparing PDF and Excel.
+- e2e test report_rich_keep_xlsx.
+
+## 0.8.1551 – Test helpers wait for the reload after Save
+- Tests (CI SQLite job): a test that ended with Save could leave the reload of the saved record still running on a slow machine; it then
+  interrupted the next test's page change, and each interrupted test broke the one after it. The test helpers now wait for the reload a
+  Save starts, and opening a page tries once more when such a late page change interrupts it.
+
+## 0.8.1550 – DeepSource report of the FullCalendar build script
+- DeepSource Python report (PTC-W6004) on the FullCalendar build script: its two file helpers read and write only the folders the
+  developer names on the command line – marked as such; the script works as before.
+
 ## 0.8.1549 – Release gate
 - Release gate (library updates and FullCalendar 7 of 0.8.1548 tested with the full suite).
 

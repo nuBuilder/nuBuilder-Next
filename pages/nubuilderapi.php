@@ -22,7 +22,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) NuBuilderApi::err('Invalid request');
 
 // reading needs view rights on "nuform", every change needs save rights
-$readOnly = in_array($in['action'] ?? '', ['state', 'tables', 'columns', 'files', 'history.list', 'history.diff', 'draft.diff', 'draft.conflict'], true);
+$readOnly = in_array($in['action'] ?? '', ['state', 'tables', 'columns', 'subform.fk', 'subform.columns', 'files', 'history.list', 'history.diff', 'draft.diff', 'draft.conflict'], true);
 // publishing (form drafts) needs the right "Publish forms" – checked in NuFormDraft – and view rights on the builder
 $publish  = in_array($in['action'] ?? '', ['draft.publish', 'form.publishnew'], true);
 if (!NuAcl::can(NuAcl::FORM_FORM, $readOnly || $publish ? 'view' : 'save')) NuBuilderApi::err(t('err_forbidden'), 403);
@@ -205,6 +205,24 @@ try {
 			$table = (string)($in['table'] ?? '');
 			NuBuilderApi::out(['ok' => true, 'columns' => array_map(static fn($n, $c) => ['name' => $n, 'label' => $lbl[(string)$n] ?? ''] + $c, array_keys($cols), $cols),
 				'view' => NuBuilderApi::viewInfo($table, array_map('strval', array_keys($cols)))]);
+
+		case 'subform.fk':                                   // the link column a sub-form form's table probably uses for this form's records
+			$child = nu_form((string)($in['form'] ?? ''));
+			$parent = nu_form($formId);
+			NuBuilderApi::out(['ok' => true, 'fk' => $child && $parent
+				? NuBuilderApi::proposeFk((string)$parent['table'], (string)($in['pk'] ?? ''), (string)$child['table']) : '']);
+
+		case 'subform.create':                               // design mode "New sub-form…": the child form (and table / link column) in one step
+			NuBuilderApi::form($formId);
+			NuBuilderApi::out(['ok' => true] + NuBuilderGen::createSubform($formId, $in));
+
+		case 'subform.columns':                              // an existing table for "New sub-form…": its columns and the proposed link column
+			$meta = NuBuilderApi::form($formId);
+			$tb = (string)($in['table'] ?? '');
+			if (!NuDDL::validName($tb) || !$db->tableExists($tb)) NuBuilderApi::err(t('form_err_table_missing', $tb));
+			NuBuilderApi::out(['ok' => true, 'columns' => array_map('strval', array_keys($db->columns($tb))),
+				'fk' => NuBuilderApi::proposeFk((string)($meta->form['sfo_table'] ?? ''), (string)($meta->form['sfo_primary_key'] ?? ''), $tb),
+				'parent_pk' => (string)($meta->form['sfo_primary_key'] ?? '')]);
 
 		// --------------------------------------------------------------- form
 		case 'form.create':

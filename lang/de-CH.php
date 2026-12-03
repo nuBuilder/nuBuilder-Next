@@ -105,6 +105,8 @@ return [
 	'fai_err_total' => 'Listenspalte %s: «total» muss einer dieser Werte sein: %s.',
 	'builder_select_sql_help' => 'SQL (SELECT wert, text …; «-- »-Kommentarzeilen davor sind erlaubt), wert|text|wert|text, eine JSON-Liste ["erster", "zweiter"], SHOW TABLES oder %LANGUAGES% – wie in nuBuilder Forte. Hash-Variablen funktionieren in allen Formaten.',
 	'forms_status_not_archived' => 'Alle ausser archivierte',
+	'ds_step_geom' => 'Position oder Grösse (%s)',
+	'ds_arr_tallest' => 'Grösste Höhe',
 	'page_keys_all' => 'Die Seite liest ausserdem alle Einstellungen mit $nu->settings() – auch oben nicht genannte Schlüssel können verwendet werden.',
 	'page_err_missing' => '%s gibt es nicht – per FTP hochladen oder im Seiten-Editor «Aus Vorlage erstellen» verwenden.',
 	'page_api_unsupported' => 'Die Seite ist für die Seiten-API-Version %s geschrieben; diese Version unterstützt %s. Die Seite anpassen (custom/PAGE_GUIDE.md, «API versions») und ihre Zeile $nu->api().',

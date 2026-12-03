@@ -46,6 +46,10 @@ page) for how to use it.
 - **Debug results with Undo** – delete one message, the selected ones or all of them at once; a toast brings them back.
 - **Form designer** – design a form where it runs: drag and arrange objects, a properties panel for every object type, the
   list's columns and settings right on the list, responsive layouts for phones (grid rows that always fit), tabs (with unique names), events and code in one place;
+  *New sub-form…* makes the child table (with its link column and index), the sub-form form and the object in one dialogue; sub-form
+  forms are designed as the table they show (reorder, resize, rename columns), reached from the parent's column chips; alignment
+  guides with snapping, drop on a tab title to move an object there, Clone / Move to tab / Delete at the top of the right-click menu,
+  Undo and Redo say what they took back;
   *Properties…* in an object's right-click menu opens it selected in design mode; the properties panel has section chips that stay
   at the top (jump, fold / unfold all, one-line summaries of folded sections); *Set order by position* sorts the tab order by where
   the objects are (rows or columns, content boxes kept together); a selected content box keeps its objects visible and moves them

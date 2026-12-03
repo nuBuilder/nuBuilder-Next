@@ -322,7 +322,13 @@
 			}
 			return true;
 		}
-		$('#nbStepNext').addEventListener('click', function () { if (stepOk(step)) showStep(step + 1); });
+		$('#nbStepNext').addEventListener('click', function () {
+			if (!stepOk(step)) return;
+			// a new table: its name proposed from the form's code (free, not typed over yet)
+			var tn = $('#nb_new_table'), code = ($('#nb_code').value || '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+			if (step === 1 && tn && !tn.dataset.touched && code && existingTables.indexOf(code) < 0) { tn.value = code; tn.dispatchEvent(new Event('input')); }
+			showStep(step + 1);
+		});
 		$('#nbStepBack').addEventListener('click', function () { showStep(Math.max(1, step - 1)); });
 		$$('.nbStepMark').forEach(function (li) {
 			li.addEventListener('click', function () { var k = +li.getAttribute('data-step'); if (k < step) showStep(k); });
@@ -440,7 +446,8 @@
 		}
 		$('#nbAddCol').addEventListener('click', function () { addCol(); });
 
-		$('#nb_new_table').addEventListener('input', function () {
+		$('#nb_new_table').addEventListener('input', function (e) {
+			if (e.isTrusted) this.dataset.touched = '1';
 			var pk = $('#nb_new_pk');
 			if (!pk.dataset.touched) pk.placeholder = (this.value || 'table') + '_id';
 		});

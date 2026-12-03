@@ -43,6 +43,32 @@ final class NuBuilderApi
 	 * SQL Server from the view's text (GROUP BY, DISTINCT, UNION, TOP, aggregates → not). Key: <view>_id, else the first column ending in
 	 * _id, else id, else the first column; unique = no value twice (read only, errors → null).
 	 */
+	/**
+	 * The column of a sub-form's table that holds the parent record's key: a foreign key to the parent table (MySQL), then a column
+	 * named like the parent's primary key, then one ending in _<primary key> or _<parent table>_id; '' when none or several match.
+	 */
+	public static function proposeFk(string $parentTable, string $parentPk, string $childTable): string
+	{
+		$db = nu_db();
+		if ($parentTable === '' || $childTable === '' || !$db->tableExists($parentTable) || !$db->tableExists($childTable)) return '';
+		$cols = array_map('strval', array_keys($db->columns($childTable)));
+		$pk = $parentPk !== '' ? $parentPk : $parentTable . '_id';
+		if ($db->type === 'mysql') {
+			try {
+				$fk = $db->all('SELECT COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME = ?',
+					[$childTable, $parentTable]);
+				if (count($fk) === 1) return (string)$fk[0]['COLUMN_NAME'];
+			} catch (Throwable $ig) { nu_ignored($ig, 'foreign keys of the sub-form table'); }
+		}
+		$lc = static fn(string $c): string => strtolower($c);
+		foreach ($cols as $c) if ($lc($c) === $lc($pk) && $lc($c) !== $lc($childTable . '_id')) return $c;
+		foreach ([$pk, $parentTable . '_id'] as $tail) {
+			$hits = array_values(array_filter($cols, static fn($c) => str_ends_with($lc($c), '_' . $lc($tail))));
+			if (count($hits) === 1) return $hits[0];
+		}
+		return '';
+	}
+
 	public static function viewInfo(string $t, array $cols): ?array
 	{
 		$db = nu_db();
@@ -386,12 +412,13 @@ final class NuBuilderApi
 				$out();
 
 			case 'draft.undo':
-				NuFormDraft::undo($store->draftId, $store->rev);
-				NuBuilderApi::out(['ok' => true] + NuDraftStore::open($store->draftId, $store->formId, -1)->state(NB_HOOKS));
-
 			case 'draft.redo':                                    // review H2
-				NuFormDraft::redo($store->draftId, $store->rev);
-				NuBuilderApi::out(['ok' => true] + NuDraftStore::open($store->draftId, $store->formId, -1)->state(NB_HOOKS));
+				$before = $store->snapshot();
+				if ($action === 'draft.undo') NuFormDraft::undo($store->draftId, $store->rev);
+				else NuFormDraft::redo($store->draftId, $store->rev);
+				$after = NuDraftStore::open($store->draftId, $store->formId, -1);
+				// what the step changed, in words for the bar ("Undone: Note removed")
+				NuBuilderApi::out(['ok' => true, 'step' => NuFormDraft::stepText(NuFormSnapshot::diff($before, $after->snapshot()))] + $after->state(NB_HOOKS));
 
 			case 'draft.settings':
 				NuFormDraft::setPreviewSaves($store->draftId, !empty($in['preview_saves']));

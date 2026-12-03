@@ -289,7 +289,9 @@ T.design_structure_add = async (s) => {
 		await p.click('#nuDsRailAdd'); await p.waitForTimeout(300);
 		if (!(await p.locator('#nuDsElGrid').isVisible())) { await p.click('#nuDsRailAdd'); await p.waitForTimeout(300); }
 		await p.locator('#nuDsElGrid [data-type="subform"]').scrollIntoViewIfNeeded();
-		await p.click('#nuDsElGrid [data-type="subform"]'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(1500);
+		// a click asks in a dialogue; dragging the tile places an empty sub-form
+		await p.locator('#nuDsElGrid [data-type="subform"]').dragTo(p.locator('#nuEditForm .tab-pane.active'), { targetPosition: { x: 40, y: 40 } });
+		await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(1500);
 		expect((await p.textContent('#nuDsPanel .nuDsName').catch(() => '')).trim() === 'new_subform', 'new sub-form not added');
 		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 	} finally {
@@ -602,7 +604,9 @@ T.new_form_steps = async (s) => {
 		await p.fill('#nb_desc', 'E2E steps'); await p.fill('#nb_code', code);
 		await p.click('#nbStepNext'); await p.waitForTimeout(200);
 		expect(await p.isVisible('.nbStep[data-step="2"]'), 'step 2');
-		await p.click('label[for="nb_mode_new"]'); await p.click('#nbStepNext'); await p.waitForTimeout(200);
+		await p.click('label[for="nb_mode_new"]');
+		expect(await p.inputValue('#nb_new_table') === code.toLowerCase(), 'table name proposed from the code: ' + await p.inputValue('#nb_new_table'));
+		await p.fill('#nb_new_table', ''); await p.click('#nbStepNext'); await p.waitForTimeout(200);
 		expect(await p.isVisible('#nbNewError'), 'Next without a table name');
 		await p.fill('#nb_new_table', tbl); await p.locator('#nbColRows input[data-f="name"]').first().fill('stp_name');
 		await p.click('#nbStepNext'); await p.waitForTimeout(200);
@@ -667,7 +671,7 @@ T.design_live_gap_menu = async (s) => {
 		await p.click('#nuw_cus_phone .nuDesignOverlay', { button: 'right', position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
 		expect(await p.locator('.nuObjMenu').count() === 1, 'object menu');
 		expect(await p.locator('.nuObjMenu #nuOmSettings, .nuObjMenu .bi-sliders').count() === 0, 'Properties / Button settings in design mode (the panel shows them)');
-		await p.locator('.nuObjMenu > li > button.nuOmHasSub').nth(1).click(); await p.waitForTimeout(200);
+		await p.locator('.nuObjMenu > li > button.nuOmHasSub:has(.bi-shield-lock)').click(); await p.waitForTimeout(200);
 		await p.locator('.nuObjMenu .nuOmSubWrap.nuOmOpen .nuOmSub button').nth(1).click();
 		await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(1500);
 		expect(await p.inputValue('#nuDsPanel select[data-key="sob_all_access"]') === '1' && live('cus_phone', 'sob_all_access') === acc0, 'menu change in the draft');
@@ -2750,7 +2754,7 @@ T.obj_menu_geometry = async (s) => {
 };
 
 T.obj_menu_clone = async (s) => {
-	// 0.8.927: object menu → Actions → Clone (first entry) copies the object: <id>_2, below the original, same events
+	// object menu → Clone copies the object: <id>_2, below the original, same events
 	const p = s.ga, F = 'samplecustomer';
 	const rec = sql('SELECT sample_customer_id FROM sample_customer ORDER BY sample_customer_id LIMIT 1');
 	if (!rec) { s.skip = 'no sample data'; return; }
@@ -2761,10 +2765,10 @@ T.obj_menu_clone = async (s) => {
 	try {
 		await open(p, 'index.php?p=form&f=' + F + '&r=' + rec); await p.waitForSelector('#label_cus_email');
 		await p.click('#label_cus_email', {button: 'right'}); await p.waitForSelector('.nuObjMenu');
-		await p.locator('.nuObjMenu .nuOmHasSub').first().click();
-		const first = (await p.locator('.nuObjMenu .nuOmSub').first().locator('button').first().textContent()).trim();
-		expect(first === 'Clone', 'Clone is the first action: ' + first);
-		await Promise.all([p.waitForNavigation(), p.locator('.nuObjMenu .nuOmSub').first().locator('button').first().click()]);
+		// Clone, Move to tab and Delete on the menu's first level (a user test did not find them under Actions)
+		const top = await p.$$eval('.nuObjMenu > li > button', a => a.map(b => b.textContent.trim()));
+		expect(top.includes('Clone') && top.includes('Delete') && !top.includes('Actions'), 'first level: ' + top.join(', '));
+		await Promise.all([p.waitForNavigation(), p.locator('.nuObjMenu > li > button', { hasText: 'Clone' }).click()]);
 		await p.waitForSelector('#label_cus_email');
 		const row = sql(`SELECT CONCAT(o.sob_all_type, '|', o.sob_all_label, '|', o.sob_all_top - s.sob_all_top > 0, '|', o.sob_all_left = s.sob_all_left) FROM zzzzsys_object o, zzzzsys_object s WHERE o.sob_all_zzzzsys_form_id = '${F}' AND o.sob_all_id = 'cus_email_2' AND s.zzzzsys_object_id = '${src}'`);
 		const srcRow = sql(`SELECT CONCAT(sob_all_type, '|', sob_all_label) FROM zzzzsys_object WHERE zzzzsys_object_id = '${src}'`);
@@ -3870,4 +3874,137 @@ T.design_split_joined = async (s) => {
 		return { gap: Math.round(rb.left - ra.right), aR: ca.borderTopRightRadius, bL: cb.borderTopLeftRadius, aL: ca.borderTopLeftRadius, bR: cb.borderTopRightRadius };
 	});
 	expect(r && r.gap <= 0 && r.aR === '0px' && r.bL === '0px' && r.aL !== '0px' && r.bR !== '0px', 'split button joined: ' + JSON.stringify(r));
+};
+
+// design mode, from a user test: a new sub-form says what to choose, the foreign key is proposed with the form, publishing without one is
+// refused; Undo updates the Structure flyout; calculated objects keep their value after a change; the Getting ready bar is hidden;
+// Done stays left of the properties panel while a flyout is open; Structure shows the labels
+T.design_subform_fk_undo = async (s) => {
+	const p = s.ga, F = 'sampleall';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id IN ('sampleall', 'sampleallline', 'tktcomment')`) !== '3') { s.skip = 'sample forms missing'; return; }
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-design-sf-fk.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_tab zzzzsys_form zzzzsys_event zzzzsys_php zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	// the Sub-form tile asks for the rows (a form that exists here); dropped on the form, it adds one without a form
+	const addSub = async (form) => {
+		if (await p.getAttribute('#nuDsRailAdd', 'aria-pressed') !== 'true') { await p.click('#nuDsRailAdd'); await p.waitForTimeout(400); }
+		await p.click('#nuDsFly button[data-type="subform"]'); await p.waitForSelector('#nuDsSubNewDlg.show');
+		await p.check('#nuDsSfnMode_form'); await p.selectOption('#nuDsSfnForm', form);
+		await p.click('#nuDsSfnOk');
+		await p.waitForSelector('[id^="nuw_"].nuWrap_subform:not(#nuw_sample_all_lines)', { timeout: 15000 });
+		await p.waitForFunction(() => !document.documentElement.classList.contains('nuDsBusy'), null, { timeout: 15000 }); await p.waitForTimeout(1200);
+	};
+	const newId = () => p.$eval('[id^="nuw_"].nuWrap_subform:not(#nuw_sample_all_lines)', e => e.id.replace(/^nuw_/, ''));
+	try {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		await open(p, 'index.php?p=form&f=' + F + '&r=sample_all_1&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+		expect(await p.$$eval('#nuGrBar', a => a.every(e => getComputedStyle(e).display === 'none')), 'Getting ready bar shown in design mode');
+		await p.click('#nuDsRailAdd'); await p.waitForTimeout(400);
+		await p.locator('#nuDsFly button[data-type="subform"]').dragTo(p.locator('#nuEditForm .tab-pane.active'));
+		await p.waitForSelector('#nuw_new_subform', { timeout: 15000 }); await p.waitForTimeout(800);
+		expect(await p.locator('#nuw_new_subform .nuSfNoForm').count() === 1, 'no hint for a sub-form without its form');
+		const done = await p.locator('#nuDsDone').boundingBox(), panel = await p.locator('#nuDsPanel').boundingBox();
+		expect(done.x + done.width <= panel.x + 1, 'Done under the properties panel with the flyout open');
+		await p.click('#nuDsUndo'); await p.waitForFunction(() => !document.documentElement.classList.contains('nuDsBusy'), null, { timeout: 15000 }); await p.waitForTimeout(800);
+		await addSub('sampleallline');
+		expect(await p.inputValue('#nuDsPanel [data-key="sob_subform_foreign_key"]') === 'sal_sample_all_id', 'foreign key not proposed');
+		const sid = await newId();
+		// Structure: labels, and Undo removes the step there too
+		await p.click('#nuDsRailStructure'); await p.waitForSelector('#nuDsFly .nuDsTreeRow');
+		expect(await p.locator('#nuDsFly .nuDsTreeRow[data-id="all_text"] .nuDsTreeLbl').count() === 1, 'no label in Structure');
+		expect(await p.locator('#nuDsFly .nuDsTreeRow[data-id="' + sid + '"]').count() === 1, 'Structure does not list the new sub-form');
+		await p.click('#nuDsUndo'); await p.waitForFunction(() => !document.documentElement.classList.contains('nuDsBusy'), null, { timeout: 15000 }); await p.waitForTimeout(800);
+		expect(await p.locator('#nuw_' + sid).count() === 0, 'Undo left the sub-form on the form');
+		expect(await p.locator('#nuDsFly .nuDsTreeRow[data-id="' + sid + '"]').count() === 0, 'Structure still lists the removed sub-form');
+		await p.keyboard.press('Escape');
+		// a form whose table has no link column: nothing proposed, publishing refused
+		await addSub('tktcomment');
+		const sid2 = await newId();
+		expect(await p.inputValue('#nuDsPanel [data-key="sob_subform_foreign_key"]') === '', 'a foreign key was guessed');
+		await p.click('#nuDsPublish'); await p.waitForSelector('.modal.show .btn-primary'); await p.click('.modal.show .btn-primary'); await p.waitForTimeout(2500);
+		const dlg = await p.$$eval('.modal.show', a => a.map(e => e.innerText).join(' '));
+		expect(dlg.indexOf(sid2) >= 0 && /foreign key/i.test(dlg), 'publish not refused: ' + dlg.slice(0, 200));
+		expect(sql(`SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = '${sid2}'`) === '0', 'published without a foreign key');
+		// calculated objects keep their value when the form is drawn again after a change
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder'`);
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+		const before = await p.inputValue('#ord_qty_total');
+		const nb = await p.locator('#nuw_ord_note').boundingBox(); await p.mouse.click(nb.x + 40, nb.y + 40); await p.waitForTimeout(500);
+		const lf = p.locator('#nuDsPanel [data-key="sob_all_label"]'); await lf.fill('Note E2E'); await lf.press('Tab');
+		await p.waitForTimeout(1200);
+		await p.click('#nuDsRailAdd'); await p.waitForTimeout(400);
+		const col = p.locator('#nuDsFly button', { hasText: 'ord_total' });
+		if (await col.count()) { await col.first().click(); await p.waitForSelector('#nuw_ord_total'); await p.waitForTimeout(1200); }
+		expect(before !== '' && await p.inputValue('#ord_qty_total') === before, 'calculated value lost: ' + before);
+	} finally {
+		execSync('mysql ' + DB + ' < ' + keep); fs.unlinkSync(keep);
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id IN ('${F}', 'sampleorder')`);
+	}
+};
+
+// design mode, the recommendations of the user test: "New sub-form…" (a new table with its link column, the sub-form form and the
+// object in one step), a form of type sub-form designed as its table, dropping an object on another tab's title, alignment guides,
+// Undo says what it took back
+T.design_subform_new_table = async (s) => {
+	const p = s.ga;
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id IN ('sampleproduct', 'sampleall')`) !== '2') { s.skip = 'sample forms missing'; return; }
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-design-sf-new.sql'), T1 = 'e2e_sfn_price';
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_tab zzzzsys_form zzzzsys_browse zzzzsys_event zzzzsys_php zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	const idle = () => p.waitForFunction(() => !document.documentElement.classList.contains('nuDsBusy'), null, { timeout: 15000 });
+	try {
+		sql(`DROP TABLE IF EXISTS ${T1}`);
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id IN ('sampleproduct', 'sampleall')`);
+		await open(p, 'index.php?p=form&f=sampleproduct&r=-1&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+		await p.click('#nuDsRailAdd'); await p.waitForTimeout(400);
+		await p.click('#nuDsFly button[data-type="subform"]'); await p.waitForSelector('#nuDsSubNewDlg.show');
+		await p.check('#nuDsSfnMode_new');
+		expect(await p.inputValue('#nuDsSfnNewFk') === 'sample_product_id', 'link column proposed: ' + await p.inputValue('#nuDsSfnNewFk'));
+		await p.fill('#nuDsSfnNewTable', T1);
+		await p.locator('#nuDsSfnCols input[data-f=name]').first().fill('esp_from');
+		await p.locator('#nuDsSfnCols select[data-f=type]').first().selectOption('date');
+		await p.click('#nuDsSfnAddCol'); await p.locator('#nuDsSfnCols input[data-f=name]').nth(1).fill('esp_price');
+		await p.locator('#nuDsSfnCols select[data-f=type]').nth(1).selectOption('decimal');
+		await p.fill('#nuDsSfnLabel', 'Prices E2E');
+		await p.click('#nuDsSfnOk');
+		await p.waitForSelector('#nuw_prices_e2e', { timeout: 15000 }); await idle(); await p.waitForTimeout(800);
+		const child = sql(`SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_table = '${T1}' AND sfo_type = 'subform'`);
+		expect(child !== '', 'sub-form form not created');
+		expect(sql(`SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '${T1}' AND COLUMN_NAME = 'sample_product_id'`) === '1', 'link column missing');
+		expect(sql(`SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '${T1}' AND COLUMN_NAME = 'sample_product_id'`) !== '0', 'no index on the link column');
+		expect(sql(`SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${child}' AND sob_all_id = 'sample_product_id'`) === '0', 'the link column became a column of the rows');
+		expect(await p.inputValue('#nuDsPanel [data-key="sob_subform_foreign_key"]') === 'sample_product_id', 'foreign key of the new object');
+		// the sub-form's own design: its rows as a table – click selects, drag = order, Undo says what it took back
+		await open(p, 'index.php?p=form&f=' + child + '&r=-1&design=1'); await p.waitForSelector('#nuDsSfTable th.nuDsSfTh'); await p.waitForTimeout(600);
+		expect(await p.$eval('#nuEditForm', e => getComputedStyle(e).display) === 'none', 'edit-form view not folded');
+		const ord0 = await p.$$eval('#nuDsSfTable th.nuDsSfTh', a => a.map(e => e.dataset.id));
+		expect(ord0.join() === 'esp_from,esp_price', 'columns: ' + ord0.join());
+		await p.click('#nuDsSfTable th[data-id="esp_price"]'); await p.waitForTimeout(500);
+		expect((await p.textContent('#nuDsPanel .nuDsName')).trim() === 'esp_price', 'click on a column selects it');
+		await p.locator('#nuDsSfTable th[data-id="esp_price"]').dragTo(p.locator('#nuDsSfTable th[data-id="esp_from"]'), { targetPosition: { x: 4, y: 8 } });
+		await p.waitForTimeout(800); await idle(); await p.waitForTimeout(800);
+		expect((await p.$$eval('#nuDsSfTable th.nuDsSfTh', a => a.map(e => e.dataset.id))).join() === 'esp_price,esp_from', 'drag did not change the order');
+		await p.click('#nuDsUndo'); await idle(); await p.waitForTimeout(800);
+		expect(/^Undone: /.test(await p.textContent('#nuDsMsg')), 'Undo message: ' + await p.textContent('#nuDsMsg'));
+		await p.click('#nuDsDiscard'); await p.waitForSelector('.modal.show'); await p.click('.modal.show .btn-danger, .modal.show .btn-primary'); await p.waitForTimeout(1500);
+		// absolute layout: guides while moving, dropping onto another tab's title moves the object there
+		await open(p, 'index.php?p=form&f=sampleall&r=sample_all_1&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+		const pw = await p.locator('#nuw_all_password input').boundingBox(), em = await p.locator('#nuw_all_email').boundingBox(), pww = await p.locator('#nuw_all_password').boundingBox();
+		await p.mouse.move(pw.x + 20, pw.y + 5); await p.mouse.down();
+		const tx = pw.x + 20 + (em.x - pww.x) + 3, ty = pw.y + 105;
+		for (let i = 1; i <= 12; i++) { await p.mouse.move(pw.x + 20 + (tx - pw.x - 20) * i / 12, pw.y + 5 + (ty - pw.y - 5) * i / 12); await p.waitForTimeout(25); }
+		expect(await p.locator('.nuDesignGuideV').count() === 1, 'no alignment guide');
+		await p.mouse.up(); await idle(); await p.waitForTimeout(800);
+		expect(Math.abs((await p.locator('#nuw_all_password').boundingBox()).x - em.x) < 1, 'not snapped to the left edge of E-mail');
+		const u = await p.locator('#nuw_all_url input').boundingBox(), tb = await p.locator('#nuTabHolder .nuTab', { hasText: 'Choices' }).boundingBox();
+		await p.mouse.move(u.x + 20, u.y + 5); await p.mouse.down();
+		for (let i = 1; i <= 15; i++) { await p.mouse.move(u.x + 20 + (tb.x + 20 - u.x - 20) * i / 15, u.y + 5 + (tb.y + 10 - u.y - 5) * i / 15); await p.waitForTimeout(25); }
+		expect(await p.locator('#nuTabHolder .nuDesignTabDrop').count() === 1, 'tab title not marked');
+		await p.mouse.up(); await idle(); await p.waitForTimeout(1000);
+		expect((await p.textContent('#nuTabHolder .nuTab.active')).trim() === 'Choices', 'the tab it was dropped on did not open');
+		expect(await p.$eval('#nuw_all_url', e => e.closest('.tab-pane').classList.contains('active')), 'object not on the tab');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		execSync('mysql ' + DB + ' < ' + keep); fs.unlinkSync(keep);
+		sql(`DROP TABLE IF EXISTS ${T1}`);
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id IN ('sampleproduct', 'sampleall')`);
+	}
 };

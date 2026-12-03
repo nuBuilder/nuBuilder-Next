@@ -70,7 +70,16 @@ function sqlDumpFile(file) {
 	execSync(`php -r 'chdir(${JSON.stringify(process.env.SITE)}); require "core/nuapp.php"; $r = NuSqlDump::write(${JSON.stringify(gz)}, "all", false); exit($r["complete"] ? 0 : 1);'`);
 	fs.writeFileSync(file, require('zlib').gunzipSync(fs.readFileSync(gz))); fs.unlinkSync(gz);
 }
-async function open(p, url) { const r = await p.goto(BASE + url); await p.waitForLoadState('networkidle'); return r; }
+// a page change still running from the test before (a Save's reload on a slow machine) interrupts goto: wait for it and go again
+async function open(p, url) {
+	let r;
+	try { r = await p.goto(BASE + url); } catch (e) {
+		if (!/interrupted by another navigation/.test(String(e && e.message))) throw e;
+		await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(300);
+		r = await p.goto(BASE + url);
+	}
+	await p.waitForLoadState('networkidle'); return r;
+}
 async function confirmDelete(p) {
 	await p.waitForTimeout(400);
 	if (await p.locator('#nuConfirm.show .js-confirm-ok').count()) await p.click('#nuConfirm.show .js-confirm-ok');   // own dialog (0.8.763)
@@ -78,7 +87,12 @@ async function confirmDelete(p) {
 	await p.waitForLoadState('networkidle'); await p.waitForTimeout(600);
 }
 async function setField(p, sel, v) { await p.fill(sel, v); await p.locator(sel).dispatchEvent('change'); }
-async function save(p) { await p.click('#nuSaveButton'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(800); }
+// Save reloads the record page; wait for that reload (up to 15 s), not only for a quiet network
+async function save(p) {
+	const nav = p.waitForNavigation({timeout: 15000}).catch(() => null);
+	await p.click('#nuSaveButton'); await nav;
+	await p.waitForLoadState('networkidle'); await p.waitForTimeout(800);
+}
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
 
 const T = {};
