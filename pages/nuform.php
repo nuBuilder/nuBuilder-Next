@@ -231,7 +231,12 @@ $client = [
 	'browse_run' => ($browseSqlEdit || $design) && NuDesign::allowed($meta) ? ['url' => nu_url('browserun'),
 		'm' => array_combine(NU_BRUN_TEXTS, array_map(static fn($k) => t('brun_' . $k), NU_BRUN_TEXTS)) + ['close' => t('close')]] : null,
 	'save_target' => $codeEdit || $browseSqlEdit ? NuFormDraft::saveTarget($meta->id) : null,   // label in the title of the code side panels
-	'code_pane' => $codeEdit ? $codePane() : null,                            // Design ▾ → Code on edit forms
+	'code_pane' => $codeEdit ? $codePane() : null,
+	// a form whose code sends the browser elsewhere right after opening: noted for the next page (369-left-early.js, nuapp.js)
+	'left_early' => !$design && !$bare && empty($printMode) && $lookupTo === '' && NuDesign::allowed($meta) ? [
+		'safe' => nu_url('form', ['f' => $meta->id, 'r' => $mode === 'edit' ? $r : null, 'design' => '1', 'safe' => '1']),
+		'm' => ['title' => t('le_title'), 'text' => t('le_text'), 'call' => t('le_call'), 'stack' => t('le_stack'), 'errors' => t('le_errors'),
+			'safe' => t('le_safe'), 'off' => t('le_off'), 'close' => t('close'), 'none' => t('le_no_errors')]] : null,                            // Design ▾ → Code on edit forms
 	'base' => 'index.php', 'csrf' => nu_csrf_token(), 'bt' => $bt, 'mode' => $mode, 'iframe' => $iframe, 'rdv' => $rdView, 'lookup' => $lookupTo,
 	'form' => [
 		'id' => $meta->id, 'code' => $meta->code(), 'description' => $meta->description(), 'type' => $meta->type(),

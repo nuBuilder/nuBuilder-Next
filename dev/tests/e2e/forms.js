@@ -2418,3 +2418,40 @@ T.record_view_back = async (s) => {
 	await Promise.all([p.waitForNavigation(), p.goBack()]);
 	expect(p.url() === first, 'Back after flipping = the record before the sheet, not the flipped ones: ' + p.url());
 };
+
+T.form_left_early = async (s) => {
+	// a form whose code leaves right after opening: the next page names the function and where it came from, links to the form
+	// without its code; "Not for this form" keeps it quiet
+	const p = s.ga;
+	const old = sql("SELECT COALESCE(sfo_javascript, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+	const setJs = (js) => execSync('mysql ' + DB, { input: "UPDATE zzzzsys_form SET sfo_javascript = " + (js === null ? 'NULL' : "'" + js.replace(/\\/g, '\\\\').replace(/'/g, "''") + "'") + " WHERE zzzzsys_form_id = 'samplecustomer'" });
+	const rid = sql('SELECT sample_customer_id FROM sample_customer LIMIT 1');
+	try {
+		await p.evaluate(() => { try { localStorage.removeItem('nunext-left-early-off'); } catch (e) { /* none */ } });
+		setJs("function e2eLeave() { nuGetBreadcrumb(0); }\nfunction nuOnLoad() { if (nuFormType() === 'edit') e2eLeave(); }");
+		await p.goto(BASE + 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(rid));
+		await p.waitForSelector('#nuLeftEarly', { timeout: 15000 });
+		const t = await p.$eval('#nuLeftEarly', e => e.textContent);
+		expect(t.includes('nuGetBreadcrumb') && t.includes('e2eLeave'), 'names the call and its caller: ' + t.slice(0, 400));
+		const safe = await p.$eval('#nuLeftEarlySafe', a => a.getAttribute('href'));
+		expect(/safe=1/.test(safe) && /design=1/.test(safe), 'safe link: ' + safe);
+		// a script setting location.href (Navigation API)
+		setJs("function nuOnLoad() { if (nuFormType() === 'edit') window.location.href = 'index.php?p=home'; }");
+		await p.goto(BASE + 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(rid));
+		await p.waitForSelector('#nuLeftEarly', { timeout: 15000 });
+		const t2 = await p.$eval('#nuLeftEarly', e => e.textContent);
+		expect(/navigate/.test(t2) && t2.includes('nuOnLoad'), 'location.href noted: ' + t2.slice(0, 400));
+		await p.click('#nuLeftEarlyOff');
+		await p.goto(BASE + 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(rid));
+		await p.waitForURL(/p=home/, { timeout: 15000 });
+		await p.waitForTimeout(600);
+		expect(!(await p.$('#nuLeftEarly')), 'quiet for this form');
+		// the form opened without its code stays
+		setJs("function nuOnLoad() { nuGetBreadcrumb(0); }");
+		await open(p, safe);
+		expect(/p=form/.test(p.url()) && !(await p.$('#nuLeftEarly')), 'safe mode stays on the form: ' + p.url());
+	} finally {
+		setJs(old === '' || old === 'NULL' ? null : old);
+		await p.evaluate(() => { try { localStorage.removeItem('nunext-left-early-off'); } catch (e) { /* none */ } });
+	}
+};

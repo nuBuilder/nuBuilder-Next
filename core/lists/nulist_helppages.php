@@ -21,6 +21,8 @@ trait NuListHelpPages
 			'parent' => ['label' => t('uh_f_parent'), 'select' => ['hp_parent' => 'h.parent'], 'sort' => 'h.parent', 'class' => 'small',
 				'text' => static fn($r) => (string)$r['hp_parent'] !== '' ? ($titles[(string)$r['hp_parent']] ?? (string)$r['hp_parent']) : ''],
 			'order' => array_replace(self::col('hp_sort', 'h.sort_order', t('uh_f_order'), 'small'), ['align' => 'end']),
+			'pagelang' => ['label' => t('uh_f_page_lang'), 'select' => ['hp_plang' => 'h.page_lang'], 'sort' => 'h.page_lang', 'class' => 'small',
+				'text' => static fn($r) => (string)$r['hp_plang'] !== '' ? (string)(NU_LANGS[(string)$r['hp_plang']][0] ?? $r['hp_plang']) : t('uh_page_lang_none')],
 			'langs' => ['label' => t('uh_translations'), 'select' => [], 'sort' => null, 'class' => 'small',
 				'text' => static fn($r) => implode(', ', NuUserHelp::langsOf((string)$r['hp_code']))],
 			'access' => ['label' => t('uh_f_access'), 'select' => ['hp_acc' => 'h.access'], 'sort' => null, 'class' => 'small',

@@ -62,6 +62,7 @@ return [
 	'form_delete_named' => '«%s» löschen?',
 	'form_delete_with' => 'Ebenfalls gelöscht: %s Zeilen von «%s»',
 	'lk_keys' => '↑ ↓ auswählen · Enter übernehmen · Esc Suche leeren / schliessen',
+	'le_text' => '«%s» ging %d ms nach dem Öffnen zu einer anderen Seite, vor jedem Klick und jeder Taste – sein Code hat die Funktion unten aufgerufen. Nur für Personen sichtbar, die das Formular gestalten dürfen.',
 	'fi_sql_view' => 'Grösser anzeigen',
 	'builder_attr_result' => 'Ergebnis (Feld «HTML-Attribute»)',
 	'ecp_hint' => 'Strg+S speichern · Esc schliessen · ↑ / ↓ nächster Teil',

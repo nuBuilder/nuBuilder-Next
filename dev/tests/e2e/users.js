@@ -2365,6 +2365,9 @@ T.user_help = async (s) => {
 			await p.waitForFunction(() => document.getElementById('uhAiPrompt').value !== '');
 			expect(/Language of the help page: German/.test(await p.$eval('#uhAiPrompt', (t) => t.value)), 'prompt in German');
 			await open(p, 'index.php?p=helppages&id=new');
+			// a page with a language of its own drafts in that language; without one the last choice is kept
+			expect(await p.$eval('#uhAiLang', (s) => s.value) === await p.$eval('#uhPageLang', (s) => s.value), 'page language wins');
+			await p.selectOption('#uhPageLang', '');
 			expect(await p.$eval('#uhAiLang', (s) => s.value) === 'de', 'last language remembered');
 			await p.evaluate(() => { try { localStorage.removeItem('nunext-uh-ai-lang'); } catch (e) { /* */ } });
 			// 0.8.1038: an answer in Markdown becomes HTML on a page with the visual editor (it was one paragraph without line breaks)
@@ -3000,5 +3003,64 @@ T.assign_own_levels = async (s) => {
 		setOn(false);
 		sql(`DELETE FROM zzzzsys_access_form WHERE zzzzsys_access_form_id = '${afId}'; DELETE FROM zzzzsys_nunext_user_access WHERE user_id IN ('${dario}', '${eva}')`);
 		sql(`UPDATE zzzzsys_user SET sus_zzzzsys_access_id = '${evaLv}' WHERE zzzzsys_user_id = '${eva}'`);
+	}
+};
+
+T.user_help_lang = async (s) => {
+	// help pages: language of the page's own text (default = the installation's language, not offered as a translation), a new
+	// translation prefilled from the page (or another translation / empty), the picture library of the editor
+	const p = s.ga;
+	sql("DELETE FROM zzzzsys_nunext_help WHERE code LIKE 'e2e_lang%'");
+	try {
+		await open(p, 'index.php?p=helppages&id=new');
+		const def = await p.$eval('#uhPageLang', e => e.value);
+		expect(def !== '', 'a new page has a language: ' + def);
+		await p.fill('#uhTitle', 'E2E language page'); await p.fill('#uhCode', 'e2e_lang');
+		const body = '<p>E2E original text.</p><p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" alt=""></p>';
+		const tiny = await p.waitForFunction(() => window.tinymce && tinymce.activeEditor && tinymce.activeEditor.initialized, null, { timeout: 8000 }).then(() => true, () => false);
+		if (tiny) await p.evaluate((b) => tinymce.activeEditor.setContent(b), body); else await p.fill('#uhBody', body);
+		await p.fill('#uhKeywords', 'e2ekey');
+		await Promise.all([p.waitForNavigation(), p.click('#uhSave')]);
+		expect(sql("SELECT page_lang FROM zzzzsys_nunext_help WHERE code = 'e2e_lang' AND lang = ''") === def, 'page_lang stored');
+		const id = sql("SELECT zzzzsys_nunext_help_id FROM zzzzsys_nunext_help WHERE code = 'e2e_lang' AND lang = ''");
+		const menu = await p.$$eval('#uhTrMenu [data-lang]', a => a.map(x => x.getAttribute('data-lang')));
+		expect(menu.length && !menu.includes(def), 'own language not offered as translation: ' + menu + ' / ' + def);
+		const other = menu[0];
+		// a new translation starts with the page's title, text and keywords
+		await open(p, 'index.php?p=helppages&id=new&tr=e2e_lang&lang=' + other);
+		expect(await p.$eval('#uhTitle', e => e.value) === 'E2E language page', 'title prefilled');
+		expect(await p.$eval('#uhKeywords', e => e.value) === 'e2ekey', 'keywords prefilled');
+		const tb = await p.evaluate(() => (window.tinymce && tinymce.activeEditor ? tinymce.activeEditor.getContent() : '') || document.getElementById('uhBody').value);
+		expect(tb.includes('E2E original text') && tb.includes('userhelpimg'), 'text with picture prefilled: ' + tb.slice(0, 200));
+		await Promise.all([p.waitForNavigation(), p.selectOption('#uhTrFrom', 'empty')]);
+		expect(p.url().includes('from=empty') && await p.$eval('#uhTitle', e => e.value) === '', 'start empty');
+		await Promise.all([p.waitForNavigation(), p.selectOption('#uhTrFrom', '')]);
+		await p.fill('#uhTitle', 'E2E translated');
+		await Promise.all([p.waitForNavigation(), p.click('#uhSave')]);
+		expect(sql(`SELECT title FROM zzzzsys_nunext_help WHERE code = 'e2e_lang' AND lang = '${other}'`) === 'E2E translated', 'translation saved');
+		// no translation into the page's own language; the page cannot take a language a translation has
+		const r1 = await p.evaluate(async (l) => {
+			const fd = new FormData(); fd.append('_csrf', document.querySelector('input[name=_csrf]').value);
+			fd.append('action', 'save'); fd.append('lang', l); fd.append('title', 'x'); fd.append('body', 'x'); fd.append('format', 'html');
+			return await (await fetch('index.php?p=helppages&id=new&tr=e2e_lang&lang=' + l, { method: 'POST', body: fd })).text();
+		}, def);
+		expect(sql(`SELECT COUNT(*) FROM zzzzsys_nunext_help WHERE code = 'e2e_lang' AND lang = '${def}'`) === '0' && r1.includes('invalid-feedback'), 'translation into own language refused');
+		await open(p, 'index.php?p=helppages&id=' + id);
+		await p.selectOption('#uhPageLang', other);
+		await Promise.all([p.waitForNavigation(), p.click('#uhSave')]);
+		expect(sql("SELECT page_lang FROM zzzzsys_nunext_help WHERE code = 'e2e_lang' AND lang = ''") === def && await p.$('#uhPageLang.is-invalid'), 'page language of an existing translation refused');
+		// picture library: the picture of the page is listed and can be inserted
+		await open(p, 'index.php?p=helppages&id=new');
+		await p.waitForTimeout(500);
+		await p.click('#uhInsert'); await p.click('#uhInsImage');
+		await p.waitForSelector('#uhImgGrid .uhImgItem', { timeout: 8000 });
+		const cap = await p.$eval('#uhImgGrid', g => g.textContent);
+		expect(cap.includes('E2E language page'), 'library names the page: ' + cap.slice(0, 200));
+		await p.click('#uhImgGrid .uhImgItem');
+		await p.waitForTimeout(400);
+		const nb = await p.evaluate(() => (window.tinymce && tinymce.activeEditor ? tinymce.activeEditor.getContent() : '') || document.getElementById('uhBody').value);
+		expect(/userhelpimg/.test(nb), 'picture inserted: ' + nb.slice(0, 200));
+	} finally {
+		sql("DELETE FROM zzzzsys_nunext_help WHERE code LIKE 'e2e_lang%'");
 	}
 };

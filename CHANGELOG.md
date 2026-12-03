@@ -3,6 +3,25 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1559 – Release gate
+- Release gate (full test run: smoke, all end-to-end tests, comparison with nuBuilder Forte, installer wizard, security scan).
+
+## 0.8.1558 – Picture library row
+- Help pages: the picture library's filter and Upload new share one row.
+
+## 0.8.1557 – Help page languages, picture library, form leaving report
+- Help pages: each page names the language its text is written in (new pages start with the installation's default language;
+  pages saved before show "Not set (all languages)"). Users with that language read the page itself, and the translations menu
+  no longer offers it; a translation into the page's own language is refused. Also a column of the help pages list, exported and imported.
+- Help pages: a new translation starts as a copy of the page – title, text with its pictures and keywords – so it can be translated
+  in place; "Start from" takes another translation or an empty page instead.
+- Help pages: Insert → Picture from the library lists every picture already stored for any page or translation, with the pages that
+  use it, and inserts it; the picture dialogue of the visual editor lists them too.
+- Forms: a form whose own code sends the browser elsewhere right after opening (before any click or key) is reported on the page it
+  lands on, to those who may design it – the function called, where in the code it came from, the script errors so far, and a link
+  that opens the form without its code (safe mode); "Not for this form" stops the message.
+- Security: new installations start with "Users hand out only their own access levels" switched on; existing installations keep their setting.
+
 ## 0.8.1556 – CI on Ubuntu 24.04
 - CI: the jobs run on Ubuntu 24.04 instead of ubuntu-latest – GitHub's runner moved to Ubuntu 26.04, where Playwright 1.49's
   install-deps step asks for font packages that no longer exist (fonts-freefont-ttf, fonts-unifont, xfonts-*, fonts-ipafont-gothic,

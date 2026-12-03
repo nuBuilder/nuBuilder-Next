@@ -1819,6 +1819,12 @@ check('SQLite: user variables (SET @x, @x := …, an initialising sub-query)', a
 check('SQLite: checks and generated columns read from CREATE TABLE', array_column($zch, 'n') === ['a', 'ck_b'] && $zch[1]['x'] === 'length(b) < 10'
 	&& array_column($zgen, 'x') === ['a * 2', 'a+1']);
 
+// new installations start with these security settings – existing installations keep theirs
+check('security: a new installation hands out only own access levels', (NuSecurity::NEW_INSTALL['assign_own_levels'] ?? false) === true
+	&& NuSecurity::DEFAULTS['assign_own_levels'] === false && array_diff_key(NuSecurity::NEW_INSTALL, NuSecurity::DEFAULTS) === []);
+$lfSrc = (string)file_get_contents(NU_ROOT . '/dev/src/nuruntime/369-left-early.js');
+check('form runtime: a form leaving by itself is noted only before the first key / click', str_contains($lfSrc, "'pointerdown', 'keydown'") && str_contains($lfSrc, 'pagehide'));
+
 @unlink($cfg);
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

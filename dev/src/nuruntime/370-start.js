@@ -1,5 +1,6 @@
 	// =================================================================== start (after the form's own scripts)
 	window.nuNextStart = function () {
+		if (N.leInstall) N.leInstall();                            // navigation functions defined after the runtime (nucompat.js)
 		callHook('nuBeforeAddActionButtons');
 		$('#nuSaveButton').on('click', function () { window.nuSaveAction(); });
 		$('#nuDeleteButton').on('click', function () { window.nuDeleteAction(); });

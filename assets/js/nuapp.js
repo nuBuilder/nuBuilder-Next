@@ -2686,3 +2686,44 @@ window.nuPageNoGo = function (value) {
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', remember); else remember();
 	document.addEventListener('nu:listrefresh', remember);
 })();
+
+/* A form that left by itself right after opening (dev/src/nuruntime/369-left-early.js wrote nunext-left-early in this tab): shown on
+ * the next page to those who may design that form – which function sent the browser on, from where, the script errors so far, and a
+ * link that opens the form without its code. Not on the same form again; "Not for this form" keeps it quiet (localStorage). */
+(function () {
+	'use strict';
+	var KEY = 'nunext-left-early', OFF = 'nunext-left-early-off', d;
+	try { d = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) { return; }
+	if (!d || !d.form || !d.m || Date.now() - (d.at || 0) > 60000) return;
+	var off = nuStore.get(OFF, '').split(',');
+	if (off.indexOf(d.form) >= 0) return;
+	var show = function () {
+		var here = document.body.getAttribute('data-nu-form') || '';
+		if (here === d.form) return;
+		var el = NuUtil.el, m = d.m;
+		var last = d.calls[d.calls.length - 1] || {};
+		var box = el('div', {class: 'alert alert-warning alert-dismissible nuLeftEarly', role: 'alert', id: 'nuLeftEarly'}, [
+			el('div', 'fw-semibold', m.title),
+			el('div', 'small mb-1', m.text.replace('%s', d.name).replace('%d', String(d.ms))),
+			el('details', 'small', [
+				el('summary', '', m.call + ' ' + last.what + (last.args ? '(' + last.args + ')' : '') + (last.url ? ' → ' + last.url : '')),
+				el('div', 'mt-1 fw-semibold', m.stack),
+				el('pre', 'nuLeftEarlyPre', d.calls.map(function (c) {
+					return c.what + (c.args ? '(' + c.args + ')' : '') + (c.url ? ' → ' + c.url : '') + '  [' + c.ms + ' ms]\n' + (c.stack || '');
+				}).join('\n\n')),
+				el('div', 'mt-1 fw-semibold', m.errors),
+				el('pre', 'nuLeftEarlyPre', d.errors.length ? d.errors.join('\n') : m.none)
+			]),
+			el('div', 'd-flex flex-wrap gap-2 mt-2', [
+				el('a', {class: 'btn btn-sm btn-warning', href: d.safe, id: 'nuLeftEarlySafe'}, [el('i', 'bi bi-shield-check me-1'), m.safe]),
+				el('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', id: 'nuLeftEarlyOff', onclick: function () {
+					off.push(d.form); nuStore.set(OFF, off.filter(Boolean).slice(-50).join(',')); box.remove();
+				}}, m.off)
+			]),
+			el('button', {type: 'button', class: 'btn-close', 'aria-label': m.close, onclick: function () { box.remove(); }})
+		]);
+		var main = document.getElementById('main') || document.body;
+		main.insertBefore(box, main.firstChild);
+	};
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+})();

@@ -42,6 +42,9 @@ final class NuHelppagesPage
 				echo json_encode($r);
 				exit;
 			}
+			if ($action === 'images') {                                // JSON: the stored pictures for the picture library of the editor
+				nu_json(['ok' => true, 'images' => NuUserHelp::images()]);
+			}
 			if ($action === 'md_html') {                               // JSON: an AI answer in Markdown → HTML for the visual editor
 				header('Content-Type: application/json; charset=utf-8');
 				echo json_encode(['ok' => true, 'html' => NuHtmlClean::doc(NuMarkdown::toWeb(mb_substr((string)($_POST['text'] ?? ''), 0, 200000)))]);
@@ -81,7 +84,7 @@ final class NuHelppagesPage
 				nu_redirect(nu_url('helppages'));
 			}
 			if ($action === 'save') {
-				$in = ['code' => nu_post('code'), 'lang' => $isTr ? (string)($_POST['lang'] ?? '') : '', 'title' => nu_post('title'), 'body' => (string)($_POST['body'] ?? ''),
+				$in = ['code' => nu_post('code'), 'lang' => $isTr ? (string)($_POST['lang'] ?? '') : '', 'page_lang' => nu_post('page_lang'), 'title' => nu_post('title'), 'body' => (string)($_POST['body'] ?? ''),
 					'format' => nu_post('format'), 'parent' => nu_post('parent'), 'sort_order' => nu_post('sort_order'), 'access' => (array)($_POST['access'] ?? []),
 					'keywords' => nu_post('keywords'), 'active' => nu_check('active') === '1'];
 				if ($isTr && !$row) $in['code'] = (string)$base['code'];

@@ -6,8 +6,9 @@ defined('NU_ROOT') || exit;
  * User help pages: help for the people who USE an application built with nuBuilder Next – written in the browser, no code.
  *
  * - Table zzzzsys_nunext_help: one row per page and language. The row with lang '' is the page itself (code, parent, order, access
- *   levels, active); rows with a language code are its translations (title, text, keywords only). The reader takes the row of the
- *   user's language, else the page itself.
+ *   levels, active, page_lang = the language its text is written in, '' = not set); rows with a language code are its translations
+ *   (title, text, keywords only). The reader takes the page itself when the user's language is the page's own, else the translation
+ *   of the user's language, else the page itself.
  * - Text: HTML (TinyMCE, cleaned by NuHtmlClean::doc on save) or Markdown (NuMarkdown). Links to other pages: "#help=<code>".
  *   Pictures are files: custom/userhelp/<sha256>.<ext>, served to signed-in users by ?p=userhelpimg&f=<name>; pictures inside
  *   the text (data:image) become files on save, an export carries them inside again, housekeeping removes files no page uses.
@@ -47,7 +48,7 @@ final class NuUserHelp
 	{
 		if (!self::ready()) return [];
 		return NuMemo::get('uhelp:rows', [self::T],
-			static fn(): array => nu_db()->all('SELECT zzzzsys_nunext_help_id AS id, code, lang, title, format, parent, sort_order, access, keywords, active, updated_at, updated_by FROM '
+			static fn(): array => nu_db()->all('SELECT zzzzsys_nunext_help_id AS id, code, lang, page_lang, title, format, parent, sort_order, access, keywords, active, updated_at, updated_by FROM '
 			. self::T . ' ORDER BY sort_order, title'));
 	}
 
@@ -159,12 +160,15 @@ final class NuUserHelp
 	{
 		$lang ??= self::userLang();
 		$base = '';
+		$tr = '';
 		foreach (self::rows() as $r) {
 			if ((string)$r['code'] !== $code) continue;
-			if ((string)$r['lang'] === $lang && trim((string)$r['title']) !== '') return (string)$r['title'];
-			if ((string)$r['lang'] === '') $base = (string)$r['title'];
+			if ((string)$r['lang'] === '') {
+				$base = (string)$r['title'];
+				if ((string)($r['page_lang'] ?? '') === $lang && $base !== '') return $base;   // the user reads the page's own language
+			} elseif ((string)$r['lang'] === $lang && trim((string)$r['title']) !== '') $tr = (string)$r['title'];
 		}
-		return $base !== '' ? $base : $code;
+		return $tr !== '' ? $tr : ($base !== '' ? $base : $code);
 	}
 
 	/** Languages a page has translations in. @return list<string> */
@@ -174,6 +178,19 @@ final class NuUserHelp
 		foreach (self::rows() as $r) if ((string)$r['code'] === $code && (string)$r['lang'] !== '') $out[] = (string)$r['lang'];
 		sort($out);
 		return $out;
+	}
+
+	/** Language a new page is written in: the installation's default language (Setup → Language) when installed, else the fallback. */
+	public static function defaultLang(): string
+	{
+		$d = NuSetupWizard::defaultLang();
+		return $d !== null && NuLanguages::has($d) ? $d : NuLanguages::fallback();
+	}
+
+	/** The language a page's text is written in ('' = not set). */
+	public static function pageLang(string $code): string
+	{
+		return (string)(self::bases()[$code]['page_lang'] ?? '');
 	}
 
 	// ------------------------------------------------------------------ reading
@@ -189,7 +206,8 @@ final class NuUserHelp
 		$base = $bases[$code] ?? null;
 		if (!self::readable($base, $ctx)) return null;
 		$lang = self::userLang();
-		$row = ($lang !== '' ? self::row($code, $lang) : null) ?? self::row($code, '');
+		$own = (string)($base['page_lang'] ?? '') === $lang;          // the page is written in the user's language
+		$row = ($lang !== '' && !$own ? self::row($code, $lang) : null) ?? self::row($code, '');
 		if (!$row) return null;
 		if (trim((string)$row['body']) === '' && (string)$row['lang'] !== '') $row = self::row($code, '') ?? $row;   // empty translation → the page itself
 		$crumbs = [];
@@ -351,6 +369,7 @@ final class NuUserHelp
 		foreach (nu_db()->all('SELECT code, lang, title, body, keywords, format FROM ' . self::T . " WHERE lang = '' OR lang = ?", [$lang]) as $r) {
 			$code = (string)$r['code'];
 			if (!self::readable($bases[$code] ?? null, $ctx)) continue;
+			if ((string)$r['lang'] !== '' && (string)($bases[$code]['page_lang'] ?? '') === $lang) continue;   // the page itself is in this language
 			$text = html_entity_decode(strip_tags(self::conditions((string)$r['body'], ['marks' => false] + $ctx)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 			$hay = mb_strtolower($r['title'] . ' ' . $r['keywords'] . ' ' . $code . ' ' . $text);
 			$ok = true;
@@ -558,6 +577,8 @@ final class NuUserHelp
 		$err = [];
 		if (!preg_match(self::CODE_RE, $code)) $err['code'] = t('uh_err_code');
 		if ($lang !== '' && !in_array($lang, array_keys(NU_LANGS), true)) $err['lang'] = t('uh_err_lang');
+		$pageLang = $lang === '' ? trim((string)($in['page_lang'] ?? '')) : '';
+		if ($pageLang !== '' && !in_array($pageLang, array_keys(NU_LANGS), true)) $err['page_lang'] = t('uh_err_lang');
 		$title = trim((string)($in['title'] ?? ''));
 		if ($title === '' && $lang === '') $err['title'] = t('err_required');
 		$format = in_array($in['format'] ?? '', self::FORMATS, true) ? (string)$in['format'] : 'html';
@@ -567,6 +588,9 @@ final class NuUserHelp
 			$dupe = (int)$db->value('SELECT COUNT(*) FROM ' . self::T . ' WHERE code = ? AND lang = ? AND zzzzsys_nunext_help_id <> ?', [$code, $lang, $id]);
 			if ($dupe) $err[$lang === '' ? 'code' : 'lang'] = $lang === '' ? t('uh_err_code_taken') : t('uh_err_lang_taken');
 			if ($lang !== '' && !self::row($code, '')) $err['code'] = t('record_not_found');
+			if ($lang !== '' && $lang === self::pageLang($code)) $err['lang'] = t('uh_err_tr_own');   // the page itself is in this language
+			if ($pageLang !== '' && (int)$db->value('SELECT COUNT(*) FROM ' . self::T . ' WHERE code = ? AND lang = ?', [$old ? (string)$old['code'] : $code, $pageLang]))
+				$err['page_lang'] = t('uh_err_page_lang_tr');                  // a translation into that language exists
 		}
 		$parent = '';
 		if ($lang === '') {
@@ -585,7 +609,7 @@ final class NuUserHelp
 			'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => (string)(NuAuth::user()['login'] ?? '')];
 		if ($lang === '') {
 			$acc = array_values(array_unique(array_filter(array_map('strval', (array)($in['access'] ?? [])), static fn($x) => preg_match('~^[\w.-]{1,40}$~', $x))));
-			$row += ['code' => $code, 'parent' => $parent, 'sort_order' => max(-9999, min(99999, (int)($in['sort_order'] ?? 0))), 'access' => $acc ? json_encode($acc) : '',
+			$row += ['code' => $code, 'page_lang' => $pageLang, 'parent' => $parent, 'sort_order' => max(-9999, min(99999, (int)($in['sort_order'] ?? 0))), 'access' => $acc ? json_encode($acc) : '',
 				'active' => !empty($in['active']) ? '1' : '0'];
 		}
 		$db->transaction(static function (NuDB $db) use (&$id, $old, $row, $code, $lang): void {
@@ -599,7 +623,7 @@ final class NuUserHelp
 				$id = nu_id();
 				$db->insert(self::T,
 					['zzzzsys_nunext_help_id' => $id, 'lang' => $lang,
-						'created_at' => $row['updated_at']] + $row + ($lang !== '' ? ['code' => $code, 'parent' => '', 'sort_order' => 0, 'access' => '', 'active' => '1'] : []));
+						'created_at' => $row['updated_at']] + $row + ($lang !== '' ? ['code' => $code, 'page_lang' => '', 'parent' => '', 'sort_order' => 0, 'access' => '', 'active' => '1'] : []));
 			}
 		});
 		self::forget();
@@ -635,7 +659,7 @@ final class NuUserHelp
 			$p = ['code' => (string)$r['code'], 'lang' => (string)$r['lang'], 'title' => (string)$r['title'], 'format' => (string)$r['format'], 'body' => self::inlineImages((string)$r['body']),
 				'keywords' => (string)$r['keywords']];
 			if ((string)$r['lang'] === '') {
-				$p += ['parent' => (string)$r['parent'], 'sort_order' => (int)$r['sort_order'], 'active' => (string)$r['active'] === '1',
+				$p += ['page_lang' => (string)($r['page_lang'] ?? ''), 'parent' => (string)$r['parent'], 'sort_order' => (int)$r['sort_order'], 'active' => (string)$r['active'] === '1',
 					'access' => array_values(array_filter(array_map(static fn($x) => $acc[$x] ?? '', self::accessOf($r))))];
 			}
 			$pages[] = $p;
@@ -667,7 +691,7 @@ final class NuUserHelp
 			foreach ((array)($p['access'] ?? []) as $ac) { $k = mb_strtolower((string)$ac); if (isset($byCode[$k])) $acc[] = $byCode[$k]; else $res['unknown'][] = (string)$ac; }
 			if ($lang === '') $parents[$code] = (string)($p['parent'] ?? '');
 			[$id, $err] = self::save(['code' => $code, 'lang' => $lang, 'title' => $p['title'] ?? '', 'body' => $p['body'] ?? '', 'format' => $p['format'] ?? 'html',
-				'keywords' => $p['keywords'] ?? '', 'sort_order' => $p['sort_order'] ?? 0, 'access' => $acc, 'active' => $p['active'] ?? true, 'parent' => ''], $old ? (string)$old['id'] : '');
+				'page_lang' => (string)($p['page_lang'] ?? ''), 'keywords' => $p['keywords'] ?? '', 'sort_order' => $p['sort_order'] ?? 0, 'access' => $acc, 'active' => $p['active'] ?? true, 'parent' => ''], $old ? (string)$old['id'] : '');
 			if ($err) { $res['errors'][] = $code . ($lang !== '' ? " ($lang)" : '') . ': ' . implode(' ', $err); continue; }
 			$res[$old ? 'replaced' : 'added']++;
 		}
@@ -790,6 +814,32 @@ final class NuUserHelp
 		header("Content-Security-Policy: default-src 'none'");
 		readfile($path);
 		exit;
+	}
+
+	/**
+	 * The stored pictures for the editor's picture library, newest first: address, size, width / height, date and the pages that use them
+	 * (code => title). Pictures used by no page are listed too (they stay a day before housekeeping removes them).
+	 * @return list<array{url: string, name: string, size: int, w: int, h: int, at: string, used: array<string, string>}>
+	 */
+	public static function images(): array
+	{
+		$dir = NU_ROOT . '/custom/userhelp';
+		if (!is_dir($dir)) return [];
+		$used = [];
+		if (self::ready()) foreach (nu_db()->all('SELECT code, lang, title, body FROM ' . self::T . " WHERE body LIKE '%userhelpimg%'") as $r) {
+			if (!preg_match_all('~userhelpimg&(?:amp;)?f=(' . self::IMG_RE . ')~', (string)$r['body'], $m)) continue;
+			foreach ($m[1] as $n) $used[$n][(string)$r['code']] = self::titleOf((string)$r['code']);
+		}
+		$out = [];
+		foreach (glob($dir . '/*') ?: [] as $f) {
+			$b = basename($f);
+			if (!preg_match('~^' . self::IMG_RE . '$~', $b) || !is_file($f)) continue;
+			$info = @getimagesize($f);
+			$out[] = ['url' => self::imgUrl($b), 'name' => $b, 'size' => (int)filesize($f), 'w' => (int)($info[0] ?? 0), 'h' => (int)($info[1] ?? 0),
+				'at' => date('Y-m-d H:i', (int)filemtime($f)), 'used' => $used[$b] ?? []];
+		}
+		usort($out, static fn($a, $b) => strcmp($b['at'], $a['at']) ?: strcmp($a['name'], $b['name']));
+		return array_slice($out, 0, 500);
 	}
 
 	/** Housekeeping: pictures no page (or translation) uses any more, older than a day (a page being written may not be saved yet). */

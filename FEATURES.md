@@ -50,6 +50,8 @@ page) for how to use it.
   forms are designed as the table they show (reorder, resize, rename columns), reached from the parent's column chips; alignment
   guides with snapping, drop on a tab title to move an object there, Clone / Move to tab / Delete at the top of the right-click menu,
   Undo and Redo say what they took back;
+  a form whose code leaves right after opening is reported on the next page (the call, where it came from, script errors, a link
+  to open it without its code);
   *Properties…* in an object's right-click menu opens it selected in design mode; the properties panel has section chips that stay
   at the top (jump, fold / unfold all, one-line summaries of folded sections); *Set order by position* sorts the tab order by where
   the objects are (rows or columns, content boxes kept together); a selected content box keeps its objects visible and moves them
@@ -90,7 +92,8 @@ page) for how to use it.
   optionally with the context file – and shows the answer formatted, with Copy on each code block.
 - **Help pages for your users** – write help in the browser (visual editor or Markdown), open it from a form, a tab or a
   field in a side panel (link a page to forms right from its editor); whole pages or parts of a page only for some access levels, translations, search, export / import;
-  drafted with AI in any installed language.
+  drafted with AI in any installed language; each page names the language it is written in, a new translation starts as a copy of the page,
+  and a picture library offers every picture already stored.
 - **Dashboards** – KPI tiles, charts and tables built from SQL, on the start page or on any form.
 - **Custom pages** – your own PHP apps inside nuBuilder Next, with its sign-in, rights, a stable page API, drafts (with their own data folder) and
   versions.
@@ -134,7 +137,7 @@ page) for how to use it.
 
 - **Users and rights** – access levels (also extra ones per user, with an end date; a level whose users have all expired can be deleted), admin roles, permission items, custom
   user fields with worked-out defaults (dates, counters, templates, SQL, procedures); user import from CSV or Excel; welcome e-mails; password reset by the administrator without ever seeing a
-  password; *Act as user* to see the application as a user does, and *Test role* to try an admin role on a chosen user before handing it out; optionally administrators hand out only the access levels they hold themselves.
+  password; *Act as user* to see the application as a user does, and *Test role* to try an admin role on a chosen user before handing it out; optionally administrators hand out only the access levels they hold themselves (on by default in new installations).
 - **Security** – login rate limit, password policy with a leaked-password check, sign-in only from allowed networks, field
   access per user group, records reachable only through a form's list (switchable per form), and a built-in Security check.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).

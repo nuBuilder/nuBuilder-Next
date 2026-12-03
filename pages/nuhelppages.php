@@ -75,8 +75,12 @@ if ($id === '') {
 
 // ------------------------------------------------------------------ editor
 $posted = nu_is_post() && $errors;
-$v = static function (string $k, string $def = '') use ($posted, $row): string {
+// a new translation starts from the page itself (or another translation, or empty: ?from=<lang>|empty) – the editor translates over it
+$from = $isTr && !$row ? (string)($_GET['from'] ?? '') : '';
+$src = $isTr && !$row && $from !== 'empty' ? ($from !== '' ? (NuUserHelp::row((string)$base['code'], $from) ?? $base) : $base) : null;
+$v = static function (string $k, string $def = '') use ($posted, $row, $src): string {
 	if ($posted) return (string)($_POST[$k] ?? $def);
+	if ($src && in_array($k, ['title', 'body', 'format', 'keywords'], true)) return (string)($src[$k] ?? $def);
 	return $row ? (string)($row[$k] ?? $def) : $def;
 };
 $format = $v('format', 'html') === 'md' ? 'md' : 'html';
@@ -93,6 +97,10 @@ $bases = NuUserHelp::bases();
 $usage = NuUserHelp::usage()[$code] ?? [];
 $langs = array_values(array_filter(NuLanguages::installed(), static fn($l) => $l !== ''));
 $trs = !$isTr && $row ? NuUserHelp::langsOf($code) : [];
+$pageLang = $isTr ? '' : ($posted ? (string)($_POST['page_lang'] ?? '') : ($row ? (string)($row['page_lang'] ?? '') : NuUserHelp::defaultLang()));
+$ownLang = $isTr ? (string)($base['page_lang'] ?? '') : $pageLang;   // language of the page's own text
+$trLangs = array_values(array_filter($langs, static fn($l) => $l !== $ownLang));
+$trFrom = $isTr && !$row ? array_values(array_filter(NuUserHelp::langsOf($code), static fn($l) => $l !== $lang)) : [];
 $tinyDir = $canEdit ? NuLibs::tinymce() : '';
 $tiny = $tinyDir !== '';
 if ($tiny) header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
@@ -113,11 +121,11 @@ echo NuListView::crumbs($crumbs); ?>
 		<?php if ($canEdit): ?><button class="btn nuBtnAct nuBtnSave" type="submit" form="uhForm" data-nu-save id="uhSave"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
 		<?php if ($row): ?><a class="btn nuBtnAct" href="<?= h(nu_url('userhelp', ['c' => $code])) ?>" target="_blank" rel="noopener"
 			id="uhView"><i class="bi bi-eye me-1"></i><?= h(t('uh_view')) ?></a><?php endif; ?>
-		<?php if ($row && !$isTr && $canEdit && $langs): ?>
+		<?php if ($row && !$isTr && $canEdit && $trLangs): ?>
 			<div class="dropdown"><button class="btn nuBtnAct dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"
 				id="uhTrBtn"><i class="bi bi-translate me-1"></i><?= h(t('uh_translations')) ?><?= $trs ? ' <span class="badge text-bg-secondary">' . count($trs) . '</span>' : '' ?></button>
 				<ul class="dropdown-menu dropdown-menu-end" id="uhTrMenu">
-					<?php foreach ($langs as $l): $tr = in_array($l, $trs, true) ? NuUserHelp::row($code, $l) : null; ?>
+					<?php foreach ($trLangs as $l): $tr = in_array($l, $trs, true) ? NuUserHelp::row($code, $l) : null; ?>
 						<li><a class="dropdown-item d-flex justify-content-between gap-3" data-lang="<?= h($l) ?>"
 							href="<?= h($tr ? nu_url('helppages', ['id' => (string)$tr['id']]) : nu_url('helppages', ['id' => 'new', 'tr' => $code, 'lang' => $l])) ?>">
 							<span><?= h(NU_LANGS[$l][0] ?? $l) ?></span><span class="text-body-secondary small"><?= h($tr ? t('edit') : t('uh_tr_add')) ?></span></a></li>
@@ -141,6 +149,14 @@ echo NuListView::crumbs($crumbs); ?>
 	<div class="row g-3">
 		<div class="col-lg-8">
 			<div class="card shadow-sm"><div class="card-body">
+				<?php if ($isTr && !$row): ?>
+				<div class="mb-3 d-flex flex-wrap align-items-center gap-2" id="uhTrFromRow"><label class="form-label mb-0" for="uhTrFrom"><?= h(t('uh_tr_from')) ?></label>
+					<select class="form-select form-select-sm w-auto" id="uhTrFrom" data-url="<?= h(nu_url('helppages', ['id' => 'new', 'tr' => $code, 'lang' => $lang])) ?>">
+						<option value=""<?= $from === '' ? ' selected' : '' ?>><?= h(t('uh_tr_from_page', $ownLang !== '' ? (string)(NU_LANGS[$ownLang][0] ?? $ownLang) : t('uh_page_lang_none'))) ?></option>
+						<?php foreach ($trFrom as $tl): ?><option value="<?= h($tl) ?>"<?= $from === $tl ? ' selected' : '' ?>><?= h(t('uh_tr_from_tr', (string)(NU_LANGS[$tl][0] ?? $tl))) ?></option><?php endforeach; ?>
+						<option value="empty"<?= $from === 'empty' ? ' selected' : '' ?>><?= h(t('uh_tr_from_empty')) ?></option>
+					</select><?= $tip(t('uh_tr_from_tip')) ?></div>
+				<?php endif; ?>
 				<div class="mb-3"><label class="form-label" for="uhTitle"><?= h(t('uh_f_title')) ?><?= $isTr ? '' : ' <span class="text-danger">*</span>' ?></label>
 					<input class="form-control<?= $inv('title') ?>" id="uhTitle" name="title" maxlength="200"
 						value="<?= h($v('title')) ?>"<?= $isTr ? ' placeholder="' . h((string)$base['title']) . '"' : ' required' ?>><?= $err('title') ?></div>
@@ -162,6 +178,7 @@ echo NuListView::crumbs($crumbs); ?>
 							<li><hr class="dropdown-divider"></li>
 							<li><button class="dropdown-item" type="button" data-uh-insert="link"><i class="bi bi-link-45deg me-2"></i><?= h(t('uh_ins_link')) ?></button></li>
 							<li><button class="dropdown-item" type="button" data-uh-insert="hash"><i class="bi bi-hash me-2"></i><?= h(t('uh_ins_hash')) ?></button></li>
+							<li><button class="dropdown-item" type="button" data-uh-insert="image" id="uhInsImage"><i class="bi bi-images me-2"></i><?= h(t('uh_ins_image')) ?></button></li>
 						</ul></div>
 					<button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#uhAiDlg"
 						id="uhAiBtn"><i class="bi bi-stars me-1"></i><?= h(t($isTr ? 'uh_ai_tr' : 'uh_ai')) ?></button>
@@ -180,6 +197,11 @@ echo NuListView::crumbs($crumbs); ?>
 					<input class="form-control font-monospace<?= $inv('code') ?>" id="uhCode" name="code" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*"
 						value="<?= h($code) ?>"<?= $isTr ? ' readonly' : ' required' ?>><?= $err('code') ?><?= $err('lang') ?></div>
 				<?php if (!$isTr): ?>
+				<div class="mb-3"><label class="form-label" for="uhPageLang"><?= h(t('uh_f_page_lang')) ?></label><?= $tip(t('uh_page_lang_tip')) ?>
+					<select class="form-select<?= $inv('page_lang') ?>" id="uhPageLang" name="page_lang">
+						<option value=""><?= h(t('uh_page_lang_none')) ?></option>
+						<?php foreach (array_unique(array_merge($langs, $pageLang !== '' ? [$pageLang] : [])) as $pl): ?><option value="<?= h($pl) ?>"<?= $pl === $pageLang ? ' selected' : '' ?>><?= h((string)(NU_LANGS[$pl][0] ?? $pl)) ?></option><?php endforeach; ?>
+					</select><?= $err('page_lang') ?></div>
 				<div class="row g-2 mb-3">
 					<div class="col-8"><label class="form-label" for="uhParent"><?= h(t('uh_f_parent')) ?></label>
 						<select class="form-select<?= $inv('parent') ?>" id="uhParent" name="parent"><option value=""><?= h(t('uh_parent_none')) ?></option>
@@ -223,7 +245,7 @@ echo NuListView::crumbs($crumbs); ?>
 	<div class="modal-header"><h2 class="modal-title h5"
 		id="uhAiTitle"><i class="bi bi-stars me-1"></i><?= h(t($isTr ? 'uh_ai_tr' : 'uh_ai')) ?></h2><button type="button" class="btn-close"
 		data-bs-dismiss="modal" aria-label="<?= h(t('close')) ?>"></button></div>
-	<div class="modal-body" id="uhAiBody" data-mode="<?= $isTr ? 'translate' : 'draft' ?>" data-code="<?= h($code) ?>" data-lang="<?= h($isTr ? $lang : nu_lang()) ?>">
+	<div class="modal-body" id="uhAiBody" data-mode="<?= $isTr ? 'translate' : 'draft' ?>" data-code="<?= h($code) ?>" data-lang="<?= h($isTr ? $lang : ($pageLang !== '' ? $pageLang : nu_lang())) ?>">
 		<p class="small text-body-secondary"><?= h(t($isTr ? 'uh_ai_tr_tip' : 'uh_ai_tip')) ?></p>
 		<?php if (!$isTr): ?>
 		<div class="row g-2 mb-2">
@@ -233,8 +255,8 @@ echo NuListView::crumbs($crumbs); ?>
 						data-sub="<?= h((string)$f['code']) ?>"<?= isset($usage[0]) && $usage[0][0] === (string)$fid ? ' selected' : '' ?>><?= h((string)$f['description'] ?: (string)$f['code']) ?></option><?php endforeach; ?>
 				</select></div>
 			<div class="col-md-3"><label class="form-label" for="uhAiLang"><?= h(t('uh_ai_lang')) ?></label><?= NuListView::infoTip(t('uh_ai_lang_tip')) ?>
-				<select class="form-select" id="uhAiLang" data-default="<?= h(nu_lang()) ?>">
-					<?php foreach (NuLanguages::installed() as $lc): ?><option value="<?= h($lc) ?>"<?= $lc === nu_lang() ? ' selected' : '' ?>><?= h((string)(NU_LANGS[$lc][0] ?? $lc)) ?></option><?php endforeach; ?>
+				<?php $aiLang = $pageLang !== '' ? $pageLang : nu_lang(); ?><select class="form-select" id="uhAiLang" data-default="<?= h($aiLang) ?>">
+					<?php foreach (NuLanguages::installed() as $lc): ?><option value="<?= h($lc) ?>"<?= $lc === $aiLang ? ' selected' : '' ?>><?= h((string)(NU_LANGS[$lc][0] ?? $lc)) ?></option><?php endforeach; ?>
 				</select></div>
 			<div class="col-md-4"><label class="form-label"
 				for="uhAiNote"><?= h(t('uh_ai_note')) ?></label><?= NuListView::infoTip(t('uh_ai_note_tip')) ?><input class="form-control" id="uhAiNote"
@@ -283,5 +305,7 @@ echo NuListView::crumbs($crumbs); ?>
 		data-none="<?= h(t('uh_used_none')) ?>" data-hash="<?= h(t('uh_ins_hash_ph')) ?>" data-pick="<?= h(t('uh_ins_link_pick')) ?>"
 		data-level-ph="<?= h(t('uh_ins_level_ph')) ?>"
 	data-only="<?= h(t('uh_ins_only_txt')) ?>" data-other="<?= h(t('uh_ins_other_txt')) ?>" data-copy-failed="<?= h(t('copy_failed')) ?>" data-replace="<?= h(t('uh_ai_replace')) ?>"
+	data-img-title="<?= h(t('uh_img_title')) ?>" data-img-none="<?= h(t('uh_img_none')) ?>" data-img-filter="<?= h(t('uh_img_filter')) ?>"
+	data-img-used="<?= h(t('uh_img_used')) ?>" data-img-unused="<?= h(t('uh_img_unused')) ?>" data-img-upload="<?= h(t('uh_img_upload')) ?>" data-loading="<?= h(t('uh_loading')) ?>"
 	data-levels="<?= h(implode(', ', array_map(static fn($a) => (string)$a['sal_code'], $levels))) ?>"></div>
 <?php nu_layout_end(nu_ts_foot() . '<script src="' . nu_asset('assets/js/nuaiask.js') . '"></script>' . '<script src="' . nu_asset('assets/js/nuhelppages.js') . '"></script>');

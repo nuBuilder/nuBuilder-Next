@@ -9,7 +9,7 @@ defined('NU_ROOT') || exit;
  */
 final class NuSchema
 {
-	public const VERSION = 36;
+	public const VERSION = 37;
 
 	private const TABLES = [
 		'zzzzsys_nunext_log' => [
@@ -228,7 +228,7 @@ final class NuSchema
 			'pk' => 'zzzzsys_nunext_help_id',
 			'cols' => [['code', 'text', '60'], ['lang', 'text', '10'], ['title', 'text', '200'], ['body', 'longtext'], ['format', 'text', '10'], ['parent', 'text', '60'],
 				['sort_order', 'int'], ['access', 'text', '2000'], ['keywords', 'text', '500'], ['active', 'text', '1'], ['created_at', 'datetime'],
-				['updated_at', 'datetime'], ['updated_by', 'text', '50']],
+				['updated_at', 'datetime'], ['updated_by', 'text', '50'], ['page_lang', 'text', '10']],
 			'index' => ['code'],
 		],
 		'zzzzsys_nunext_export' => [                              // data export (core/nudataexport.php): saved exports

@@ -52,6 +52,17 @@
 				paste_data_images: true, automatic_uploads: true,
 				images_upload_handler: function (info) { return upload(info.blob(), info.filename()); }, images_reuse_filename: false,
 				file_picker_types: 'image',
+				// the picture dialog also lists the stored pictures (the same list as Insert → Picture from the library)
+				image_list: function (done) {
+					var fd = new FormData();
+					fd.append('action', 'images');
+					NuUtil.post(form.getAttribute('data-ai-url'), fd).then(function (j) {
+						done((j && j.images || []).map(function (im) {
+							var used = Object.keys(im.used).map(function (c) { return im.used[c]; });
+							return {title: (used.length ? used.join(', ') : tx('img-unused')) + ' · ' + im.w + ' × ' + im.h, value: im.url};
+						}));
+					}, function () { done([]); });
+				},
 				file_picker_callback: function (cb) {
 					var inp = document.createElement('input');
 					inp.type = 'file'; inp.accept = 'image/*';
@@ -150,7 +161,77 @@
 			else if (k === 'not') insert('<p>[[not: ' + esc(lv) + ']]</p><p>' + esc(other) + '</p><p>[[/not]]</p>', '\n[[not: ' + lv + ']]\n' + other + '\n[[/not]]\n');
 			else if (k === 'hash') insert(esc(tx('hash')), tx('hash'));
 			else if (k === 'link') linkPicker();
+			else if (k === 'image') imagePicker();
 		});
+	});
+
+	// ---------------------------------------------------------------- picture library: pictures already stored (any page, any language)
+	function imagePicker() {
+		var dlg = document.getElementById('uhImgDlg');
+		if (!dlg) {
+			dlg = document.createElement('div');
+			dlg.className = 'modal fade'; dlg.id = 'uhImgDlg'; dlg.tabIndex = -1;
+			dlg.innerHTML = '<div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h6"></h2>'
+				+ '<button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body">'
+				+ '<div class="uhImgBar mb-2"><input class="form-control form-control-sm" type="search" id="uhImgFilter">'
+				+ '<button type="button" class="btn btn-sm btn-outline-secondary" id="uhImgUpload"><i class="bi bi-upload me-1"></i></button></div>'
+				+ '<div class="uhImgGrid" id="uhImgGrid"></div></div></div></div>';
+			dlg.querySelector('.modal-title').textContent = tx('img-title');
+			dlg.querySelector('#uhImgFilter').placeholder = tx('img-filter');
+			dlg.querySelector('#uhImgUpload').appendChild(document.createTextNode(tx('img-upload')));
+			document.body.appendChild(dlg);
+			var grid = dlg.querySelector('#uhImgGrid'), filter = dlg.querySelector('#uhImgFilter'), list = [];
+			var pick = function (im) {
+				insert('<img src="' + esc(im.url) + '" alt="">', '![](' + im.url + ')');
+				nuBs.modal(dlg).hide();
+			};
+			var draw = function () {
+				var q = filter.value.trim().toLowerCase();
+				grid.textContent = '';
+				var shown = list.filter(function (im) {
+					var u = Object.keys(im.used).map(function (c) { return im.used[c] + ' ' + c; }).join(' ').toLowerCase();
+					return !q || u.indexOf(q) >= 0 || im.at.indexOf(q) >= 0;
+				});
+				if (!shown.length) { var n = document.createElement('div'); n.className = 'text-body-secondary small'; n.textContent = tx('img-none'); grid.appendChild(n); return; }
+				shown.forEach(function (im) {
+					var b = document.createElement('button'), img = document.createElement('img'), cap = document.createElement('span');
+					var used = Object.keys(im.used).map(function (c) { return im.used[c]; });
+					b.type = 'button'; b.className = 'uhImgItem'; b.setAttribute('data-name', im.name);
+					b.title = (used.length ? tx('img-used') + ' ' + used.join(', ') : tx('img-unused')) + ' · ' + im.w + ' × ' + im.h + ' · ' + im.at;
+					img.src = im.url; img.alt = ''; img.loading = 'lazy';
+					cap.className = 'uhImgCap'; cap.textContent = used.length ? used.join(', ') : tx('img-unused');
+					b.append(img, cap);
+					b.addEventListener('click', function () { pick(im); });
+					grid.appendChild(b);
+				});
+			};
+			var load = function () {
+				grid.textContent = tx('loading');
+				var fd = new FormData();
+				fd.append('action', 'images');
+				NuUtil.post(form.getAttribute('data-ai-url'), fd).then(function (j) { list = j && j.images || []; draw(); }, function () { list = []; draw(); });
+			};
+			filter.addEventListener('input', draw);
+			dlg.querySelector('#uhImgUpload').addEventListener('click', function () {
+				var inp = document.createElement('input');
+				inp.type = 'file'; inp.accept = 'image/*';
+				inp.addEventListener('change', function () {
+					if (inp.files && inp.files[0]) upload(inp.files[0], inp.files[0].name).then(function (u) { pick({url: u}); }, function (e) { grid.textContent = e.message; });
+				});
+				inp.click();
+			});
+			dlg.addEventListener('show.bs.modal', load);
+			dlg.addEventListener('shown.bs.modal', function () { filter.focus(); });
+		}
+		nuBs.modal(dlg).show();
+	}
+
+	// ---------------------------------------------------------------- a new translation: start from the page, another translation or empty
+	var trFrom = document.getElementById('uhTrFrom');
+	if (trFrom) trFrom.addEventListener('change', function () {
+		var u = new URL(trFrom.getAttribute('data-url'), location.href);
+		if (trFrom.value) u.searchParams.set('from', trFrom.value);
+		location.href = u.toString();
 	});
 
 	// ---------------------------------------------------------------- AI: copy a prompt, paste the answer
@@ -187,7 +268,13 @@
 	// language of a draft: the last choice is kept for the next draft, a change hides the old prompt
 	var aiLang = document.getElementById('uhAiLang');
 	if (aiLang) {
-		try { var keep = localStorage.getItem('nunext-uh-ai-lang'); if (keep && aiLang.querySelector('option[value="' + keep + '"]')) aiLang.value = keep; } catch (e) { /* no storage */ }
+		var ownLang = document.getElementById('uhPageLang');     // a page with a language: drafts in that language
+		if (ownLang && ownLang.value && aiLang.querySelector('option[value="' + ownLang.value + '"]')) aiLang.value = ownLang.value;
+		else try { var keep = localStorage.getItem('nunext-uh-ai-lang'); if (keep && aiLang.querySelector('option[value="' + keep + '"]')) aiLang.value = keep; } catch (e) { /* no storage */ }
+		if (ownLang) ownLang.addEventListener('change', function () {   // the page's language decides; none = the last choice
+			var k = ownLang.value || nuStore.get('nunext-uh-ai-lang', '');
+			if (k && aiLang.querySelector('option[value="' + k + '"]')) aiLang.value = k;
+		});
 		aiLang.addEventListener('change', function () {
 			nuStore.set('nunext-uh-ai-lang', aiLang.value);
 			var pb = document.getElementById('uhAiPrompt'), cp = document.getElementById('uhAiCopied');

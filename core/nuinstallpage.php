@@ -41,7 +41,7 @@ final class NuInstallPage
 			NuInstall::setOrigin($existing ? 'nubuilder' : 'nunext');   // set up on a new database – step 0014 keeps it
 			// safer defaults for NEW installations (security assessment C2 / K1): records only through the form's list, read-only
 			// and hidden fields never saved from the browser – existing installations keep their settings (the Security check names them)
-			if (!$existing) NuSecurity::save(['record_check' => true, 'protect_fields' => true]);
+			if (!$existing) NuSecurity::save(NuSecurity::NEW_INSTALL);
 			NuWelcome::setLangs((array)($S['opt']['langs'] ?? []), true);   // the welcome e-mail templates only in the chosen languages
 			$out['steps'] = NuMigrate::run();
 		} catch (Throwable $e) {

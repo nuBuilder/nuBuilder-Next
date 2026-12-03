@@ -107,7 +107,7 @@ final class NuDbState
 		NuSchema::allow();
 		NuSchema::create();
 		NuInstall::setOrigin($st['state'] === 'empty' ? 'nunext' : 'nubuilder');   // kept when it is set already
-		if ($new || $st['state'] === 'empty') NuSecurity::save(['record_check' => true, 'protect_fields' => true]);   // defaults of new installations
+		if ($new || $st['state'] === 'empty') NuSecurity::save(NuSecurity::NEW_INSTALL);   // defaults of new installations
 		$out['steps'] = NuMigrate::run();
 		NuLog::write('db_setup', '', '', ['state' => $st['state'], 'choice' => $choice, 'statements' => $out['imported']]);
 		self::reset();

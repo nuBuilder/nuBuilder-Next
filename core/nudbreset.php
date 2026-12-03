@@ -221,7 +221,7 @@ final class NuDbReset
 		NuSchema::allow();
 		NuSchema::create();
 		NuInstall::setOrigin('nunext');
-		NuSecurity::save(['record_check' => true, 'protect_fields' => true]);
+		NuSecurity::save(NuSecurity::NEW_INSTALL);
 		$out['steps'] = NuMigrate::run();
 		if ($sample) {
 			try { NuSample::install(); $out['sample'] = 'ok'; } catch (Throwable $e) { $out['sample'] = $e->getMessage(); }
@@ -268,7 +268,7 @@ final class NuDbReset
 		NuSchema::allow();
 		NuSchema::create();
 		NuInstall::setOrigin('nunext');                     // set up by nuBuilder Next itself – not blocked as an existing database
-		NuSecurity::save(['record_check' => true, 'protect_fields' => true]);   // the defaults of a new installation
+		NuSecurity::save(NuSecurity::NEW_INSTALL);   // the defaults of a new installation
 		$out['steps'] = NuMigrate::run();
 		if ($sample) {
 			try { NuSample::install(); $out['sample'] = 'ok'; } catch (Throwable $e) { $out['sample'] = $e->getMessage(); }
@@ -464,7 +464,7 @@ final class NuDbReset
 		NuSchema::allow();
 		NuSchema::create();
 		NuInstall::setOrigin('nunext');
-		NuSecurity::save(['record_check' => true, 'protect_fields' => true]);
+		NuSecurity::save(NuSecurity::NEW_INSTALL);
 		$out['steps'] = NuMigrate::run();
 		if (!empty($j['sample'])) {
 			try { NuSample::install(); $out['sample'] = 'ok'; } catch (Throwable $e) { $out['sample'] = $e->getMessage(); }
@@ -591,7 +591,7 @@ final class NuDbReset
 		NuSchema::allow();
 		NuSchema::create();
 		NuInstall::setOrigin('nunext');
-		NuSecurity::save(['record_check' => true, 'protect_fields' => true]);
+		NuSecurity::save(NuSecurity::NEW_INSTALL);
 		if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE && ($u = NuAuth::user())) {
 			unset($_SESSION[NuSess::SESS]);
 			try { NuSessions::touch($u); } catch (Throwable $ig) { nu_ignored($ig); }

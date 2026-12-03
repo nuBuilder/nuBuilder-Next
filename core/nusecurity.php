@@ -14,6 +14,9 @@ final class NuSecurity
 {
 	public const SETTING = 'security';
 
+	/** Settings a NEW installation starts with (installer, database set-up, Reset database) – existing installations keep theirs. */
+	public const NEW_INSTALL = ['record_check' => true, 'protect_fields' => true, 'assign_own_levels' => true];
+
 	public const DEFAULTS = [
 		'rights_globeadmin_only' => true,   // only the globeadmin grants rights on ADMIN_FORMS; nobody changes his own access level / rights
 		'assign_own_levels'      => false,  // users who manage users hand out only access levels they hold themselves (main or additional)

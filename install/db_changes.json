@@ -1,6 +1,6 @@
 {
     "format": 1,
-    "version": "0.8.1556",
+    "version": "0.8.1559",
     "steps": [
         {
             "id": "0001-own-tables",
@@ -2417,6 +2417,11 @@
                     "updated_by",
                     "text",
                     "50"
+                ],
+                [
+                    "page_lang",
+                    "text",
+                    "10"
                 ]
             ],
             "index": [

@@ -3466,3 +3466,17 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 .hfOff .hfAfter { display: none; }
 .hfWhy { margin-left: 3.9rem; }
 .hfText mark.nuHfNew { background: color-mix(in srgb, var(--bs-success) 30%, transparent); }
+
+/* help pages: picture library of the editor (Insert → Picture from the library) */
+.uhImgBar { display: flex; flex-wrap: wrap; gap: .5rem; }
+.uhImgBar > .form-control { width: auto; flex: 1 1 12rem; min-width: 0; }
+.uhImgGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .5rem; }
+.uhImgItem { display: flex; flex-direction: column; gap: .25rem; padding: .375rem; border: 1px solid var(--bs-border-color); border-radius: .5rem;
+	background: var(--bs-body-bg); color: inherit; text-align: left; min-width: 0; }
+.uhImgItem:hover, .uhImgItem:focus-visible { border-color: var(--bs-primary); box-shadow: 0 0 0 .15rem rgba(var(--bs-primary-rgb), .2); }
+.uhImgItem img { width: 100%; height: 6.5rem; object-fit: contain; background: var(--bs-tertiary-bg); border-radius: .25rem; }
+.uhImgCap { font-size: .75rem; color: var(--bs-secondary-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a form that left by itself right after opening (nuapp.js #nuLeftEarly) */
+.nuLeftEarlyPre { max-height: 14rem; overflow: auto; white-space: pre-wrap; font-size: .75rem; margin: .25rem 0 0; padding: .5rem;
+	background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .375rem; }
