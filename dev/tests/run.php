@@ -1825,6 +1825,21 @@ check('security: a new installation hands out only own access levels', (NuSecuri
 $lfSrc = (string)file_get_contents(NU_ROOT . '/dev/src/nuruntime/369-left-early.js');
 check('form runtime: a form leaving by itself is noted only before the first key / click', str_contains($lfSrc, "'pointerdown', 'keydown'") && str_contains($lfSrc, 'pagehide'));
 
+// nuJavaScriptCallback as nuBuilder Forte: only the last call counts (also when called by procedures run with eval(nuProcedure(…)))
+require_once NU_ROOT . '/core/form/nuphp_api.php';
+require_once NU_ROOT . '/core/form/nuphp_compat.php';
+NuPhp::reset();
+nuAddJavascript('a();');
+nuJavaScriptCallback('home();');
+nuAddJavascript('b();');
+nuJavaScriptCallback('x();');
+nuJavaScriptCallback('done();');
+nuAddJavascript('first();', false, true);
+$cbJs = NuPhp::$js;
+nuJavaScriptCallback('last();');
+check('nuJavaScriptCallback replaces the earlier callback', $cbJs === ['first();', 'a();', 'b();', 'done();'] && NuPhp::$js === ['first();', 'a();', 'b();', 'last();']);
+NuPhp::reset();
+
 @unlink($cfg);
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

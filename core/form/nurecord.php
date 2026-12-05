@@ -180,6 +180,7 @@ final class NuRecord
 		if ($plg !== null) return self::fail($plg);                 // a plugin refused the save
 		if (!NuPhp::run($meta->php('BS'), $hash, 'Before Save', ['nudata' => $formData])) return ['ok' => false] + NuPhp::result();
 		$jsBefore = NuPhp::$js;
+		$cbBefore = NuPhp::$callbackAt;
 		self::applyFormData($formData, $values, $edited, $posted);   // nuSetNuDataValue() in Before Save changes what is saved
 
 		$written = [];
@@ -229,6 +230,7 @@ final class NuRecord
 
 		// --------------------------------------------------- after save
 		NuPhp::$js = $jsBefore;
+		NuPhp::$callbackAt = $cbBefore;
 		$hash['RECORD_ID'] = $newId;
 		if (isset($formData[0]->rows[0][0])) $formData[0]->rows[0][0] = (string)$newId;   // nuFORMdata of After Save: the saved record
 		self::logChanges($meta, $oldRow, $written, $posted, $isNew, $newId);

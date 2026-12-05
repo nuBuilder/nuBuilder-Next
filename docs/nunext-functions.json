@@ -1594,7 +1594,7 @@
     "g": "proc",
     "n": "nuJavaScriptCallback",
     "s": "nuJavaScriptCallback($js): void",
-    "d": "Same as nuAddJavascript.",
+    "d": "JavaScript that runs in the browser after the procedure. As in nuBuilder Forte only the last call counts: a second call (also from a procedure run with eval(nuProcedure(…))) replaces the first. For several pieces of code use nuAddJavascript.",
     "o": "nb",
     "e": "nuJavaScriptCallback(\"nuGetBreadcrumb();\");",
     "p": {

@@ -3,6 +3,16 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1561 – Release gate
+- Release gate (full test run: smoke, all end-to-end tests, comparison with nuBuilder Forte, installer wizard, security scan).
+
+## 0.8.1560 – nuJavaScriptCallback as in nuBuilder Forte
+- nuJavaScriptCallback() works as in nuBuilder Forte: only the last call of a request counts. Before, every call was kept and
+  run – a procedure that runs other procedures with eval(nuProcedure(…)) also ran their callbacks (for example one that goes back
+  to the start page), so the form left right after the procedure. The callback runs after the code of nuAddJavascript.
+- The browser note "ResizeObserver loop completed with undelivered notifications" is no longer listed as a script error of the
+  form – it only says that a size changed twice within one frame.
+
 ## 0.8.1559 – Release gate
 - Release gate (full test run: smoke, all end-to-end tests, comparison with nuBuilder Forte, installer wizard, security scan).
 

@@ -424,10 +424,10 @@ if (!function_exists('db_fetch_value')) {
 		NuPhp::$js[] = 'nuMessage(' . json_encode(is_array($m) ? array_values($m) : [(string)$m], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . ');';
 	}
 
-	/** JavaScript that runs in the browser after the request (same as nuAddJavascript). */
+	/** JavaScript that runs in the browser after the request. As nuBuilder Forte: a second call replaces the first. */
 	function nuJavaScriptCallback($js): void
 	{
-		NuPhp::$js[] = (string)$js;
+		NuPhp::setCallback((string)$js);
 	}
 
 	/** Writes the arguments to the PHP error log (nuBuilder: temp/nuDebug.txt). */

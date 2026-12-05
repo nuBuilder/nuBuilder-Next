@@ -11,6 +11,8 @@ final class NuPhp
 	public static array $hash         = [];
 	public static array $errors       = [];     // [['message' => …, 'field' => …]]
 	public static array $js           = [];
+	/** Index in $js of the code nuJavaScriptCallback() set: a later call replaces it (nuBuilder Forte keeps only the last one). */
+	public static ?int $callbackAt    = null;
 	public static array $formValues   = [];     // nuSetFormValue
 	public static array $props        = [];     // nuSetProperty
 	public static array $globals      = [];     // nuSetProperty(…, true)
@@ -33,6 +35,7 @@ final class NuPhp
 	{
 		self::$errors = self::$js = self::$formValues = self::$props = self::$globals = self::$deleted = self::$debug = [];
 		self::$lookupRow = null;
+		self::$callbackAt = null;
 		self::$output = '';
 		self::$openRecord = null;
 		self::$result = null;
@@ -229,6 +232,15 @@ final class NuPhp
 		return $u && !empty($u['globeadmin']) ? self::$warnings : [];
 	}
 
+	/** nuJavaScriptCallback(): as nuBuilder Forte, only the last call counts – the earlier one is taken out, the new one runs last. */
+	public static function setCallback(string $js): void
+	{
+		$at = self::$callbackAt;
+		if ($at !== null && array_key_exists($at, self::$js)) array_splice(self::$js, $at, 1);
+		self::$js[] = $js;
+		self::$callbackAt = count(self::$js) - 1;
+	}
+
 	/** What a client request gets back. */
 	public static function result(): array
 	{
@@ -250,13 +262,15 @@ final class NuPhp
 	 */
 	public static function isolated(callable $fn): array
 	{
-		$keep = [self::$hash, self::$errors, self::$js, self::$formValues, self::$props, self::$globals, self::$deleted, self::$lookupRow, self::$debug, self::$output];
+		$keep = [self::$hash, self::$errors, self::$js, self::$formValues, self::$props, self::$globals, self::$deleted, self::$lookupRow, self::$debug, self::$output,
+			self::$callbackAt];
 		self::reset();
 		try {
 			$result = $fn();
 			return ['result' => $result, 'output' => self::$output, 'errors' => self::$errors];
 		} finally {
-			[self::$hash, self::$errors, self::$js, self::$formValues, self::$props, self::$globals, self::$deleted, self::$lookupRow, self::$debug, self::$output] = $keep;
+			[self::$hash, self::$errors, self::$js, self::$formValues, self::$props, self::$globals, self::$deleted, self::$lookupRow, self::$debug, self::$output,
+				self::$callbackAt] = $keep;
 		}
 	}
 

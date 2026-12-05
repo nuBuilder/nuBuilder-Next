@@ -124,7 +124,7 @@ if (!function_exists('nuRunQuery')) {
 	/** nuBuilder Forte 4.9: $beforeCreated / $first – the objects of nuBuilder Next's pages exist before any code runs; $first puts the code first. */
 	function nuAddJavascript(string $js, bool $beforeCreated = false, bool $first = false): void
 	{
-		if ($first) array_unshift(NuPhp::$js, $js); else NuPhp::$js[] = $js;
+		if ($first) { array_unshift(NuPhp::$js, $js); if (NuPhp::$callbackAt !== null) NuPhp::$callbackAt++; } else NuPhp::$js[] = $js;
 	}
 
 	function nuSetFormValue(string $field, mixed $value): void

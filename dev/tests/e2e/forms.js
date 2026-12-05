@@ -317,6 +317,30 @@ T.hidden_procedure = async (s) => {                      // nuRunPHPHidden → n
 	expect(/Hidden procedure finished/.test(await msgText(p)), 'hidden procedure: no message');
 };
 
+T.hidden_callback_last = async (s) => {                 // nuJavaScriptCallback as nuBuilder Forte: only the last call runs; ResizeObserver notes are no errors
+	const p = s.ga, id = sql('SELECT sample_customer_id FROM sample_customer ORDER BY 1 LIMIT 1');
+	if (!id) { s.skip = 'no sample data'; return; }
+	sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id IN ('e2e_cb_inner', 'e2e_cb_outer')");
+	sql(`INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_global, sph_system, sph_php) VALUES
+		('e2e_cb_inner', 'e2e_cb_inner', 'e2e', 'hide', '1', '0', 'nuJavaScriptCallback("window.e2eCb.push(''inner'');");'),
+		('e2e_cb_outer', 'e2e_cb_outer', 'e2e', 'hide', '1', '0', 'eval(nuProcedure("e2e_cb_inner")); nuAddJavascript("window.e2eCb.push(''add'');"); nuJavaScriptCallback("window.e2eCb.push(''outer''); window.e2eCbDone = 1;");')`);
+	try {
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + id);
+		await p.evaluate(() => { window.e2eCb = []; window.e2eCbDone = 0; nuRunPHPHidden('e2e_cb_outer'); });
+		await p.waitForFunction(() => window.e2eCbDone === 1, null, { timeout: 8000 });
+		const got = await p.evaluate(() => window.e2eCb.join(','));
+		expect(got === 'add,outer', 'only the last callback should run (and after nuAddJavascript): ' + got);
+		const errs = await p.evaluate(() => {
+			const n = nuNext.jsErrors.length;
+			window.dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' }));
+			return nuNext.jsErrors.length - n;
+		});
+		expect(errs === 0, 'a ResizeObserver loop note counted as a script error');
+	} finally {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id IN ('e2e_cb_inner', 'e2e_cb_outer')");
+	}
+};
+
 T.hidden_lower_hash = async (s) => {                     // #record_id# / #form_id# / #hash_record_id# as in nuBuilder (0.8.576)
 	const p = s.ga, id = sql('SELECT sample_customer_id FROM sample_customer ORDER BY 1 LIMIT 1');
 	if (!id) { s.skip = 'no sample data'; return; }
