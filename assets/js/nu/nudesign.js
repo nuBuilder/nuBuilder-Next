@@ -199,11 +199,13 @@
 	var bPubMore = el('button', {type: 'button', 'class': 'btn btn-primary dropdown-toggle dropdown-toggle-split', id: 'nuDsPublishMore', 'data-bs-toggle': 'dropdown',
 		'data-bs-auto-close': 'outside', 'aria-expanded': 'false', 'aria-label': t('ds_pub_more')});   // no tooltip: it would cover the open menu
 	var bPubGrp = el('div', {'class': 'btn-group nuDsPubGrp', id: 'nuDsPublishGrp', role: 'group'}, [bPublish, bPubMore, bPubMenu]);
-	var bDone = el('a', {'class': 'btn btn-outline-primary', id: 'nuDsDone', href: D.exit, title: t('ds_done_tip'), onclick: done}, [icon('bi-check-lg me-1'), t('ds_done')]);
+	// Close: changes are saved to the draft as they are made – leaving only asks whether to publish them now
+	var bDone = el('a', {'class': 'btn btn-outline-primary', id: 'nuDsDone', href: D.exit, title: t('ds_close_tip'), onclick: done}, [icon('bi-x-lg me-1'), t('ds_close')]);
 	bar.appendChild(el('span', {'class': 'badge nuDsBadge'}, [icon('bi-pencil-square me-1'), el('span', {text: t('ds_mode')})]));
 	bar.appendChild(el('strong', {'class': 'nuDsTitle', text: N.form.description || N.form.code}));
 	if (D.safe) bar.appendChild(el('span', {'class': 'badge nuDsSafeBadge', id: 'nuDsSafeBadge', title: t('ds_safe_tip')}, [icon('bi-shield-check me-1'), t('ds_safe_on')]));
 	bar.appendChild(status);
+	bar.appendChild(el('span', {'class': 'nuDsSaving', id: 'nuDsSaving', 'aria-hidden': 'true'}, [el('span', {'class': 'spinner-border spinner-border-sm me-1'}), t('ds_saving')]));   // shown while a change is sent (html.nuDsBusy)
 	bar.appendChild(msg);
 	// messages of the form's own code (review H1): collected by nuruntime.js (N.formMsgs) instead of covering the panel
 	var bMsgs = el('button',
@@ -311,14 +313,23 @@
 	function draftEmpty() { return !!DR && +DR.changes === 0 && !(+DR.ddl > 0); }
 	function renderBar() {
 		if (D.unpublished) status.textContent = t('ds_status_unpublished');
-		else if (DR) status.textContent = DR.mine === false ? fmt(t('ds_status_draft_by'), DR.created_by, DR.changes) : fmt(t(+DR.changes === 1 ? 'ds_status_draft_1' : 'ds_status_draft'), DR.changes);
+		else if (DR) status.textContent = DR.mine === false ? fmt(t('ds_status_draft_by'), DR.created_by, DR.changes) : fmt(t(+DR.changes === 1 ? 'ds_status_saved_1' : 'ds_status_saved'), DR.changes);
 		else status.textContent = t('ds_status_none');
+		// a draft of your own: every change is already stored – a tick in front says so
+		if (DR && DR.mine !== false && !D.unpublished) status.insertBefore(icon('bi-check2-circle me-1 nuDsSavedIcon'), status.firstChild);
 		status.title = status.textContent;                       // cut with … on narrow screens
 		dot.className = 'nuDsDot ' + (D.unpublished ? 'nuDsDotNew' : DR ? 'nuDsDotDraft' : 'nuDsDotNone');
 		dot.title = status.textContent; dot.setAttribute('aria-label', status.textContent);
 		bUndo.disabled = D.unpublished ? false : !(DR && DR.undo_count > 0);
 		bRedo.disabled = !(DR && DR.redo_count > 0);
 		bRedo.hidden = !DR;
+		// the tooltips name the step: "Undo: changed Name (cus_name) (Ctrl+Z)" – the plain name while there is none (or it is unknown)
+		var tipOf = function (b, what, plain, keys) {
+			var tx = what ? fmt(t(plain === 'u' ? 'ds_undo_what' : 'ds_redo_what'), what) : t(plain === 'u' ? 'builder_draft_undo' : 'ds_redo');
+			b.title = tx + ' (' + keys + ')'; b.setAttribute('aria-label', tx);
+		};
+		tipOf(bUndo, DR && DR.undo_count > 0 ? DR.undo_text : '', 'u', 'Ctrl+Z');
+		tipOf(bRedo, DR && DR.redo_count > 0 ? DR.redo_text : '', 'r', 'Ctrl+Y');
 		// Discard: shown while a draft exists, enabled only while it differs from the live form (the bar's "n changes") or holds
 		// table changes; the number in the tooltip
 		bDiscard.hidden = !DR;
@@ -1017,6 +1028,17 @@
 				return (!flyType || o.sob_all_type === flyType) && (!needle || o.sob_all_id.toLowerCase().indexOf(needle) >= 0 || plain(o.sob_all_label).toLowerCase().indexOf(needle) >= 0);
 			});
 			if (filtering && !items.length) return;
+			// container boxes of the absolute layout: their objects listed right below them, indented
+			if (!filtering && layout() === 'absolute') {
+				var nested = [];
+				items.forEach(function (o) {
+					var bx = boxOfObj(o);
+					if (bx && items.indexOf(bx) >= 0) return;
+					nested.push(o);
+					if (isContainer(o)) items.forEach(function (m) { if (boxOfObj(m) === o) nested.push(m); });
+				});
+				items = nested;
+			}
 			// a tab section folds with a click on its title (a search or a type filter shows the matches anyway)
 			var folded = !filtering && !!collapsedTabs[tb.zzzzsys_tab_id];
 			var group = el('div', {'class': 'nuDsTreeTab' + (folded ? ' nuDsFolded' : ''), 'data-tab': tb.zzzzsys_tab_id}, [
@@ -1032,7 +1054,7 @@
 			if (folded) return;
 			items.forEach(function (o) {
 				var acc = String(o.sob_all_access || '0');
-				var row = el('button', {type: 'button', 'class': 'nuDsTreeRow', draggable: 'true', 'data-id': o.sob_all_id, 'aria-current': selIds.indexOf(o.sob_all_id) >= 0 ? 'true' : null,
+				var row = el('button', {type: 'button', 'class': 'nuDsTreeRow' + (!filtering && boxOfObj(o) ? ' nuDsTreeInBox' : ''), draggable: 'true', 'data-id': o.sob_all_id, 'aria-current': selIds.indexOf(o.sob_all_id) >= 0 ? 'true' : null,
 					onclick: function () { if (tabIndex(tb.zzzzsys_tab_id) >= 0) selectTabById(tb.zzzzsys_tab_id); post({nuBuilderSelect: o.sob_all_id}); if (phone.matches) closeFly(); }}, [
 					icon('bi-grip-vertical nuDsGrip'), icon((ICONS[o.sob_all_type] || 'bi-square') + ' nuDsTreeIcon'),
 					// the label as users see it, the id below (an object without a label: the id alone)
@@ -1552,6 +1574,9 @@
 				[inA, el('button', {type: 'button', 'class': 'btn btn-outline-secondary', id: 'nuDsAttrBtn', title: t('builder_attr_title'), 'aria-label': t('builder_attr_title'),
 				onclick: function () { window.nuAttributeEditor.open(inA.value, function (v) { inA.value = v; inA.dispatchEvent(new Event('change')); }, L); }}, [icon('bi-sliders')])]);
 		}
+		// targets (forms / procedures / reports): ✎ opens the object's editor, ▶ runs it – both joined to the select
+		var openBtns = opt.open && kind === 'select' ? openButtons(opt.open, function () { return fld.value; }) : null;
+		if (openBtns) { input = el('div', {'class': 'input-group input-group-sm nuDsOpenGrp'}, [input].concat(openBtns.buttons)); fld.addEventListener('change', openBtns.sync); }
 		// code fields: a button next to the label opens the code window
 		if (opt.code) lab = el('div', {'class': 'nuDsLabelRow'}, [lab, codeButton(label, opt.code, function () { return fld.value; },
 			function (v) { fld.value = v; fld.dispatchEvent(new Event('change')); })]);
@@ -1560,9 +1585,45 @@
 		if (opt.after) row.appendChild(opt.after);
 		if (opt.search && window.TomSelect && kind === 'select') {
 			// searchable list of forms / procedures / reports (as the builder); after the field is in the panel
-			setTimeout(function () { if (!input.tomselect && input.isConnected) new window.TomSelect(input, {create: false, maxOptions: null, searchField: ['text'], dropdownParent: 'body'}); }, 0);
+			setTimeout(function () { if (!fld.tomselect && fld.isConnected) new window.TomSelect(fld, {create: false, maxOptions: null, searchField: ['text'], dropdownParent: 'body'}); }, 0);
 		}
 		return row;
+	}
+	/**
+	 * ✎ / ▶ next to a target select. kind: form | proc | report; opt.run false = only ✎ (sub-form forms, display procedures).
+	 * ✎ form = its design mode, procedure = the procedure editor, report = the report designer (new tab, this draft stays open);
+	 * ▶ form = the form, procedure = nuRunPHP (output window), report = its PDF (new tab).
+	 */
+	function openButtons(o, value) {
+		var kind = typeof o === 'string' ? o : o.kind, run = typeof o === 'string' ? true : o.run !== false;
+		var list = kind === 'form' ? D.forms : kind === 'proc' ? D.procedures : D.reports;
+		var find = function () { var v = value(); return (list || []).filter(function (x) { return x[0] === v; })[0] || null; };
+		var code = function (x) { return kind === 'form' ? String(x[1]).split(' – ')[0] : (x[2] || String(x[1]).split(' – ')[0]); };
+		var editUrl = function (x) {
+			return kind === 'form' ? 'index.php?p=form&f=' + encodeURIComponent(x[0]) + '&design=1'
+				: kind === 'proc' ? 'index.php?p=procedures&id=' + encodeURIComponent(x[0]) : 'index.php?p=reportdesigner&id=' + encodeURIComponent(x[0]);
+		};
+		var bEdit = el('button', {type: 'button', 'class': 'btn btn-outline-secondary nuDsOpenEdit', 'data-open': kind}, [icon('bi-pencil')]);
+		var bRun = run ? el('button', {type: 'button', 'class': 'btn btn-outline-secondary nuDsOpenRun', 'data-open': kind}, [icon('bi-play-fill')]) : null;
+		bEdit.addEventListener('click', function () { var x = find(); if (x) window.open(editUrl(x), '_blank', 'noopener'); });
+		if (bRun) bRun.addEventListener('click', function () {
+			var x = find(); if (!x) return;
+			if (kind === 'form') window.open('index.php?p=form&f=' + encodeURIComponent(x[0]), '_blank', 'noopener');
+			else if (kind === 'report') window.open('index.php?p=report&c=' + encodeURIComponent(code(x)), '_blank', 'noopener');
+			else if (typeof window.nuRunPHP === 'function') window.nuRunPHP(code(x));
+		});
+		var sync = function () {
+			var x = find(), c = x ? code(x) : '';
+			var tips = {form: ['ds_open_design', 'ds_open_run_form'], proc: ['ds_open_proc', 'ds_run_proc'], report: ['ds_open_report', 'ds_run_report']}[kind];
+			[[bEdit, tips[0]], [bRun, tips[1]]].forEach(function (p) {
+				if (!p[0]) return;
+				p[0].disabled = !x;
+				var tx = x ? fmt(t(p[1]), c) : '';
+				p[0].title = tx; p[0].setAttribute('aria-label', tx || t(p[1]).replace(/\s*"?%s"?\s*/, ' '));
+			});
+		};
+		sync();
+		return {buttons: [bEdit].concat(bRun ? [bRun] : []), sync: sync};
 	}
 	function saveObj(o, fields, reload) { return change('object.save', {object_id: o.zzzzsys_object_id, fields: fields}, reload !== false).catch(function () { /* said */ }); }
 	function options(list, filter, none) {
@@ -2495,7 +2556,7 @@
 			type === 'input' && it === 'file'
 				&& fileTarget === '1' ? field(t('builder_html'), 'textarea', o.sob_html_code, save('sob_html_code'),
 					{key: 'sob_html_code', code: 'HTML', mono: true, rows: '5', tip: t('builder_file_uppy_help')}) : null,
-			type === 'display' ? field(t('builder_display_proc'), 'select', dispProc, save('sob_display_procedure'), {key: 'sob_display_procedure', search: true, tip: t('builder_display_proc_help'),
+			type === 'display' ? field(t('builder_display_proc'), 'select', dispProc, save('sob_display_procedure'), {key: 'sob_display_procedure', search: true, open: {kind: 'proc', run: false}, tip: t('builder_display_proc_help'),
 				options: [['', t('builder_display_proc_none')]].concat(D.procedures || [])}) : null,
 			type === 'calc' ? fmtField('sob_calc_format', 'N') : null,
 			type === 'calc' ? field(t('builder_calc_formula'), 'textarea', o.sob_calc_formula, save('sob_calc_formula'), {key: 'sob_calc_formula', code: 'JS', mono: true, rows: '2'}) : null,
@@ -2504,7 +2565,7 @@
 			type === 'display' ? field(t('builder_display_sql'), 'textarea', o.sob_display_sql, save('sob_display_sql'), {key: 'sob_display_sql', code: 'SQL', mono: true, rows: '3'}) : null,
 			type === 'html' && !nunext(o).calendar ? field(t('builder_html'), 'textarea', o.sob_html_code, save('sob_html_code'), {key: 'sob_html_code', code: 'HTML', mono: true, rows: '6'}) : null,
 			type === 'lookup' ? field(t('builder_lookup_form'), 'select', o.sob_lookup_zzzzsys_form_id, save('sob_lookup_zzzzsys_form_id'),
-				{key: 'sob_lookup_zzzzsys_form_id', search: true, options: options(D.forms, ['browse', 'browseedit'])}) : null,
+				{key: 'sob_lookup_zzzzsys_form_id', search: true, open: 'form', options: options(D.forms, ['browse', 'browseedit'])}) : null,
 			type === 'lookup' ? el('div', {'class': 'nuDsGrid2'}, [
 				field(t('builder_lookup_code'), 'text', o.sob_lookup_code, save('sob_lookup_code'), {key: 'sob_lookup_code', mono: true}),
 				field(t('builder_lookup_description'), 'text', o.sob_lookup_description, save('sob_lookup_description'), {key: 'sob_lookup_description', mono: true})]) : null,
@@ -2518,7 +2579,7 @@
 					if (!(j.ok && j.fk)) say(t('ds_sf_fk_none'), true);
 				}).catch(function () { saveObj(o, {sob_subform_zzzzsys_form_id: v}, true); });
 			},
-				{key: 'sob_subform_zzzzsys_form_id', search: true, options: options(D.forms, ['subform'])}) : null,
+				{key: 'sob_subform_zzzzsys_form_id', search: true, open: {kind: 'form', run: false}, options: options(D.forms, ['subform'])}) : null,
 			type === 'subform' ? field(t('builder_subform_fk'), 'text', o.sob_subform_foreign_key, save('sob_subform_foreign_key'), {key: 'sob_subform_foreign_key', mono: true}) : null,
 			type === 'subform' && o.sob_subform_zzzzsys_form_id ? el('div', {'class': 'nuDsField'}, [el('a', {'class': 'btn btn-sm btn-outline-secondary', id: 'nuDsDesignSub',
 				href: subDesignUrl(o.sob_subform_zzzzsys_form_id, ''), target: '_blank', rel: 'noopener'},
@@ -2549,13 +2610,13 @@
 					{key: 'nunext_run_url', mono: true, ph: 'https://example.com/item?id=#RECORD_ID#', tip: t('builder_run_url_help')}) : null,
 			type === 'run'
 				&& runType === 'F' ? field(t('builder_run_form'), 'select', o.sob_run_zzzzsys_form_id, save('sob_run_zzzzsys_form_id'),
-					{key: 'sob_run_zzzzsys_form_id', search: true, options: options(D.forms)}) : null,
+					{key: 'sob_run_zzzzsys_form_id', search: true, open: 'form', options: options(D.forms)}) : null,
 			type === 'run'
 				&& runType === 'P' ? field(t('builder_run_procedure'), 'select', o.sob_run_zzzzsys_form_id, save('sob_run_zzzzsys_form_id'),
-					{key: 'sob_run_zzzzsys_form_id', search: true, options: options(D.procedures)}) : null,
+					{key: 'sob_run_zzzzsys_form_id', search: true, open: 'proc', options: options(D.procedures)}) : null,
 			type === 'run'
 				&& runType === 'R' ? field(t('builder_run_report'), 'select', o.sob_run_zzzzsys_form_id, save('sob_run_zzzzsys_form_id'),
-					{key: 'sob_run_zzzzsys_form_id', search: true, options: options(D.reports)}) : null,
+					{key: 'sob_run_zzzzsys_form_id', search: true, open: 'report', options: options(D.reports)}) : null,
 			type === 'run' && runType === 'F' ? el('div', {'class': 'nuDsGrid2'}, [
 				field(t('builder_run_record'), 'text', o.sob_run_id, save('sob_run_id', false), {key: 'sob_run_id', mono: true, tip: t('builder_run_record_help')}),
 				field(t('builder_run_filter'), 'text', o.sob_run_filter, save('sob_run_filter', false), {key: 'sob_run_filter', mono: true, tip: t('builder_run_filter_help')})]) : null
@@ -2643,6 +2704,7 @@
 						onclick: function () { var b = document.querySelector('.nuArrange [data-arrange="' + k + '"]'); if (b) b.click(); }},
 					[icon(k === 'up' ? 'bi-arrow-up me-1' : 'bi-arrow-down me-1'), src ? src.textContent.trim() : k]);
 			}))]));
+			boxFields(o).forEach(function (x) { if (x) layRows.push(x); });
 		} else {
 			var g = nunext(o);
 			layRows.push(field(t('ds_span'), 'select', String(g.span || ''), function (v) { gridSave(o, {span: v}); },
@@ -2666,9 +2728,9 @@
 				{key: 'sob_all_align', options: [['left', t('ds_align_left')], ['center', t('ds_align_center')], ['right', t('ds_align_right')]]}),
 			type === 'run' || type === 'word'
 				|| (type === 'input' && it === 'button') ? field(t('builder_obj_icon'), 'text', o.sob_input_icon, save('sob_input_icon'), {key: 'sob_input_icon', mono: true, ph: 'fa fa-table'}) : null,
-			el('div', {'class': 'nuDsGrid2 nuDsGridStyle'}, [
-				field(t('builder_style_type'), 'select', o.sob_all_style_type || '', save('sob_all_style_type'), {key: 'sob_all_style_type', empty: '—', options: [['', '—'], ['CSS', 'CSS'], ['Class', 'Class']]}),
-				field(t('builder_style'), 'text', o.sob_all_style, save('sob_all_style'), {key: 'sob_all_style', mono: true})])
+			// style type and style one below the other: the style (CSS or classes) gets the panel's whole width
+			field(t('builder_style_type'), 'select', o.sob_all_style_type || '', save('sob_all_style_type'), {key: 'sob_all_style_type', empty: '—', options: [['', '—'], ['CSS', 'CSS'], ['Class', 'Class']]}),
+			field(t('builder_style'), 'text', o.sob_all_style, save('sob_all_style'), {key: 'sob_all_style', mono: true})
 		], [
 			field(t('builder_attributes'), 'text', o.sob_input_attribute, save('sob_input_attribute'), {key: 'sob_input_attribute', mono: true, ph: t('builder_attributes_help'), attr: true})
 		]);
@@ -2689,7 +2751,7 @@
 				!isSql ? field(t('ds_cal_filter'), 'text', cc.filter || '', ccSave('filter'), {key: 'cal_filter', mono: true, tip: t('ds_cal_filter_tip'), ph: '#RECORD_ID#'}) : null,
 				isSql ? field('SQL', 'textarea', cc.sql || '', ccSave('sql'), {key: 'cal_sql', code: 'SQL', mono: true, rows: '6', tip: t('ds_cal_sql_tip')}) : null,
 				isSql ? field(t('ds_cal_edit_form'), 'select', cc.edit_form || '', ccSave('edit_form'),
-					{key: 'cal_edit_form', search: true, tip: t('ds_cal_edit_form_tip'), options: options(D.forms, ['edit', 'browseedit'])}) : null,
+					{key: 'cal_edit_form', search: true, open: 'form', tip: t('ds_cal_edit_form_tip'), options: options(D.forms, ['edit', 'browseedit'])}) : null,
 				isSql ? el('div', {'class': 'nuDsGrid2'}, [field(t('ds_cal_sfield'), 'text', cc.start_field || '', ccSave('start_field'), {key: 'cal_sfield', mono: true}),
 					field(t('ds_cal_efield'), 'text', cc.end_field || '', ccSave('end_field'), {key: 'cal_efield', mono: true})]) : null,
 				el('div', {'class': 'nuDsGrid2'}, [
@@ -2745,12 +2807,116 @@
 		var cur = objByFid(o.sob_all_id) || o;
 		return change('object.save', {object_id: cur.zzzzsys_object_id, grid: part, fields: {}}, true).catch(function () { /* said */ });
 	}
+	// content boxes as containers in the absolute layout (core/form/nucontainer.php): the box's switches, a member's anchor,
+	// membership by position when objects are dragged, anchors applied when the box is resized
+	function isContainer(o) { return !!o && o.sob_all_type === 'contentbox' && nunext(o).container !== undefined; }
+	function boxOfObj(o) {
+		var b = objByFid(nunext(o).box || '');
+		return b && isContainer(b) && b.sob_all_zzzzsys_tab_id === o.sob_all_zzzzsys_tab_id && o.sob_all_type !== 'contentbox' ? b : null;
+	}
+	function boxMembers(box) { return S.objects.filter(function (x) { return x !== box && boxOfObj(x) === box; }); }
+	function geoOf(o, over) {
+		var n = (over && over[o.sob_all_id]) || {};
+		var v = function (k, col) { return n[k] !== undefined ? +n[k] : (+o[col] || 0); };
+		return {top: v('top', 'sob_all_top'), left: v('left', 'sob_all_left'), width: v('width', 'sob_all_width'), height: v('height', 'sob_all_height')};
+	}
+	/** The container box (sob_all_id) whose frame holds the object's centre – the smallest one – or ''. */
+	function boxAt(o, over) {
+		if (o.sob_all_type === 'contentbox' || layout() !== 'absolute') return '';
+		var g = geoOf(o, over), cx = g.left + g.width / 2, cy = g.top + g.height / 2, best = '', area = Infinity;
+		S.objects.forEach(function (b) {
+			if (!isContainer(b) || b.sob_all_zzzzsys_tab_id !== o.sob_all_zzzzsys_tab_id) return;
+			var q = geoOf(b, over);
+			if (cx > q.left && cx < q.left + q.width && cy > q.top && cy < q.top + q.height + 22 && q.width * q.height < area) { best = b.sob_all_id; area = q.width * q.height; }
+		});
+		return best;
+	}
+	/** Objects of the box's tab lying in its frame that belong to no other container (switching the container on takes them in). */
+	function boxInside(box) {
+		var q = geoOf(box);
+		return S.objects.filter(function (x) {
+			var b = boxOfObj(x), g = geoOf(x), cx = g.left + g.width / 2, cy = g.top + g.height / 2;
+			return x !== box && x.sob_all_type !== 'contentbox' && x.sob_all_zzzzsys_tab_id === box.sob_all_zzzzsys_tab_id && (!b || b === box)
+				&& cx > q.left && cx < q.left + q.width && cy > q.top && cy < q.top + q.height + 22;
+		});
+	}
+	/** Batch items (objects.geometry) extended by membership changes and the anchors of members of resized container boxes. */
+	function boxBatch(items) {
+		var over = {}, more = [], changed = false;
+		items.forEach(function (x) { over[objById(x.object_id).sob_all_id] = x; });
+		items.forEach(function (x) {
+			var ob = objById(x.object_id), cur = boxOfObj(ob), now = boxAt(ob, over);
+			if ((cur ? cur.sob_all_id : '') !== now) { x.grid = now ? {box: now} : {box: null, anchor: null}; changed = true; }
+			if (!isContainer(ob) || (x.width === undefined && x.height === undefined)) return;
+			var dw = x.width !== undefined ? +x.width - (+ob.sob_all_width || 0) : 0, dh = x.height !== undefined ? +x.height - (+ob.sob_all_height || 0) : 0;
+			if (!dw && !dh) return;
+			boxMembers(ob).forEach(function (m) {
+				if (over[m.sob_all_id]) return;
+				var a = nunext(m).anchor || {}, g = geoOf(m), it = {object_id: m.zzzzsys_object_id};
+				if (a.h === 'r') it.left = g.left + dw; else if (a.h === 'c') it.left = g.left + Math.round(dw / 2); else if (a.h === 's') it.width = Math.max(10, g.width + dw);
+				if (a.v === 'b') it.top = g.top + dh; else if (a.v === 's') it.height = Math.max(10, g.height + dh);
+				if (Object.keys(it).length < 2) return;
+				var w = document.getElementById('nuw_' + m.sob_all_id);
+				if (w) ['top', 'left', 'width', 'height'].forEach(function (k) { if (it[k] !== undefined) w.style[k] = it[k] + (k === 'width' ? lookupExtra(m) : 0) + 'px'; });
+				more.push(it);
+			});
+		});
+		return {items: items.concat(more), changed: changed};
+	}
+	function boxFields(o) {
+		var out = [];
+		if (layout() !== 'absolute') return out;
+		if (o.sob_all_type === 'contentbox') {
+			var cfg = nunext(o).container, on = cfg !== undefined;
+			out.push(field(t('ds_box_container'), 'check', on ? '1' : '0', function (v) {
+				var items = [{object_id: o.zzzzsys_object_id, grid: {container: v === '1' ? {} : null}}];
+				(v === '1' ? boxInside(o) : boxMembers(o)).forEach(function (m) {
+					items.push({object_id: m.zzzzsys_object_id, grid: v === '1' ? {box: o.sob_all_id} : {box: null, anchor: null}});
+				});
+				change('objects.geometry', {items: items}, true).catch(function () { /* said */ });
+			}, {key: 'box_container', tip: t('ds_box_container_tip')}));
+			if (on) {
+				var c = Array.isArray(cfg) || !cfg ? {} : cfg;
+				['fold', 'phone', 'fill'].forEach(function (k) {
+					out.push(field(t('ds_box_' + k), 'check', c[k] ? '1' : '0', function (v) {
+						var n = {}; ['fold', 'phone', 'fill'].forEach(function (x) { if (x === k ? v === '1' : c[x]) n[x] = true; });
+						respSave(o, {container: n});
+					}, {key: 'box_' + k, tip: t('ds_box_' + k + '_tip')}));
+				});
+				var ms = boxMembers(o), inside = boxInside(o).filter(function (x) { return ms.indexOf(x) < 0; });
+				out.push(el('div', {'class': 'nuDsField d-flex flex-wrap align-items-center gap-2', id: 'nuDsBoxMembers'}, [
+					el('span', {'class': 'text-secondary small', text: t('ds_box_members').replace('%s', ms.length)}),
+					inside.length ? el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-secondary', id: 'nuDsBoxTakeIn',
+						onclick: function () {
+							change('objects.geometry', {items: inside.map(function (m) { return {object_id: m.zzzzsys_object_id, grid: {box: o.sob_all_id}}; })}, true)
+								.catch(function () { /* said */ });
+						}}, [icon('bi-box-arrow-in-down-right me-1'), t('ds_box_takein').replace('%s', inside.length)]) : null]));
+			}
+			return out;
+		}
+		var box = boxOfObj(o);
+		if (!box) return out;
+		var a = nunext(o).anchor || {};
+		var aSave = function (k) { return function (v) { var n = {h: a.h || 'l', v: a.v || 't'}; n[k] = v; respSave(o, {anchor: n}); }; };
+		out.push(el('div', {'class': 'nuDsGrid2'}, [
+			field(t('ds_anchor_h'), 'select', a.h || 'l', aSave('h'), {key: 'anchor_h', tip: t('ds_anchor_tip'),
+				options: [['l', t('ds_anchor_l')], ['r', t('ds_anchor_r')], ['s', t('ds_anchor_s')], ['c', t('ds_anchor_c')]]}),
+			field(t('ds_anchor_v'), 'select', a.v || 't', aSave('v'), {key: 'anchor_v',
+				options: [['t', t('ds_anchor_t')], ['b', t('ds_anchor_b')], ['s', t('ds_anchor_s')]]})]));
+		out.push(el('div', {'class': 'nuDsField d-flex flex-wrap align-items-center gap-2'}, [
+			el('span', {'class': 'text-secondary small', text: t('ds_box_in').replace('%s', plain(box.sob_all_label) || box.sob_all_id)}),
+			el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-secondary', id: 'nuDsBoxOut',
+				onclick: function () { respSave(o, {box: null, anchor: null}); }}, [icon('bi-box-arrow-up-left me-1'), t('ds_box_out')])]));
+		return out;
+	}
 	function respFields(o, g) {
 		var out = [], st = g.stack || null, sz = g.size || {};
 		if (o.sob_all_type === 'contentbox') {
-			var dirSave = function (v) { respSave(o, {stack: v === '' ? null : Object.assign({}, st || {}, {dir: v})}); };
-			out.push(field(t('ds_stack_dir'), 'select', st ? st.dir : '', dirSave, {key: 'stack_dir', tip: t('ds_stack_dir_tip'),
-				options: [['', t('ds_stack_none')], ['v', t('ds_stack_v')], ['h', t('ds_stack_h')], ['g', t('ds_stack_g')]]}));
+			// the same switch as in the absolute layout: a container arranges its objects (vertical first), off = a frame only
+			out.push(field(t('ds_box_container'), 'check', st ? '1' : '0', function (v) { respSave(o, {stack: v === '1' ? Object.assign({}, st || {}, {dir: (st && st.dir) || 'v'}) : null}); },
+				{key: 'stack_on', tip: t('ds_box_container_flow_tip')}));
+			if (st) out.push(field(t('ds_stack_dir'), 'select', st.dir, function (v) { respSave(o, {stack: Object.assign({}, st, {dir: v})}); }, {key: 'stack_dir', tip: t('ds_stack_dir_tip'),
+				options: [['v', t('ds_stack_v')], ['h', t('ds_stack_h')], ['g', t('ds_stack_g')]]}));
 			if (st) {
 				var stSave = function (k) { return function (v) { var n = Object.assign({}, st); n[k] = v === '' ? null : v; if (k === 'wrap' || k === 'phone_v') n[k] = v === '1'; respSave(o, {stack: n}); }; };
 				var row1 = [field(t('ds_stack_gap'), 'number', st.gap === undefined ? '' : st.gap, stSave('gap'), {key: 'stack_gap', ph: '12'}),
@@ -2913,6 +3079,15 @@
 			if (d.nuDesigner.top !== undefined) { f.sob_all_top = d.nuDesigner.top; f.sob_all_left = d.nuDesigner.left; }
 			if (d.nuDesigner.width !== undefined) f.sob_all_width = Math.max(10, d.nuDesigner.width - lookupExtra(o));
 			if (d.nuDesigner.height !== undefined) f.sob_all_height = d.nuDesigner.height;
+			if (layout() === 'absolute' && S.objects.some(isContainer)) {        // content box containers: membership / anchors in the same step
+				var one = {object_id: o.zzzzsys_object_id};
+				if (f.sob_all_top !== undefined) { one.top = f.sob_all_top; one.left = f.sob_all_left; }
+				if (f.sob_all_width !== undefined) one.width = f.sob_all_width;
+				if (f.sob_all_height !== undefined) one.height = f.sob_all_height;
+				var bb = boxBatch([one]);
+				change('objects.geometry', {items: bb.items}, bb.changed).catch(function () { /* said */ });
+				return;
+			}
 			saveObj(o, f, false);
 			return;
 		}
@@ -2926,7 +3101,9 @@
 				if (it.height !== undefined) x.height = it.height;
 				items.push(x);
 			});
-			if (items.length) change('objects.geometry', {items: items}, false).catch(function () { /* said */ });
+			if (!items.length) return;
+			var bx = layout() === 'absolute' && S.objects.some(isContainer) ? boxBatch(items) : {items: items, changed: false};
+			change('objects.geometry', {items: bx.items}, bx.changed).catch(function () { /* said */ });
 			return;
 		}
 		if (d.nuDesignerOrder) { order(d.nuDesignerOrder); return; }
@@ -3570,11 +3747,11 @@
 			options: [['', t('ds_act_none')], ['form', t('ds_act_form')], ['list', t('ds_act_list')], ['proc', t('ds_act_proc')], ['report', t('ds_act_report')], ['js', t('ds_act_js')]]})];
 		if (!a.t) return out;
 		if (a.t === 'form') out.push(field(t('ds_act_target_form'), 'select', a.id || '', function (v) { put({id: v}); },
-			{key: 'action_id', search: true, options: options(D.forms, ['edit', 'browseedit'])}));
+			{key: 'action_id', search: true, open: 'form', options: options(D.forms, ['edit', 'browseedit'])}));
 		if (a.t === 'list') out.push(field(t('ds_act_target_list'), 'select', a.id || '', function (v) { put({id: v}); },
-			{key: 'action_id', search: true, options: options(D.forms, ['browse', 'browseedit'])}));
-		if (a.t === 'proc') out.push(field(t('builder_run_procedure'), 'select', a.id || '', function (v) { put({id: v}); }, {key: 'action_id', search: true, options: options(D.procedures)}));
-		if (a.t === 'report') out.push(field(t('builder_run_report'), 'select', a.id || '', function (v) { put({id: v}); }, {key: 'action_id', search: true, options: options(D.reports)}));
+			{key: 'action_id', search: true, open: 'form', options: options(D.forms, ['browse', 'browseedit'])}));
+		if (a.t === 'proc') out.push(field(t('builder_run_procedure'), 'select', a.id || '', function (v) { put({id: v}); }, {key: 'action_id', search: true, open: 'proc', options: options(D.procedures)}));
+		if (a.t === 'report') out.push(field(t('builder_run_report'), 'select', a.id || '', function (v) { put({id: v}); }, {key: 'action_id', search: true, open: 'report', options: options(D.reports)}));
 		if (a.t === 'js') out.push(field(t('ds_act_fn'), 'text', a.id || '', function (v) { put({id: v.trim()}); }, {key: 'action_id', mono: true, ph: 'openReadings', tip: t('ds_act_fn_tip')}));
 		if (a.t === 'form') out.push(field(t('ds_act_rec'), 'select', a.rec || 'row', function (v) { put({rec: v}); }, {key: 'action_rec',
 			options: [['row', t('ds_act_rec_row')], ['value', t('ds_act_rec_value')], ['new', t('ds_act_rec_new')]]}));
@@ -4139,8 +4316,14 @@
 		renderPanel();
 		setupTabs();
 		dropTargets();
+		// the tab the form showed when design mode was opened (nuruntime.js adds dstab to the link) – again after the page's own tab restore
+		var t0 = v0.get('dstab');
+		if (t0 && activeTabId() !== t0) { selectTabById(t0); setTimeout(function () { if (activeTabId() !== t0) selectTabById(t0); }, 350); }
 		if (v0.get('dscolchg')) openColumnChange(v0.get('dscolchg'));
 		if (v0.get('dsdelete') === '1') deleteForm();
+		// from the bar "unpublished draft" of the form page: Publish / Discard right away
+		if (v0.get('dspub') === '1' && DR && D.can_publish) publish();
+		if (v0.get('dsdiscard') === '1' && DR) discard();
 		// old builder links (NuDesign::fromBuilder): an object, Code / History / Changes, Structure / Add
 		// an object to select (old builder links, the object menu's Properties…): by object id, else by field id; tried again
 		// until the panel shows it – a slow page, the form's own code or tab restore came after one fixed try

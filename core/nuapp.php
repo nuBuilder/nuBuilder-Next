@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1561');
+define('NU_VERSION', '0.8.1577');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -114,7 +114,7 @@ const NU_AUTOLOAD = [
 		'NuJquery' => 'core/nujquery.php', 'NuPwPolicy' => 'core/nupwpolicy.php', 'NuHtmlClean' => 'core/nuhtmlclean.php',
 		'NuConflict' => 'core/form/nuconflict.php', 'NuFormSpec' => 'core/form/nuformspec.php', 'NuAiContext' => 'core/form/nuaicontext.php',
 		'NuFormRules' => 'core/form/nurules.php', 'NuSelectSource' => 'core/form/nuselectsource.php', 'NuSqlCheck' => 'core/nusqlcheck.php',
-		'NuOnProcess' => 'core/form/nuonprocess.php', 'NuPrintView' => 'core/form/nuprintview.php', 'NuResponsive' => 'core/form/nuresponsive.php',
+		'NuOnProcess' => 'core/form/nuonprocess.php', 'NuPrintView' => 'core/form/nuprintview.php', 'NuResponsive' => 'core/form/nuresponsive.php', 'NuContainer' => 'core/form/nucontainer.php',
 		'NuXlsx' => 'core/nuxlsx.php', 'NuXlsxStream' => 'core/nuxlsxstream.php', 'NuDataExport' => 'core/nudataexport.php',
 		'NuPermType' => 'core/nupermtype.php', 'NuFormEveryone' => 'core/nuformeveryone.php', 'NuFormStatus' => 'core/nuformstatus.php',
 		'NuSpreadsheet' => 'core/nuspreadsheet.php', 'NuXlsxSheet' => 'core/nuxlsx.php', 'NuXlsxCell' => 'core/nuxlsx.php',

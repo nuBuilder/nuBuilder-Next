@@ -2479,3 +2479,25 @@ T.form_left_early = async (s) => {
 		await p.evaluate(() => { try { localStorage.removeItem('nunext-left-early-off'); } catch (e) { /* none */ } });
 	}
 };
+
+T.form_info_copy_left = async (s) => {
+	// 0.8.1575: copy / change in a fixed column before the label (the owner picked D), Copy all before the title
+	const p = s.ga, id = sql('SELECT sample_customer_id FROM sample_customer ORDER BY 1 LIMIT 1');
+	if (!id) { s.skip = 'no sample data'; return; }
+	await open(p, 'index.php?p=form&f=samplecustomer&r=' + id);
+	await p.click('#nuFormInfoBtn'); await p.waitForTimeout(300);
+	const g = await p.evaluate(() => {
+		const rows = [...document.querySelectorAll('#nuFormInfo .nuFormInfoRow:not(.nuFiLong)')];
+		const lefts = rows.map((r) => { const a = r.querySelector('.nuFiActs'); return a ? Math.round(a.getBoundingClientRect().left) : null; });
+		const first = rows.every((r) => r.firstElementChild && r.firstElementChild.classList.contains('nuFiActs'));
+		const code = rows.find((r) => r.dataset.key === 'code');
+		const cp = code.querySelector('.nuFormInfoCopy').getBoundingClientRect(), dt = code.querySelector('dt').getBoundingClientRect();
+		const pen = code.querySelector('.nuFiChange');
+		const head = document.querySelector('#nuFormInfo .nuFiHead');
+		return {first, same: new Set(lefts.filter((x) => x !== null)).size === 1, copyBeforeLabel: cp.right <= dt.left,
+			copyFirst: !pen || !!(code.querySelector('.nuFormInfoCopy').compareDocumentPosition(pen) & Node.DOCUMENT_POSITION_FOLLOWING),
+			headFirst: head.firstElementChild.id === 'nuFormInfoCopyAll'};
+	});
+	expect(g.first && g.same && g.copyBeforeLabel && g.copyFirst && g.headFirst, 'copy column before the label: ' + JSON.stringify(g));
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};

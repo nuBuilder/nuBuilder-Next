@@ -114,6 +114,13 @@ html.tox-fullscreen .nuAbsoluteCanvas { isolation: auto; }
 .nuContentBoxTitle { font-weight: 600; font-size: .9rem; padding: .35rem .75rem; }
 .nuAbs .nuContentBoxTitle { position: absolute; top: -.75rem; left: .6rem; padding: 0 .4rem; background: var(--bs-body-bg); border-radius: .3rem; line-height: 1.4; }
 .nuContentBoxBody { padding: .25rem .9rem .9rem; }
+/* content boxes as containers (core/form/nucontainer.php, nuruntime 295-boxes.js): objects of a folded or hidden box go with it */
+.nuAbsoluteCanvas > .nuBoxFolded, .nuAbsoluteCanvas > .nuBoxOff { display: none !important; }
+.nuContentBoxTitle.nuBoxFoldTitle { cursor: pointer; user-select: none; }
+.nuContentBoxTitle.nuBoxFoldTitle:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+.nuBoxChev { display: inline-block; margin-right: .3rem; font-size: .75rem; transition: transform .15s; }
+.nuBoxIsFolded .nuBoxChev { transform: rotate(-90deg); }
+.nuBoxIsFolded .nuContentBoxContainer { border-bottom-color: transparent; border-radius: .6rem .6rem 0 0; }
 
 /* ---------------------------------------------------------------- flow layouts (auto / grid) */
 .nuGridRow + .nuGridRow { margin-top: .1rem; }
@@ -538,6 +545,12 @@ html.nuPortrait .nuLayout-absolute .nuAbsoluteCanvas { max-width: 720px; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_contentbox .nuContentBoxContainer { top: 0; height: auto; border: 0; background: none; box-shadow: none; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_contentbox .nuContentBoxTitle { position: static; padding: 0 0 .25rem; background: none; font-weight: 600; border-bottom: 1px solid var(--bs-border-color); }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_subform .nuSubform { max-width: 100%; overflow-x: auto; }
+	/* a container box marked "one card on phones": the box and its objects framed together */
+	html.nuPhoneStack .nuAbsoluteCanvas > .nuBoxCardHead { border: 1px solid var(--bs-border-color); border-bottom: 0;
+		border-radius: .6rem .6rem 0 0; padding: .5rem .75rem 0; margin-bottom: 0; background: var(--bs-body-bg); }
+	html.nuPhoneStack .nuAbsoluteCanvas > .nuBoxCard { border-left: 1px solid var(--bs-border-color); border-right: 1px solid var(--bs-border-color);
+		padding: .75rem .75rem 0; margin-top: -.75rem; margin-bottom: 0; background: var(--bs-body-bg); }
+	html.nuPhoneStack .nuAbsoluteCanvas > .nuBoxCardLast { border-bottom: 1px solid var(--bs-border-color); border-radius: 0 0 .6rem .6rem; padding-bottom: .75rem; }
 }
 /* forms embedded in a run object of another form (review F3, nuruntime.js html.nuEmbedded): compact chrome, so the rows get the room */
 html.nuEmbedded main#main { padding-top: .5rem !important; padding-bottom: .5rem !important; }

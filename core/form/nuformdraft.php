@@ -74,7 +74,9 @@ final class NuFormDraft
 			'ddl' => count(json_decode((string)($d['ddl'] ?? '[]'), true) ?: []),   // table changes waiting in the draft (an empty draft = 0 changes and no ddl)
 			'conflict' => $live === null || ($base && NuFormSnapshot::hash($live, $base) !== (string)$d['base_hash']),
 			'undo_count' => count($undo), 'undo_label' => (string)($undo[0]['label'] ?? ''),
-			'redo_count' => count(json_decode((string)($d['redo_list'] ?? '[]'), true) ?: []),
+			'redo_count' => count($redo = json_decode((string)($d['redo_list'] ?? '[]'), true) ?: []),
+			// the step Undo / Redo would take back / do again, in words (tooltips of the design bar)
+			'undo_text' => self::stepOf($undo[0]['snapshot'] ?? null, $snap, true), 'redo_text' => self::stepOf($redo[0]['snapshot'] ?? null, $snap, false),
 			'mine' => (string)$d['created_by'] === self::login(),
 			'preview_url' => nu_url('form', ['f' => (string)$d['form_id'], 'draft' => (string)$d['zzzzsys_nunext_form_draft_id']])];
 	}
@@ -149,6 +151,20 @@ final class NuFormDraft
 				[(string)$last['snapshot'], self::json($undo), self::json(array_slice($redo, 0, self::UNDO_MAX)), $rev + 1, self::now(), self::login(), $id, $rev]);
 			return $rev + 1;
 		});
+	}
+
+	/**
+	 * What the top entry of the undo / redo list changes, as stepText(): undo = the change that led from that state to the draft (what
+	 * Undo takes back), redo = the change from the draft to that state (what Redo does again). '' when there is none or it cannot be read.
+	 */
+	private static function stepOf(mixed $json, array $snap, bool $undo): string
+	{
+		if (!is_string($json) || $json === '' || !$snap) return '';
+		$other = json_decode($json, true);
+		if (!is_array($other)) return '';
+		try {
+			return self::stepText($undo ? NuFormSnapshot::diff($other, $snap) : NuFormSnapshot::diff($snap, $other));
+		} catch (Throwable $ig) { nu_ignored($ig, 'undo / redo step text'); return ''; }
 	}
 
 	/** A short text of what a step changed (NuFormSnapshot::diff of the state before and after): up to three parts, labels before ids. */

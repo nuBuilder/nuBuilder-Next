@@ -103,8 +103,9 @@ $schemaList = static function (?array $cmp, string $formId): string {
 		foreach ($safe as $it) $html .= $box($it, true);
 	}
 	if ($risky) {
-		$html .= '<details class="mt-2"><summary class="small">' . h(t('upd_schema_risky', count($risky))) . '</summary>'
-			. '<div class="small text-warning-emphasis my-1"><i class="bi bi-exclamation-triangle me-1"></i>' . h(t('upd_schema_risky_hint')) . '</div>';
+		$html .= '<details class="mt-2" id="updSchemaRisky"><summary class="small text-body-secondary"><i class="bi bi-info-circle me-1"></i>'
+			. h(t('upd_schema_risky', count($risky))) . '</summary>'
+			. '<div class="small text-body-secondary my-1">' . h(t('upd_schema_risky_hint')) . '</div>';
 		foreach ($risky as $it) $html .= $box($it, false);
 		$html .= '</details>';
 	}
@@ -193,7 +194,8 @@ $tabLibs = NuLibraries::all();
 $tabLibProblems = count(array_filter($tabLibs, static fn($l) => $l['status'] !== 'ok' && !($l['kind'] === 'external' && $l['status'] === 'missing')));
 $tabPending = count(array_filter(NuMigrate::status(), static fn($x) => !$x['applied']));
 $tabSchema = ($e = NuSchemaCheck::installed()) ? NuSchemaCheck::compare($e) : null;
-$tabSchemaBad = $tabSchema && ($tabSchema['missing'] || $tabSchema['changed']);
+// only what needs action lights the tab: missing columns or columns with a smaller type – a larger / different type is information
+$tabSchemaBad = $tabSchema ? count($tabSchema['missing']) + count(array_filter($tabSchema['changed'], static fn($c) => $c['safe'])) : 0;
 $tabSys = !$reqOk ? 'danger' : ($tabPending || $tabSchemaBad ? 'warning' : '');
 $lpView = NuLibs::overview();                                         // library packs
 $lpUpdates = count(array_filter($lpView, static fn($x) => $x['update'] && ($x['pack'] !== '' || $x['version'] !== '')));
@@ -972,6 +974,22 @@ $lpTip = static fn(string $tip,
 </div>
 <?php endif; ?>
 <div class="tab-pane fade<?= $updTab === 'system' ? ' show active' : '' ?>" id="updPane-system" role="tabpanel" aria-labelledby="updTabBtn-system" tabindex="0">
+<?php // what lights the tab's dot, each line jumps to its card (assets/js/nuupdsteps.js: opens a folded card, scrolls, flashes)
+$sysPts = [];
+if (!$reqOk) $sysPts[] = ['danger', 'updRequirements', t('upd_sys_pt_req')];
+if ($tabPending) $sysPts[] = ['warning', 'updStepsCard', t('upd_sys_pt_steps', $tabPending)];
+if ($tabSchemaBad && !$check) $sysPts[] = ['warning', 'updSchema', t('upd_sys_pt_schema', $tabSchemaBad)];
+if ($sysPts): ?>
+	<div class="alert alert-<?= $reqOk ? 'warning' : 'danger' ?> py-2 small d-flex gap-2 align-items-start" id="updSysPoints">
+		<span class="nuTabDot bg-<?= $reqOk ? 'warning' : 'danger' ?> mt-1 flex-shrink-0" aria-hidden="true"></span>
+		<div><b><?= h(t('upd_sys_points', count($sysPts))) ?></b>
+			<ul class="mb-0 ps-3">
+				<?php foreach ($sysPts as [$lvl, $card, $text]): ?>
+				<li><a href="#<?= h($card) ?>" class="nuSysJump" data-card="<?= h($card) ?>"><?= h($text) ?></a></li>
+				<?php endforeach; ?>
+			</ul></div>
+	</div>
+<?php endif; ?>
 		<div class="card shadow-sm mb-4<?= $reqOk ? '' : ' border-danger' ?>" id="updRequirements">
 			<div class="card-header fw-semibold"><?= h(t('upd_requirements')) ?></div>
 			<ul class="list-group list-group-flush small">
@@ -991,11 +1009,12 @@ $lpTip = static fn(string $tip,
 	$stLast = $stRuns ? end($stRuns) : null; $stMany = count($stRuns) > 1;
 	$stDate = static fn($at) => date(nu_dfmt('d.m.Y H:i'), strtotime((string)$at));
 	$stCount = array_count_values(array_column($stAll, 'area')); ?>
-<div class="card shadow-sm mb-4" id="updStepsCard">
-	<div class="card-header fw-semibold"><button class="btn btn-link p-0 fw-semibold text-decoration-none text-body nuChevToggle<?= $stPend ? '' : ' collapsed' ?>"
+<div class="card shadow-sm mb-4<?= $stPend ? ' nuSysFlag' : '' ?>" id="updStepsCard">
+	<div class="card-header fw-semibold<?= $stPend ? ' d-flex align-items-center gap-1' : '' ?>"><button class="btn btn-link p-0 fw-semibold text-decoration-none text-body nuChevToggle<?= $stPend ? '' : ' collapsed' ?>"
 		type="button" data-bs-toggle="collapse" data-bs-target="#updSteps" aria-expanded="<?= $stPend ? 'true' : 'false' ?>" aria-controls="updSteps"
 		id="updStepsToggle"><i class="bi bi-chevron-right me-1"></i><?= h(t('upd_db_steps')) ?></button>
-		<span class="badge text-bg-<?= $stPend ? 'warning' : 'secondary' ?> ms-1" id="updStepsCount"><?= $stPend ? (int)$stPend . ' / ' . count($stAll) : count($stAll) ?></span></div>
+		<span class="badge text-bg-<?= $stPend ? 'warning' : 'secondary' ?> ms-1" id="updStepsCount"><?= $stPend ? (int)$stPend . ' / ' . count($stAll) : count($stAll) ?></span>
+		<?php if ($stPend): ?><span class="nuSysPill" id="updStepsFlag"><span class="nuTabDot bg-warning" aria-hidden="true"></span><?= h(t('upd_sys_to_check', $stPend)) ?></span><?php endif; ?></div>
 	<div class="collapse<?= $stPend ? ' show' : '' ?>" id="updSteps">
 		<div class="updStHead">
 			<div class="updStSum small" id="updStSum"><?php if ($stLast): ?><i class="bi bi-check-circle text-success me-1"></i><?= h($stMany
@@ -1057,8 +1076,9 @@ $lpTip = static fn(string $tip,
 </div>
 <?php endif; ?>
 <?php if (!$check): $cmpNow = ($e = NuSchemaCheck::installed()) ? NuSchemaCheck::compare($e) : null; ?>
-<div class="card shadow-sm" id="updSchema">
-	<div class="card-header fw-semibold"><i class="bi bi-database-gear me-2"></i><?= h(t('upd_schema_title')) ?></div>
+<div class="card shadow-sm<?= $tabSchemaBad ? ' nuSysFlag' : '' ?>" id="updSchema">
+	<div class="card-header fw-semibold d-flex align-items-center"><i class="bi bi-database-gear me-2"></i><?= h(t('upd_schema_title')) ?>
+		<?php if ($tabSchemaBad): ?><span class="nuSysPill" id="updSchemaFlag"><span class="nuTabDot bg-warning" aria-hidden="true"></span><?= h(t('upd_sys_to_check', $tabSchemaBad)) ?></span><?php endif; ?></div>
 	<div class="card-body">
 		<?= $schemaList($cmpNow, 'updSchemaForm') ?>
 		<?php if ($cmpNow && ($cmpNow['missing'] || $cmpNow['changed']) && $updOn): ?>

@@ -198,15 +198,17 @@ final class NuFormInfo
 				$copy = $v !== '' && !($r['key'] === 'record_id' && $v === '-1') ? $copyBtn('btn-link', '<i class="bi bi-clipboard"></i>') : '';
 				if (!empty($r['field'])) {                            // pencil: the value becomes a field, Enter saves, Esc cancels
 					$shown = '<span class="nuFiVal">' . $shown . '</span>';
-					$copy = '<span class="nuFiBtns"><button type="button" class="btn btn-sm btn-link nuFiChange" data-nu-fi-field="' . h($r['field'])
+					$copy = '<span class="nuFiBtns">' . $copy . '<button type="button" class="btn btn-sm btn-link nuFiChange" data-nu-fi-field="' . h($r['field'])
 						. '" data-nu-fi-value="' . h($v) . '" title="' . h(t('fi_change')) . '" aria-label="' . h(t('fi_change') . ': ' . $r['label'])
-						. '"><i class="bi bi-pencil"></i></button>' . $copy . '</span>';
+						. '"><i class="bi bi-pencil"></i></button></span>';
 				}
+				// copy / change in a fixed column BEFORE the label: the same place in every row, a short way from the (i) button
+				$copy = '<span class="nuFiActs">' . $copy . '</span>';
 			}
 			if ($v !== '') $all[] = $r['label'] . ': ' . $v;
 			$g = (string)($r['group'] ?? '');
-			$groups[$g] = ($groups[$g] ?? '') . '<div class="nuFormInfoRow' . ($long ? ' nuFiLong' : '') . '" data-key="' . h($r['key']) . '"><dt>'
-				. h($r['label']) . '</dt><dd>' . $shown . '</dd>' . $copy . '</div>';
+			$groups[$g] = ($groups[$g] ?? '') . '<div class="nuFormInfoRow' . ($long ? ' nuFiLong' : '') . '" data-key="' . h($r['key']) . '">'
+				. ($long ? '' : $copy) . '<dt>' . h($r['label']) . '</dt><dd>' . $shown . '</dd>' . ($long ? $copy : '') . '</div>';
 		}
 		$body = '';
 		foreach ($groups as $g => $html) {
@@ -221,9 +223,10 @@ final class NuFormInfo
 				. '"><i class="bi bi-info-circle"></i></button>'
 			. '<div class="dropdown-menu dropdown-menu-end p-0 nuFormInfo" id="' . h($idBase) . '" data-nu-fi-texts="'
 				. h((string)json_encode(['save' => t('save'), 'cancel' => t('cancel'), 'saved' => t('fi_saved'), 'required' => t('builder_err_required')])) . '">'
-			. '<div class="nuFiHead"><span class="nuFiTitle"><span class="nuFiTitleIcon" aria-hidden="true"><i class="bi bi-info-lg"></i></span>' . h($title) . '</span>'
+			. '<div class="nuFiHead">'
 			. '<button type="button" class="btn btn-sm btn-outline-secondary" id="' . h($idBase) . 'CopyAll" data-nu-copy-text="' . h(implode("\n", $all))
-				. '"><i class="bi bi-clipboard me-1"></i>' . h(t('fi_copy_all')) . '</button></div>'
+				. '"><i class="bi bi-clipboard me-1"></i>' . h(t('fi_copy_all')) . '</button>'
+			. '<span class="nuFiTitle"><span class="nuFiTitleIcon" aria-hidden="true"><i class="bi bi-info-lg"></i></span>' . h($title) . '</span></div>'
 			. '<div class="nuFiBody">' . $body . '</div>'
 			. ($links ? '<div class="border-top py-1 nuFormInfoLinks">'
 				. implode('',

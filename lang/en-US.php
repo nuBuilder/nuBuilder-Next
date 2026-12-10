@@ -41,6 +41,7 @@ return [
 	'user_code_unique_hint' => 'Switch off when the code groups users, e.g. a cost center. Codes already doubled are left as they are.',
 	'bsq_badge_rules' => '%d color rules – edit them in design mode',
 	'ds_sec_behaviour' => 'Behavior',
+	'ds_anchor_c' => 'Stays centered',
 	'ds_al_center' => 'Center',
 	'ds_cal_group_tip' => 'Each value gets its own color and a chip above the calendar to show or hide it (e.g. a person, a room, a status).',
 	'ds_cal_color' => 'Color column',

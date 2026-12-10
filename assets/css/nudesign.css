@@ -16,6 +16,11 @@
 .nuDsMenuNote { max-width: 260px; white-space: normal; }
 .nuDsTitle { flex: 0 1 auto; min-width: 0; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
 .nuDsStatus { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-size: .875rem; }
+.nuDsSavedIcon { color: var(--bs-success); }
+/* while a change is sent: "Saving…" in place of the status, then the status with its tick again */
+.nuDsSaving { display: none; flex: 1 1 0; min-width: 0; white-space: nowrap; color: var(--bs-secondary-color); font-size: .875rem; align-items: center; }
+.nuDsBusy .nuDsSaving { display: inline-flex; }
+.nuDsBusy .nuDsStatus { display: none; }
 @media (min-width: 992px) { .nuDsBar { flex-wrap: nowrap; } .nuDsSpacer { display: none; } .nuDsBar > .btn, .nuDsBar > .badge { flex: 0 0 auto; } }
 .nuDsMsg { font-size: .875rem; color: var(--bs-success-text-emphasis); }
 .nuDsMsg.nuDsMsgErr { color: var(--bs-danger-text-emphasis); }
@@ -129,6 +134,7 @@ html.nuDsResizing, html.nuDsResizing * { cursor: col-resize !important; user-sel
 .nuDsTree { flex: 1 1 auto; }
 .nuDsTreeTab { display: flex; align-items: center; padding: .6rem .5rem .25rem; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bs-secondary-color); border-radius: .35rem; }
 .nuDsTreeRow { width: 100%; display: flex; align-items: center; gap: .45rem; padding: .3rem .5rem; border: 0; border-radius: .35rem; background: none; color: var(--bs-body-color); text-align: start; }
+.nuDsTreeRow.nuDsTreeInBox { padding-inline-start: 1.6rem; }   /* an object of a container box, below the box */
 .nuDsTreeRow:hover { background: var(--bs-tertiary-bg); }
 .nuDsTreeRow[aria-current="true"] { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
 .nuDsGrip { color: var(--bs-secondary-color); cursor: grab; }
@@ -415,3 +421,9 @@ html.nuDsWorkOpen body { overflow: hidden; }
 	font-size: .8rem; text-decoration: none; color: var(--bs-body-color); }
 .nuDsSubCol:hover { border-color: var(--bs-primary); color: var(--bs-primary); }
 .nuDsSubCol .bi { font-size: .7rem; color: var(--bs-secondary-color); }
+
+/* ✎ / ▶ next to a target select (form / procedure / report): the select or its Tom Select fills the row */
+.nuDsOpenGrp { flex-wrap: nowrap; }
+.nuDsOpenGrp > select, .nuDsOpenGrp > .ts-wrapper { flex: 1 1 auto; width: 1%; min-width: 0; }
+.nuDsOpenGrp > .ts-wrapper .ts-control { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.nuDsOpenGrp > .btn { padding-inline: .45rem; }

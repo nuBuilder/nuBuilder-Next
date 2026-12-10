@@ -728,6 +728,25 @@ nu_layout_start($title, $meta->id === 'nunotes' || $meta->id === 'nunotescategro
 </div>
 
 <?php if ($notice !== ''): ?><div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i><?= h($notice) ?></div><?php endif; ?>
+<?php // an open draft of this form, seen outside design mode by someone who may design it: users still get the published form –
+// the bar keeps the draft from being forgotten (Publish opens design mode, which does it: dspub; Discard asks and discards right here –
+// dev/src/nuruntime/367-draft-bar.js; without script its link opens design mode with dsdiscard)
+if (!$bare && !$design && empty($printMode) && ($mode === 'edit' || $lookupTo === '') && !$meta->isDraft() && NuDesign::allowed($meta)
+	&& ($dsdOpen = NuFormDraft::openFor($meta->id)) && ($dsdInfo = NuFormDraft::info($dsdOpen)) && ((int)$dsdInfo['changes'] > 0 || (int)$dsdInfo['ddl'] > 0)):
+	$dsdUrl = static fn(array $x = []) => nu_url('form', ['f' => $meta->id, 'r' => $mode === 'edit' ? $r : null, 'design' => '1'] + $x);
+	$dsdN = (int)$dsdInfo['changes'];
+	$dsdText = !$dsdInfo['mine'] ? t('dsd_bar_by', $dsdInfo['created_by'], (string)$dsdN) : ($dsdN === 1 ? t('dsd_bar_1') : t('dsd_bar', (string)$dsdN)); ?>
+<div class="alert alert-warning small py-2 d-flex flex-wrap align-items-center gap-2" id="nuDraftOpenBar" role="status">
+	<i class="bi bi-pencil-square" aria-hidden="true"></i>
+	<span><?= h($dsdText) ?></span>
+	<?php if (NuFormDraft::canPublish()): ?><a class="btn btn-sm btn-primary" id="nuDraftOpenPublish" href="<?= h($dsdUrl(['dspub' => '1'])) ?>"><?= h(t('dsd_publish')) ?></a><?php endif; ?>
+	<a class="btn btn-sm btn-outline-secondary" id="nuDraftOpenContinue" href="<?= h($dsdUrl()) ?>"><?= h(t('dsd_continue')) ?></a>
+	<a class="btn btn-sm btn-outline-danger" id="nuDraftOpenDiscard" href="<?= h($dsdUrl(['dsdiscard' => '1'])) ?>"
+		data-bs-toggle="tooltip" title="<?= h(t('dsd_discard_tip')) ?>" data-draft="<?= h((string)$dsdOpen['zzzzsys_nunext_form_draft_id']) ?>"
+		data-form="<?= h($meta->id) ?>" data-ask="<?= h(t('builder_draft_discard_confirm')) ?>" data-ok="<?= h(t('dsd_discard')) ?>"
+		data-done="<?= h(t('dsd_discarded')) ?>"><?= h(t('dsd_discard')) ?></a>
+</div>
+<?php endif; ?>
 <?php // Maintenance / Archived: who may still open the form sees why users cannot – with Change… / End maintenance
 if (!$bare && in_array($formStatus, [NuFormStatus::MAINT, NuFormStatus::ARCHIVED], true)):
 	$fmsInfo = NuFormStatus::notice($meta->id); $fmsCan = NuFormStatus::canChange() && !$meta->isSystem(); ?>

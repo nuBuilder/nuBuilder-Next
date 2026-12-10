@@ -105,13 +105,15 @@
 		html.classList.toggle('nuPhoneStack', on);
 		html.classList.toggle('nuPortrait', on && forced);
 		growHtml(on);
-		if (!on) { phoneFold(false); return; }
+		if (!on) { phoneFold(false); boxPhone(false); boxFill(); return; }
 		$('.nuLayout-absolute .nuAbsoluteCanvas').each(function () {
 			$(this).children('.nuAbs').each(function () {
 				var t = parseInt(this.style.top, 10) || 0, l = parseInt(this.style.left, 10) || 0;
 				this.style.order = String(t * 10 + Math.min(9, Math.floor(l / 100)));   // rows first, left to right within ~ a row
 			});
 		});
+		boxPhone(true);
+		boxFill();
 		phoneFold(true);
 	}
 

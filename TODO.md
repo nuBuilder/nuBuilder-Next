@@ -83,7 +83,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       integrity check reports, Install with the backup tick, sign in to Next, then two or three forms in nuBuilder Forte on the same copy;
       a hand-written nuconfig.php on a second copy shows the backup note. (Forte's demo database: covered by dev/tests/install.js, which
       now also signs in to nuBuilder Forte afterwards and saves an access level without a change, and e2e.)
-- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.3.0 (0.8.1542) with that server.
+- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.5.0 (0.8.1576) with that server.
 - [ ] **Cron and unattended updates**: `php nucron.php update` as the web server's user (--url over https, proxy), unattended update from
       GitHub; after the entry file rename (0.8.825 / 0.8.826) the crontab line (`nucron.php`) and Adminer bookmarks – `api.php` and
       `oauth.php` unchanged, a REST client and the OAuth 2 mail login still work.
@@ -137,6 +137,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       protect_fields is off.
 
 ## Forms and design mode
+- [ ] **Content boxes as containers** (0.8.1574) – please verify on a real form with fixed positions: Container on takes in the objects; nuHide of the box; fold by the title (objects beside the box as well as below it); Fill the width with a sub-form inside the box; one card on phones; dragging objects in / out; resizing the box with right / stretched anchors.
+- [ ] **Design mode details** (0.8.1567–0.8.1573) – ✎ / ▶ next to target selects open the right designer / run the target; design mode opens on the tab the form showed; the draft bar's Discard on the form page asks and removes the draft without opening design mode; Undo / Redo tooltips name the step.
+- [ ] **Form info copy column** (0.8.1575) – copy / pencil before the labels, Copy all first; check on a phone that the icons sit after the values.
 - [ ] **Form leaving right after opening** (0.8.1557) – a form whose code calls nuGetBreadcrumb(0) / history.back / location.href in nuOnLoad: the next page shows the call, its caller and the script errors, *Open the form without its code* works; a browser without the Navigation API (Firefox / Safari) still names nu* calls.
 - [ ] **New sub-form dialogue, sub-form columns, guides, drop on tabs** (0.8.1554) – please verify: Add → Sub-form → new table (table, link column with index, sub-form form, object); a sub-form form designed as its table (order, width, rename); guide lines + snapping (Alt = free); drop an object on a tab title. A table / sub-form form made by the dialogue stays after Discard – decide whether Discard should offer to remove them.
 - [ ] **Please verify 0.8.1537–0.8.1539** – start page search row stays at the top on a phone, all in one row (0.8.1537); user form → View → *Reset password…* opens the dialogue above the sheet (0.8.1538); Security check setting *Users hand out only their own access levels* with an admin-role user who manages users: only own levels offered (main + additional, import, REST), Forte's user form refused for them (0.8.1539).
@@ -345,7 +348,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Reports with AI** (0.8.1097) – please verify with a real AI chat: a new report from a table (grouping, totals, page numbers), a
       change to an existing report (ids kept – untouched objects stay as they were), the variant with a query written by the AI, the preview
       of a report with a launch form (criteria are empty), Restore on the History tab; on SQL Server the query check is untested.
-- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.0.28 pack (0.8.1542); Roll back to 6 if anything is left out
+- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.0.29 pack (0.8.1562); Roll back to 6 if anything is left out
 - [ ] **Report pictures with TCPDF 7** (0.8.1062): a report with photos (`<img src="/folder/x.jpg">` in an HTML field, an image object with an
       address of the own server) on a server with the TCPDF 7 pack – they were left out before. Pictures from another host stay blocked
       with TCPDF 7 (decision: a setting for further hosts?).

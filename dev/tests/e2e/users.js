@@ -1379,7 +1379,7 @@ T.sessions_idle = async (s) => {
 		await open(p, 'index.php?p=sessions');
 		// 0.8.654: one "Log out" button – its menu has one entry per time (the confirmation names it), then all others / everyone
 		const opts = await p.$$eval('#sessLogoutMenu [data-hours]', o => o.map(x => +x.getAttribute('data-hours')));
-		expect(opts.includes(4) && !opts.includes(24), 'hours below the longest timeout: ' + opts.join(','));
+		expect(opts.join(',') === '1,2,4,8,10,15,18,24', 'idle times: ' + opts.join(','));
 		expect(await p.locator('#sessLogoutMenu button[type="submit"]').count() === opts.length + 2, 'menu: idle times + all others + everyone');
 		const own = +sql('SELECT COUNT(*) FROM zzzzsys_nunext_session');
 		const idle = +sql('SELECT COUNT(*) FROM zzzzsys_nunext_session WHERE last_seen < NOW() - INTERVAL 4 HOUR');   // the planted one + any left from earlier runs
@@ -1879,8 +1879,14 @@ T.access_users_filter = async (s) => {                  // access level → User
 	try {
 		sql(`UPDATE zzzzsys_user SET sus_expires_on = '2020-01-01' WHERE zzzzsys_user_id = '${uid}'`);
 		await open(p, 'index.php?p=accesslevel&id=' + acc);
-		const vis = () => p.$$eval('#accUserList li[data-st]', lis => lis.filter(l => !l.hidden).map(l => l.textContent.trim().split(/\s+/)[0]));
+		const vis = () => p.$$eval('#accUserList li[data-st]', lis => lis.filter(l => !l.hidden).map(l => l.getAttribute('data-login')));
 		expect(await p.locator('#accUf_active:checked').count() === 1, 'Active is the default');
+		// the full name on the left (the link), the login on the right; sorted by the name
+		const first = await p.$eval('#accUserList li[data-login="sample_ben"]', l => [l.children[0].textContent.trim(), l.children[1].textContent.trim()]).catch(() => null);
+		const ben = sql("SELECT COALESCE(NULLIF(TRIM(sus_name), ''), TRIM(CONCAT(IFNULL(sus_first_name, ''), ' ', IFNULL(sus_last_name, '')))) FROM zzzzsys_user WHERE sus_login_name = 'sample_ben'");
+		expect(first && first[0] === (ben || 'sample_ben') && first[1].startsWith(ben ? 'sample_ben' : ''), 'name left, login right: ' + JSON.stringify(first));
+		const names = await p.$$eval('#accUserList li[data-st]', lis => lis.map(l => l.children[0].textContent.trim().toLowerCase()));
+		expect(names.every((n, i) => i === 0 || names[i - 1].localeCompare(n, 'en', {sensitivity: 'base'}) <= 0 || names[i - 1] <= n), 'sorted by name: ' + names.join(','));
 		expect(!(await vis()).includes('sample_ben'), 'archived user hidden by default: ' + (await vis()).join(','));
 		await p.click('label[for="accUf_archived"]');
 		const arc = await vis();

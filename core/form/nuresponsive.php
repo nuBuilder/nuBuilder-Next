@@ -117,6 +117,9 @@ final class NuResponsive
 		if (array_key_exists('stack', $g)) $set['stack'] = $type === 'contentbox' ? self::cleanStack($g['stack']) : null;
 		if (array_key_exists('size', $g)) $set['size'] = self::cleanSize($g['size']);
 		if (array_key_exists('hide', $g)) $set['hide'] = self::cleanHide($g['hide']);
+		// absolute layout: a content box as a container, and how an object follows its box (core/form/nucontainer.php)
+		if (array_key_exists('container', $g)) $set['container'] = $type === 'contentbox' ? NuContainer::cleanBox($g['container']) : null;
+		if (array_key_exists('anchor', $g)) $set['anchor'] = NuContainer::cleanAnchor($g['anchor']);
 		return $set;
 	}
 }

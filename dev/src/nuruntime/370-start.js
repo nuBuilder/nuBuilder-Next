@@ -139,6 +139,7 @@
 		if (N.mode === 'edit') fitButtons(document);
 		// read-only text fields cut their value: wider where the layout has room, else the value as tooltip – after nuOnLoad
 		if (N.mode === 'edit') fitReadonly(document);
+		if (N.mode === 'edit') boxInit();   // content boxes as containers: fold state, fill (295-boxes.js)
 		if (N.mode === 'edit') { fitCanvases(); watchCanvases(); }   // canvas as tall as its objects show
 		// code snippets: Source code as an inline code editor – after nuOnLoad, which may disable the fields
 		if (N.mode === 'edit') inlineCodeFields();

@@ -1716,6 +1716,10 @@ body.nuColResizingBody, body.nuColResizingBody * { cursor: col-resize !important
 .nuUpdTabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .nuUpdTabs .nav-link { white-space: nowrap; position: relative; }   /* keeps the visually-hidden dot text inside the scroll box */
 .nuTabDot { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; vertical-align: middle; }
+/* a card of the update page that lights its tab's dot: light yellow frame + a pill with the dot in its head */
+.card.nuSysFlag { border-color: var(--bs-warning-border-subtle); box-shadow: 0 0 0 3px rgba(var(--bs-warning-rgb), .15); }
+.nuSysPill { margin-left: auto; display: inline-flex; align-items: center; gap: .35rem; font-weight: 500; font-size: .8rem; color: var(--bs-warning-text-emphasis);
+	background: var(--bs-warning-bg-subtle); border: 1px solid var(--bs-warning-border-subtle); border-radius: 999px; padding: 0 .55rem; }
 
 /* print view of lists: × after each column title hides the column */
 :is(.nu-print-table, .nuPrintCols) .nuColHidden { display: none !important; }
@@ -1813,7 +1817,7 @@ html.nuNoNavbar .nuWizBar { top: 0; }
 /* form info / record info (i) panel (own record pages) – NuFormInfo::panel */
 .nuFormInfo { width: 26rem; max-width: calc(100vw - 2rem); }
 .nuFormInfoList { padding: 0; }
-.nuFormInfoRow { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-height: 1.85rem; padding: .1rem .25rem .1rem .5rem; margin: 0 -.5rem; border-radius: .375rem; }
+.nuFormInfoRow { display: grid; grid-template-columns: 3.75rem 7.5rem minmax(0, 1fr); align-items: center; gap: .5rem; min-height: 1.85rem; padding: .1rem .25rem .1rem .5rem; margin: 0 -.5rem; border-radius: .375rem; }
 .nuFormInfoRow:hover { background: var(--bs-tertiary-bg); }
 .nuFormInfoRow dt { font-weight: 400; color: var(--bs-secondary-color); margin: 0; }
 .nuFormInfoRow dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
@@ -2728,11 +2732,11 @@ a.csNo:hover { text-decoration: underline; }
 	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent); }
 .nuFormInfo .nuFormInfoSql:hover, .nuFormInfo .nuFormInfoSql:focus-visible { outline: 1px solid var(--bs-border-color); }
 @media (min-width: 768px) { .dropdown-menu.nuFormInfo { width: 38rem; } }
-@media (min-width: 1200px) { .dropdown-menu.nuFormInfo { width: 48rem; } .nuFormInfo .nuFormInfoRow { grid-template-columns: 9rem minmax(0, 1fr) auto; } }
+@media (min-width: 1200px) { .dropdown-menu.nuFormInfo { width: 48rem; } .nuFormInfo .nuFormInfoRow { grid-template-columns: 3.75rem 9rem minmax(0, 1fr); } }
 
 /* form info panel: section cards (layout 5 of the mockups) – head with icon, title and Copy all; one card per section
    (Form · Data · List · Record) with a tinted title bar; long values in a box with an accent stripe and Copy inside */
-.nuFiHead { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; }
+.nuFiHead { display: flex; align-items: center; justify-content: flex-start; gap: .75rem; padding: .75rem 1rem; }
 .nuFiTitle { display: flex; align-items: center; gap: .65rem; font-weight: 700; font-size: 1.05rem; }
 .nuFiTitleIcon { width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--bs-primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; flex: none; }
 .nuFiBody { display: flex; flex-direction: column; gap: .65rem; padding: 0 1rem 1rem; }
@@ -2783,7 +2787,7 @@ html.nuFiOpen .nuStickyBar, html.nuFiOpen #nuActionHolder { z-index: 1025 !impor
 .nuFormInfoActs { display: flex; flex-wrap: wrap; gap: .4rem; }
 .nuFormInfo .btn.nuFiSoft { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); border-color: transparent; font-weight: 500; }
 .nuFormInfo .btn.nuFiSoft:hover, .nuFormInfo .btn.nuFiSoft:focus-visible { border-color: var(--bs-primary); }
-@media (min-width: 1200px) { .nuFormInfo .nuFormInfoRow:not(.nuFiLong) { grid-template-columns: 9rem minmax(0, 1fr) auto; } }
+@media (min-width: 1200px) { .nuFormInfo .nuFormInfoRow:not(.nuFiLong) { grid-template-columns: 3.75rem 9rem minmax(0, 1fr); } }
 /* phones: the cards inside the message box, Copy all in the head */
 .nuFormInfoPhone .nuFiHead { justify-content: flex-end; padding: 0 0 .6rem; }
 .nuFormInfoPhone .nuFiBody { padding: 0; }
@@ -2793,6 +2797,11 @@ html.nuFiOpen .nuStickyBar, html.nuFiOpen #nuActionHolder { z-index: 1025 !impor
 .nuFormInfoPhone .nuFiCodeCopy { position: static; margin-top: .35rem; }
 /* form info: description and code changed in the panel */
 .nuFiBtns { display: inline-flex; align-items: center; }
+/* copy / change before the label, in the same place in every row (phones: after the value) */
+.nuFiActs { display: inline-flex; align-items: center; justify-content: flex-start; min-width: 0; }
+.nuFormInfoPhone .nuFiActs { order: 3; }
+.nuFormInfoPhone .nuFormInfoRow dt { order: 1; }
+.nuFormInfoPhone .nuFormInfoRow dd { order: 2; }
 .nuFiChange { padding: 0 .35rem; line-height: 1.6; color: var(--bs-secondary-color); }
 .nuFiChange:hover, .nuFiChange:focus-visible { color: var(--bs-primary); }
 .nuFiEditBox { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }

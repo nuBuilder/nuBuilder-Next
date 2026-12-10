@@ -1,4 +1,20 @@
+/* global nuBs */
 /* Update page → System → Database steps: search and area chips over the grouped steps. */
+// the box "points to look at" on top of the System tab: a line opens its card (folded steps), scrolls to it and flashes it
+(function () {
+	'use strict';
+	document.querySelectorAll('#updSysPoints .nuSysJump').forEach(function (a) {
+		a.addEventListener('click', function (e) {
+			var card = document.getElementById(a.dataset.card);
+			if (!card) return;
+			e.preventDefault();
+			var fold = card.querySelector('.collapse:not(.show)');
+			if (fold) nuBs.collapse(fold).show();
+			card.scrollIntoView({behavior: 'smooth', block: 'start'});
+			card.classList.remove('nuJumpFlash'); void card.offsetWidth; card.classList.add('nuJumpFlash');
+		});
+	});
+})();
 (function () {
 	'use strict';
 	var box = document.getElementById('updSteps');

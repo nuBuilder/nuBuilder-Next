@@ -1008,3 +1008,22 @@ T.code_full_no_keyboard = async (s) => {
 	await p.click('.procCodeTools[data-for=sph_php] .nuCtFull'); await p.waitForTimeout(200);
 	expect(f, 'desktop: the editor keeps the focus in full screen');
 };
+
+// procedure page: the tab comes back only for the same procedure shown again (reload, Back), not when it is opened anew
+T.proc_tab_reopen = async (s) => {
+	const p = s.ga;
+	const id = sql("SELECT zzzzsys_php_id FROM zzzzsys_php WHERE sph_code = 'sample_hello'").trim() || sql("SELECT zzzzsys_php_id FROM zzzzsys_php WHERE zzzzsys_php_id NOT LIKE 'nu%' LIMIT 1").trim();
+	const cur = () => p.evaluate(() => (document.querySelector('#procTabs .active') || {}).getAttribute && document.querySelector('#procTabs .active').getAttribute('data-tab'));
+	await open(p, 'index.php?p=procedures&id=' + encodeURIComponent(id));
+	await p.click('#procTabs [data-tab="access"]'); await p.waitForTimeout(300);
+	await p.reload(); await p.waitForTimeout(500);
+	const afterReload = await cur();
+	await open(p, 'index.php?p=procedures'); await open(p, 'index.php?p=procedures&id=' + encodeURIComponent(id)); await p.waitForTimeout(300);
+	const reopened = await cur();
+	await p.click('#procTabs [data-tab="access"]'); await p.waitForTimeout(300);
+	await open(p, 'index.php?p=procedures'); await p.goBack(); await p.waitForTimeout(500);
+	const back = await cur();
+	await p.click('#procTabs [data-tab="php"]'); await p.waitForTimeout(200);
+	expect(afterReload === 'access' && reopened === 'php' && back === 'access', JSON.stringify({afterReload, reopened, back}));
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};

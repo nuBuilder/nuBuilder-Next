@@ -8982,6 +8982,21 @@
     }
    },
    {
+    "g": "form",
+    "n": "nuNextBoxCollapse",
+    "s": "nuNextBoxCollapse(id, fold)",
+    "d": "Folds or unfolds a content box used as container (fixed positions, Container switched on in design mode): its objects are hidden or shown and the objects below it on the tab move up or down. Works whether or not the box offers folding to the user; the user's own choice is not changed.",
+    "r": "",
+    "o": "next",
+    "v": "0.8.1574",
+    "e": "function nuOnLoad() {\n  nuNextBoxCollapse('box_details', nuIsNewRecord());   // folded for new records\n}",
+    "p": {
+     "id": "ID of the content box",
+     "fold": "true (default) = fold, false = unfold"
+    },
+    "a": ["nuHide", "nuShow"]
+   },
+   {
     "g": "hooks",
     "k": "hook",
     "n": "nuOnPropertySet",

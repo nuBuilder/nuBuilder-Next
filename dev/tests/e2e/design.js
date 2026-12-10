@@ -4008,3 +4008,272 @@ T.design_subform_new_table = async (s) => {
 		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id IN ('sampleproduct', 'sampleall')`);
 	}
 };
+
+// design mode says the draft is saved as you go, Close leaves it; outside design mode a bar reminds of the open draft
+T.design_draft_saved_bar = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	const rec = sql('SELECT sample_customer_id FROM sample_customer ORDER BY sample_customer_id LIMIT 1');
+	if (!rec || sql(`SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'cus_name'`) !== '1') { s.skip = 'no sample data'; return; }
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-design-saved.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_event zzzzsys_tab zzzzsys_form zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	const design = async (q) => { await open(p, 'index.php?p=form&f=' + F + '&r=' + rec + '&design=1' + (q || '')); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800); };
+	try {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		await design();
+		const done = await p.evaluate(() => { const b = document.getElementById('nuDsDone'); return {text: b.textContent.trim(), icon: !!b.querySelector('.bi-x-lg'), tip: b.getAttribute('title') || b.getAttribute('data-bs-original-title') || ''}; });
+		expect(done.text === 'Close' && done.icon && /saved as a draft/.test(done.tip), 'Close button: ' + JSON.stringify(done));
+		await p.click('#nuw_cus_name .nuDesignOverlay', {position: {x: 5, y: 5}}); await p.waitForTimeout(400);
+		const inp = '#nuDsPanel input[data-key="sob_all_label"]';
+		await p.fill(inp, 'E2E saved bar'); await p.press(inp, 'Enter'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(1500);
+		const st = await p.evaluate(() => ({text: document.getElementById('nuDsStatus').textContent, tick: !!document.querySelector('#nuDsStatus .nuDsSavedIcon')}));
+		expect(/^Draft saved · 1 change/.test(st.text) && st.tick, 'status: ' + JSON.stringify(st));
+		// leave as draft → the form page shows the bar; Continue designing goes back
+		await p.click('#nuDsDone'); await p.waitForSelector('#nuDsDoneDlg.show');
+		await Promise.all([p.waitForNavigation(), p.click('#nuDsDoneKeep')]); await p.waitForTimeout(500);
+		const bar = await p.evaluate(() => { const b = document.getElementById('nuDraftOpenBar'); return b ? {text: b.textContent, pub: !!document.getElementById('nuDraftOpenPublish'), disc: !!document.getElementById('nuDraftOpenDiscard')} : null; });
+		expect(bar && /unpublished draft – 1 change/.test(bar.text) && bar.pub && bar.disc, 'bar: ' + JSON.stringify(bar));
+		// Discard from the bar: asked here on the form page (no design mode), the draft goes, the bar disappears
+		// the Discard button explains itself
+		await p.hover('#nuDraftOpenDiscard'); await p.waitForTimeout(500);
+		const tip = await p.evaluate(() => { const t = document.querySelector('.tooltip.show'); return t ? t.textContent : ''; });
+		expect(/published form stays/.test(tip), 'discard tooltip: ' + tip);
+		const urlBefore = p.url();
+		await p.click('#nuDraftOpenDiscard'); await p.waitForSelector('.modal.show .btn-danger');
+		expect(p.url() === urlBefore && !(await p.$('#nuDsBar')), 'Discard stays on the form page: ' + p.url());
+		await p.click('.modal.show .btn-danger'); await p.waitForTimeout(1500);
+		expect(!(await p.$('#nuDraftOpenBar')), 'bar removed after discarding');
+		expect(sql(`SELECT COUNT(*) FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}' AND status IN ('open', 'review')`) === '0', 'draft discarded');
+		await open(p, 'index.php?p=form&f=' + F + '&r=' + rec); await p.waitForTimeout(400);
+		expect(await p.locator('#nuDraftOpenBar').count() === 0, 'bar without a draft');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		execSync('mysql ' + DB + ' < ' + keep);
+	}
+};
+
+// Undo / Redo tooltips name the step they take back / do again
+T.design_undo_tips = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	const rec = sql('SELECT sample_customer_id FROM sample_customer ORDER BY sample_customer_id LIMIT 1');
+	if (!rec || sql(`SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'cus_name'`) !== '1') { s.skip = 'no sample data'; return; }
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-design-undotips.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_event zzzzsys_tab zzzzsys_form zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	const tips = () => p.evaluate(() => ({u: document.getElementById('nuDsUndo').title, r: document.getElementById('nuDsRedo').title}));
+	try {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		await open(p, 'index.php?p=form&f=' + F + '&r=' + rec + '&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+		await p.click('#nuw_cus_name .nuDesignOverlay', {position: {x: 5, y: 5}}); await p.waitForTimeout(400);
+		const inp = '#nuDsPanel input[data-key="sob_all_label"]';
+		await p.fill(inp, 'E2E undo tip'); await p.press(inp, 'Enter'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(1500);
+		const t1 = await tips();
+		expect(/^Undo: .*E2E undo tip.*\(Ctrl\+Z\)$/.test(t1.u), 'undo tip: ' + t1.u);
+		await p.click('#nuDsUndo'); await p.waitForTimeout(1500);
+		const t2 = await tips();
+		expect(/^Redo: .*E2E undo tip.*\(Ctrl\+Y\)$/.test(t2.r), 'redo tip: ' + t2.r);
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		execSync('mysql ' + DB + ' < ' + keep);
+	}
+};
+
+// ✎ / ▶ next to target selects of the design panel: run form → design mode / the form, procedure → editor / run, sub-form → ✎ only
+T.design_open_target = async (s) => {
+	const p = s.ga, F = 'samplehome';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id IN ('home_customers', 'home_hello')`) !== '2') { s.skip = 'no sample data'; return; }
+	sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+	await open(p, 'index.php?p=form&f=' + F + '&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+	const pick = async (id) => { await p.click('#nuw_' + id + ' .nuDesignOverlay', {position: {x: 5, y: 5}}); await p.waitForTimeout(500); };
+	const btns = () => p.evaluate(() => [...document.querySelectorAll('#nuDsPanel .nuDsOpenGrp .btn')].map((b) => ({cls: b.className, kind: b.dataset.open, title: b.title, dis: b.disabled})));
+	await pick('home_customers');
+	let b = await btns();
+	expect(b.length === 2 && b[0].kind === 'form' && /sample_?customer/.test(b[0].title) && /design mode/.test(b[0].title) && /sample_?customer/.test(b[1].title) && !b[0].dis, 'form buttons: ' + JSON.stringify(b));
+	const [pop] = await Promise.all([p.waitForEvent('popup'), p.click('#nuDsPanel .nuDsOpenEdit')]);
+	await pop.waitForLoadState('domcontentloaded');
+	expect(/p=form&f=samplecustomer&design=1/.test(pop.url()), 'edit opens design mode: ' + pop.url());
+	await pop.close();
+	const [pop2] = await Promise.all([p.waitForEvent('popup'), p.click('#nuDsPanel .nuDsOpenRun')]);
+	await pop2.waitForLoadState('domcontentloaded');
+	expect(/p=form&f=samplecustomer$/.test(pop2.url()), 'run opens the form: ' + pop2.url());
+	await pop2.close();
+	await pick('home_hello');
+	b = await btns();
+	expect(b.length === 2 && b[0].kind === 'proc' && /procedure/i.test(b[0].title) && /Run the procedure/.test(b[1].title), 'procedure buttons: ' + JSON.stringify(b));
+	const [pop3] = await Promise.all([p.waitForEvent('popup'), p.click('#nuDsPanel .nuDsOpenEdit')]);
+	await pop3.waitForLoadState('domcontentloaded');
+	expect(/p=procedures&id=sample_proc_hello/.test(pop3.url()), 'procedure editor: ' + pop3.url());
+	await pop3.close();
+	// sub-form: only ✎
+	const rec = sql('SELECT sample_order_id FROM sample_order ORDER BY sample_order_id LIMIT 1');
+	const sf = sql(`SELECT sob_all_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = 'sampleorder' AND sob_all_type = 'subform' LIMIT 1`);
+	if (rec && sf) {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder'`);
+		await open(p, 'index.php?p=form&f=sampleorder&r=' + rec + '&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+		await pick(sf);
+		b = await btns();
+		expect(b.length === 1 && b[0].cls.includes('nuDsOpenEdit'), 'sub-form: only edit: ' + JSON.stringify(b));
+	}
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// Style section: Style type and Style one below the other, Style as wide as the panel's fields
+T.design_style_row = async (s) => {
+	const p = s.ga, F = 'samplehome';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'home_customers'`) !== '1') { s.skip = 'no sample data'; return; }
+	sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+	await open(p, 'index.php?p=form&f=' + F + '&design=1'); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(800);
+	await p.click('#nuw_home_customers .nuDesignOverlay', {position: {x: 5, y: 5}}); await p.waitForTimeout(500);
+	if (await p.$('#nuDsPanel .nuDsSecHead[data-sec="style"][aria-expanded="false"]')) { await p.click('#nuDsPanel .nuDsSecHead[data-sec="style"]'); await p.waitForTimeout(300); }
+	const r = await p.evaluate(() => {
+		const keys = [...document.querySelectorAll('#nuDsPanel [data-key]')].map((e) => e.dataset.key).join(',');
+		if (!document.querySelector('#nuDsPanel input[data-key="sob_all_style"]')) return {keys};
+		const a = document.querySelector('#nuDsPanel [data-key="sob_all_style_type"]').getBoundingClientRect();
+		const b = document.querySelector('#nuDsPanel input[data-key="sob_all_style"]').getBoundingClientRect();
+		const c = document.querySelector('#nuDsPanel input[data-key="sob_input_icon"]').getBoundingClientRect();
+		return {below: b.top > a.bottom, wide: Math.abs(b.width - c.width) < 2};
+	});
+	expect(r.below && r.wide, 'style row: ' + JSON.stringify(r));
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// design mode opens on the tab the form shows (the Design link gets dstab; works without the page's own tab restore)
+T.design_opens_on_tab = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	const rec = sql('SELECT sample_customer_id FROM sample_customer ORDER BY sample_customer_id LIMIT 1');
+	if (!rec || +sql(`SELECT COUNT(*) FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = '${F}'`) < 3) { s.skip = 'no sample data'; return; }
+	sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+	await open(p, 'index.php?p=form&f=' + F + '&r=' + rec); await p.waitForTimeout(800);
+	await p.click('#nuTab2'); await p.waitForTimeout(300);
+	const want = await p.$eval('#nuTab2', (b) => b.getAttribute('data-nu-tab-id'));
+	await p.evaluate(() => { try { sessionStorage.clear(); } catch (e) { /* none */ } });   // no help from the page's tab restore
+	await Promise.all([p.waitForNavigation(), p.click('#nuDesignButton')]);
+	await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(1200);
+	expect(new URL(p.url()).searchParams.get('dstab') === want, 'dstab in the address: ' + p.url());
+	const act = await p.$eval('#nuEditForm .tab-pane.active', (x) => x.getAttribute('data-nu-pane-tab'));
+	expect(act === want, 'active tab in design mode: ' + act + ' (want ' + want + ')');
+	// the first tab adds nothing
+	await open(p, 'index.php?p=form&f=' + F + '&r=' + rec); await p.waitForTimeout(800);
+	await p.click('#nuTab0'); await p.waitForTimeout(300);
+	await Promise.all([p.waitForNavigation(), p.click('#nuDesignButton')]); await p.waitForSelector('#nuDsBar');
+	expect(!new URL(p.url()).searchParams.has('dstab'), 'first tab: no dstab: ' + p.url());
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.box_container_runtime = async (s) => {
+	// 0.8.1574: a content box marked as container takes its objects along – fill (stretch / right / left anchors), fold (objects below
+	// move up, remembered), nuHide of the box, phone card
+	const p = s.ga;
+	const tab = sql("SELECT zzzzsys_tab_id FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = 'samplecustomer' ORDER BY syt_order LIMIT 1");
+	if (!tab) { s.skip = 'no sample data'; return; }
+	const row = (oid, type, id, top, left, w, h, json) => `('${oid}', 'samplecustomer', '${tab}', '${type}', '${id}', '${id}', 990, ${top}, ${left}, ${w}, ${h}, '0', ${json ? "'" + json + "'" : 'NULL'})`;
+	sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_type, sob_all_id, sob_all_label, sob_all_order, sob_all_top, sob_all_left, sob_all_width, sob_all_height, sob_all_access, sob_all_json) VALUES
+		${row('e2ebx0', 'contentbox', 'e2e_bx', 600, 20, 300, 120, '{"nunext":{"container":{"fold":true,"fill":true,"phone":true}}}')},
+		${row('e2ebx1', 'word', 'e2e_bxl', 640, 40, 80, 22, '{"nunext":{"box":"e2e_bx"}}')},
+		${row('e2ebx2', 'word', 'e2e_bxr', 640, 220, 80, 22, '{"nunext":{"box":"e2e_bx","anchor":{"h":"r"}}}')},
+		${row('e2ebx3', 'word', 'e2e_bxs', 680, 40, 200, 22, '{"nunext":{"box":"e2e_bx","anchor":{"h":"s"}}}')},
+		${row('e2ebx4', 'word', 'e2e_bxb', 780, 20, 80, 22, null)}`);
+	const geo = () => p.evaluate(() => {
+		const q = (id) => document.getElementById('nuw_' + id), px = (v) => parseFloat(v) || 0;
+		const c = q('e2e_bx').parentElement;
+		return {canvas: c.clientWidth, bw: px(q('e2e_bx').style.width), bh: px(q('e2e_bx').style.height), lLeft: px(q('e2e_bxl').style.left),
+			rLeft: px(q('e2e_bxr').style.left), sW: px(q('e2e_bxs').style.width), below: px(q('e2e_bxb').style.top),
+			shown: ['e2e_bxl', 'e2e_bxr', 'e2e_bxs'].map((i) => q(i).offsetParent !== null), inBox: q('e2e_bxr').getAttribute('data-nu-in-box'),
+			anchor: q('e2e_bxs').getAttribute('data-nu-anchor'), exp: document.getElementById('label_e2e_bx').getAttribute('aria-expanded')};
+	});
+	try {
+		await p.evaluate(() => { try { Object.keys(localStorage).filter((k) => k.indexOf('nunext-box-fold:') === 0).forEach((k) => localStorage.removeItem(k)); } catch (x) { /* */ } });
+		await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
+		let g = await geo();
+		const d = g.bw - 300;
+		expect(g.inBox === 'e2e_bx' && g.anchor === 'st', 'member markers: ' + JSON.stringify(g));
+		expect(d > 50 && Math.abs(g.bw - (g.canvas - 20 - 16)) <= 1, 'fill: box reaches the right edge: ' + JSON.stringify(g));
+		expect(g.lLeft === 40 && g.rLeft === 220 + d && g.sW === 200 + d, 'anchors follow the width: ' + JSON.stringify(g));
+		await p.click('#label_e2e_bx');
+		g = await geo();
+		expect(g.shown.every((x) => !x) && g.bh === 12 && g.below === 780 - 108 && g.exp === 'false', 'folded: ' + JSON.stringify(g));
+		await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
+		g = await geo();
+		expect(g.shown.every((x) => !x) && g.below === 672, 'fold remembered: ' + JSON.stringify(g));
+		await p.evaluate(() => window.nuNextBoxCollapse('e2e_bx', false));
+		g = await geo();
+		expect(g.shown.every((x) => x) && g.bh === 120 && g.below === 780 && g.exp === 'true', 'unfolded by nuNextBoxCollapse: ' + JSON.stringify(g));
+		await p.evaluate(() => window.nuHide('e2e_bx'));
+		g = await geo();
+		expect(g.shown.every((x) => !x), 'nuHide of the box hides its objects: ' + JSON.stringify(g));
+		await p.evaluate(() => window.nuShow('e2e_bx'));
+		g = await geo();
+		expect(g.shown.every((x) => x), 'nuShow brings them back: ' + JSON.stringify(g));
+		await p.setViewportSize({width: 390, height: 800});
+		await p.waitForTimeout(300);
+		const ph = await p.evaluate(() => {
+			const q = (id) => document.getElementById('nuw_' + id);
+			return {head: q('e2e_bx').classList.contains('nuBoxCardHead'), card: ['e2e_bxl', 'e2e_bxr', 'e2e_bxs'].map((i) => q(i).classList.contains('nuBoxCard')),
+				last: q('e2e_bxs').classList.contains('nuBoxCardLast') || q('e2e_bxr').classList.contains('nuBoxCardLast'),
+				order: ['e2e_bx', 'e2e_bxl', 'e2e_bxr', 'e2e_bxs'].map((i) => q(i).style.order), wide: document.documentElement.scrollWidth <= 392};
+		});
+		expect(ph.head && ph.card.every(Boolean) && ph.last && new Set(ph.order).size === 1 && ph.wide, 'phone card: ' + JSON.stringify(ph));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		await p.setViewportSize({width: 1400, height: 900});
+		await p.evaluate(() => { try { Object.keys(localStorage).filter((k) => k.indexOf('nunext-box-fold:') === 0).forEach((k) => localStorage.removeItem(k)); } catch (x) { /* */ } });
+		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id LIKE 'e2ebx%'");
+	}
+};
+
+T.box_container_design = async (s) => {
+	// 0.8.1574: design mode – the Container switch takes in the objects inside the box, a member's anchor, dragging a member out
+	// leaves the box, resizing the box moves a right-anchored member
+	const p = s.ga, F = 'samplecustomer';
+	const tab = sql(`SELECT zzzzsys_tab_id FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = '${F}' ORDER BY syt_order LIMIT 1`);
+	const rec = sql('SELECT sample_customer_id FROM sample_customer ORDER BY sample_customer_id LIMIT 1');
+	if (!tab || !rec) { s.skip = 'no sample data'; return; }
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-box-design.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_form zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	const row = (oid, type, id, top, left, w, h) => `('${oid}', '${F}', '${tab}', '${type}', '${id}', '${id}', 990, ${top}, ${left}, ${w}, ${h}, '0')`;
+	sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_type, sob_all_id, sob_all_label, sob_all_order, sob_all_top, sob_all_left, sob_all_width, sob_all_height, sob_all_access) VALUES
+		${row('e2ebd0', 'contentbox', 'e2e_bd', 600, 20, 300, 120)}, ${row('e2ebd1', 'word', 'e2e_bdl', 640, 40, 80, 22)}, ${row('e2ebd2', 'word', 'e2e_bdr', 640, 220, 80, 22)}`);
+	const js = (id) => {
+		const v = sql(`SELECT jt.j FROM zzzzsys_nunext_form_draft d, JSON_TABLE(d.snapshot, '$.objects[*]' COLUMNS(i VARCHAR(100) PATH '$.sob_all_id', j TEXT PATH '$.sob_all_json')) jt WHERE d.form_id = '${F}' AND d.status = 'open' AND jt.i = '${id}'`);
+		try { return (JSON.parse(v || '{}') || {}).nunext || {}; } catch (e) { return {}; }
+	};
+	const geo = (id, col) => sql(`SELECT jt.v FROM zzzzsys_nunext_form_draft d, JSON_TABLE(d.snapshot, '$.objects[*]' COLUMNS(i VARCHAR(100) PATH '$.sob_all_id', v VARCHAR(20) PATH '$.${col}')) jt WHERE d.form_id = '${F}' AND d.status = 'open' AND jt.i = '${id}'`);
+	const design = async (obj) => { await open(p, `index.php?p=form&f=${F}&r=${rec}&design=1&dsobj=${obj}`); await p.waitForSelector('#nuDsBar'); await p.waitForTimeout(1200); };
+	try {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		await design('e2ebd0');
+		await p.check('#nuDsPanel input[data-key="box_container"]'); await p.waitForTimeout(2500);
+		expect(js('e2e_bd').container !== undefined && js('e2e_bdl').box === 'e2e_bd' && js('e2e_bdr').box === 'e2e_bd', 'container on takes in: ' + JSON.stringify([js('e2e_bd'), js('e2e_bdl'), js('e2e_bdr')]));
+		const marks = await p.evaluate(() => [document.getElementById('nuw_e2e_bd').getAttribute('data-nu-box'), document.getElementById('nuw_e2e_bdr').getAttribute('data-nu-in-box')]);
+		expect(marks[0] !== null && marks[1] === 'e2e_bd', 'markers after the refresh: ' + JSON.stringify(marks));
+		await p.waitForSelector('#nuDsPanel input[data-key="box_fold"]');
+		await p.check('#nuDsPanel input[data-key="box_fold"]'); await p.waitForTimeout(1800);
+		expect(js('e2e_bd').container && js('e2e_bd').container.fold === true, 'fold switch: ' + JSON.stringify(js('e2e_bd')));
+		await p.click('#nuDsRailStructure').catch(() => {}); await p.waitForTimeout(500);
+		const nest = await p.evaluate(() => { const r = [...document.querySelectorAll('#nuDsTree .nuDsTreeRow')].map((x) => x.getAttribute('data-id')); const i = r.indexOf('e2e_bd');
+			return {next: r.slice(i + 1, i + 3), ind: document.querySelector('#nuDsTree .nuDsTreeRow[data-id="e2e_bdr"]')?.classList.contains('nuDsTreeInBox')}; });
+		expect(nest.next.includes('e2e_bdl') && nest.next.includes('e2e_bdr') && nest.ind, 'Structure nests the box objects: ' + JSON.stringify(nest));
+		await design('e2ebd2');
+		await p.selectOption('#nuDsPanel select[data-key="anchor_h"]', 'r'); await p.waitForTimeout(1800);
+		expect((js('e2e_bdr').anchor || {}).h === 'r', 'anchor saved: ' + JSON.stringify(js('e2e_bdr')));
+		// resizing the box (as the designer reports it) moves the right-anchored member by the same amount
+		await p.evaluate(() => window.postMessage({nuDesignerBatch: [{id: 'e2e_bd', top: 600, left: 20, width: 400, height: 120}]}, location.origin));
+		await p.waitForTimeout(2000);
+		expect(geo('e2e_bd', 'sob_all_width') === '400' && geo('e2e_bdr', 'sob_all_left') === '320' && geo('e2e_bdl', 'sob_all_left') === '40',
+			'anchors on resize: ' + [geo('e2e_bd', 'sob_all_width'), geo('e2e_bdr', 'sob_all_left'), geo('e2e_bdl', 'sob_all_left')].join(','));
+		// dragged out: no longer in the box
+		await p.evaluate(() => window.postMessage({nuDesignerBatch: [{id: 'e2e_bdl', top: 900, left: 40}]}, location.origin));
+		await p.waitForTimeout(2500);
+		expect(!js('e2e_bdl').box && js('e2e_bdr').box === 'e2e_bd', 'dragged out: ' + JSON.stringify([js('e2e_bdl'), js('e2e_bdr')]));
+		// and back in
+		await p.evaluate(() => window.postMessage({nuDesignerBatch: [{id: 'e2e_bdl', top: 640, left: 40}]}, location.origin));
+		await p.waitForTimeout(2500);
+		expect(js('e2e_bdl').box === 'e2e_bd', 'dragged in: ' + JSON.stringify(js('e2e_bdl')));
+		await design('e2ebd2');
+		await p.click('#nuDsBoxOut'); await p.waitForTimeout(1800);
+		expect(!js('e2e_bdr').box && !js('e2e_bdr').anchor, 'take out: ' + JSON.stringify(js('e2e_bdr')));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		execSync('mysql ' + DB + ' < ' + keep);
+		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id LIKE 'e2ebd%'");
+	}
+};

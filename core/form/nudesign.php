@@ -80,10 +80,12 @@ final class NuDesign
 		// lists of the panel (stage 4, as the builder: pages/nubuilder.php)
 		$forms = array_map(static fn($f) => [$f['zzzzsys_form_id'], $f['sfo_code'] . ' – ' . $f['sfo_description'], $f['sfo_type']],
 			$db->all("SELECT zzzzsys_form_id, sfo_code, sfo_description, sfo_type FROM zzzzsys_form WHERE zzzzsys_form_id NOT LIKE 'nu%' ORDER BY sfo_code"));
-		$procs = array_map(static fn($p) => [$p['zzzzsys_php_id'], $p['sph_code'] . ($p['sph_description'] ? ' – ' . $p['sph_description'] : '')],
+		// procedures / reports: [id, label, code] – the code runs a procedure (nuRunPHP) or a report (?p=report&c=) from the panel's ▶
+		$procs = array_map(static fn($p) => [$p['zzzzsys_php_id'], $p['sph_code'] . ($p['sph_description'] ? ' – ' . $p['sph_description'] : ''), (string)$p['sph_code']],
 			array_values(array_filter($db->all("SELECT zzzzsys_php_id, sph_code, sph_description FROM zzzzsys_php WHERE zzzzsys_php_id NOT LIKE 'nu%' AND COALESCE(sph_system, '') <> '1' ORDER BY sph_code"),
 				static fn($p) => !preg_match('/_(BB|BE|BS|AS|BD|AD|AB)$/', (string)$p['zzzzsys_php_id']))));
-		$reports = NuReport::available() ? array_map(static fn($r) => [(string)$r['zzzzsys_report_id'], $r['sre_code'] . ($r['sre_description'] ? ' – ' . $r['sre_description'] : '')],
+		$reports = NuReport::available() ? array_map(static fn($r) => [(string)$r['zzzzsys_report_id'], $r['sre_code'] . ($r['sre_description'] ? ' – ' . $r['sre_description'] : ''),
+			(string)$r['sre_code']],
 			$db->all('SELECT zzzzsys_report_id, sre_code, sre_description FROM zzzzsys_report ORDER BY sre_code')) : [];
 		return [$forms, $procs, $reports];
 	}
@@ -117,7 +119,7 @@ final class NuDesign
 			'self' => nu_url('form', ['f' => $meta->id, 'r' => $record, 'design' => '1', 'safe' => self::safe() ? '1' : null]),
 			// what to open / select first: the parameters of the address as the server got them – form code that rewrites the
 			// address bar while the page loads (a permalink without them) must not lose them
-			'start' => (object)array_filter(array_intersect_key($_GET, array_flip(['dsobj', 'dsfid', 'dsev', 'dsitem', 'dswork', 'dsfly', 'dscolchg', 'dsdelete', 'cl', 'ck', 'cq'])),
+			'start' => (object)array_filter(array_intersect_key($_GET, array_flip(['dsobj', 'dsfid', 'dsev', 'dsitem', 'dswork', 'dsfly', 'dscolchg', 'dsdelete', 'dspub', 'dsdiscard', 'dstab', 'cl', 'ck', 'cq'])),
 				static fn($v): bool => is_string($v) && $v !== '' && strlen($v) <= 200),
 			'safe_url' => nu_url('form', ['f' => $meta->id, 'r' => $record, 'design' => '1', 'safe' => self::safe() ? null : '1']),
 			'exit' => nu_url('form', ['f' => $meta->id, 'r' => $record, 'draft' => 'off']),

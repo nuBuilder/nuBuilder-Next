@@ -58,8 +58,8 @@ if (nu_is_post() && in_array(nu_post('action'), ['end_others', 'end_all'], true)
 }
 
 // log out idle users: every session (not the own one) whose last activity is longer ago than the chosen hours
-// (only hours below the longest session timeout – older sessions end by themselves: NuSessions::purge, $nuConfigSessionTimeout / …Globeadmin)
-$idleHours = array_values(array_filter([1, 2, 4, 8, 12, 24], static fn($hh) => $hh * 3600 < max(nu_session_timeout(false), nu_session_timeout(true))));
+// (all times are offered, also those above the session timeout – a session the housekeeping has not removed yet is still listed)
+$idleHours = [1, 2, 4, 8, 10, 15, 18, 24];
 if (nu_is_post() && nu_post('action') === 'end_idle') {
 	$hours = (int)nu_post('hours');
 	if (!in_array($hours, $idleHours, true)) nu_redirect(nu_url('sessions'));
@@ -176,7 +176,6 @@ nu_layout_start(t('sess_title'), 'log', ['head' => nu_ts_head()]);
 			<button class="btn btn-outline-danger fw-normal dropdown-toggle" type="button" data-bs-toggle="dropdown"
 				aria-expanded="false"><i class="bi bi-box-arrow-right me-1"></i><?= h(t('nav_logout')) ?></button>
 			<ul class="dropdown-menu">
-				<?php if ($idleHours): ?>
 				<li><h6 class="dropdown-header"><i class="bi bi-hourglass-split me-1"></i><?= h(t('sess_end_idle')) ?></h6></li>
 				<?php foreach ($idleHours as $hh): ?>
 				<li><form method="post" class="m-0" data-confirm="<?= h($hh === 1 ? t('sess_end_idle_confirm_1') : t('sess_end_idle_confirm', $hh)) ?>"
@@ -185,7 +184,6 @@ nu_layout_start(t('sess_title'), 'log', ['head' => nu_ts_head()]);
 					<button class="dropdown-item ps-4" type="submit" data-hours="<?= (int)$hh ?>"><?= h(t('sess_idle_hours', $hh)) ?></button></form></li>
 				<?php endforeach; ?>
 				<li><hr class="dropdown-divider"></li>
-				<?php endif; ?>
 				<li><form method="post" class="m-0" data-confirm="<?= h(t('sess_end_others_confirm', $others)) ?>" data-confirm-ok="<?= h(t('sess_end_others')) ?>" data-confirm-class="btn btn-danger">
 					<?= nu_csrf_field() ?><input type="hidden" name="action" value="end_others">
 					<button class="dropdown-item text-danger" type="submit"<?= $others ? '' : ' disabled' ?>><i class="bi bi-people me-2"></i><?= h(t('sess_end_others')) ?></button></form></li>

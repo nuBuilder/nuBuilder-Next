@@ -57,6 +57,9 @@ page) for how to use it.
   the objects are (rows or columns, content boxes kept together); a selected content box keeps its objects visible and moves them
   along; *Discard* only while the draft holds changes; the switch *Audit columns* (Form settings → Data) shows and sets whether the server fills
   created_at / created_by / updated_at / updated_by; the properties panel can be dragged wider (two columns of sections from about 620 px).
+- **Content boxes as containers** – in forms with fixed positions a content box can hold its objects: hidden and shown with it,
+  folded by its title (remembered per user), stretched to the form's width with anchors per object, one card on phones; objects
+  join or leave by dragging, the Structure list nests them; positions stay on the tab, so nuBuilder Forte shows the form as before.
 - **A list's design in a side pane** – browse SQL, PHP (Before Browse), JavaScript, columns with all their settings, row details and list settings next to the running list;
   *As run* shows the SQL the list really ran, hash variables filled in and unset ones marked; *▶ Run* (Ctrl+Enter) runs the SQL in the editor, also unsaved, and shows the rows with paging.
 - **A form's code beside the record** – every JavaScript, CSS and PHP event of a form in a side pane on the record (Ctrl+Shift+B), grouped in cards, saved in one go;

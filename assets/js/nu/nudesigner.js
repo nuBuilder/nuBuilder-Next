@@ -73,6 +73,10 @@
 	function isBox(w) { return w.classList.contains('nuWrap_contentbox'); }
 	function contentsOf(box) {
 		if (!absolute || !isBox(box)) return [];
+		if (box.hasAttribute('data-nu-box')) {                // a container (core/form/nucontainer.php): its own objects, wherever they lie
+			var bid = box.id.slice(4);
+			return wraps.filter(function (w) { return w !== box && w.getAttribute('data-nu-in-box') === bid; });
+		}
 		var bt = box.offsetTop, bl = box.offsetLeft, bb = bt + box.offsetHeight + 22, br = bl + box.offsetWidth;   // the frame reaches 22 px below (Forte's title bar)
 		return wraps.filter(function (w) {
 			if (w === box || w.parentElement !== box.parentElement) return false;

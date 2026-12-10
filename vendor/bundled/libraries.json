@@ -121,7 +121,7 @@
  },
  {
   "name": "Prettier",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "dir": "formatter",
   "file": "prettier-standalone.js",
   "detect": "\"(3\\.[0-9]+\\.[0-9]+)\"",

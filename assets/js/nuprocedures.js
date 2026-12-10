@@ -102,14 +102,27 @@
 	});
 
 	// ------------------------------------------------------------------ remember the tab
-	var TAB_STORE = 'nunext-proc-tab';
+	// as on form pages: the last tab comes back only when the same procedure is shown again (after Save, reload, Back / Forward);
+	// a procedure opened anew starts on its first tab. Kept per procedure for this browser tab only
+	var procId = new URLSearchParams(location.search).get('id') || '';
+	var TAB_STORE = 'nunext-proc-tab:' + procId;
+	var sameProc = function () {
+		var nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+		if (nav && (nav.type === 'reload' || nav.type === 'back_forward')) return true;
+		try {
+			var ref = new URL(document.referrer), here = new URL(location.href);
+			return ref.origin === here.origin && ref.pathname === here.pathname && ref.searchParams.get('p') === here.searchParams.get('p')
+				&& (ref.searchParams.get('id') || '') === procId;
+		} catch (x) { return false; }
+	};
 	try {
-		var last = /^#(php|js|access|usage|history)$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem(TAB_STORE);   // #access: link of the procedures list
+		var last = /^#(php|js|access|usage|history)$/.test(location.hash) ? location.hash.slice(1)   // #access: link of the procedures list
+			: (procId && sameProc() ? nuStore.session.get(TAB_STORE) : null);
 		if (/[?&]cl=\d/.test(location.search)) last = null;   // a line link of the code search shows the editor's own tab
 		var tb = last && $('#procTabs [data-tab="' + last + '"]');
 		if (tb && nuBs.ready() && !form.querySelector('.is-invalid')) nuBs.tab(tb).show();
 	} catch (e) { /* ignore */ }
-	$$('#procTabs [data-tab]').forEach(function (b) { b.addEventListener('shown.bs.tab', function () { nuStore.set(TAB_STORE, b.getAttribute('data-tab')); }); });
+	$$('#procTabs [data-tab]').forEach(function (b) { b.addEventListener('shown.bs.tab', function () { if (procId) nuStore.session.set(TAB_STORE, b.getAttribute('data-tab')); }); });
 
 	// ------------------------------------------------------------------ test run (saved version), with nuOnProcedureRun() first
 	var dirty = false;

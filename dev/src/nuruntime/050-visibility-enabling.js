@@ -24,9 +24,17 @@
 	}
 	function wrapOf(id) { return g('nuw_' + id); }
 
+	// a content box used as container takes its objects along (core/form/nucontainer.php, 295-boxes.js)
+	function boxOff(w, off) {
+		if (!w.hasAttribute('data-nu-box')) return;
+		var id = w.id.slice(4);
+		document.querySelectorAll('.nuAbsoluteCanvas > [data-nu-in-box]').forEach(function (m) {
+			if (m.getAttribute('data-nu-in-box') === id) m.classList.toggle('nuBoxOff', off);
+		});
+	}
 	function hideOne(id) {
 		var w = wrapOf(id);
-		if (w) { w.classList.add('nuHidden'); return; }
+		if (w) { w.classList.add('nuHidden'); boxOff(w, true); return; }
 		nuObjectComponents(id).componentIds.forEach(function (cid) { var e = g(cid); if (e) e.classList.add('nuHidden'); });
 	}
 	function showOne(id) {
@@ -37,6 +45,7 @@
 			e.classList.remove('nuHidden');
 			if (e.style.display === 'none') e.style.display = '';     // hidden by nuBuilder access / old style code
 		});
+		if (w) boxOff(w, false);
 		if (w) nuObjectComponents(id).componentIds.forEach(function (cid) {   // parts hidden one by one with $().hide()
 			var e = g(cid);
 			if (e && e.style.display === 'none') { e.style.display = ''; shown = true; }

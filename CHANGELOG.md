@@ -3,6 +3,90 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1577 – Release gate
+- Release gate: the full test suite (smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, ZAP) on the
+  changes since 0.8.1561; documentation, tutorial and open points brought up to date first.
+
+## 0.8.1576 – PHPMailer 7.5.0
+- PHPMailer 7.5.0 (library pack and the copy in the install package): maintenance release – DKIM signing fixes, SMTP enhanced
+  status codes and DSN options, SMTPUTF8 decided per message, every inline attachment sent, the reason of a failed login or TLS
+  negotiation kept in the error message.
+
+## 0.8.1575 – Form info: copy buttons before the labels
+- Form info panel: the copy button (and the pencil after it) sits in a fixed column before each label instead of at the far right,
+  and Copy all comes before the title – a short way from the (i) button the panel opens from.
+
+## 0.8.1574 – Content boxes as containers
+- Content boxes as containers in forms with fixed positions: switch *Container* on (design mode, select the box, Layout) and the
+  objects inside belong to the box – nuHide / nuShow of the box hides and shows them too; optional: fold the box by its title (objects
+  below move up, remembered per user and device), fill the form's width (each object follows by its anchor: stays left, moves with the
+  right edge, stretches or stays centred), one card on phones. New JavaScript function nuNextBoxCollapse(id, fold).
+- Design mode: objects join or leave a container box when dragged in or out, *Take out of the box* without moving, *Take in … more* for
+  objects added later; resizing a container box moves or stretches its objects by their anchors; the Structure list nests them below
+  their box. The objects keep their positions on the tab, so form code and nuBuilder Forte see the form as before.
+- Auto / grid layouts: the content box's arrangement starts with the same *Container* switch (on = One under the other).
+
+## 0.8.1573 – Discard a draft without opening design mode
+- Form page, bar of an unpublished draft: Discard now asks right on the form page and removes the draft there – design mode no longer
+  opens just to ask. The bar disappears and a short message confirms that the published form is unchanged.
+
+## 0.8.1572 – Tooltip for Discard in the draft bar
+- Form page, bar of an unpublished draft: Discard now has a tooltip – it throws away the draft's changes, the published form stays
+  as it is, and design mode asks before anything is removed.
+
+## 0.8.1571 – Design mode opens on the shown tab
+- Design mode now opens on the tab the form was showing when Design was clicked – also on launch forms and wherever the page's own
+  tab memory did not apply before (it always started on the first tab there).
+
+## 0.8.1570 – Style field in its own row
+- Design mode: in the Style section of an object, the Style field now has its own row below Style type and uses the panel's full
+  width, so longer CSS or class lists can be read.
+
+## 0.8.1569 – Open or run targets from the design panel
+- Design mode: two small buttons now follow every choice of a form, procedure or report in the properties panel (what a button
+  runs, the form of a lookup or sub-form, a list column's click action, a calendar's edit form). The pencil opens the object for
+  editing in a new tab (a form in design mode, a procedure in its editor, a report in the report designer); the play button runs it
+  (opens the form, runs the procedure, shows the report). Sub-form forms and display procedures have only the pencil. The buttons
+  are greyed out while nothing is chosen, and their tooltips name the object.
+
+## 0.8.1568 – Undo and Redo name their step
+- Design mode: the tooltips of Undo and Redo name the step they would take back or do again – for example "Undo: changed Name
+  (cus_name) (Ctrl+Z)"; without a step they keep their plain name.
+
+## 0.8.1567 – Design mode: saved as you go, Close, draft reminder
+- Design mode: the bar says that changes are saved as they are made – "Saving…" while a change is sent, then "✓ Draft saved · 1 change –
+  only you see it until you publish".
+- Design mode: "Done" is now "Close" (✕) with the tooltip "Leave design mode – your changes stay saved as a draft"; leaving with
+  unpublished changes still asks whether to publish them now.
+- Forms: while a draft of the form is open, the form page outside design mode shows a bar for those who may design it – "This form has an
+  unpublished draft – 1 change" – with Publish, Continue designing and Discard (Discard asks first), so a forgotten draft is noticed.
+
+## 0.8.1566 – Where the System tab's dot comes from
+- Update → System: the yellow dot on the tab now shows where it comes from – a box at the top lists the points to look at (a database
+  step not run yet, a missing column or one with a smaller type, a requirement not met); each line opens its card, scrolls to it and
+  makes it flash. The card itself is marked with a yellow frame and a "to check" label.
+- A column whose type in the database is larger or different than expected no longer lights the dot; it stays in Database structure as
+  information (changing it is not recommended).
+
+## 0.8.1565 – Users of an access level by name
+- Access levels: the Users card shows each user's full name on the left (the link to the user) and the login name on the right,
+  sorted by name; a user without a name shows the login name on the left.
+
+## 0.8.1564 – More idle times for signing users out
+- Logged-in users: Sign out idle users offers more than 1, 2, 4, 8, 10, 15, 18 and 24 hours – all times, also those above the session
+  timeout (before, only times below the longest session timeout were offered).
+
+## 0.8.1563 – Procedures open on their first tab
+- Procedures: a procedure opened anew starts on its first tab (PHP). The tab used last comes back only when the same procedure is
+  shown again – after Save, a reload or Back / Forward – as on form pages; it is kept per procedure for the browser tab only (before,
+  the last tab of any procedure was used for every procedure).
+
+## 0.8.1562 – PHPMailer 7.4.1, TCPDF 7.0.29, Adminer 6.3.2, Prettier 3.10.2
+- Libraries: PHPMailer 7.4.1 (fixes of security advisories – header injection through attachment names, MIME types, the priority and
+  DKIM parameters, address quoting in SMTPUTF8 mode, data left in the buffer after STARTTLS, punycoded addresses; XOAUTH2 tokens hidden
+  in debug output; html2text without slow regular expressions), TCPDF 7.0.29, Adminer 6.3.2 (library packs – install them on
+  Update → Libraries → Look on GitHub once they are in the release "libraries") and Prettier 3.10.2 (code formatting, in the package).
+
 ## 0.8.1561 – Release gate
 - Release gate (full test run: smoke, all end-to-end tests, comparison with nuBuilder Forte, installer wizard, security scan).
 

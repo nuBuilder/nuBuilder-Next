@@ -1412,3 +1412,43 @@ T.update_steps_grouped = async (s) => {
 	await tap('#updStReset');
 	expect(await p.locator('#updSteps .updStRow:not([hidden])').count() === r.rows, 'show all');
 };
+
+// System tab: the dot only for what needs action; the box on top names it and jumps to the marked card
+T.update_system_points = async (s) => {
+	const p = s.ga;
+	const openSys = async () => {
+		await open(p, 'index.php?p=update&tab=system');
+		if (/p=reauth/.test(p.url())) {
+			await p.fill('#reauthPassword', GA[1]);
+			await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]);
+			await open(p, 'index.php?p=update&tab=system');
+		}
+	};
+	const state = () => p.evaluate(() => ({
+		dot: !!document.querySelector('#updTabBtn-system .nuTabDot'),
+		box: [...document.querySelectorAll('#updSysPoints .nuSysJump')].map((a) => a.dataset.card),
+		flag: !!document.querySelector('#updSchema.nuSysFlag #updSchemaFlag'),
+		risky: !!document.querySelector('#updSchemaRisky'),
+	}));
+	await openSys();
+	const before = await state();
+	expect(!before.box.includes('updSchema') && !before.flag, 'clean database without a schema point: ' + JSON.stringify(before));
+	try {
+		// a larger type than expected: information only, no dot
+		sql('ALTER TABLE zzzzsys_access MODIFY sal_group varchar(120) DEFAULT NULL');
+		await openSys();
+		const big = await state();
+		expect(big.risky && !big.flag && !big.box.includes('updSchema'), 'larger type lights nothing: ' + JSON.stringify(big));
+		// a smaller type: dot, box line, marked card; the line jumps to the card
+		sql('ALTER TABLE zzzzsys_access MODIFY sal_group varchar(40) DEFAULT NULL');
+		await openSys();
+		const small = await state();
+		expect(small.dot && small.flag && small.box.includes('updSchema'), 'smaller type lights the dot: ' + JSON.stringify(small));
+		await p.evaluate(() => window.scrollTo(0, 0));
+		await p.click('#updSysPoints .nuSysJump[data-card="updSchema"]'); await p.waitForTimeout(900);
+		const seen = await p.evaluate(() => { const r = document.getElementById('updSchema').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
+		expect(seen && await p.locator('#updSchema.nuJumpFlash').count() === 1, 'jump to the card');
+	} finally {
+		sql('ALTER TABLE zzzzsys_access MODIFY sal_group varchar(80) DEFAULT NULL');
+	}
+};

@@ -155,6 +155,8 @@ final class NuBuilderApi
 			$f = [];
 			foreach (['top' => 'sob_all_top', 'left' => 'sob_all_left'] as $k => $col) if (isset($it[$k]) && is_numeric($it[$k])) $f[$col] = max(0, (int)round((float)$it[$k]));
 			foreach (['width' => 'sob_all_width', 'height' => 'sob_all_height'] as $k => $col) if (isset($it[$k]) && is_numeric($it[$k])) $f[$col] = max(10, (int)round((float)$it[$k]));
+			// nunext keys in the same step (content box containers: box, anchor, container) – merged into sob_all_json by the caller
+			if (is_array($it['grid'] ?? null)) $f['__grid'] = array_intersect_key($it['grid'], ['box' => 1, 'anchor' => 1, 'container' => 1]);
 			if ($f) $out[(string)$it['object_id']] = $f;
 		}
 		return $out;
@@ -373,7 +375,9 @@ final class NuBuilderApi
 
 			case 'objects.geometry':
 				foreach (NuBuilderApi::geometry(is_array($in['items'] ?? null) ? $in['items'] : []) as $oid => $f) {
-					if ($store->object($oid)) $store->objectSave($oid, $f, null, null, false, null);
+					$g = $f['__grid'] ?? null;
+					unset($f['__grid']);
+					if ($store->object($oid)) $store->objectSave($oid, $f, $g, null, false, null);
 				}
 				$store->commit('objects.geometry');
 				$out();

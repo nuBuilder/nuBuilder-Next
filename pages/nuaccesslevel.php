@@ -102,8 +102,12 @@ if ($xaUsers) {
 		$x = $xaBy[(string)$xu['zzzzsys_user_id']];
 		$users[] = $xu + ['archived' => nu_is_expired($xu['sus_expires_on'] ?? null) || !$x['active'], 'extra' => $x['valid_until']];
 	}
-	usort($users, static fn($a, $b) => strcasecmp((string)$a['sus_login_name'], (string)$b['sus_login_name']));
 }
+// the full name (sus_name), first + last only when it is empty; the list shows it first and is sorted by it (login when there is no name)
+foreach ($users as &$us) $us['nm'] = trim((string)($us['sus_name'] ?? '')) ?: trim($us['sus_first_name'] . ' ' . $us['sus_last_name']);
+unset($us);
+usort($users, static fn($a, $b) => [mb_strtolower($a['nm'] ?: $a['sus_login_name']), mb_strtolower((string)$a['sus_login_name'])]
+	<=> [mb_strtolower($b['nm'] ?: $b['sus_login_name']), mb_strtolower((string)$b['sus_login_name'])]);
 $usArchived = count(array_filter($users, static fn($u) => $u['archived']));
 
 $groups = array_column($db->all("SELECT DISTINCT sal_group AS g FROM zzzzsys_access WHERE sal_group IS NOT NULL AND sal_group <> '' ORDER BY sal_group"), 'g');
@@ -269,13 +273,13 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 						</div>
 					</div>
 					<ul class="list-group list-group-flush small nu-scroll" id="accUserList">
-						<?php foreach ($users as $us): $nm = trim((string)($us['sus_name'] ?? '')) ?: trim($us['sus_first_name'] . ' ' . $us['sus_last_name']);   // the full name (sus_name), first + last only when it is empty ?>
+						<?php foreach ($users as $us): $nm = $us['nm']; $first = $nm !== '' ? $nm : (string)$us['sus_login_name']; ?>
 							<li class="list-group-item d-flex justify-content-between gap-2" data-st="<?= $us['archived'] ? 'archived' : 'active' ?>"
-								data-q="<?= h(mb_strtolower($us['sus_login_name'] . ' ' . $nm)) ?>"<?= $us['archived'] ? ' hidden' : '' ?>>
+								data-login="<?= h($us['sus_login_name']) ?>" data-q="<?= h(mb_strtolower($us['sus_login_name'] . ' ' . $nm)) ?>"<?= $us['archived'] ? ' hidden' : '' ?>>
 								<?php if (NuAcl::can(NuAcl::FORM_USER)): ?>
-									<a class="text-decoration-none<?= $us['archived'] ? ' text-body-secondary' : '' ?>" href="<?= h(nu_url('user', ['id' => $us['zzzzsys_user_id']])) ?>"><?= h($us['sus_login_name']) ?></a>
-								<?php else: ?><span><?= h($us['sus_login_name']) ?></span><?php endif; ?>
-								<span class="text-body-secondary text-truncate"><?= h($nm) ?><?php if ($us['extra'] !== null): ?> <span class="badge text-bg-info ms-1"
+									<a class="text-decoration-none text-truncate<?= $us['archived'] ? ' text-body-secondary' : '' ?>" href="<?= h(nu_url('user', ['id' => $us['zzzzsys_user_id']])) ?>"><?= h($first) ?></a>
+								<?php else: ?><span class="text-truncate"><?= h($first) ?></span><?php endif; ?>
+								<span class="text-body-secondary text-nowrap"><?= $nm !== '' ? h($us['sus_login_name']) : '' ?><?php if ($us['extra'] !== null): ?> <span class="badge text-bg-info ms-1"
 									title="<?= h(t('xa_badge_tip') . ($us['extra'] !== '' ? ' – ' . t('xa_until') . ' ' . date(nu_dfmt('d.m.Y'), (int)strtotime($us['extra'])) : '')) ?>"><?= h(t('xa_badge')) ?></span><?php endif; ?><?php if ($us['archived']): ?> <span class="badge text-bg-secondary ms-1"><?= h(t('access_users_archived')) ?></span><?php endif; ?></span>
 							</li>
 						<?php endforeach; ?>

@@ -415,8 +415,13 @@ try {
 			$geo = NuBuilderApi::geometry(is_array($in['items'] ?? null) ? $in['items'] : []);
 			$db->transaction(static function (NuDB $db) use ($geo, $formId) {
 				foreach ($geo as $oid => $f) {
-					if ((int)$db->value('SELECT COUNT(*) FROM zzzzsys_object WHERE zzzzsys_object_id = ? AND sob_all_zzzzsys_form_id = ?', [$oid, $formId])) $db->update('zzzzsys_object',
-						$f, 'zzzzsys_object_id', $oid);
+					$ex = $db->one('SELECT sob_all_type, sob_all_json FROM zzzzsys_object WHERE zzzzsys_object_id = ? AND sob_all_zzzzsys_form_id = ?', [$oid, $formId]);
+					if (!$ex) continue;
+					if (isset($f['__grid'])) {   // content box containers: box / anchor / container in the same step
+						$f['sob_all_json'] = NuFormMeta::mergeNunextJson($ex['sob_all_json'] ?? null, NuResponsive::gridKeys($f['__grid'], (string)$ex['sob_all_type']));
+						unset($f['__grid']);
+					}
+					if ($f) $db->update('zzzzsys_object', $f, 'zzzzsys_object_id', $oid);
 				}
 			});
 			NuBuilderApi::out(['ok' => true] + NuBuilderApi::state($formId));

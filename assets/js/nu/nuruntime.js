@@ -597,9 +597,17 @@
 	}
 	function wrapOf(id) { return g('nuw_' + id); }
 
+	// a content box used as container takes its objects along (core/form/nucontainer.php, 295-boxes.js)
+	function boxOff(w, off) {
+		if (!w.hasAttribute('data-nu-box')) return;
+		var id = w.id.slice(4);
+		document.querySelectorAll('.nuAbsoluteCanvas > [data-nu-in-box]').forEach(function (m) {
+			if (m.getAttribute('data-nu-in-box') === id) m.classList.toggle('nuBoxOff', off);
+		});
+	}
 	function hideOne(id) {
 		var w = wrapOf(id);
-		if (w) { w.classList.add('nuHidden'); return; }
+		if (w) { w.classList.add('nuHidden'); boxOff(w, true); return; }
 		nuObjectComponents(id).componentIds.forEach(function (cid) { var e = g(cid); if (e) e.classList.add('nuHidden'); });
 	}
 	function showOne(id) {
@@ -610,6 +618,7 @@
 			e.classList.remove('nuHidden');
 			if (e.style.display === 'none') e.style.display = '';     // hidden by nuBuilder access / old style code
 		});
+		if (w) boxOff(w, false);
 		if (w) nuObjectComponents(id).componentIds.forEach(function (cid) {   // parts hidden one by one with $().hide()
 			var e = g(cid);
 			if (e && e.style.display === 'none') { e.style.display = ''; shown = true; }
@@ -3795,13 +3804,15 @@
 		html.classList.toggle('nuPhoneStack', on);
 		html.classList.toggle('nuPortrait', on && forced);
 		growHtml(on);
-		if (!on) { phoneFold(false); return; }
+		if (!on) { phoneFold(false); boxPhone(false); boxFill(); return; }
 		$('.nuLayout-absolute .nuAbsoluteCanvas').each(function () {
 			$(this).children('.nuAbs').each(function () {
 				var t = parseInt(this.style.top, 10) || 0, l = parseInt(this.style.left, 10) || 0;
 				this.style.order = String(t * 10 + Math.min(9, Math.floor(l / 100)));   // rows first, left to right within ~ a row
 			});
 		});
+		boxPhone(true);
+		boxFill();
 		phoneFold(true);
 	}
 
@@ -4028,6 +4039,118 @@
 	N.fitReadonly = fitReadonly;
 	new MutationObserver(function () { if (N.mode === 'edit') fitButtons(document); })
 		.observe(document.documentElement, {attributes: true, attributeFilter: ['data-bs-theme']});
+
+	// =================================================================== content boxes as containers (absolute layout)
+	// A content box marked as container (core/form/nucontainer.php: wrapper .nuBoxC[data-nu-box] with {fold, phone, fill}) holds the
+	// objects marked data-nu-in-box="<box id>" (anchor data-nu-anchor = h + v: l / r / s / c and t / b / s). The objects stay flat on
+	// the tab – form code keeps tab coordinates – and follow the box here:
+	//   nuHide / nuShow of the box   its objects too (class nuBoxOff, 050-visibility-enabling.js)
+	//   fold                         the title folds the box: objects hidden (nuBoxFolded), objects below move up; per user and form
+	//   fill                         the box reaches the right edge of the tab; stretched objects grow, right / centre ones move
+	//   phone                        phones: one card – the objects right after the box, framed with it
+	// Not while designing: design mode shows the stored positions.
+	var BOX_FOLD_STORE = 'nunext-box-fold:' + ((N.form && N.form.id) || '') + ':';
+	function boxWraps() { return Array.prototype.slice.call(document.querySelectorAll('.nuAbsoluteCanvas > .nuBoxC[data-nu-box]')); }
+	function boxCfg(w) { try { return JSON.parse(w.getAttribute('data-nu-box') || '{}') || {}; } catch (x) { return {}; } }
+	function boxIdOf(w) { return w.id.slice(4); }
+	function boxMembers(id) {
+		return Array.prototype.slice.call(document.querySelectorAll('.nuAbsoluteCanvas > [data-nu-in-box]')).filter(function (m) { return m.getAttribute('data-nu-in-box') === id; });
+	}
+	function boxMark(id, cls, on) { boxMembers(id).forEach(function (m) { m.classList.toggle(cls, on); }); }
+	function boxPx(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+	// stored geometry of a wrapper (and the widths of its controls) – read once, before anything moved
+	function boxStored(w) {
+		if (!w._nuBoxSt) {
+			w._nuBoxSt = {t: boxPx(w.style.top), l: boxPx(w.style.left), w: boxPx(w.style.width), h: boxPx(w.style.height),
+				kids: Array.prototype.filter.call(w.children, function (c) { return /px$/.test(c.style.width || '') && !/^label_/.test(c.id || ''); })
+					.map(function (c) { return [c, boxPx(c.style.width)]; })};
+		}
+		return w._nuBoxSt;
+	}
+	function boxDesigning() { return document.documentElement.classList.contains('nuDesigning'); }
+	// fill: the box as wide as the tab allows (16 px margin at the right); its objects follow by their anchor
+	function boxFill() {
+		var phone = document.documentElement.classList.contains('nuPhoneStack');
+		boxWraps().forEach(function (w) {
+			if (!boxCfg(w).fill) return;
+			var st = boxStored(w), canvas = w.parentElement;
+			var nw = phone || boxDesigning() || !canvas || !canvas.clientWidth ? st.w : Math.max(st.w, canvas.clientWidth - st.l - 16);
+			var d = nw - st.w;
+			w.style.width = nw + 'px';
+			boxMembers(boxIdOf(w)).forEach(function (m) {
+				var ms = boxStored(m), h = (m.getAttribute('data-nu-anchor') || 'lt').charAt(0);
+				if (h === 's') {
+					m.style.width = (ms.w + d) + 'px';
+					ms.kids.forEach(function (k) { k[0].style.width = (k[1] + d) + 'px'; });
+				} else if (h === 'r') m.style.left = (ms.l + d) + 'px';
+				else if (h === 'c') m.style.left = (ms.l + Math.round(d / 2)) + 'px';
+			});
+		});
+	}
+	// fold / unfold: the box shrinks to its title, the objects below it on the tab move up by what the box gave up
+	function boxFold(w, folded, keep) {
+		if (!!w._nuBoxFolded === !!folded) return;
+		var id = boxIdOf(w), st = boxStored(w), canvas = w.parentElement, top = boxPx(w.style.top);
+		var d = Math.max(0, st.h - 12), bottom = top + st.h;
+		w._nuBoxFolded = !!folded;
+		boxMark(id, 'nuBoxFolded', !!folded);
+		w.classList.toggle('nuBoxIsFolded', !!folded);
+		if (canvas) Array.prototype.forEach.call(canvas.children, function (x) {
+			if (x === w || !x.classList.contains('nuAbs') || x.getAttribute('data-nu-in-box') === id) return;
+			var t = boxPx(x.style.top);
+			if (t >= (folded ? bottom - 2 : top + 10)) x.style.top = (t + (folded ? -d : d)) + 'px';
+		});
+		w.style.height = (folded ? 12 : st.h) + 'px';
+		if (canvas) {
+			if (canvas.hasAttribute('data-nu-h')) canvas.setAttribute('data-nu-h', String(Math.max(40, +canvas.getAttribute('data-nu-h') + (folded ? -d : d))));
+			canvas.style.height = Math.max(40, boxPx(canvas.style.height) + (folded ? -d : d)) + 'px';
+		}
+		var tl = document.getElementById('label_' + id);
+		if (tl) tl.setAttribute('aria-expanded', folded ? 'false' : 'true');
+		if (!keep) { try { if (folded) localStorage.setItem(BOX_FOLD_STORE + id, '1'); else localStorage.removeItem(BOX_FOLD_STORE + id); } catch (x) { /* storage blocked */ } }
+	}
+	// phones: the box and its objects as one card (objects right after the box, framed with it)
+	function boxPhone(on) {
+		boxWraps().forEach(function (w) {
+			var card = on && !!boxCfg(w).phone, ms = boxMembers(boxIdOf(w));
+			w.classList.toggle('nuBoxCardHead', card);
+			ms.forEach(function (m, i) {
+				m.classList.toggle('nuBoxCard', card);
+				m.classList.toggle('nuBoxCardLast', card && i === ms.length - 1);
+				if (card) m.style.order = w.style.order;
+			});
+		});
+	}
+	function boxInit() {
+		if (boxDesigning()) return;
+		boxWraps().forEach(function (w) {
+			var id = boxIdOf(w), cfg = boxCfg(w);
+			boxStored(w);
+			boxMembers(id).forEach(boxStored);
+			var tl = document.getElementById('label_' + id);
+			if (cfg.fold && tl && !tl.classList.contains('nuBoxFoldTitle')) {
+				tl.classList.add('nuBoxFoldTitle');
+				tl.setAttribute('role', 'button');
+				tl.setAttribute('tabindex', '0');
+				tl.setAttribute('aria-expanded', 'true');
+				tl.insertBefore(Object.assign(document.createElement('i'), {className: 'bi bi-chevron-down nuBoxChev', ariaHidden: 'true'}), tl.firstChild);
+				var toggle = function (e) { e.preventDefault(); boxFold(w, !w._nuBoxFolded); };
+				tl.addEventListener('click', toggle);
+				tl.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') toggle(e); });
+			}
+			var keep = false;
+			try { keep = cfg.fold && localStorage.getItem(BOX_FOLD_STORE + id) === '1'; } catch (x) { /* storage blocked */ }
+			if (keep) boxFold(w, true, true);
+		});
+		boxFill();
+	}
+	api('nuNextBoxCollapse', function (id, fold) {
+		var w = g('nuw_' + id);
+		if (w && w.hasAttribute('data-nu-box') && !boxDesigning()) boxFold(w, fold !== false);
+	});
+	var boxTimer = 0;
+	$(window).on('resize', function () { clearTimeout(boxTimer); boxTimer = setTimeout(boxFill, 120); });
+	$(document).on('shown.bs.tab', '.nuTab', function () { setTimeout(boxFill, 30); });
 
 	// =================================================================== searchable / multiple selects (Tom Select)
 	/** nuBuilder Forte 4.9.2: a select whose validation allows no blank has no empty item – with nothing chosen no option is
@@ -6528,6 +6651,51 @@
 		ul.append('<li class="nuOptPhone"><hr class="dropdown-divider"></li>');
 	}
 
+	// =================================================================== the draft bar's Discard, right on the form page
+	// The bar of an unpublished draft (pages/nuform.php #nuDraftOpenBar): Discard asks here and discards the draft through the design API
+	// (draft.discard) – no detour through design mode. The page then reloads without the bar; an error is shown and the link's own way
+	// (design mode with dsdiscard) stays as the fallback when the dialogue helper is missing.
+	(function () {
+		document.addEventListener('click', function (e) {
+			var a = e.target && e.target.closest ? e.target.closest('#nuDraftOpenDiscard[data-draft]') : null;
+			if (!a || typeof window.nuConfirmAsk !== 'function' || !window.NuUtil) return;
+			e.preventDefault();
+			window.nuConfirmAsk(a.getAttribute('data-ask'), function () {
+				a.classList.add('disabled');
+				NuUtil.post('index.php?p=builderapi', {action: 'draft.discard', form_id: a.getAttribute('data-form'), draft_id: a.getAttribute('data-draft')})
+					.then(function (j) {
+						if (!j || !j.ok) throw new Error((j && j.error) || 'Error');
+						var bar = document.getElementById('nuDraftOpenBar');
+						if (bar) bar.remove();
+						NuUtil.toast(a.getAttribute('data-done'), true);
+					})
+					.catch(function (x) { a.classList.remove('disabled'); NuUtil.toast(x.message || 'Error', false); });
+			}, a.getAttribute('data-ok'), 'btn btn-danger');
+		});
+	})();
+
+	// =================================================================== design mode opens on the tab the form shows
+	// A link into design mode of this form (Design button, its phone copy in ⋮, "Continue designing" of the draft bar …) gets
+	// dstab=<id of the tab shown now> when it is followed – design mode then starts on that tab, also where the tab restore of
+	// the page would not apply (launch forms without a record id, design mode opened from another page's link to this form)
+	(function () {
+		var dsTab = function (e) {
+			var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+			if (!a || !N.form || !N.form.id) return;
+			var u;
+			try { u = new URL(a.getAttribute('href'), window.location.href); } catch (x) { return; }
+			if (u.origin !== window.location.origin || u.searchParams.get('p') !== 'form' || u.searchParams.get('design') !== '1'
+				|| u.searchParams.get('f') !== N.form.id) return;
+			var tb = document.querySelector('#nuTabHolder .nuTab.active[data-nu-tab-id]');
+			var id = tb ? tb.getAttribute('data-nu-tab-id') : '';
+			if (!id || tb === document.querySelector('#nuTabHolder .nuTab[data-nu-tab-id]')) { u.searchParams.delete('dstab'); }   // the first tab: nothing to add
+			else u.searchParams.set('dstab', id);
+			a.setAttribute('href', u.pathname + u.search + u.hash);
+		};
+		document.addEventListener('click', dsTab, true);
+		document.addEventListener('auxclick', dsTab, true);   // middle click = new tab
+	})();
+
 	// =================================================================== a form that leaves by itself right after opening
 	// Code of a form can send the browser elsewhere while the page loads (nuGetBreadcrumb(0) = the start page, a history step back,
 	// location.href = …) – the person sees the form flash and land somewhere else, and the console of the left page is gone.
@@ -6730,6 +6898,7 @@
 		if (N.mode === 'edit') fitButtons(document);
 		// read-only text fields cut their value: wider where the layout has room, else the value as tooltip – after nuOnLoad
 		if (N.mode === 'edit') fitReadonly(document);
+		if (N.mode === 'edit') boxInit();   // content boxes as containers: fold state, fill (295-boxes.js)
 		if (N.mode === 'edit') { fitCanvases(); watchCanvases(); }   // canvas as tall as its objects show
 		// code snippets: Source code as an inline code editor – after nuOnLoad, which may disable the fields
 		if (N.mode === 'edit') inlineCodeFields();

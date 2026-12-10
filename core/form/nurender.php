@@ -71,6 +71,9 @@ final class NuRender
 		$height = 40;
 		$width  = 0;
 		$html   = '';
+		// content boxes as containers (core/form/nucontainer.php): their objects stay together in the drawing / Tab key order
+		$boxes   = NuContainer::map($objects);
+		$objects = NuContainer::order($objects, $boxes);
 		foreach ($objects as $o) {
 			$top  = (int)$o['sob_all_top'];
 			$left = (int)$o['sob_all_left'];
@@ -88,7 +91,8 @@ final class NuRender
 			// narrow selects (a year in 54 px) get a smaller arrow
 			$narrow = in_array($o['sob_all_type'], ['input', 'calc', 'display', 'select'], true)
 				&& !in_array((string)($o['sob_input_type'] ?? ''), ['button', 'checkbox'], true) && (int)$o['sob_all_width'] < 80;
-			$html .= $this->wrapper($o, $narrow ? 'nuAbs nuAbsNarrow' : 'nuAbs', $style, $this->object($o, 'absolute'));
+			$html .= $this->wrapper($o, ($narrow ? 'nuAbs nuAbsNarrow' : 'nuAbs') . (isset($boxes[(string)$o['sob_all_id']]) ? ' nuBoxC' : ''), $style,
+				$this->object($o, 'absolute'), NuContainer::attrs($o, $boxes));
 		}
 		return '<div class="nuAbsoluteCanvas" style="height:' . $height . 'px;min-width:' . $width . 'px">' . $html . '</div>';
 	}
@@ -157,13 +161,13 @@ final class NuRender
 		return '<div class="' . h($cls) . '" data-nu-stack="' . h($stack['dir']) . '"' . ($style !== '' ? ' style="' . h($style) . '"' : '') . '>' . $html . '</div>';
 	}
 
-	private function wrapper(array $o, string $class, string $style, string $inner): string
+	private function wrapper(array $o, string $class, string $style, string $inner, string $attrs = ''): string
 	{
 		$class .= NuResponsive::hideClass($o);               // hidden on phones / tablets / desktops
 		$hidden = NuRecord::hiddenFor($o);
 		if ($hidden) $style .= ($style !== '' ? ';' : '') . 'display:none';
 		return '<div id="nuw_' . h($o['sob_all_id']) . '" class="nuWrap nuWrap_' . h($o['sob_all_type']) . ' ' . $class . '"'
-			. ' data-nu-object-id="' . h($o['zzzzsys_object_id']) . '"' . ($this->phoneFold($o) ? ' data-nu-ph-fold="1"' : '') . ($style !== '' ? ' style="' . h($style) . '"' : '') . '>' . $inner . '</div>';
+			. ' data-nu-object-id="' . h($o['zzzzsys_object_id']) . '"' . $attrs . ($this->phoneFold($o) ? ' data-nu-ph-fold="1"' : '') . ($style !== '' ? ' style="' . h($style) . '"' : '') . '>' . $inner . '</div>';
 	}
 
 	// ================================================================= objects
