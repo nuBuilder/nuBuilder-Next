@@ -9,7 +9,9 @@
 			// in a lookup window the new record stays in the lookup (and is chosen after saving)
 			var lo = new URL(window.location.href).searchParams.get('lo');
 			var extra = N.lookup ? $.extend({lookup: N.lookup}, lo ? {lo: lo} : {}) : (N.iframe ? {iframe: '1'} : {});
-			go(function () { return formUrl(N.form.id, '-1', extra); });
+			// Add of a list opens the "Redirect to form" as nuBuilder Forte's nuAddAction (redirect_form_id); a lookup's Add keeps its form
+			var fid = N.mode === 'browse' && !N.lookup && N.form.redirect ? N.form.redirect : N.form.id;
+			go(function () { return formUrl(fid, '-1', extra); });
 		});
 		$('#nuJsErrors').on('click', function () { nuMessage(M.js_errors || 'JS errors', N.jsErrors.map(esc)); });
 		$(document).on('click', '.nuPhAdd', function () { $('#nuAddButton').trigger('click'); });   // phones: Add next to the search

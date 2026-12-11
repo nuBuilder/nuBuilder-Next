@@ -3489,3 +3489,9 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 /* a form that left by itself right after opening (nuapp.js #nuLeftEarly) */
 .nuLeftEarlyPre { max-height: 14rem; overflow: auto; white-space: pre-wrap; font-size: .75rem; margin: .25rem 0 0; padding: .5rem;
 	background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .375rem; }
+
+/* form info: its panel opens from the ⋮ menu (entry Form info, Ctrl+Shift+M) – the panel's own toggle is kept hidden inside the
+   ⋮ wrapper, the ⋮ button is the panel's reference */
+.nuOptionsMenu { position: relative; }
+.nuOptionsMenu > .nuFiInMenu { position: absolute; top: 0; right: 0; width: 0; height: 100%; }
+.nuOptionsMenu > .nuFiInMenu > .btn { display: none !important; }

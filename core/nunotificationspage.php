@@ -16,6 +16,11 @@ final class NuNotificationsPage
 				NuNotify::setState($nid, nu_post('what'));
 				nu_redirect(nu_url('notifications', ['f' => $filter !== 'all' ? $filter : null]) . '#n' . $nid);
 			}
+			if ($a === 'act') {                                         // a button of the notification on "My notifications"
+				$r = NuNotify::act($nid, (int)nu_post('i'), nu_post('comment'));
+				nu_flash($r['ok'] ? 'success' : 'danger', $r['ok'] ? $r['message'] : $r['error']);
+				nu_redirect(nu_url('notifications', ['f' => $filter !== 'all' ? $filter : null]) . ($r['ok'] ? '' : '#n' . $nid));
+			}
 			if ($a === 'readall') {
 				NuNotify::readAll();
 				nu_redirect(nu_url('notifications', ['f' => $filter !== 'all' ? $filter : null]));

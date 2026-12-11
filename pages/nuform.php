@@ -888,6 +888,13 @@ if (!$bare && in_array($formStatus, [NuFormStatus::MAINT, NuFormStatus::ARCHIVED
 				foreach ($data['columns'] as $c) if ($c['width'] > 0) $colSum += (int)$c['width'] + NU_BROWSE_CELL_PAD;
 				$colSum += ($rowDel ? 44 : 0) + ($rowDetails ? 36 : 0) + ($selCol ? 36 : 0);
 			}
+			// fitted columns share the width in the proportion of their stored widths, also when these add up to more than the list is
+			// wide: px widths in a fixed table layout make the table at least their sum – the list scrolled sideways by a few pixels
+			// and kept that place (first column cut). Lookups size their dialog by the widths, the print view has no fixed layout
+			$fitSum = 0;
+			if (!$bw && $fitCols && $lookupTo === '' && empty($printMode)) {
+				foreach ($data['columns'] as $c) if ($c['width'] > 0) $fitSum += (int)$c['width'] + NU_BROWSE_CELL_PAD;
+			}
 			if ($bw) {
 				foreach ($data['columns'] as $c) if ($c['width'] > 0) $bwSum += $bw[$c['index']] ?? (int)$c['width'] + NU_BROWSE_CELL_PAD;
 				$bwSum += ($rowDel ? 44 : 0) + ($rowDetails ? 36 : 0) + ($selCol ? 36 : 0);
@@ -909,7 +916,8 @@ if (!$bare && in_array($formStatus, [NuFormStatus::MAINT, NuFormStatus::ARCHIVED
 					?>
 						<th scope="col" id="nuBrowseTitle<?= (int)$c['index'] ?>" class="nuBrowseTitle text-<?= ['l' => 'start', 'c' => 'center', 'r' => 'end'][$c['align']] ?? 'start' ?>"
 							data-nu-col="<?= (int)$c['index'] ?>" data-nu-browse-id="<?= h($c['id']) ?>" data-nu-title-id="<?= h($c['id']) ?>"
-								style="<?= $hidden ? 'display:none;' : 'width:' . (int)($bw[$c['index']] ?? (int)$c['width'] + NU_BROWSE_CELL_PAD) . 'px;' ?>"<?= $isSort ? ' aria-sort="' . ($state['dir'] === 'asc' ? 'ascending' : 'descending') . '"' : '' ?>>
+								style="<?= $hidden ? 'display:none;' : ($fitSum > 0 ? 'width:' . round(((int)$c['width'] + NU_BROWSE_CELL_PAD) * 100 / $fitSum, 3) . '%;'
+									: 'width:' . (int)($bw[$c['index']] ?? (int)$c['width'] + NU_BROWSE_CELL_PAD) . 'px;') ?>"<?= $isSort ? ' aria-sort="' . ($state['dir'] === 'asc' ? 'ascending' : 'descending') . '"' : '' ?>>
 							<a class="nu-sort" id="nusort_<?= (int)$c['index'] ?>"
 								href="<?= h($link) ?>"><?php /* id as nuBuilder Forte's title text (form code styles $('#nusort_2')) */ ?><?= NuHtmlClean::cell((string)$c['title']) ?><?= $isSort ? ' <i class="bi bi-caret-' . ($state['dir'] === 'asc' ? 'up' : 'down') . '-fill"></i>' : '' ?></a><?php if (!empty($printMode)):
 								$hdTxt = NuHtmlClean::cellText((string)$c['title']); ?><button type="button" class="nuColHide d-print-none"

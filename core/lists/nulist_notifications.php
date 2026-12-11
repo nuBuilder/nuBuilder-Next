@@ -20,7 +20,7 @@ trait NuListNotifications
 		};
 		$dt = static fn(?string $v) => (string)$v !== '' ? date(nu_dfmt('d.m.Y H:i'), (int)strtotime((string)$v)) : '';
 		$stCls = ['draft' => 'bg-secondary-subtle text-secondary-emphasis', 'scheduled' => 'bg-info-subtle text-info-emphasis', 'published' => 'bg-success-subtle text-success-emphasis',
-			'expired' => 'bg-light text-body-secondary border', 'withdrawn' => 'bg-warning-subtle text-warning-emphasis'];
+			'expired' => 'bg-light text-body-secondary border', 'withdrawn' => 'bg-warning-subtle text-warning-emphasis', 'done' => 'bg-primary-subtle text-primary-emphasis'];
 		$base = ['ntf_status' => 'n.status', 'ntf_mode' => 'n.mode', 'ntf_aud' => 'n.audience', 'ntf_pub' => 'n.publish_at', 'ntf_exp' => 'n.expires_at', 'ntf_by_id' => 'n.created_by_id'];
 		$cols = [
 			'level' => ['label' => t('ntf_f_level'), 'select' => ['ntf_level' => 'n.level'], 'sort' => 'n.level', 'align' => 'center', 'text' => static fn($r) => t('ntf_lv_' . $r['ntf_level']),
@@ -70,7 +70,7 @@ trait NuListNotifications
 		];
 		$filters = [
 			'state' => ['label' => t('ntf_status'), 'type' => 'select',
-				'options' => static fn() => array_combine(['draft', 'scheduled', 'published', 'expired', 'withdrawn'], array_map(static fn($k) => t('ntf_st_' . $k), ['draft', 'scheduled', 'published', 'expired', 'withdrawn'])),
+				'options' => static fn() => array_combine(['draft', 'scheduled', 'published', 'expired', 'withdrawn', 'done'], array_map(static fn($k) => t('ntf_st_' . $k), ['draft', 'scheduled', 'published', 'expired', 'withdrawn', 'done'])),
 				'where' => static fn(string $v) => ["($state) = ?", [$v]]],
 			'confirm' => ['label' => t('ntf_f_must_confirm'), 'type' => 'bool', 'expr' => "n.must_confirm = '1'"],
 			'level' => ['label' => t('ntf_f_level'), 'type' => 'select',

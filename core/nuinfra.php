@@ -9,7 +9,7 @@ defined('NU_ROOT') || exit;
  */
 final class NuSchema
 {
-	public const VERSION = 37;
+	public const VERSION = 38;
 
 	private const TABLES = [
 		'zzzzsys_nunext_log' => [
@@ -121,8 +121,11 @@ final class NuSchema
 			'pk' => 'zzzzsys_nunext_notification_id',
 			'cols' => [['title', 'text', '200'], ['body', 'text', '4000'], ['format', 'text', '10'], ['level', 'text', '10'], ['link', 'text', '1000'], ['audience', 'text', '4000'],
 				['mode', 'text', '10'], ['publish_at', 'datetime'], ['expires_at', 'datetime'], ['pinned', 'text', '1'], ['must_confirm', 'text', '1'], ['email', 'text', '1'],
-				['sent_mail_at', 'datetime'], ['status', 'text', '10'], ['created_at', 'datetime'], ['created_by', 'text', '50'], ['created_by_id', 'text', '25'], ['updated_at', 'datetime']],
-			'index' => ['status', 'publish_at', 'created_by_id'],
+				['sent_mail_at', 'datetime'], ['status', 'text', '10'], ['created_at', 'datetime'], ['created_by', 'text', '50'], ['created_by_id', 'text', '25'], ['updated_at', 'datetime'],
+				// from form code (nuNextNotify): ref = one open notification per thing, actions = buttons that run a procedure, done_* = who settled it
+				['ref', 'text', '200'], ['actions', 'text', '4000'], ['done_at', 'datetime'], ['done_by', 'text', '50'], ['done_by_id', 'text', '25'],
+				['done_action', 'text', '60'], ['done_comment', 'text', '1000']],
+			'index' => ['status', 'publish_at', 'created_by_id', 'ref'],
 		],
 		'zzzzsys_nunext_user_field' => [                          // custom user fields (core/nuuserfields.php); values: zzzzsys_nunext_user_ext
 			'pk' => 'zzzzsys_nunext_user_field_id',

@@ -329,8 +329,15 @@ if (!function_exists('nuRunQuery')) {
 		$aud = [];
 		foreach (['all', 'users', 'departments', 'teams', 'positions', 'access', 'access_levels', 'exclude'] as $k) if (array_key_exists($k, $args)) $aud[$k] = $args[$k];
 		$u = NuAuth::currentRaw();
-		[$id, $errors] = NuNotify::save('', ['audience' => $aud] + $args, true, ['id' => (string)($u['id'] ?? ''), 'login' => (string)($u['login'] ?? 'procedure')], false);
+		[$id, $errors] = NuNotify::save('', ['audience' => $aud, '_code' => true] + $args, true, ['id' => (string)($u['id'] ?? ''), 'login' => (string)($u['login'] ?? 'procedure')], false);
+		if ($errors) NuDebugLog::write('nuNextNotify: ' . implode(' · ', array_map(static fn($k, $v) => "$k: $v", array_keys($errors), $errors)));
 		return $errors ? '' : $id;
+	}
+
+	/** Settles the open notifications with this ref (e.g. the record was approved another way): they leave everyone's bell. */
+	function nuNextNotifyDone(string $ref, string $note = ''): int
+	{
+		return NuNotify::done($ref, $note);
 	}
 
 	function nuAccessLevelCode(): string

@@ -701,3 +701,55 @@ T.emt_preview_frame = async (s) => {
 		expect(csp.length === 0, 'CSP: ' + csp.join(' | '));
 	} finally { p.off('console', onMsg); }
 };
+
+T.notify_actions = async (s) => {
+	// form code asks a user for an answer: nuNextNotify with ref + buttons; a second call with the same ref replaces the first,
+	// a button runs its procedure as the recipient (comment as a hash variable) and settles it for everyone; nuNextNotifyDone
+	const p = s.ga;
+	const proc = 'e2e_ntf_answer', pid = 'e2entfanswer01';
+	const run = (php) => execSync('php -r ' + JSON.stringify("chdir('" + SITE + "'); require 'core/nuapp.php'; NuAuth::cliGlobeadmin(); require_once 'core/form/nuphp_api.php'; " + php), { cwd: SITE }).toString();
+	execSync('mysql ' + DB, { input: "DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '" + pid + "'; INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_php, sph_system, sph_global)"
+		+ " VALUES ('" + pid + "', '" + proc + "', 'E2E answer', 'nuDebug(\"e2e-ntf:#NOTIFY_LABEL#:#NOTIFY_COMMENT#:#doc#:#NOTIFY_REF#\");', '0', '0');" });
+	const send = (title) => run("echo nuNextNotify(['title' => '" + title + "', 'users' => ['sample_anna'], 'ref' => 'e2e:doc1', 'vars' => ['doc' => 'D-17'],"
+		+ " 'actions' => [['label' => 'Approve', 'procedure' => '" + proc + "', 'style' => 'success'], ['label' => 'Reject', 'procedure' => '" + proc + "', 'style' => 'danger', 'comment_required' => true]]]);").trim();
+	try {
+		const id1 = send('E2E approve one');
+		const id2 = send('E2E approve two');
+		expect(id1 && id2 && id1 !== id2, 'ids: ' + id1 + ' / ' + id2);
+		expect(sql("SELECT status FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id = '" + id1 + "'") === 'withdrawn', 'same ref replaces the open one');
+		expect(run("echo nuNextNotify(['title' => 'x', 'users' => ['sample_anna'], 'actions' => [['label' => 'A', 'procedure' => 'no_such_proc_e2e']]]);").trim() === '', 'unknown procedure refused');
+		const a = await login('sample_anna', UPW);
+		await a.click('#nuBellBtn'); await a.waitForTimeout(700);
+		const item = a.locator('.nuBellItem', { hasText: 'E2E approve two' });
+		expect(await item.count() === 1 && await a.locator('.nuBellItem', { hasText: 'E2E approve one' }).count() === 0, 'only the newest in the bell');
+		// Reject needs a comment
+		await item.locator('.nuBellAct', { hasText: 'Reject' }).click();
+		await item.locator('.nuBellSend').click(); await a.waitForTimeout(300);
+		expect(await item.locator('.text-danger').isVisible(), 'comment required');
+		await item.locator('.nuBellComment textarea').fill('Wrong amount');
+		await item.locator('.nuBellSend').click(); await a.waitForTimeout(1200);
+		expect(sql("SELECT status FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id = '" + id2 + "'") === 'done', 'settled');
+		expect(sql("SELECT done_action FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id = '" + id2 + "'") === 'Reject', 'answer kept');
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_debug WHERE deb_message LIKE '%e2e-ntf:Reject:Wrong amount:D-17:e2e:doc1%'") !== '0', 'procedure ran with the hash variables');
+		expect(await a.locator('.nuBellItem', { hasText: 'E2E approve two' }).count() === 0, 'gone from the bell');
+		// receipts page shows the answer
+		await open(p, 'index.php?p=notifications&tab=manage&id=' + id2 + '&receipts=1');
+		const line = await p.locator('#ntfDoneLine').textContent().catch(() => '');
+		expect(/Reject/.test(line) && /Wrong amount/.test(line), 'done line: ' + line);
+		// the same buttons on "My notifications"
+		const id4 = send('E2E approve four');
+		await open(a, 'index.php?p=notifications');
+		await Promise.all([a.waitForNavigation(), a.locator('#n' + id4 + ' .nuNtfAct', { hasText: 'Approve' }).click()]);
+		expect(sql("SELECT done_action FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id = '" + id4 + "'") === 'Approve', 'answered on the page');
+		expect(await a.locator('.alert-success').count() > 0, 'success message on the page');
+		// nuNextNotifyDone settles by code
+		const id3 = send('E2E approve three');
+		expect(run("echo nuNextNotifyDone('e2e:doc1', 'approved elsewhere');").trim() === '1', 'done by code');
+		expect(sql("SELECT status FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id = '" + id3 + "'") === 'done', 'settled by code');
+		await a.context().close();
+	} finally {
+		execSync('mysql ' + DB, { input: "DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '" + pid + "'; DELETE FROM zzzzsys_debug WHERE deb_message LIKE '%e2e-ntf:%';"
+			+ " DELETE FROM zzzzsys_nunext_notification_user WHERE notification_id IN (SELECT zzzzsys_nunext_notification_id FROM zzzzsys_nunext_notification WHERE title LIKE 'E2E approve%' OR title = 'x');"
+			+ " DELETE FROM zzzzsys_nunext_notification WHERE title LIKE 'E2E approve%' OR title = 'x';" });
+	}
+};

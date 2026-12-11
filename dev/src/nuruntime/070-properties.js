@@ -54,6 +54,10 @@
 				return;
 			}
 			fn(N.ps || '');
+		}, function () {
+			// the request failed (network, the page going away, a frame that may not reach the server): open it with the scope
+			// this page has – before nothing happened at all
+			fn(N.ps || '');
 		});
 	}
 	N.withScope = withScope;

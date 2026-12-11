@@ -624,7 +624,7 @@ function nu_bell(): void
 	}
 	$GLOBALS['nu_bell_on'] = true;
 	$keys = ['ntf_title', 'ntf_mark_all', 'ntf_show_all', 'ntf_none', 'ntf_mark_read', 'ntf_mark_unread', 'ntf_hide', 'ntf_open', 'ntf_got_it', 'ntf_new_toast',
-		'ntf_manage', 'ntf_must_confirm', 'ntf_pinned', 'ntf_unread_n', 'close'];
+		'ntf_manage', 'ntf_must_confirm', 'ntf_pinned', 'ntf_unread_n', 'close', 'ntf_comment', 'ntf_comment_req', 'ntf_send', 'cancel'];
 	$tx = [];
 	foreach ($keys as $k) $tx[$k] = t($k);
 	$n = $s['unread'];

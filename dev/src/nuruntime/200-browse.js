@@ -75,9 +75,11 @@
 		if (N.rights && N.rights.edit === false && !N.form.redirect) return;   // access level "browse only": rows open nothing
 		// nuBuilder Forte's "Target" of the list: 1 current breadcrumb (replaces the list), 2 new tab, 3 popup; 0 = as before
 		var tg = N.iframe || newTab ? '0' : String(N.form.target || '0');
-		if (tg === '3' && g('nuPopupModal')) { nuPopup(N.form.id, pk); return; }
+		// the list's "Redirect to form" (nuBuilder Forte's redirect_form_id): rows open that form, also when this one has its own record view
+		var fid = N.form.redirect || N.form.id;
+		if (tg === '3' && g('nuPopupModal')) { nuPopup(fid, pk); return; }
 		if (tg === '2') newTab = true;
-		go(function () { return formUrl(N.form.id, pk, N.iframe ? {iframe: '1'} : (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
+		go(function () { return formUrl(fid, pk, N.iframe ? {iframe: '1'} : (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
 			newTab ? 'blank' : (tg === '1' ? function (url) { window.location.replace(url); } : null));
 	}
 

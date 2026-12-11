@@ -64,6 +64,7 @@
 			meta.appendChild(a);
 		}
 		main.appendChild(meta);
+		if (it.actions && it.actions.length) main.appendChild(actsEl(it));
 		head.appendChild(main);
 		var tools = el('div', 'nuBellTools d-flex flex-column gap-1');
 		var rb = el('button', 'btn btn-sm nuBellTool');
@@ -78,6 +79,60 @@
 		head.appendChild(tools);
 		li.appendChild(head);
 		return li;
+	}
+
+	// buttons of a notification from form code (nuNextNotify 'actions'): one click answers it for everyone; a button that asks for
+	// a comment opens a text box first
+	function actsEl(it) {
+		var wrap = el('div', 'nuBellActs mt-2'), row = el('div', 'd-flex flex-wrap gap-1'), msg = el('div', 'small text-danger mt-1');
+		msg.hidden = true;
+		var box = null, chosen = null;
+		function send(b, btn) {
+			var c = box ? box.querySelector('textarea').value.trim() : '';
+			if (b.required && !c) { msg.textContent = t('ntf_comment_req'); msg.hidden = false; if (box) box.querySelector('textarea').focus(); return; }
+			wrap.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+			request({action: 'act', id: it.id, i: b.i, comment: c}).then(function (d) {
+				if (d && d.ok) {
+					var m = wrap.closest('.modal');                 // answered from the "must confirm" dialogue: close it
+					if (m) { m.addEventListener('hidden.bs.modal', function () { m.remove(); confirmOpen = false; }, {once: true}); nuBs.modal(m).hide(); }
+					apply(d); render(d);
+					if (d.message && window.NuUtil && NuUtil.toast) NuUtil.toast(d.message, true);
+				} else {
+					msg.textContent = (d && d.error) || 'Error'; msg.hidden = false;
+					wrap.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
+				}
+			}).catch(function () { wrap.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); });
+			if (btn) btn.blur();
+		}
+		it.actions.forEach(function (b) {
+			var btn = el('button', 'btn btn-sm btn-' + b.style + ' nuBellAct', b.label);
+			btn.type = 'button';
+			btn.setAttribute('data-i', String(b.i));
+			btn.addEventListener('click', function (e) {
+				e.stopPropagation();
+				if (!b.comment) { send(b, btn); return; }
+				chosen = b;
+				if (!box) {
+					box = el('div', 'nuBellComment mt-2');
+					var ta = el('textarea', 'form-control form-control-sm');
+					ta.rows = 2; ta.maxLength = 1000; ta.placeholder = t(b.required ? 'ntf_comment_req' : 'ntf_comment'); ta.setAttribute('aria-label', t('ntf_comment'));
+					var bar = el('div', 'd-flex gap-1 mt-1');
+					var ok = el('button', 'btn btn-sm btn-primary nuBellSend', t('ntf_send')); ok.type = 'button';
+					var no = el('button', 'btn btn-sm btn-outline-secondary', t('cancel')); no.type = 'button';
+					ok.addEventListener('click', function (ev) { ev.stopPropagation(); send(chosen, ok); });
+					no.addEventListener('click', function (ev) { ev.stopPropagation(); box.remove(); box = null; msg.hidden = true; });
+					bar.appendChild(ok); bar.appendChild(no);
+					box.appendChild(ta); box.appendChild(bar);
+					wrap.appendChild(box);
+				}
+				box.querySelector('textarea').placeholder = t(b.required ? 'ntf_comment_req' : 'ntf_comment');
+				box.querySelector('.nuBellSend').textContent = b.label;
+				box.querySelector('textarea').focus();
+			});
+			row.appendChild(btn);
+		});
+		wrap.appendChild(row); wrap.appendChild(msg);
+		return wrap;
 	}
 
 	function render(d) {
@@ -117,6 +172,7 @@
 		var bd = el('div', 'modal-body');
 		if (it.text) { var b = el('div'); b.innerHTML = it.body; bd.appendChild(b); }
 		if (it.link) { var a = el('a', 'd-inline-block mt-2', t('ntf_open')); a.href = it.link; if (/^https?:/i.test(it.link)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } bd.appendChild(a); }
+		if (it.actions && it.actions.length) bd.appendChild(actsEl(it));
 		bd.appendChild(el('div', 'small text-body-secondary mt-3', t('ntf_must_confirm') + ' · ' + it.ago + (it.by ? ' · ' + it.by : '')));
 		var ft = el('div', 'modal-footer'), ok = el('button', 'btn btn-primary', t('ntf_got_it'));
 		ok.type = 'button';

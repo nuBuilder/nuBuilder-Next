@@ -44,6 +44,8 @@
 		if (window.navigation && window.navigation.addEventListener) {
 			window.navigation.addEventListener('navigate', function (e) {
 				if (e.userInitiated || e.navigationType === 'traverse' && !calls.length) return;
+				// history.pushState / replaceState and # links stay on the page – code that only rewrites the address is not leaving
+				if (e.destination && e.destination.sameDocument || e.hashChange) return;
 				if (calls.length && Date.now() - t0 - calls[calls.length - 1].ms < 50) return;   // the call noted just before
 				note('navigate (' + e.navigationType + ')', null, e.destination && e.destination.url);
 			});

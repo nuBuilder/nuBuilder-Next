@@ -15,9 +15,23 @@
 		var t = tabs[(cur + step + tabs.length) % tabs.length];
 		nuSelectTab(+t.getAttribute('data-nu-tab'));
 	}
+	// the form info panel: an entry of the ⋮ menu (the owner picked A – no (i) button in the toolbar); the panel opens below ⋮
+	// (its hidden toggle sits in the ⋮ wrapper, the ⋮ button is the reference), on phones as a message
+	function infoPhone() {
+		var src = g('nuFormInfo'), btn = g('nuFormInfoBtn'), box = $('<div class="nuFormInfo nuFormInfoPhone"></div>');
+		if (src) box.append($(src).children().clone());
+		box.find('.nuFiTitle').remove();                     // the message has the title; Copy all stays in the head
+		box.find('[id]').removeAttr('id');
+		nuMessage((btn && btn.getAttribute('title')) || 'Info', [box.prop('outerHTML')]);
+	}
 	function showFormInfo() {
-		var panel = g('nuFormInfoBtn');                       // the (i) panel next to Delete – Ctrl+Shift+M opens it
-		if (panel && window.nuBs) { nuBs.dropdown(panel).show(); return; }
+		var panel = g('nuFormInfoBtn'), ref = g('nuOptions');
+		if (panel && window.innerWidth < 576) { infoPhone(); return; }
+		if (panel && window.nuBs) {
+			var dd = nuBs.dropdown(panel, ref ? {reference: ref} : {});
+			setTimeout(function () { dd.show(); }, 0);       // after the ⋮ menu that was clicked has closed
+			return;
+		}
 		var S = N.shortcuts || {}, rows = [[S.info_form, N.form.description], [S.info_code, N.form.code], ['ID', N.form.id], [S.info_type, N.form.type],
 			[S.info_table, N.form.table], [S.info_pk, N.form.primary_key], [S.info_layout, N.form.layout]];
 		if (N.mode === 'edit') rows.push([S.info_record, N.record_id]);
@@ -34,10 +48,11 @@
 		var T = N.tools || {}, ga = !!N.user.globeadmin, edit = N.mode === 'edit', browse = N.mode === 'browse';
 		var has = function (id) { return !!g(id); };
 		// [key, label key, icon, group, available, action] – group 0: a keyboard shortcut only, not in the options menu (add, print,
-		// search, form info, form properties and object list have buttons of their own on the page; arrange objects = the form
+		// search, form properties and object list have buttons of their own on the page; arrange objects = the form
 		// builder button; save / delete / clone = the record buttons; log out = the user menu; refresh, database, logged-in users,
 		// File Manager – their keys stay)
 		return [
+			['m', 'form_info', 'bi-info-circle', 1, !!g('nuFormInfoBtn') || ga, showFormInfo],   // first entry of the menu
 			['a', 'arrange', 'bi-arrows-move', 0, edit && T.design, function () { openTab(builderUrl('arrange')); }],
 			['h', 'add_object', 'bi-plus-lg', 1, edit && T.design, function () { openTab(builderUrl('add')); }],
 			// design mode → Code → Browse SQL; Ctrl+Shift+B, the pane of the list where there is one
@@ -65,7 +80,6 @@
 			['j', 'sessions', 'bi-key', 0, T.sessions, function () { openTab(N.base + '?p=sessions'); }],
 			['', 'file_manager', 'bi-folder2-open', 0, T.tfm, function () { nuVendorLogin('TFM'); }],   // no key: Ctrl+Shift+Q is Change password (nuBuilder Forte; review D8 – it meant both)
 			['q', 'password', 'bi-key', 5, edit && T.password, function () { openTab(N.base + '?p=password'); }],
-			['m', 'form_info', 'bi-info-circle', 0, ga, showFormInfo],
 			['x', 'properties', 'bi-braces', 5, ga, function () { showHash(); }],
 			// all columns of the open record with type and stored value (new tab); no shortcut – Ctrl+Shift+I opens the browser's tools
 			['', 'inspect', 'bi-table', 5, ga && edit && N.record_id && N.record_id !== '-1' && !!N.form.table, function () {
@@ -222,6 +236,8 @@
 			ul.append(info);
 		}
 		wrap.append(btn).append(ul);
+		var fi = document.querySelector('#nuActionHolder > .nuFormInfoWrap');
+		if (fi) wrap.append($(fi).addClass('nuFiInMenu'));         // the form info panel opens from here (showFormInfo)
 		var lastOwn = null;
 		ownActs.forEach(function (el) { if (el.parentNode === holder && !el.classList.contains('d-none') && el.id !== 'nuJsErrors') lastOwn = el; });
 		if (lastOwn) wrap.insertAfter(lastOwn); else wrap.prependTo(holder);
@@ -229,10 +245,10 @@
 	}
 	N.shortcutActions = shortcutActions;
 
-	// phones (the owner picked mockup C): Design, its ▾ entries, the (i) form info and the layout switch are hidden in the
+	// phones (the owner picked mockup C): Design, its ▾ entries and the layout switch are hidden in the
 	// toolbar below 576 px (nuapp.css) and offered at the top of the ⋮ menu instead – items li.nuOptPhone, shown only there
 	function phoneDesignItems(ul) {
-		var ds = g('nuDesignButton'), sql = g('nuBrowseSqlEdit'), cols = g('nuBrowseColsEdit'), info = g('nuFormInfoBtn'), seg = g('nuLayoutSeg');
+		var ds = g('nuDesignButton'), sql = g('nuBrowseSqlEdit'), cols = g('nuBrowseColsEdit'), seg = g('nuLayoutSeg');
 		var items = [];
 		var item = function (icon, text, act) {
 			var el = typeof act === 'string' ? $('<a class="dropdown-item d-flex align-items-center gap-2"></a>').attr('href',
@@ -245,13 +261,6 @@
 			[g('nuEditCodeEdit'), 'bi-code-slash', 'edit_code']].forEach(function (x) {
 			if (x[0]) items.push(item(x[1], x[0].getAttribute('data-nu-full') || (x[0].textContent || '').trim(), function () { x[0].click(); }).attr('data-nu-opt', x[2]));
 		});
-		if (info) items.push(item('bi-info-circle', info.getAttribute('title') || 'Info', function () {
-			var src = g('nuFormInfo'), box = $('<div class="nuFormInfo nuFormInfoPhone"></div>');
-			if (src) box.append($(src).children().clone());
-			box.find('.nuFiTitle').remove();                     // the message has the title; Copy all stays in the head
-			box.find('[id]').removeAttr('id');
-			nuMessage(info.getAttribute('title') || 'Info', [box.prop('outerHTML')]);
-		}).attr('data-nu-opt', 'info'));
 		var links = seg ? $(seg).children('a') : $();
 		if (!items.length && !links.length) return;
 		items.forEach(function (el) { ul.append($('<li class="nuOptPhone"></li>').append(el)); });

@@ -2620,7 +2620,8 @@ window.nuPageNoGo = function (value) {
 		var q = new URLSearchParams(location.search);
 		return 'nunext-hx:' + location.pathname + '|' + (q.get('p') || '') + '|' + (q.get('f') || '') + '|' + (q.get('view') || '');
 	}
-	function save(w) { nuStore.session.set(key(), String(Math.round(w.scrollLeft))); }
+	var frozen = false;   // after a sort click: the place before it stays, whatever the browser scrolls while the page goes
+	function save(w) { if (!frozen) nuStore.session.set(key(), String(Math.round(w.scrollLeft))); }
 	function restore() {
 		var t = table(), w = scroller(t);
 		if (!w) return;
@@ -2640,19 +2641,32 @@ window.nuPageNoGo = function (value) {
 			var first = t.querySelector('thead th'), wr = w.getBoundingClientRect(), r = th.getBoundingClientRect();
 			var fixed = first && getComputedStyle(first).position === 'sticky' ? first.getBoundingClientRect().width : 0;
 			var left = r.left - wr.left + w.scrollLeft, right = left + r.width;
-			if (left < w.scrollLeft + fixed) w.scrollLeft = Math.max(0, left - fixed);
-			else if (right > w.scrollLeft + w.clientWidth) w.scrollLeft = right - w.clientWidth;
+			// only a column that is wholly out of sight: a title the person just clicked is mostly in view – moving the list then
+			// shifted the first column away on every sort
+			if (right <= w.scrollLeft + fixed) w.scrollLeft = Math.max(0, left - fixed);
+			else if (left >= w.scrollLeft + w.clientWidth) w.scrollLeft = right - w.clientWidth;
 		}
 		save(w);
 	}
 	// a click on a column title = a sort: only then the sorted column is brought into view
+	// the browser scrolls a title link that is partly hidden into view when it gets the focus on mousedown – the place before that
+	// is the one to keep, else every sort moved the list a little further
+	var before = null;
+	document.addEventListener('pointerdown', function (e) {
+		var t = table(), w = t && scroller(t);
+		before = w && t.tHead && t.tHead.contains(e.target) ? w.scrollLeft : null;
+	}, true);
 	document.addEventListener('click', function (e) {
 		var t = table();
-		if (t && t.tHead && t.tHead.contains(e.target)) nuStore.session.set('nunext-hx-sort', key());
+		if (!t || !t.tHead || !t.tHead.contains(e.target)) return;
+		nuStore.session.set('nunext-hx-sort', key());
+		var w = scroller(t);
+		if (w && before !== null) { nuStore.session.set(key(), String(Math.round(before))); frozen = true; }
+		before = null;
 	}, true);
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restore); else restore();
 	window.addEventListener('load', restore);   // widths may change when fonts / scripts finish – the saved place again
-	document.addEventListener('nu:listrefresh', function () { bound = null; restore(); });
+	document.addEventListener('nu:listrefresh', function () { bound = null; frozen = false; restore(); });
 	window.nuListHScrollRestore = restore;
 })();
 
@@ -2695,6 +2709,11 @@ window.nuPageNoGo = function (value) {
 	var KEY = 'nunext-left-early', OFF = 'nunext-left-early-off', d;
 	try { d = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) { return; }
 	if (!d || !d.form || !d.m || Date.now() - (d.at || 0) > 60000) return;
+	// the person reloaded the page or went back / forward: the browser left the form, not its code
+	try {
+		var nav = performance.getEntriesByType('navigation')[0];
+		if (nav && (nav.type === 'reload' || nav.type === 'back_forward')) return;
+	} catch (e) { /* expected: an old browser without navigation timing */ }
 	var off = nuStore.get(OFF, '').split(',');
 	if (off.indexOf(d.form) >= 0) return;
 	var show = function () {

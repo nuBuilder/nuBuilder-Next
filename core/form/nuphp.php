@@ -275,7 +275,7 @@ final class NuPhp
 	}
 
 	/** Runs a procedure (zzzzsys_php) by code or id, checking zzzzsys_access_php. */
-	public static function procedure(string $codeOrId, array $hash): array
+	public static function procedure(string $codeOrId, array $hash, bool $trusted = false): array
 	{
 		// nuBuilder's nuSetProperty(name, value, true) in JavaScript calls this system procedure
 		if ($codeOrId === 'nu_set_hash_cookie') {
@@ -299,7 +299,8 @@ final class NuPhp
 		if (NuImpersonate::readOnly()) return ['ok' => false, 'error' => t('imp_err_view_only')];
 		// demo mode: only procedures with "Demo access" (nuBuilder's sph_demo, on when the column is missing) – and they cannot write
 		if (NuDemo::active() && (string)($php['sph_demo'] ?? '1') !== '1') return ['ok' => false, 'error' => t('demo_not_available')];
-		if (!$u['globeadmin'] && !NuAdmin::can('procedures', 'change') && (string)$php['sph_global'] !== '1') {   // admin role "Procedures: change": every one
+		// $trusted: a button of a notification that form code made – the code chose the procedure, the person only answers
+		if (!$trusted && !$u['globeadmin'] && !NuAdmin::can('procedures', 'change') && (string)$php['sph_global'] !== '1') {   // admin role "Procedures: change": every one
 			[$in, $lv] = NuUserAccess::inSql('slp_zzzzsys_access_id', $u);   // main + additional access levels
 			$granted = (int)$db->value("SELECT COUNT(*) FROM zzzzsys_access_php WHERE $in AND slp_zzzzsys_php_id = ?", [...$lv, $php['zzzzsys_php_id']]);
 			if (!$granted) return ['ok' => false, 'error' => t('form_err_proc_denied', $codeOrId)];

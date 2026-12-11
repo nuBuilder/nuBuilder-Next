@@ -1,6 +1,6 @@
 {
     "format": 1,
-    "version": "0.8.1577",
+    "version": "0.8.1584",
     "steps": [
         {
             "id": "0001-own-tables",
@@ -1465,12 +1465,47 @@
                 [
                     "updated_at",
                     "datetime"
+                ],
+                [
+                    "ref",
+                    "text",
+                    "200"
+                ],
+                [
+                    "actions",
+                    "text",
+                    "4000"
+                ],
+                [
+                    "done_at",
+                    "datetime"
+                ],
+                [
+                    "done_by",
+                    "text",
+                    "50"
+                ],
+                [
+                    "done_by_id",
+                    "text",
+                    "25"
+                ],
+                [
+                    "done_action",
+                    "text",
+                    "60"
+                ],
+                [
+                    "done_comment",
+                    "text",
+                    "1000"
                 ]
             ],
             "index": [
                 "status",
                 "publish_at",
-                "created_by_id"
+                "created_by_id",
+                "ref"
             ]
         },
         "zzzzsys_nunext_user_field": {

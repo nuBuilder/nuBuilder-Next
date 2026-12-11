@@ -172,6 +172,7 @@
 			var th = document.querySelector('#nuBrowseTable thead th[data-nu-col="' + i + '"]');
 			if (!th || !c.width) return 0;
 			if (th.style.display === 'none') return 0;
+			if (/%$/.test(th.style.width)) return c.width;      // fitted list: shares of the width – the stored width as Forte gives it
 			var w = parseInt(th.style.width, 10);
 			return isNaN(w) ? c.width : Math.max(0, w - (C.pad || 0));
 		});

@@ -296,7 +296,9 @@ final class NuNotify
 			'text' => self::bodyText((string)$r['body'], (string)($r['format'] ?? '')),
 			'level' => (string)$r['level'], 'icon' => self::LEVELS[$r['level']] ?? 'bi-info-circle', 'link' => self::safeLink((string)$r['link']), 'pinned' => (string)$r['pinned'] === '1',
 			'confirm' => (string)$r['must_confirm'] === '1', 'at' => (string)($r['publish_at'] ?: $r['created_at']), 'ago' => self::ago((string)($r['publish_at'] ?: $r['created_at'])),
-			'read' => (string)$r['read_at'] !== '', 'hidden' => (string)$r['hidden_at'] !== '', 'confirmed' => (string)$r['confirmed_at'] !== '', 'by' => (string)$r['created_by']];
+			'read' => (string)$r['read_at'] !== '', 'hidden' => (string)$r['hidden_at'] !== '', 'confirmed' => (string)$r['confirmed_at'] !== '', 'by' => (string)$r['created_by'],
+			'actions' => (string)($r['status'] ?? 'published') === 'published' ? array_map(static fn(array $b, int $i) => ['i' => $i, 'label' => (string)$b['label'],
+				'style' => (string)$b['style'], 'comment' => !empty($b['comment']), 'required' => !empty($b['comment_required'])], $l = self::actionsOf($r)['list'], array_keys($l)) : []];
 	}
 
 	/** A link as save() allows it (http(s)://…, index.php…, ?…) or '' – also for rows written past save() (no javascript: links). */
@@ -480,7 +482,120 @@ final class NuNotify
 			'audience' => json_encode($aud, JSON_UNESCAPED_UNICODE), 'mode' => $confirm || ($in['mode'] ?? '') === 'fixed' ? 'fixed' : 'live',
 			'publish_at' => is_string($pub) ? $pub : null, 'expires_at' => is_string($exp) ? $exp : null, 'pinned' => !empty($in['pinned']) && $in['pinned'] !== '0' ? '1' : '0',
 			'must_confirm' => $confirm ? '1' : '0', 'email' => !empty($in['email']) && $in['email'] !== '0' ? '1' : '0'];
+		if (!empty($in['_code'])) {                                // only form code (nuNextNotify) sets a ref and buttons
+			$row['ref'] = mb_substr(trim((string)($in['ref'] ?? '')), 0, 200) ?: null;
+			[$acts, $ae] = self::cleanActions($in['actions'] ?? null, $in['vars'] ?? null);
+			if ($ae !== '') $e['actions'] = $ae;
+			$row['actions'] = $acts;
+		}
 		return [$row, $e];
+	}
+
+	public const ACT_STYLES = ['primary', 'success', 'danger', 'warning', 'secondary'];
+	public const ACT_MAX = 4;
+
+	/**
+	 * Buttons of a notification: [{label, procedure, style?, comment?: bool, comment_required?: bool}] (≤ ACT_MAX) + vars (values
+	 * the procedure gets as hash variables). @return array{0: ?string, 1: string} [JSON or null, error text]
+	 */
+	public static function cleanActions(mixed $list, mixed $vars): array
+	{
+		if ($list === null || $list === []) return [null, ''];
+		if (!is_array($list) || !array_is_list($list) || count($list) > self::ACT_MAX) return [null, t('ntf_err_actions', self::ACT_MAX)];
+		$out = [];
+		foreach ($list as $i => $a) {
+			$label = is_array($a) ? mb_substr(trim((string)($a['label'] ?? '')), 0, 60) : '';
+			$proc = is_array($a) ? trim((string)($a['procedure'] ?? '')) : '';
+			if ($label === '' || $proc === '') return [null, t('ntf_err_actions', self::ACT_MAX)];
+			$code = nu_db()->value('SELECT sph_code FROM zzzzsys_php WHERE sph_code = ? OR zzzzsys_php_id = ?', [$proc, $proc]);
+			if ($code === null || $code === false) return [null, t('form_err_proc_missing', $proc)];
+			$style = in_array($a['style'] ?? '', self::ACT_STYLES, true) ? (string)$a['style'] : ($i === 0 ? 'primary' : 'secondary');
+			$req = !empty($a['comment_required']);
+			$out[] = ['label' => $label, 'procedure' => (string)$code, 'style' => $style, 'comment' => $req || !empty($a['comment']), 'comment_required' => $req];
+		}
+		$v = [];
+		foreach (is_array($vars) ? $vars : [] as $k => $x) {
+			if (is_string($k) && preg_match('/^\w{1,64}$/', $k) && (is_scalar($x) || $x === null) && count($v) < 20) $v[$k] = mb_substr((string)$x, 0, 500);
+		}
+		$json = json_encode(['list' => $out, 'vars' => (object)$v], JSON_UNESCAPED_UNICODE);
+		return mb_strlen((string)$json) > 4000 ? [null, t('ntf_err_actions', self::ACT_MAX)] : [(string)$json, ''];
+	}
+
+	/** @return array{list: list<array<string, mixed>>, vars: array<string, string>} the buttons of a stored notification */
+	public static function actionsOf(array $n): array
+	{
+		$d = json_decode((string)($n['actions'] ?? ''), true);
+		return ['list' => is_array($d['list'] ?? null) ? array_values($d['list']) : [], 'vars' => is_array($d['vars'] ?? null) ? $d['vars'] : []];
+	}
+
+	/**
+	 * Settles every open notification with this ref (form code: nuNextNotifyDone) – they leave the bell of everyone; $note is kept
+	 * as the comment. @return int how many
+	 */
+	public static function done(string $ref, string $note = ''): int
+	{
+		$ref = trim($ref);
+		if ($ref === '' || !self::ready()) return 0;
+		$u = NuAuth::currentRaw();
+		$db = nu_db();
+		$ids = array_column($db->all('SELECT zzzzsys_nunext_notification_id AS i FROM ' . self::T . " WHERE ref = ? AND status = 'published'", [$ref]), 'i');
+		foreach ($ids as $id) {
+			$db->run('UPDATE ' . self::T . " SET status = 'done', done_at = ?, done_by = ?, done_by_id = ?, done_comment = ?, updated_at = ? WHERE zzzzsys_nunext_notification_id = ? AND status = 'published'",
+				[self::now(), mb_substr((string)($u['login'] ?? 'procedure'), 0, 50), mb_substr((string)($u['id'] ?? ''), 0, 25), mb_substr($note, 0, 1000) ?: null, self::now(), $id]);
+			NuLog::write('notification_done', self::T, (string)$id, ['ref' => $ref]);
+		}
+		self::$mine = self::$light = null;
+		return count($ids);
+	}
+
+	/**
+	 * A button of a notification pressed by its recipient: settles it for everyone (one person answers – compare and swap), then runs
+	 * the button's procedure as that person (no procedure right needed: the form code chose it) with NOTIFY_ID, NOTIFY_REF,
+	 * NOTIFY_ACTION, NOTIFY_LABEL, NOTIFY_COMMENT and the notification's vars as hash variables. A failing procedure opens it again.
+	 * @return array{ok: bool, error?: string, message?: string}
+	 */
+	public static function act(string $id, int $i, string $comment): array
+	{
+		$n = self::mine()[$id] ?? null;
+		if (!$n) return ['ok' => false, 'error' => t('err_not_found')];
+		$a = self::actionsOf($n);
+		$b = $a['list'][$i] ?? null;
+		if (!$b) return ['ok' => false, 'error' => t('err_not_found')];
+		$comment = mb_substr(trim($comment), 0, 1000);
+		if (!empty($b['comment_required']) && $comment === '') return ['ok' => false, 'error' => t('ntf_err_comment')];
+		if (empty($b['comment'])) $comment = '';
+		if (NuDemo::active() || NuImpersonate::readOnly()) return ['ok' => false, 'error' => t('demo_not_available')];
+		$me = self::me();
+		$db = nu_db();
+		$now = self::now();
+		$claim = $db->run('UPDATE ' . self::T . " SET status = 'done', done_at = ?, done_by = ?, done_by_id = ?, done_action = ?, done_comment = ?, updated_at = ?"
+			. " WHERE zzzzsys_nunext_notification_id = ? AND status = 'published'", [$now, mb_substr((string)$me['login'], 0, 50), mb_substr((string)$me['id'], 0, 25),
+			mb_substr((string)$b['label'], 0, 60), $comment !== '' ? $comment : null, $now, $id])->rowCount();
+		if ($claim !== 1) return ['ok' => false, 'error' => t('ntf_err_done_already')];
+		$hash = NuHash::plain([], ['NOTIFY_ID' => $id, 'NOTIFY_REF' => (string)$n['ref'], 'NOTIFY_ACTION' => (string)$i, 'NOTIFY_LABEL' => (string)$b['label'],
+			'NOTIFY_COMMENT' => $comment] + $a['vars']);
+		require_once NU_ROOT . '/core/form/nuphp_api.php';
+		NuPhp::reset();
+		$error = '';
+		try {
+			$r = NuPhp::procedure((string)$b['procedure'], $hash, true);
+			$errs = array_map(static fn(array $e): string => (string)$e['message'], NuPhp::result()['errors']);
+			if (empty($r['ok'])) $error = (string)($r['error'] ?? 'failed');
+			elseif ($errs) $error = implode("\n", $errs);
+		} catch (Throwable $e) {
+			$error = $e->getMessage();
+		}
+		if ($error !== '') {                                       // open again – the answer did not get through
+			$db->run('UPDATE ' . self::T . " SET status = 'published', done_at = NULL, done_by = NULL, done_by_id = NULL, done_action = NULL, done_comment = NULL"
+				. " WHERE zzzzsys_nunext_notification_id = ? AND status = 'done'", [$id]);
+			NuLog::write('notification_action_failed', self::T, $id, ['action' => $b['label'], 'procedure' => $b['procedure'], 'error' => mb_substr($error, 0, 500)]);
+			self::$mine = self::$light = null;
+			return ['ok' => false, 'error' => $error];
+		}
+		self::$mine = self::$light = null;
+		NuLog::write('notification_action', self::T, $id, ['action' => $b['label'], 'procedure' => $b['procedure']] + ($comment !== '' ? ['comment' => $comment] : []));
+		$msg = trim(strip_tags((string)NuPhp::$output));
+		return ['ok' => true, 'message' => $msg !== '' ? mb_substr($msg, 0, 300) : t('ntf_act_done', (string)$b['label'])];
 	}
 
 	/**
@@ -503,6 +618,12 @@ final class NuNotify
 			$db->update(self::T, $row, 'zzzzsys_nunext_notification_id', $id);
 		} else {
 			$c = $creator ?? ['id' => (string)(NuAuth::user()['id'] ?? ''), 'login' => (string)(NuAuth::user()['login'] ?? '')];
+			if ((string)($row['ref'] ?? '') !== '') {             // one open notification per ref: the new one replaces the old
+				foreach (array_column($db->all('SELECT zzzzsys_nunext_notification_id AS i FROM ' . self::T . " WHERE ref = ? AND status IN ('published', 'draft')", [$row['ref']]), 'i') as $old2) {
+					$db->update(self::T, ['status' => 'withdrawn', 'updated_at' => $now], 'zzzzsys_nunext_notification_id', (string)$old2);
+					NuLog::write('notification_replaced', self::T, (string)$old2, ['ref' => $row['ref']]);
+				}
+			}
 			$id = nu_id();
 			$db->insert(self::T, ['zzzzsys_nunext_notification_id' => $id, 'status' => $publish ? 'published' : 'draft', 'created_at' => $now,
 				'created_by' => mb_substr((string)$c['login'], 0, 50), 'created_by_id' => mb_substr((string)$c['id'], 0, 25)] + $row);

@@ -195,7 +195,7 @@ T.options_menu = async (s) => {
 	await open(p, 'index.php?p=form&f=samplecustomer');
 	await p.click('#nuOptions'); await p.waitForTimeout(200);
 	let k = await keys();
-	expect(!k.includes('a') && !k.includes('p') && !k.includes('s') && !k.includes('f') && !k.includes('o') && !k.includes('m') && !k.includes('r') && !k.includes('e') && !k.includes('j'), 'browse menu: ' + await items());
+	expect(!k.includes('a') && !k.includes('p') && !k.includes('s') && !k.includes('f') && !k.includes('o') && k[0] === 'm' && !k.includes('r') && !k.includes('e') && !k.includes('j'), 'browse menu (0.8.1580: Form info first): ' + await items());
 	// 0.8.818: Browse SQL (lists only) → design mode, Code, the browse SQL; no Refresh / Database / Logged-in users / File Manager
 	const its = await items();
 	// 0.8.1111: editing the list is in Design ▾ only – no Browse SQL / PHP Before Browse here
@@ -217,7 +217,7 @@ T.options_menu = async (s) => {
 	await open(p, 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(id));
 	await p.click('#nuOptions'); await p.waitForTimeout(200);
 	k = await keys();
-	expect(!k.includes('m') && !k.includes('f') && !k.includes('o') && !k.includes('a') && !k.includes('s') && !k.includes('y') && !k.includes('c') && !k.includes('l') && !k.includes('r'), 'edit menu: ' + await items());
+	expect(k[0] === 'm' && !k.includes('f') && !k.includes('o') && !k.includes('a') && !k.includes('s') && !k.includes('y') && !k.includes('c') && !k.includes('l') && !k.includes('r'), 'edit menu: ' + await items());
 	expect(!(await items()).includes('Browse SQL'), 'Browse SQL in the edit menu');
 	// 0.8.517: no "Arrange objects", Save, Delete, Clone in the menu (buttons on the page do the same; the shortcuts stay) – the form
 	// builder button opens a new tab

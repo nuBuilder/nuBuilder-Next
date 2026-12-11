@@ -137,6 +137,10 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       protect_fields is off.
 
 ## Forms and design mode
+- [ ] **Lists: fitted columns, sorting, redirect form** (0.8.1578, 0.8.1579, 0.8.1582) – a list whose column widths add up to more than the screen fits without sideways scrolling; sorting by a partly visible column does not move the list; a list with "Open records in form" on a Browse and Edit form opens that form on a row click and Add (also in a frame).
+- [ ] **Form info in the ⋮ menu** (0.8.1580) – the entry opens the panel below ⋮; on phones a dialogue.
+- [ ] **"Left by itself" notice** (0.8.1578) – no notice after a reload, Back or code that only rewrites the address (history.pushState).
+- [ ] **Approval buttons in notifications** (0.8.1581) – nuNextNotify with ref / actions / vars and nuNextNotifyDone: try with a real approval form (After Save), check the bell, My notifications, the confirm dialogue and the read receipts.
 - [ ] **Content boxes as containers** (0.8.1574) – please verify on a real form with fixed positions: Container on takes in the objects; nuHide of the box; fold by the title (objects beside the box as well as below it); Fill the width with a sub-form inside the box; one card on phones; dragging objects in / out; resizing the box with right / stretched anchors.
 - [ ] **Design mode details** (0.8.1567–0.8.1573) – ✎ / ▶ next to target selects open the right designer / run the target; design mode opens on the tab the form showed; the draft bar's Discard on the form page asks and removes the draft without opening design mode; Undo / Redo tooltips name the step.
 - [ ] **Form info copy column** (0.8.1575) – copy / pencil before the labels, Copy all first; check on a phone that the icons sit after the values.

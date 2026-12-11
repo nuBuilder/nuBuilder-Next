@@ -258,6 +258,7 @@
 			var th = document.querySelector('#nuBrowseTable thead th[data-nu-col="' + i + '"]');
 			if (!th || !c.width) return 0;
 			if (th.style.display === 'none') return 0;
+			if (/%$/.test(th.style.width)) return c.width;      // fitted list: shares of the width – the stored width as Forte gives it
 			var w = parseInt(th.style.width, 10);
 			return isNaN(w) ? c.width : Math.max(0, w - (C.pad || 0));
 		});
@@ -878,6 +879,10 @@
 				try { fn(res.ps); } finally { if (!dirty) N.ps = keep; }
 				return;
 			}
+			fn(N.ps || '');
+		}, function () {
+			// the request failed (network, the page going away, a frame that may not reach the server): open it with the scope
+			// this page has – before nothing happened at all
 			fn(N.ps || '');
 		});
 	}
@@ -2272,9 +2277,11 @@
 		if (N.rights && N.rights.edit === false && !N.form.redirect) return;   // access level "browse only": rows open nothing
 		// nuBuilder Forte's "Target" of the list: 1 current breadcrumb (replaces the list), 2 new tab, 3 popup; 0 = as before
 		var tg = N.iframe || newTab ? '0' : String(N.form.target || '0');
-		if (tg === '3' && g('nuPopupModal')) { nuPopup(N.form.id, pk); return; }
+		// the list's "Redirect to form" (nuBuilder Forte's redirect_form_id): rows open that form, also when this one has its own record view
+		var fid = N.form.redirect || N.form.id;
+		if (tg === '3' && g('nuPopupModal')) { nuPopup(fid, pk); return; }
 		if (tg === '2') newTab = true;
-		go(function () { return formUrl(N.form.id, pk, N.iframe ? {iframe: '1'} : (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
+		go(function () { return formUrl(fid, pk, N.iframe ? {iframe: '1'} : (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
 			newTab ? 'blank' : (tg === '1' ? function (url) { window.location.replace(url); } : null));
 	}
 
@@ -6403,9 +6410,23 @@
 		var t = tabs[(cur + step + tabs.length) % tabs.length];
 		nuSelectTab(+t.getAttribute('data-nu-tab'));
 	}
+	// the form info panel: an entry of the ⋮ menu (the owner picked A – no (i) button in the toolbar); the panel opens below ⋮
+	// (its hidden toggle sits in the ⋮ wrapper, the ⋮ button is the reference), on phones as a message
+	function infoPhone() {
+		var src = g('nuFormInfo'), btn = g('nuFormInfoBtn'), box = $('<div class="nuFormInfo nuFormInfoPhone"></div>');
+		if (src) box.append($(src).children().clone());
+		box.find('.nuFiTitle').remove();                     // the message has the title; Copy all stays in the head
+		box.find('[id]').removeAttr('id');
+		nuMessage((btn && btn.getAttribute('title')) || 'Info', [box.prop('outerHTML')]);
+	}
 	function showFormInfo() {
-		var panel = g('nuFormInfoBtn');                       // the (i) panel next to Delete – Ctrl+Shift+M opens it
-		if (panel && window.nuBs) { nuBs.dropdown(panel).show(); return; }
+		var panel = g('nuFormInfoBtn'), ref = g('nuOptions');
+		if (panel && window.innerWidth < 576) { infoPhone(); return; }
+		if (panel && window.nuBs) {
+			var dd = nuBs.dropdown(panel, ref ? {reference: ref} : {});
+			setTimeout(function () { dd.show(); }, 0);       // after the ⋮ menu that was clicked has closed
+			return;
+		}
 		var S = N.shortcuts || {}, rows = [[S.info_form, N.form.description], [S.info_code, N.form.code], ['ID', N.form.id], [S.info_type, N.form.type],
 			[S.info_table, N.form.table], [S.info_pk, N.form.primary_key], [S.info_layout, N.form.layout]];
 		if (N.mode === 'edit') rows.push([S.info_record, N.record_id]);
@@ -6422,10 +6443,11 @@
 		var T = N.tools || {}, ga = !!N.user.globeadmin, edit = N.mode === 'edit', browse = N.mode === 'browse';
 		var has = function (id) { return !!g(id); };
 		// [key, label key, icon, group, available, action] – group 0: a keyboard shortcut only, not in the options menu (add, print,
-		// search, form info, form properties and object list have buttons of their own on the page; arrange objects = the form
+		// search, form properties and object list have buttons of their own on the page; arrange objects = the form
 		// builder button; save / delete / clone = the record buttons; log out = the user menu; refresh, database, logged-in users,
 		// File Manager – their keys stay)
 		return [
+			['m', 'form_info', 'bi-info-circle', 1, !!g('nuFormInfoBtn') || ga, showFormInfo],   // first entry of the menu
 			['a', 'arrange', 'bi-arrows-move', 0, edit && T.design, function () { openTab(builderUrl('arrange')); }],
 			['h', 'add_object', 'bi-plus-lg', 1, edit && T.design, function () { openTab(builderUrl('add')); }],
 			// design mode → Code → Browse SQL; Ctrl+Shift+B, the pane of the list where there is one
@@ -6453,7 +6475,6 @@
 			['j', 'sessions', 'bi-key', 0, T.sessions, function () { openTab(N.base + '?p=sessions'); }],
 			['', 'file_manager', 'bi-folder2-open', 0, T.tfm, function () { nuVendorLogin('TFM'); }],   // no key: Ctrl+Shift+Q is Change password (nuBuilder Forte; review D8 – it meant both)
 			['q', 'password', 'bi-key', 5, edit && T.password, function () { openTab(N.base + '?p=password'); }],
-			['m', 'form_info', 'bi-info-circle', 0, ga, showFormInfo],
 			['x', 'properties', 'bi-braces', 5, ga, function () { showHash(); }],
 			// all columns of the open record with type and stored value (new tab); no shortcut – Ctrl+Shift+I opens the browser's tools
 			['', 'inspect', 'bi-table', 5, ga && edit && N.record_id && N.record_id !== '-1' && !!N.form.table, function () {
@@ -6610,6 +6631,8 @@
 			ul.append(info);
 		}
 		wrap.append(btn).append(ul);
+		var fi = document.querySelector('#nuActionHolder > .nuFormInfoWrap');
+		if (fi) wrap.append($(fi).addClass('nuFiInMenu'));         // the form info panel opens from here (showFormInfo)
 		var lastOwn = null;
 		ownActs.forEach(function (el) { if (el.parentNode === holder && !el.classList.contains('d-none') && el.id !== 'nuJsErrors') lastOwn = el; });
 		if (lastOwn) wrap.insertAfter(lastOwn); else wrap.prependTo(holder);
@@ -6617,10 +6640,10 @@
 	}
 	N.shortcutActions = shortcutActions;
 
-	// phones (the owner picked mockup C): Design, its ▾ entries, the (i) form info and the layout switch are hidden in the
+	// phones (the owner picked mockup C): Design, its ▾ entries and the layout switch are hidden in the
 	// toolbar below 576 px (nuapp.css) and offered at the top of the ⋮ menu instead – items li.nuOptPhone, shown only there
 	function phoneDesignItems(ul) {
-		var ds = g('nuDesignButton'), sql = g('nuBrowseSqlEdit'), cols = g('nuBrowseColsEdit'), info = g('nuFormInfoBtn'), seg = g('nuLayoutSeg');
+		var ds = g('nuDesignButton'), sql = g('nuBrowseSqlEdit'), cols = g('nuBrowseColsEdit'), seg = g('nuLayoutSeg');
 		var items = [];
 		var item = function (icon, text, act) {
 			var el = typeof act === 'string' ? $('<a class="dropdown-item d-flex align-items-center gap-2"></a>').attr('href',
@@ -6633,13 +6656,6 @@
 			[g('nuEditCodeEdit'), 'bi-code-slash', 'edit_code']].forEach(function (x) {
 			if (x[0]) items.push(item(x[1], x[0].getAttribute('data-nu-full') || (x[0].textContent || '').trim(), function () { x[0].click(); }).attr('data-nu-opt', x[2]));
 		});
-		if (info) items.push(item('bi-info-circle', info.getAttribute('title') || 'Info', function () {
-			var src = g('nuFormInfo'), box = $('<div class="nuFormInfo nuFormInfoPhone"></div>');
-			if (src) box.append($(src).children().clone());
-			box.find('.nuFiTitle').remove();                     // the message has the title; Copy all stays in the head
-			box.find('[id]').removeAttr('id');
-			nuMessage(info.getAttribute('title') || 'Info', [box.prop('outerHTML')]);
-		}).attr('data-nu-opt', 'info'));
 		var links = seg ? $(seg).children('a') : $();
 		if (!items.length && !links.length) return;
 		items.forEach(function (el) { ul.append($('<li class="nuOptPhone"></li>').append(el)); });
@@ -6742,6 +6758,8 @@
 		if (window.navigation && window.navigation.addEventListener) {
 			window.navigation.addEventListener('navigate', function (e) {
 				if (e.userInitiated || e.navigationType === 'traverse' && !calls.length) return;
+				// history.pushState / replaceState and # links stay on the page – code that only rewrites the address is not leaving
+				if (e.destination && e.destination.sameDocument || e.hashChange) return;
 				if (calls.length && Date.now() - t0 - calls[calls.length - 1].ms < 50) return;   // the call noted just before
 				note('navigate (' + e.navigationType + ')', null, e.destination && e.destination.url);
 			});
@@ -6768,7 +6786,9 @@
 			// in a lookup window the new record stays in the lookup (and is chosen after saving)
 			var lo = new URL(window.location.href).searchParams.get('lo');
 			var extra = N.lookup ? $.extend({lookup: N.lookup}, lo ? {lo: lo} : {}) : (N.iframe ? {iframe: '1'} : {});
-			go(function () { return formUrl(N.form.id, '-1', extra); });
+			// Add of a list opens the "Redirect to form" as nuBuilder Forte's nuAddAction (redirect_form_id); a lookup's Add keeps its form
+			var fid = N.mode === 'browse' && !N.lookup && N.form.redirect ? N.form.redirect : N.form.id;
+			go(function () { return formUrl(fid, '-1', extra); });
 		});
 		$('#nuJsErrors').on('click', function () { nuMessage(M.js_errors || 'JS errors', N.jsErrors.map(esc)); });
 		$(document).on('click', '.nuPhAdd', function () { $('#nuAddButton').trigger('click'); });   // phones: Add next to the search

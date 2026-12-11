@@ -71,6 +71,13 @@ function sqlDumpFile(file) {
 	fs.writeFileSync(file, require('zlib').gunzipSync(fs.readFileSync(gz))); fs.unlinkSync(gz);
 }
 // a page change still running from the test before (a Save's reload on a slow machine) interrupts goto: wait for it and go again
+// the form info panel: entry Form info of the ⋮ menu (0.8.1580 – no (i) button in the toolbar any more)
+async function fiOpen(p) {
+	await p.click('#nuOptions');
+	await p.click('.nuOptionsList [data-nu-act="form_info"]');
+	await p.waitForSelector('#nuFormInfo.show', {timeout: 5000});
+}
+
 async function open(p, url) {
 	let r;
 	try { r = await p.goto(BASE + url); } catch (e) {

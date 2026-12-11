@@ -32,7 +32,7 @@ $levelBadge = static fn(string $l) => '<i class="bi ' . (NuNotify::LEVELS[$l] ??
 $dt = static fn(?string $v) => (string)$v !== '' ? date(nu_dfmt('d.m.Y H:i'), (int)strtotime((string)$v)) : '';
 $stateBadge = static function (string $s): string {
 	$cls = ['draft' => 'bg-secondary-subtle text-secondary-emphasis', 'scheduled' => 'bg-info-subtle text-info-emphasis', 'published' => 'bg-success-subtle text-success-emphasis',
-		'expired' => 'bg-light text-body-secondary border', 'withdrawn' => 'bg-warning-subtle text-warning-emphasis'][$s] ?? 'bg-secondary';
+		'expired' => 'bg-light text-body-secondary border', 'withdrawn' => 'bg-warning-subtle text-warning-emphasis', 'done' => 'bg-primary-subtle text-primary-emphasis'][$s] ?? 'bg-secondary';
 	return '<span class="badge ' . $cls . '">' . h(t('ntf_st_' . $s)) . '</span>';
 };
 
@@ -264,6 +264,9 @@ if ($tab === 'manage' && $id !== '' && isset($_GET['receipts'])) {
 		<div class="d-flex flex-wrap gap-2"><?= nu_back_button(null, nu_url('notifications', ['tab' => 'manage'])) ?></div>
 	</div>
 	<div class="card-body">
+		<?php if ((string)$n['status'] === 'done'): ?><p class="mb-2" id="ntfDoneLine"><i class="bi bi-check2-circle me-1 text-primary"></i><?= h((string)$n['done_action'] !== ''
+			? t('ntf_done_by', (string)$n['done_action'], (string)$n['done_by'], $dt($n['done_at'])) : t('ntf_done_code', (string)$n['done_by'], $dt($n['done_at']))) ?><?php
+			if ((string)$n['done_comment'] !== ''): ?><span class="d-block small text-body-secondary mt-1">“<?= h((string)$n['done_comment']) ?>”</span><?php endif; ?></p><?php endif; ?>
 		<p class="mb-3"
 			id="ntfReceiptSum"><?= h(t('ntf_read_of', $r['read'], $r['total'])) ?><?= (string)$n['must_confirm'] === '1' ? ' · ' . h(t('ntf_confirmed_of', $r['confirmed'], $r['total'])) : '' ?></p>
 		<div class="table-responsive"><table class="table table-sm align-middle nu-table mb-0">
@@ -353,6 +356,16 @@ echo $tabs;
 								href="<?= h($it['link']) ?>"<?= preg_match('~^https?://~i', $it['link']) ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><i class="bi bi-box-arrow-up-right me-1"></i><?= h(t('ntf_open')) ?></a><?php endif; ?>
 							<?php if ($it['confirm']): ?><span><?= $it['confirmed'] ? '<i class="bi bi-check2-square me-1"></i>' . h(t('ntf_confirmed')) : '<i class="bi bi-square me-1"></i>' . h(t('ntf_must_confirm')) ?></span><?php endif; ?>
 						</div>
+						<?php if ($it['actions']): $needC = (bool)array_filter($it['actions'], static fn($b) => $b['comment']); ?>
+						<form method="post" class="nuNtfActs mt-2">
+							<?= nu_csrf_field() ?><input type="hidden" name="action" value="act"><input type="hidden" name="id" value="<?= h($it['id']) ?>">
+							<?php if ($needC): ?><textarea class="form-control form-control-sm mb-2" name="comment" rows="2" maxlength="1000"
+								placeholder="<?= h(t('ntf_comment')) ?>" aria-label="<?= h(t('ntf_comment')) ?>"></textarea><?php endif; ?>
+							<div class="d-flex flex-wrap gap-2">
+							<?php foreach ($it['actions'] as $b): ?><button type="submit" name="i" value="<?= (int)$b['i'] ?>" class="btn btn-sm btn-<?= h($b['style']) ?> nuNtfAct"<?= $b['required'] ? ' data-required="1" title="' . h(t('ntf_comment_req')) . '"' : '' ?>><?= h($b['label']) ?></button><?php endforeach; ?>
+							</div>
+						</form>
+						<?php endif; ?>
 					</div>
 					<div class="d-flex gap-1 flex-shrink-0">
 						<?php if ($it['confirm'] && !$it['confirmed']): ?><?= $state('confirm', 'bi-check2', t('ntf_got_it')) ?><?php endif; ?>

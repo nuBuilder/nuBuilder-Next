@@ -150,6 +150,7 @@ return [
 	'ntf_aud_exclude' => 'Benutzer ausschliessen',
 	'ntf_aud_exclude_tip' => 'Diese Benutzer erhalten die Benachrichtigung nie, auch wenn sie zu einer gewählten Gruppe gehören oder «Alle» eingeschaltet ist.',
 	'ntf_err_expires' => 'Muss später als jetzt und als «Veröffentlichen am» sein.',
+	'ntf_done_by' => 'Beantwortet mit «%s» von %s, %s',
 	'aud_hint' => 'Jede Änderung in den Formularen, eine Zeile pro Spalte: wer, wann, welche Tabelle, welcher Datensatz und welches Formular, alter und neuer Wert. Auch Unterformularzeilen, Löschungen, Kopien und Datenimporte. Änderungen ausserhalb von nuBuilder Next (nuBuilder Forte selbst, phpMyAdmin, Prozeduren mit eigenem SQL) werden nicht erfasst. Spalten, die nach Geheimnissen aussehen, werden als ••• gespeichert. Eine Zeile öffnet den Verlauf ihres Datensatzes.',
 	'aud_set_exclude_tip' => 'Tabellen («customer») oder Spalten («invoice.notes»), durch Kommas getrennt. nuBuilder Fortes eigene zzzzsys_-Tabellen werden hier nie aufgezeichnet (das Protokoll hat ihre Änderungen).',
 	'aud_del_tip' => 'Zeilen wählen: die der aktuellen Suche und Filter (genau diese Zeilen – ein Filter auf eine Spalte kann einen Teil eines Speicherns treffen) und / oder die, die älter als eine Zeit oder ein Datum sind (ein Speichern geht als Ganzes). Keines von beiden = das ganze Änderungsprotokoll (DELETE eintippen). Die Anzahl wird vor dem Löschen angezeigt; «Zuerst als CSV herunterladen» speichert genau diese Zeilen. Löschen fragt nach dem Passwort, wenn die letzte Bestätigung zu alt ist, und wird im Protokoll vermerkt.',

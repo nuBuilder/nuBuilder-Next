@@ -26,6 +26,8 @@ page) for how to use it.
   charts and tables.
 - **Notification centre** – a bell with unread messages, optionally also by e-mail; on wide screens the editor shows everything at once
   with a live preview of the notification and a summary of who gets it.
+- **Approvals in the bell** – form code sends a notification with buttons (Approve / Reject, optional comment); the first answer
+  runs a procedure and settles it for everyone, one open notification per record (ref).
 - **Keyboard shortcuts** for save, clone, delete, search, print and more; *Back* returns to the page you came from; success messages close by themselves, warnings stay.
 - **Favourites from the search** – a star on each tile in the start page search adds or removes the favourite at once (Undo,
   Ctrl+Shift+F).

@@ -3,6 +3,46 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1584 – Release gate
+- Release gate: the full test suite (smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, ZAP) on the
+  changes since 0.8.1577; documentation and open points brought up to date first.
+
+## 0.8.1583 – Column widths of fitted lists in form code
+- Lists with columns fitted to the width: nuCurrentProperties().column_widths gives the stored widths again (it read the shares
+  of the width since 0.8.1578).
+
+## 0.8.1582 – Lists open their redirect form
+- Lists with "Open records in form" (nuBuilder Forte's redirect form) on a form that has a record view of its own: a click on a
+  row and Add now open that form, as in nuBuilder Forte – before they opened the list's own form; also in a list shown in a frame.
+- Opening a form from form code (nuForm, rows, Add, run buttons) no longer does nothing when the request that hands over the
+  properties fails: the form opens with the properties the page has.
+
+## 0.8.1581 – Approvals in notifications
+- Approvals through the notification centre: nuNextNotify() in form code (e.g. After Save) takes three more keys.
+  'ref' keeps one open notification per thing – a second call with the same ref replaces it.
+  'actions' adds up to four buttons (e.g. Approve / Reject, optionally with a comment) in the bell, on My notifications and in
+  the confirm dialogue; the first click answers it for everyone, runs the button's procedure as that person (with
+  #NOTIFY_LABEL#, #NOTIFY_COMMENT#, #NOTIFY_REF# and the given 'vars') and marks the notification Done – who answered, how and
+  when show on its read receipts. A failing procedure opens it again.
+  nuNextNotifyDone(ref) settles it from code.
+
+## 0.8.1580 – Form info in the options menu
+- Form pages: Form info is now the first entry of the ⋮ menu (Ctrl+Shift+M as before) instead of an (i) button in the
+  toolbar. It opens the same panel below the ⋮ button – sections, copy buttons, editing description and code; on phones as a
+  dialogue as before.
+
+## 0.8.1579 – Sorting keeps the list's sideways place
+- Lists wider than the screen (for example after widening columns by dragging): sorting by a column whose title is only partly
+  in view no longer scrolls the list sideways – the first column stays where it was. A sorted column is only brought into view
+  when it is wholly off screen.
+
+## 0.8.1578 – Fitted list columns, address changes of form code
+- Form lists with fitted columns: the columns now share the list's width in the proportion of their widths, also when these add
+  up to more than the list is wide. Before, such a list was a few pixels too wide, scrolled sideways and kept that place – the
+  first column looked cut off at the left.
+- "A form left by itself right after opening": form code that only changes the address shown (history.pushState / replaceState,
+  a # link) no longer counts as leaving, and a reload or Back by the person never shows the notice.
+
 ## 0.8.1577 – Release gate
 - Release gate: the full test suite (smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, ZAP) on the
   changes since 0.8.1561; documentation, tutorial and open points brought up to date first.

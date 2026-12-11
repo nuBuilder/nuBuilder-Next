@@ -1701,14 +1701,31 @@
     "g": "proc",
     "n": "nuNextNotify",
     "s": "nuNextNotify(array $args): string",
-    "d": "A notification for the bell, published at once (or at publish_at). $args: title (required), body, format ('html' = formatted text, cleaned), level (info / success / warning / danger), link, all, users (ids or login names), departments, teams, positions, access_levels, exclude (users left out), mode (live / fixed), publish_at, expires_at, pinned, must_confirm, email.",
+    "d": "A notification for the bell, published at once (or at publish_at). $args: title (required), body, format ('html' = formatted text, cleaned), level (info / success / warning / danger), link, all, users (ids or login names), departments, teams, positions, access_levels, exclude (users left out), mode (live / fixed), publish_at, expires_at, pinned, must_confirm, email, ref (one open notification per ref – a new one replaces it), actions (up to 4 buttons: label, procedure, style, comment, comment_required – the first click answers it for everyone and runs the procedure as that person) and vars (values for the procedure).",
     "r": "the id, '' when not valid",
-    "e": "nuNextNotify(['title' => 'New order', 'users' => ['anna'], 'link' => nuGetRecordURL()]);",
+    "e": "nuNextNotify(['title' => 'Approval needed: #inv_number#', 'users' => ['#inv_approver_id#'], 'link' => nuGetRecordURL(), 'ref' => 'invoice:#RECORD_ID#', 'vars' => ['invoice' => '#RECORD_ID#'], 'actions' => [['label' => 'Approve', 'procedure' => 'inv_approve', 'style' => 'success'], ['label' => 'Reject', 'procedure' => 'inv_reject', 'style' => 'danger', 'comment_required' => true]]]);",
+    "h": "notify-approval",
     "o": "next",
     "v": "0.8.357",
     "x": "'17f3a9c2b8e4d1a2'",
     "p": {
-     "$args": "title, body, format, audience (users / departments / teams / positions / access / all), link, must_confirm, publish_at …"
+     "$args": "title, body, format, audience (users / departments / teams / positions / access / all), link, must_confirm, publish_at, ref, actions, vars …"
+    }
+   },
+   {
+    "g": "proc",
+    "n": "nuNextNotifyDone",
+    "s": "nuNextNotifyDone(string $ref, string $note = ''): int",
+    "d": "Settles the open notifications with this ref – they leave everyone's bell; the note is kept with the read receipts.",
+    "r": "how many were settled",
+    "e": "nuNextNotifyDone('invoice:#RECORD_ID#', 'Approved by phone');",
+    "o": "next",
+    "v": "0.8.1581",
+    "x": "1",
+    "h": "notify-approval",
+    "p": {
+     "$ref": "the ref given to nuNextNotify",
+     "$note": "text kept as the comment (optional)"
     }
    },
    {

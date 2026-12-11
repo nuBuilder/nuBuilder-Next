@@ -2187,3 +2187,32 @@ T.sqlbuilder_code_required = async (s) => {
 	expect(errs, 'server refuses an empty code');
 	expect(sql("SELECT COUNT(*) FROM zzzzsys_select WHERE sse_description = 'e2e code required'") === '0', 'nothing saved');
 };
+
+T.list_sort_keeps_place = async (s) => {
+	// a list wider than the screen (dragged widths): sorting by a column whose title is partly in view does not move the list –
+	// the first column stays where it was
+	const p = s.ga;
+	await open(p, 'index.php?p=form&f=samplecustomer');
+	await p.evaluate(() => { const t = document.querySelector('#nuBrowseTable'); t.style.width = '2600px'; t.classList.add('nuColFixed'); });
+	const ths = await p.$$('#nuBrowseTable thead th a.nu-sort');
+	const last = ths[ths.length - 1];
+	const w = await p.evaluate(() => { const t = document.querySelector('#nuBrowseTable');
+		document.cookie = 'nunext_bw=' + encodeURIComponent(JSON.stringify({samplecustomer: Object.fromEntries([...t.querySelectorAll('thead th[data-nu-col]')].map((h, i) => [h.dataset.nuCol, i === 0 ? 900 : 600]))})) + ';path=/';
+		return t.closest('.table-responsive').clientWidth; });
+	await open(p, 'index.php?p=form&f=samplecustomer');
+	const r = await p.evaluate(() => { const a = [...document.querySelectorAll('#nuBrowseTable thead th:not([style*="display:none"]) a.nu-sort')];
+		const w = document.querySelector('#nuBrowseTable').closest('.table-responsive'), wr = w.getBoundingClientRect();
+		const h = a.find((x) => { const b = x.getBoundingClientRect(), c = x.closest('th').getBoundingClientRect(); return b.left < wr.right - 40 && c.right > wr.right + 20; });
+		if (!h) return null; const b = h.getBoundingClientRect(); return {x: Math.min(b.left + 6, wr.right - 30), y: b.top + b.height / 2, id: h.closest('th').id,
+			d: [Math.round(b.left), Math.round(b.right), Math.round(wr.right)].join(',')}; });
+	try {
+		if (!r) { s.skip = 'no partly visible title (w ' + w + ', ' + (last ? 'titles' : 'none') + ') ' + await p.evaluate(() => document.cookie + ' ' + [...document.querySelectorAll('#nuBrowseTable thead th')].map((h) => Math.round(h.getBoundingClientRect().right)).join(',')); return; }
+		await p.mouse.click(r.x, r.y);
+		await p.waitForSelector('#' + r.id + '[aria-sort]', {timeout: 15000}).catch(() => { throw new Error('not sorted ' + JSON.stringify(r)); });
+		await p.waitForTimeout(800);
+		const sl = await p.evaluate(() => document.querySelector('#nuBrowseTable').closest('.table-responsive').scrollLeft);
+		expect(sl === 0, 'list not moved by the sort: ' + sl);
+	} finally {
+		await p.evaluate(() => { document.cookie = 'nunext_bw=;path=/;max-age=0'; });
+	}
+};

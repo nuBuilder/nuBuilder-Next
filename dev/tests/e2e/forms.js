@@ -406,7 +406,7 @@ T.form_info_size = async (s) => {
 	const measure = async (w) => {
 		await p.setViewportSize({width: w, height: 900});
 		await open(p, 'index.php?p=form&f=' + fid + '&r=-1');   // the stored browse SQL: a record page (0.8.1187)
-		await p.click('#nuFormInfoBtn'); await p.waitForTimeout(250);
+		await fiOpen(p); await p.waitForTimeout(250);
 		return p.evaluate(() => {
 			const m = document.getElementById('nuFormInfo'), b = m.querySelector('.nuFormInfoRow[data-key="browse_sql"] .nuFormInfoSql'), r = m.getBoundingClientRect();
 			return {w: Math.round(r.width), bottom: Math.round(r.bottom), vh: innerHeight, sqlH: b ? b.clientHeight : -1, cut: !!(b && b.classList.contains('nuFiCut')), bar: b ? getComputedStyle(b).overflowY : '', run: !!m.querySelector('.nuFormInfoRow[data-key="browse_sql_run"]'), mh: m.style.maxHeight};
@@ -445,7 +445,7 @@ T.esc_closes_panels = async (s) => {
 	expect(await pane() === 0, 'Esc in the editor does not close the pane');
 	// Form info: focus on the page, Esc closes it; with the pane open the first Esc closes Form info, the second the pane
 	await p.keyboard.press('Control+Shift+B'); await p.waitForSelector('#nuBsqPane'); await p.waitForTimeout(300);
-	await p.click('#nuFormInfoBtn'); await p.click('#nuFormInfo .nuFiSecHead');
+	await fiOpen(p); await p.click('#nuFormInfo .nuFiSecHead');
 	await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 	expect(!(await p.isVisible('#nuFormInfo')) && await pane() === 1, 'first Esc: Form info closed, pane open');
 	await p.mouse.click(200, 450); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
@@ -458,7 +458,7 @@ T.form_info_edit = async (s) => {
 	const old = sql("SELECT CONCAT(sfo_description, '|', sfo_code) FROM zzzzsys_form WHERE zzzzsys_form_id = '" + fid + "'").split('|');
 	try {
 		await open(p, 'index.php?p=form&f=' + fid);
-		await p.click('#nuFormInfoBtn');
+		await fiOpen(p);
 		await p.click('#nuFormInfo [data-key="description"] .nuFiChange');
 		await p.fill('#nuFormInfo [data-key="description"] .nuFiInput', 'E2E described');
 		await p.press('#nuFormInfo [data-key="description"] .nuFiInput', 'Enter');
@@ -485,7 +485,7 @@ T.form_info = async (s) => {
 	const keys = () => p.$$eval('#nuFormInfo .nuFormInfoRow', rs => rs.map(r => r.dataset.key));
 	const val = k => p.textContent('#nuFormInfo .nuFormInfoRow[data-key="' + k + '"] dd').then(t => t.trim());
 	await open(p, 'index.php?p=form&f=samplecustomer');
-	await p.click('#nuFormInfoBtn');
+	await fiOpen(p);
 	let k = await keys();
 	expect(['code', 'description', 'type', 'form_id', 'table', 'pk'].every(x => k.includes(x)) && !k.includes('browse_sql') && !k.includes('browse_sql_run') && !k.includes('record_id'), 'browse: ' + k);
 	expect(await val('table') === 'sample_customer' && await val('form_id') === 'samplecustomer', 'browse values');
@@ -495,12 +495,12 @@ T.form_info = async (s) => {
 	expect(await p.locator('#nuFormInfo .nuFiHead #nuFormInfoCopyAll').count() === 1 && await p.locator('#nuFormInfo .nuFiSecHead').count() === 2, 'head / headings');
 	// a record page: the stored browse SQL – larger view in a dialogue + Edit in a new tab = design mode with Code on the browse SQL (0.8.676)
 	await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
-	await p.click('#nuFormInfoBtn');
+	await fiOpen(p);
 	const sqlText = (await p.textContent('#nuFormInfo .nuFormInfoRow[data-key="browse_sql"] pre')).trim();   // the box also holds Copy (0.8.1184)
 	await p.click('#nuFormInfo .nuFormInfoView'); await p.waitForSelector('#nuFormInfoDlg_browse_sql.show');
 	expect((await p.textContent('#nuFormInfoDlg_browse_sql pre')).trim() === sqlText, 'dialogue does not show the SQL');
 	await p.click('#nuFormInfoDlg_browse_sql .btn-close'); await p.waitForSelector('#nuFormInfoDlg_browse_sql', { state: 'hidden' });
-	await p.click('#nuFormInfoBtn');
+	await fiOpen(p);
 	const ed = p.locator('#nuFormInfo .nuFormInfoEdit');
 	expect(await ed.getAttribute('target') === '_blank' && /dswork=code/.test(await ed.getAttribute('href')) && !(await ed.getAttribute('data-nu-bsq')), 'edit link: ' + await ed.getAttribute('href'));
 	const [tab] = await Promise.all([p.context().waitForEvent('page'), ed.click()]);
@@ -514,7 +514,7 @@ T.form_info = async (s) => {
 	try {
 		ins('a', '2026-01-02 03:04:05', 'insert', 'e2e_maker'); ins('b', '2099-02-03 04:05:06', 'update', 'e2e_changer');   // later than any change of earlier tests
 		await open(p, 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(id));
-		await p.click('#nuFormInfoBtn');
+		await fiOpen(p);
 		expect(await val('record_id') === id, 'record id: ' + await val('record_id'));
 		expect(await p.locator('#nuFormInfo .nuFiSec[data-group="record"] [data-key="record_id"]').count() === 1, 'record section');
 		expect(/02[./]01[./]2026 03:04:05 · e2e_maker/.test(await val('created')) && /03[./]02[./]2099 04:05:06 · e2e_changer/.test(await val('changed')), 'created / changed: ' + await val('created') + ' | ' + await val('changed'));
@@ -2485,7 +2485,7 @@ T.form_info_copy_left = async (s) => {
 	const p = s.ga, id = sql('SELECT sample_customer_id FROM sample_customer ORDER BY 1 LIMIT 1');
 	if (!id) { s.skip = 'no sample data'; return; }
 	await open(p, 'index.php?p=form&f=samplecustomer&r=' + id);
-	await p.click('#nuFormInfoBtn'); await p.waitForTimeout(300);
+	await fiOpen(p); await p.waitForTimeout(300);
 	const g = await p.evaluate(() => {
 		const rows = [...document.querySelectorAll('#nuFormInfo .nuFormInfoRow:not(.nuFiLong)')];
 		const lefts = rows.map((r) => { const a = r.querySelector('.nuFiActs'); return a ? Math.round(a.getBoundingClientRect().left) : null; });
@@ -2500,4 +2500,84 @@ T.form_info_copy_left = async (s) => {
 	});
 	expect(g.first && g.same && g.copyBeforeLabel && g.copyFirst && g.headFirst, 'copy column before the label: ' + JSON.stringify(g));
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.form_left_early_pushstate = async (s) => {
+	// form code that only rewrites the address (history.pushState of a Forte permalink) is not leaving the form; a reload by the
+	// person is not either – no "left by itself" notice on the next page
+	const p = s.ga;
+	const old = sql("SELECT COALESCE(sfo_browse_javascript, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+	const setJs = (js) => execSync('mysql ' + DB, { input: "UPDATE zzzzsys_form SET sfo_browse_javascript = " + (js === null ? 'NULL' : "'" + js.replace(/'/g, "''") + "'") + " WHERE zzzzsys_form_id = 'samplecustomer'" });
+	try {
+		await p.evaluate(() => { try { localStorage.removeItem('nunext-left-early-off'); sessionStorage.removeItem('nunext-left-early'); } catch (e) { /* none */ } });
+		setJs("history.pushState({}, '', 'index.php?f=samplecustomer&r=&h=nuhome');");
+		await p.goto(BASE + 'index.php?p=form&f=samplecustomer');
+		await p.waitForTimeout(800);
+		await p.goto(BASE + 'index.php?p=home');
+		await p.waitForTimeout(600);
+		expect(!(await p.$('#nuLeftEarly')), 'pushState is not leaving');
+		// a stored note from a page that the person reloaded: not shown
+		await p.goto(BASE + 'index.php?p=home');
+		await p.evaluate(() => sessionStorage.setItem('nunext-left-early', JSON.stringify({form: 'x_e2e', name: 'X', at: Date.now(), ms: 100,
+			calls: [{what: 'nuForm', args: '', url: '', stack: '', ms: 100}], errors: [], safe: '', m: {title: 't', text: '%s %d', call: 'c', stack: 's'}})));
+		await p.reload();
+		await p.waitForTimeout(600);
+		expect(!(await p.$('#nuLeftEarly')), 'not after a reload');
+	} finally {
+		setJs(old === '' || old === 'NULL' ? null : old);
+	}
+};
+
+T.browse_fit_no_overflow = async (s) => {
+	// fitted columns whose stored widths add up to more than the list is wide: shares of the width, no sideways scrolling
+	const p = s.ga;
+	const old = sql("SELECT GROUP_CONCAT(CONCAT(zzzzsys_browse_id, ':', sbr_width)) FROM zzzzsys_browse WHERE sbr_zzzzsys_form_id = 'samplecustomer'");
+	try {
+		execSync('mysql ' + DB, { input: "UPDATE zzzzsys_browse SET sbr_width = 400 WHERE sbr_zzzzsys_form_id = 'samplecustomer' AND sbr_width > 0" });
+		await p.setViewportSize({ width: 1100, height: 800 });
+		await open(p, 'index.php?p=form&f=samplecustomer');
+		const g = await p.evaluate(() => { const w = document.querySelector('#nuBrowseTable').closest('.table-responsive'); return {sw: w.scrollWidth, cw: w.clientWidth}; });
+		expect(g.sw <= g.cw + 1, 'no sideways overflow: ' + JSON.stringify(g));
+	} finally {
+		await p.setViewportSize({ width: 1300, height: 900 });
+		const parts = (old || '').split(',').filter(Boolean).map((x) => x.split(':'));
+		if (parts.length) execSync('mysql ' + DB, { input: parts.map(([id, w]) => "UPDATE zzzzsys_browse SET sbr_width = " + parseInt(w, 10) + " WHERE zzzzsys_browse_id = '" + id + "';").join('\n') });
+	}
+};
+
+T.list_redirect_form = async (s) => {
+	// the list's "Redirect to form" (nuBuilder Forte's redirect_form_id) on a form with its own record view: a row and Add open that form –
+	// also in a list shown in a frame of a record; a failing scope request still opens the form
+	const p = s.ga;
+	const old = sql("SELECT COALESCE(sfo_browse_redirect_form_id, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleproduct'");
+	const setR = (v) => execSync('mysql ' + DB, { input: "UPDATE zzzzsys_form SET sfo_browse_redirect_form_id = " + (v === '' ? "''" : "'" + v + "'") + " WHERE zzzzsys_form_id = 'sampleproduct'" });
+	try {
+		setR('samplecustomer');
+		await open(p, 'index.php?p=form&f=sampleproduct');
+		const pk = await p.getAttribute('#nuRECORD tr.nuBrowseRow', 'data-nu-primary-key');
+		await Promise.all([p.waitForNavigation(), p.click('#nuRECORD tr.nuBrowseRow .nuCell >> nth=0')]);
+		expect(/[?&]f=samplecustomer(&|$)/.test(p.url()) && p.url().includes('r=' + encodeURIComponent(pk)), 'row opens the redirect form: ' + p.url());
+		await open(p, 'index.php?p=form&f=sampleproduct');
+		await Promise.all([p.waitForNavigation(), p.click('#nuAddButton')]);
+		expect(/[?&]f=samplecustomer&r=-1/.test(p.url()), 'Add opens the redirect form: ' + p.url());
+		// in a frame of a record (sample "all" form, its list of products)
+		const all = sql('SELECT sample_all_id FROM sample_all ORDER BY 1 LIMIT 1');
+		if (all) {
+			await open(p, 'index.php?p=form&f=sampleall&r=' + encodeURIComponent(all));
+			await p.waitForTimeout(1200);
+			const fr = p.frames().find((f) => /f=sampleproduct/.test(f.url()));
+			expect(!!fr, 'product list frame');
+			await fr.evaluate(() => document.querySelector('#nuRECORD tr.nuBrowseRow .nuCell').click());
+			await p.waitForTimeout(2000);
+			expect(p.frames().some((f) => /f=samplecustomer.*iframe=1/.test(f.url())), 'frame opens the redirect form: ' + p.frames().map((f) => f.url()).join(' | '));
+		}
+		// the scope request fails: the form opens anyway
+		setR(old);
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(sql('SELECT sample_customer_id FROM sample_customer ORDER BY 1 LIMIT 1')));
+		await p.evaluate(() => { const f = window.fetch; window.fetch = (u, o) => /formapi/.test(String(u)) ? Promise.reject(new TypeError('NetworkError')) : f(u, o); });
+		await Promise.all([p.waitForNavigation({ timeout: 8000 }), p.evaluate(() => nuForm('sampleproduct', ''))]);
+		expect(/f=sampleproduct/.test(p.url()), 'nuForm opens after a failed request: ' + p.url());
+	} finally {
+		setR(old);
+	}
 };

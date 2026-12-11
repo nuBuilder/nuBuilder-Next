@@ -55,7 +55,7 @@ T.bsq_as_run = async (s) => {
 		await p.click('.nuBsqMode [data-mode="written"]'); await p.waitForTimeout(300);
 		expect(!(await p.isVisible('#nuBsqPane .nuBsqRun')) && await p.isVisible('#nuBsqPane .nuBsqBody[data-code="sql"] .cm-content') && !(await p.isDisabled('#nuBsqPane .nuBsqSave')), 'Written again');
 		await p.click('#nuBsqPane .nuBsqClose');
-		await p.click('#nuFormInfoBtn');
+		await fiOpen(p);
 		expect(await p.locator('#nuFormInfo [data-key="browse_sql_run"], #nuFormInfo [data-key="browse_hash"]').count() === 0, 'Form info without the SQL as run');
 	} finally {
 		await p.evaluate(() => { try { localStorage.removeItem('nunext-bsq-run'); } catch (e) { /* */ } });
@@ -2143,12 +2143,12 @@ T.design_phone_menu = async (s) => {
 		if (nb) expect(nb.fs === '0px' && !!nb.label, 'New: icon only with a name: ' + JSON.stringify(nb));
 		await p.click('#nuOptions'); await p.waitForTimeout(300);
 		const o = await opts();
-		expect(o.join() === 'design,edit_code,info,layout', 'record ⋮ items (0.8.1197: + Code): ' + o.join());
+		expect(o.join() === 'design,edit_code,layout', 'record ⋮ items (0.8.1197: + Code; 0.8.1580: Form info is an entry for all widths): ' + o.join());
 		const lay = await p.evaluate(() => [...document.querySelectorAll('.nuOptLayout > .btn')].map(e => parseFloat(getComputedStyle(e).fontSize)));
 		expect(lay.length === 3 && lay.every(f => f > 10), 'layout switch labels readable (0.8.1146): ' + lay.join());
 		const href = await p.getAttribute('.nuOptionsList [data-nu-opt=design]', 'href');
 		expect(/design=1/.test(href || ''), 'Design link: ' + href);
-		await p.click('.nuOptionsList [data-nu-opt=info]'); await p.waitForTimeout(500);
+		await p.click('.nuOptionsList [data-nu-act=form_info]'); await p.waitForTimeout(500);
 		expect(await vis('#nuMessageDiv .nuFormInfoPhone .nuFormInfoList'), 'form info as a dialogue');
 		// 0.8.1145: everything inside the dialogue (copy buttons, Copy all)
 		const out = await p.evaluate(() => { const m = document.querySelector('#nuMessageDiv .nuFormInfoPhone'), r = m.closest('.nuMessage').getBoundingClientRect();
@@ -2159,12 +2159,17 @@ T.design_phone_menu = async (s) => {
 		await p.goto(BASE + 'index.php?p=form&f=samplecustomer'); await p.waitForSelector('#nuOptions');
 		await p.click('#nuOptions'); await p.waitForTimeout(300);
 		const l = await opts();
-		expect(l.join() === 'design,browse_sql,browse_php,browse_js,columns,info', 'list ⋮ items: ' + l.join());
+		expect(l.join() === 'design,browse_sql,browse_php,browse_js,columns', 'list ⋮ items: ' + l.join());
 		await p.click('.nuOptionsList [data-nu-opt=browse_sql]'); await p.waitForTimeout(800);
 		expect(await vis('#nuBsqPane'), 'Edit browse SQL… opens the pane');
 		await p.setViewportSize({ width: 1200, height: 800 }); await p.goto(BASE + 'index.php?p=form&f=samplecustomer&r=' + id); await p.waitForSelector('#nuSaveButton');
 		await p.click('#nuOptions'); await p.waitForTimeout(300);
-		expect(await vis('#nuDesignButton') && await vis('#nuFormInfoBtn') && (await opts()).length === 0, 'desktop: toolbar as before, no phone items');
+		expect(await vis('#nuDesignButton') && !(await vis('#nuFormInfoBtn')) && (await opts()).length === 0, 'desktop: Design in the toolbar, no phone items, no (i) button');
+		const first = await p.evaluate(() => { const b = document.querySelector('.nuOptionsList button.dropdown-item[data-nu-act]'); return b && b.getAttribute('data-nu-act'); });
+		expect(first === 'form_info', 'Form info first in ⋮: ' + first);
+		await p.click('.nuOptionsList [data-nu-act=form_info]'); await p.waitForSelector('#nuFormInfo.show');
+		const pos = await p.evaluate(() => { const m = document.getElementById('nuFormInfo').getBoundingClientRect(), o = document.getElementById('nuOptions').getBoundingClientRect(); return {top: Math.round(m.top - o.bottom), over: m.left <= o.right && m.right >= o.left}; });
+		expect(pos.top >= 0 && pos.top < 12 && pos.over, 'panel below ⋮: ' + JSON.stringify(pos));
 	} finally { await ctx.close(); }
 };
 
@@ -2849,7 +2854,7 @@ T.design_btn_neutral = async (s) => {
 		const d = await p.evaluate(() => {
 			const cs = (e) => { const c = getComputedStyle(e); return [c.borderTopColor, c.color, c.backgroundColor].join('|'); };
 			const b = document.getElementById('nuDesignButton'), m = document.getElementById('nuDesignMore');
-			const other = document.querySelector('#nuActionHolder .btn-outline-secondary:not(#nuDesignButton):not(#nuDesignMore)');
+			const other = [...document.querySelectorAll('#nuActionHolder .btn-outline-secondary:not(#nuDesignButton):not(#nuDesignMore)')].find((e) => e.offsetParent);
 			return { b: cs(b), m: m ? cs(m) : null, o: other ? cs(other) : null, cls: b.className + ' ' + (m ? m.className : ''), pen: getComputedStyle(b.querySelector('.bi')).color, txt: getComputedStyle(b).color };
 		});
 		expect(!/btn-outline-primary/.test(d.cls), 'Design still an accent button: ' + d.cls);
