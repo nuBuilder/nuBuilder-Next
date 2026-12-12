@@ -183,6 +183,7 @@
 			height: w.style.height ? parseInt(w.style.height, 10) || w.offsetHeight : null};
 	}
 	function sendBatch(list) {
+		fitCanvas();
 		var items = list.map(function (w) {
 			var g = geo(w), it = {id: g.id, top: g.top, left: g.left, width: g.width};
 			if (g.height !== null) it.height = g.height;
@@ -197,6 +198,12 @@
 		(list0 || sel).forEach(function (w) { if (laterList.indexOf(w) < 0) laterList.push(w); });
 		var list = laterList;
 		batchT = setTimeout(function () { laterList = []; sendBatch(list); }, 400);
+	}
+
+	// the canvas as tall as its objects (nuruntime.js fitCanvases): objects moved or sized below its end stay inside, without a scroll bar
+	function fitCanvas() {
+		var N = window.nuNext;
+		if (N && typeof N.fitCanvases === 'function') { try { N.fitCanvases(); } catch (e) { /* ignore */ } }
 	}
 
 	// ----------------------------------------------------------------- move
@@ -214,6 +221,7 @@
 		if (absolute) {
 			var group = withContents(sel), start = group.map(function (x) { return [x.offsetTop, x.offsetLeft]; });   // a box takes its objects along
 			var edges = guideEdges(group), tabTo = null;
+			var minT = Math.min.apply(null, start.map(function (p) { return p[0]; })), minL = Math.min.apply(null, start.map(function (p) { return p[1]; }));
 			drag(function (ev) {
 				var dx = ev.clientX - sx, dy = ev.clientY - sy;
 				if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
@@ -223,11 +231,14 @@
 				// alignment with the other objects: an edge or the middle within a few pixels lines up and shows a guide (Alt: free)
 				var g = ev.altKey ? null : alignTo(group, start, mx, my, edges);
 				if (g) { mx += g.dx; my += g.dy; }
+				// the group stops as a whole at the canvas's top / left edge – clamping each object would pile them on each other
+				mx = Math.max(mx, -minL); my = Math.max(my, -minT);
 				group.forEach(function (x, i) {
-					x.style.left = Math.max(0, start[i][1] + mx) + 'px';
-					x.style.top = Math.max(0, start[i][0] + my) + 'px';
+					x.style.left = (start[i][1] + mx) + 'px';
+					x.style.top = (start[i][0] + my) + 'px';
 				});
 				showGuides(g);
+				fitCanvas();                                              // the canvas grows with objects dragged below its end
 				tabTo = tabUnder(ev, w);
 			}, function () {
 				showGuides(null); markTab(null);
@@ -384,6 +395,7 @@
 			var hasHeight = !!w.style.height;
 			drag(function (ev) {
 				setSize(w, Math.max(10, w0 + snap(ev.clientX - sx, ev)), hasHeight ? Math.max(10, h0 + snap(ev.clientY - sy, ev)) : null);
+				fitCanvas();
 			}, function () {
 				var msg = {id: idOf(w), width: parseInt(w.style.width, 10)};
 				if (hasHeight) msg.height = parseInt(w.style.height, 10);
@@ -453,14 +465,19 @@
 		var dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
 		var dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
 		var moving = e.shiftKey ? sel : withContents(sel);             // arrows move a content box with its objects
+		if (!e.shiftKey) {                                            // the selection stops as a whole at the top / left edge
+			dx = Math.max(dx, -Math.min.apply(null, moving.map(function (w) { return w.offsetLeft; })));
+			dy = Math.max(dy, -Math.min.apply(null, moving.map(function (w) { return w.offsetTop; })));
+		}
 		moving.forEach(function (w) {
 			if (e.shiftKey) {                                             // Shift: size, as nuBuilder Forte
 				setSize(w, dx ? Math.max(10, w.offsetWidth + dx) : null, dy && w.style.height ? Math.max(10, w.offsetHeight + dy) : null);
 			} else {
-				w.style.top = Math.max(0, w.offsetTop + dy) + 'px';
-				w.style.left = Math.max(0, w.offsetLeft + dx) + 'px';
+				w.style.top = (w.offsetTop + dy) + 'px';
+				w.style.left = (w.offsetLeft + dx) + 'px';
 			}
 		});
+		fitCanvas();
 		sendLater(moving);
 	}
 	document.addEventListener('keydown', onKey, true);   // capture: before the form runtime's own keys (Esc …)

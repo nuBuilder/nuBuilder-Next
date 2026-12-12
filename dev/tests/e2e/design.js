@@ -3762,7 +3762,8 @@ T.design_list_width_zero = async (s) => {               // 0.8.1419: Browse list
 T.design_panel_resize = async (s) => {
 	const p = s.ga, F = 'samplecustomer';
 	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`) !== '1') { s.skip = 'no sample data'; return; }
-	await p.setViewportSize({width: 1600, height: 900});
+	// tall enough for every section of the field in two columns (the column type line under ID / field adds a row)
+	await p.setViewportSize({width: 1600, height: 1000});
 	try {
 		await p.evaluate(() => { try { localStorage.removeItem('nunext-ds-panel-w'); } catch (e) { /* none */ } });
 		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsSplit');
@@ -3779,7 +3780,8 @@ T.design_panel_resize = async (s) => {
 		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsSplit');
 		const c = await info();
 		expect(Math.abs(c.w - 720) <= 4, 'width kept after a reload: ' + JSON.stringify(c));
-		await p.click('#nuw_cus_name .nuDesignOverlay', {position: {x: 6, y: 6}}); await p.waitForTimeout(500);
+		await p.click('#nuw_cus_name .nuDesignOverlay', {position: {x: 6, y: 6}});
+		await p.waitForSelector('#nuDsColTypeLine', {timeout: 5000}).catch(() => null); await p.waitForTimeout(500);
 		const chipsShown = () => p.evaluate(() => { const ch = document.querySelector('#nuDsChips .nuDsChip'); return !!ch && ch.offsetHeight > 0; });
 		const fits = await p.evaluate(() => { const pn = document.getElementById('nuDsPanel'); return pn.scrollHeight <= pn.clientHeight + 1; });
 		expect(fits && !(await chipsShown()), 'everything fits: no section chips (fits ' + fits + ')');
@@ -4280,5 +4282,265 @@ T.box_container_design = async (s) => {
 		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
 		execSync('mysql ' + DB + ' < ' + keep);
 		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id LIKE 'e2ebd%'");
+	}
+};
+
+// design mode: a very wide panel – the buttons of the bar wrap to a second row instead of running under the panel
+T.design_bar_wide_panel = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	let draft = null;
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`) !== '1') { s.skip = 'no sample data'; return; }
+	await p.setViewportSize({width: 1900, height: 900});
+	try {
+		await p.evaluate(() => { try { localStorage.setItem('nunext-ds-panel-w', '1140'); } catch (e) { /* none */ } });
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsSplit');
+		const api = (body) => p.evaluate(async (bd) => {     // a draft: the bar then also has Undo, Discard and Publish
+			const r = await fetch('index.php?p=builderapi', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': NuUtil.csrf()}, body: JSON.stringify(bd)});
+			return r.json();
+		}, Object.assign({form_id: F}, body));
+		const st = await api({action: 'draft.start', note: 'e2e'});
+		draft = st.draft && st.draft.id;
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsSplit');
+		await p.waitForTimeout(300);
+		const r = await p.evaluate(() => {
+			const left = document.getElementById('nuDsPanel').getBoundingClientRect().left;
+			const over = [...document.querySelectorAll('#nuDsBar > *')].filter((e) => e.offsetWidth > 0 && e.getBoundingClientRect().right > left + 1)
+				.map((e) => e.id || e.className);
+			const pub = document.getElementById('nuDsPublish');
+			return {left: Math.round(left), over, pub: !!pub && pub.offsetWidth > 0};
+		});
+		expect(r.left < 1900 - 1000 && r.pub && r.over.length === 0, 'bar runs under the panel: ' + JSON.stringify(r));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		if (draft) sql("DELETE FROM zzzzsys_nunext_form_draft WHERE zzzzsys_nunext_form_draft_id = '" + draft + "'");
+		await p.evaluate(() => { try { localStorage.removeItem('nunext-ds-panel-w'); } catch (e) { /* none */ } });
+		await p.setViewportSize({width: 1300, height: 900});
+	}
+};
+
+// design mode: Preview in the bar opens the form with the open draft in a new tab (only while a draft of one's own is open)
+T.design_preview_button = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`) !== '1') { s.skip = 'no sample data'; return; }
+	const rec = sql('SELECT MIN(sample_customer_id) FROM sample_customer');
+	let draft = null;
+	try {
+		await open(p, 'index.php?p=form&f=' + F + '&r=' + rec + '&design=1'); await p.waitForSelector('#nuDsBar');
+		expect(await p.locator('#nuDsPreview').isHidden(), 'Preview shown without a draft');
+		const st = await p.evaluate(async (bd) => {
+			const r = await fetch('index.php?p=builderapi', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': NuUtil.csrf()}, body: JSON.stringify(bd)});
+			return r.json();
+		}, {form_id: F, action: 'draft.start', note: 'e2e'});
+		draft = st.draft && st.draft.id;
+		await open(p, 'index.php?p=form&f=' + F + '&r=' + rec + '&design=1'); await p.waitForSelector('#nuDsPreview:not([hidden])');
+		const href = await p.getAttribute('#nuDsPreview', 'href');
+		expect(href.includes('draft=' + draft) && href.includes('r=' + rec) && !/design=1/.test(href) && (await p.getAttribute('#nuDsPreview', 'target')) === '_blank', 'href ' + href);
+		const [tab] = await Promise.all([p.context().waitForEvent('page'), p.click('#nuDsPreview')]);
+		await tab.waitForLoadState('domcontentloaded');
+		expect(!/design=1/.test(tab.url()) && /p=form/.test(tab.url()), 'preview tab: ' + tab.url());
+		expect(await tab.locator('#nuDsBar').count() === 0, 'preview tab is in design mode');
+		expect(await tab.locator('#nuDraftLeave').count() === 1, 'preview tab shows no draft banner');
+		await tab.close();
+		expect(/design=1/.test(p.url()), 'design tab left: ' + p.url());
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		if (draft) sql("DELETE FROM zzzzsys_nunext_form_draft WHERE zzzzsys_nunext_form_draft_id = '" + draft + "'");
+	}
+};
+
+// design mode: the draft's status sits in a bar along the bottom of the form – short state, meaning, last change; none in the top bar
+T.design_status_bottom = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`) !== '1') { s.skip = 'no sample data'; return; }
+	const label = sql(`SELECT sob_all_label FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'cus_name'`);
+	await p.setViewportSize({width: 1600, height: 800});
+	try {
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsStatusBar');
+		const geo = () => p.evaluate(() => {
+			const b = document.getElementById('nuDsStatusBar').getBoundingClientRect(), pn = document.getElementById('nuDsPanel').getBoundingClientRect();
+			return {inBar: !!document.querySelector('#nuDsBar #nuDsStatus'), bottom: Math.round(b.bottom), h: Math.round(window.innerHeight),
+				right: Math.round(b.right), panel: Math.round(pn.left), st: document.getElementById('nuDsStatus').textContent,
+				hint: document.getElementById('nuDsStatusHint').textContent, last: document.getElementById('nuDsStatusLast').textContent};
+		});
+		const a = await geo();
+		expect(!a.inBar && a.bottom === a.h && Math.abs(a.right - a.panel) <= 1 && /no changes/i.test(a.st) && /published form/i.test(a.hint), 'start: ' + JSON.stringify(a));
+		await p.click('#nuw_cus_name .nuDesignOverlay', {position: {x: 6, y: 6}}); await p.waitForTimeout(400);
+		const lbl = p.locator('#nuDsPanel input[data-key="sob_all_label"]').first();
+		await lbl.fill('Name e2e'); await lbl.press('Enter');
+		await p.waitForFunction(() => /Last change/.test(document.getElementById('nuDsStatusLast').textContent), null, {timeout: 8000});
+		const b = await geo();
+		expect(/draft saved · 1 change/i.test(b.st) && /only you/i.test(b.hint) && /Name e2e/.test(b.last), 'after a change: ' + JSON.stringify(b));
+		await p.setViewportSize({width: 390, height: 800}); await p.waitForTimeout(300);
+		expect(await p.locator('#nuDsStatusBar').isHidden() && /draft/i.test(await p.getAttribute('#nuDsDot', 'title') || ''), 'phone: dot instead of the bar');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		sql(`UPDATE zzzzsys_object SET sob_all_label = '${label}' WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'cus_name'`);
+		await p.setViewportSize({width: 1300, height: 900});
+	}
+};
+
+T.design_msg_in_status = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`) !== '1') { s.skip = 'no sample data'; return; }
+	const label = sql(`SELECT sob_all_label FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'cus_name'`);
+	await p.setViewportSize({width: 1600, height: 800});
+	try {
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsStatusBar');
+		expect(await p.evaluate(() => !!document.querySelector('#nuDsStatusBar #nuDsMsg') && !document.querySelector('#nuDsBar #nuDsMsg')), 'message lives in the status bar');
+		await p.click('#nuw_cus_name .nuDesignOverlay', {position: {x: 6, y: 6}}); await p.waitForTimeout(400);
+		const lbl = p.locator('#nuDsPanel input[data-key="sob_all_label"]').first();
+		await lbl.fill('Name e2e'); await lbl.press('Enter');
+		await p.waitForFunction(() => /Last change/.test(document.getElementById('nuDsStatusLast').textContent), null, {timeout: 8000});
+		await p.keyboard.press('Escape'); await p.click('#nuDsUndo');
+		await p.waitForFunction(() => /Undone/.test(document.getElementById('nuDsMsg').textContent), null, {timeout: 8000});
+		const a = await p.evaluate(() => ({hint: getComputedStyle(document.getElementById('nuDsStatusHint')).display,
+			ic: !!document.querySelector('#nuDsMsg .bi-check-lg'), y: Math.round(document.getElementById('nuDsMsg').getBoundingClientRect().bottom), h: innerHeight}));
+		expect(a.hint === 'none' && a.ic && a.h - a.y < 40, 'undone message at the bottom, hint hidden: ' + JSON.stringify(a));
+		await p.waitForFunction(() => document.getElementById('nuDsMsg').textContent === '', null, {timeout: 8000});
+		expect(await p.evaluate(() => getComputedStyle(document.getElementById('nuDsStatusHint')).display) !== 'none', 'hint back after the message');
+		// an error stays until closed: rename a tab to the name of another
+		const tabs = await p.$$eval('#nuTabHolder .nuTab', (x) => x.map((e) => e.textContent.trim()));
+		if (tabs.length > 1) {
+			await p.dblclick('#nuTab0'); await p.waitForTimeout(200);
+			await p.fill('.nuDsTabInput', tabs[1].toUpperCase()); await p.press('.nuDsTabInput', 'Enter'); await p.waitForTimeout(3200);
+			const e = await p.evaluate(() => ({err: document.getElementById('nuDsMsg').classList.contains('nuDsMsgErr'), t: document.getElementById('nuDsMsg').textContent,
+				x: !!document.querySelector('#nuDsStatusBar #nuDsMsg .nuDsMsgX')}));
+			expect(e.err && e.t && e.x, 'error stays with a close button: ' + JSON.stringify(e));
+			await p.press('.nuDsTabInput', 'Escape');
+			await p.click('#nuDsMsg .nuDsMsgX');
+			expect(await p.evaluate(() => document.getElementById('nuDsMsg').textContent === ''), 'closed by ×');
+		}
+		await p.setViewportSize({width: 390, height: 800}); await p.waitForTimeout(300);
+		expect(await p.evaluate(() => !!document.querySelector('#nuDsBar #nuDsMsg')), 'phone: message back in the top bar');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		sql(`UPDATE zzzzsys_object SET sob_all_label = '${label}' WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'cus_name'`);
+		await p.setViewportSize({width: 1300, height: 900});
+	}
+};
+
+T.design_drag_group_edge = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	const LEFT = {position: {x: 6, y: 6}};
+	const keep = path.join(require('os').tmpdir(), 'nunext-e2e-dragedge.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_form zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	const q = (id, col) => +sql(`SELECT ${col} FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = '${id}'`);
+	try {
+		sql(`UPDATE zzzzsys_form SET sfo_status = '0' WHERE zzzzsys_form_id = '${F}'; DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsRail'); await p.waitForTimeout(700);
+		const t0 = q('cus_code', 'sob_all_top'), t1 = q('cus_name', 'sob_all_top'), l0 = q('cus_code', 'sob_all_left'), l1 = q('cus_name', 'sob_all_left');
+		await p.click('#nuw_cus_code .nuDesignOverlay', LEFT);
+		await p.click('#nuw_cus_name .nuDesignOverlay', {...LEFT, modifiers: ['Control']}); await p.waitForTimeout(300);
+		// drag far up and left: the group must stop as a whole at the edge, never pile up
+		const b = await p.locator('#nuw_cus_name .nuDesignOverlay').boundingBox();
+		await p.mouse.move(b.x + 6, b.y + 6); await p.mouse.down();
+		for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + 6 - i * 60, b.y + 6 - i * 40, {steps: 2});
+		await p.mouse.up(); await p.waitForTimeout(1500);
+		const n0 = q('cus_code', 'sob_all_top'), n1 = q('cus_name', 'sob_all_top'), m0 = q('cus_code', 'sob_all_left'), m1 = q('cus_name', 'sob_all_left');
+		expect(n1 - n0 === t1 - t0 && m1 - m0 === l1 - l0, `distance kept: before ${t1 - t0}/${l1 - l0}, after ${n1 - n0}/${m1 - m0}`);
+		expect(Math.min(n0, n1) === 0 && Math.min(m0, m1) === 0 && n0 >= 0 && m0 >= 0, `stopped at the edge: ${n0},${m0} / ${n1},${m1}`);
+		// arrow up at the edge: nothing moves apart
+		await p.locator('body').press('ArrowUp'); await p.waitForTimeout(1200);
+		expect(q('cus_name', 'sob_all_top') - q('cus_code', 'sob_all_top') === t1 - t0, 'arrow at the edge keeps the distance');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		execSync('mysql ' + DB + ' < ' + keep);
+	}
+};
+
+T.design_drag_grows_canvas = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	const LEFT = {position: {x: 6, y: 6}};
+	const keep = path.join(require('os').tmpdir(), 'nunext-e2e-dragdown.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_form zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	try {
+		sql(`UPDATE zzzzsys_form SET sfo_status = '0' WHERE zzzzsys_form_id = '${F}'; DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsRail'); await p.waitForTimeout(700);
+		const geo = () => p.evaluate(() => {
+			const w = document.getElementById('nuw_cus_code'), c = w.parentNode, pane = c.closest('.tab-pane');
+			return {bottom: w.offsetTop + w.offsetHeight, canvas: c.offsetHeight, scroll: pane.scrollHeight - pane.clientHeight};
+		});
+		await p.click('#nuw_cus_code .nuDesignOverlay', LEFT); await p.waitForTimeout(300);
+		const a = await geo();
+		const b = await p.locator('#nuw_cus_code .nuDesignOverlay').boundingBox();
+		await p.mouse.move(b.x + 6, b.y + 6); await p.mouse.down();
+		const down = a.canvas - a.bottom + 200;
+		for (let i = 1; i <= 10; i++) await p.mouse.move(b.x + 6, b.y + 6 + i * down / 10, {steps: 2});
+		const mid = await geo();
+		expect(mid.canvas >= mid.bottom && mid.scroll <= 2, 'canvas grows while dragging: ' + JSON.stringify(mid));
+		await p.mouse.up(); await p.waitForTimeout(1500);
+		const c = await geo();
+		expect(c.canvas >= c.bottom && c.scroll <= 2, 'canvas tall enough after the drop: ' + JSON.stringify(c));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		execSync('mysql ' + DB + ' < ' + keep);
+	}
+};
+
+T.design_column_type = async (s) => {
+	const p = s.ga, F = 'samplecustomer';
+	const ct = sql(`SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sample_customer' AND COLUMN_NAME = 'cus_name'`);
+	if (!ct) { s.skip = 'no sample data'; return; }
+	sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+	await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsRail'); await p.waitForTimeout(700);
+	await p.click('#nuw_cus_name .nuDesignOverlay', {position: {x: 6, y: 6}});
+	await p.waitForSelector('#nuDsColTypeLine .nuDsColTypeSql', {timeout: 8000});
+	const a = await p.evaluate(() => {
+		const l = document.getElementById('nuDsColTypeLine'), id = document.querySelector('#nuDsPanel [data-key="sob_all_id"]');
+		return {sql: l.querySelector('.nuDsColTypeSql').textContent, text: l.textContent, below: !!id && (id.compareDocumentPosition(l) & 4) > 0,
+			link: !!l.querySelector('.nuDsColTypeChange')};
+	});
+	expect(a.sql === ct.toLowerCase() && /NULL/.test(a.text) && a.below && a.link, 'type under ID / field: ' + JSON.stringify(a) + ' expected ' + ct);
+	await p.click('#nuDsColTypeLine .nuDsColTypeChange');
+	await p.waitForSelector('#nuDsColCurType', {timeout: 8000}); await p.waitForTimeout(400);
+	expect(await p.textContent('#nuDsColCurType') === a.sql, 'Change column… opens the dialogue of this column');
+	await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+};
+
+T.draft_preview_bar = async (s) => {
+	// the preview bar names the form of the page; other previewed forms in its menu; elsewhere a pill in the top bar; Leave = this form only
+	const p = s.ga, A = 'samplecustomer', B = 'sampleorder';
+	const clean = () => sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id IN ('${A}', '${B}')`);
+	clean();
+	try {
+		await open(p, 'index.php?p=form&f=' + A + '&r=-1');
+		const start = (f) => p.evaluate(async (fid) => {
+			const r = await fetch('index.php?p=builderapi', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': window.nuNext.csrf},
+				body: JSON.stringify({action: 'draft.start', form_id: fid, preview: true})});
+			return r.json();
+		}, f);
+		expect((await start(A)).ok && (await start(B)).ok, 'drafts started');
+		await open(p, 'index.php?p=form&f=' + B + '&r=-1');
+		const descB = sql(`SELECT sfo_description FROM zzzzsys_form WHERE zzzzsys_form_id = '${B}'`);
+		const bar = await p.evaluate(() => {
+			const b = document.querySelector('.nuDraftBanner');
+			return {form: b ? b.getAttribute('data-form') : '', text: b ? b.textContent : '', more: !!document.getElementById('nuPvMore'),
+				items: [...document.querySelectorAll('.nuDraftBanner .nuPvItem')].map(x => x.getAttribute('data-form')), pill: !!document.getElementById('nuPvPill')};
+		});
+		expect(bar.form === B && bar.text.includes(descB) && bar.more && bar.items.length === 2 && !bar.pill, 'bar names the page form, menu lists both: ' + JSON.stringify(bar));
+		// forms list: no banner, the pill with 2, eyes on both rows
+		await open(p, 'index.php?p=forms');
+		const lst = await p.evaluate(() => ({banner: !!document.querySelector('.nuDraftBanner'), n: (document.querySelector('#nuPvPill .nuPvPillN') || {}).textContent,
+			eyes: document.querySelectorAll('.nuPvRowEye').length}));
+		expect(!lst.banner && lst.n === '2' && lst.eyes >= 2, 'forms list: pill + eyes: ' + JSON.stringify(lst));
+		// Leave preview on B: only B stops
+		await open(p, 'index.php?p=form&f=' + B + '&r=-1');
+		await Promise.all([p.waitForNavigation(), p.click('#nuDraftLeave')]);
+		expect(await p.locator('.nuDraftBanner').count() === 0, 'B no longer previewed');
+		await open(p, 'index.php?p=form&f=' + A + '&r=-1');
+		expect(await p.getAttribute('.nuDraftBanner', 'data-form') === A && await p.locator('#nuPvMore').count() === 0, 'A still previewed, no menu with one form');
+		// the pill's Stop on another page: back to that page, nothing previewed
+		await open(p, 'index.php?p=forms');
+		await p.click('#nuPvPill'); await p.waitForTimeout(200);
+		await Promise.all([p.waitForNavigation(), p.click('.nuPvMenu .nuPvItem[data-form="' + A + '"] .nuPvStop')]);
+		expect(/p=forms/.test(p.url()) && await p.locator('#nuPvPill').count() === 0, 'stopped from the pill, back on the list: ' + p.url());
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		clean();
+		await open(p, 'index.php?p=form&f=' + A + '&draft=alloff');
 	}
 };

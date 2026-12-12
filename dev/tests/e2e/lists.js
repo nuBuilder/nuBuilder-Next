@@ -2216,3 +2216,19 @@ T.list_sort_keeps_place = async (s) => {
 		await p.evaluate(() => { document.cookie = 'nunext_bw=;path=/;max-age=0'; });
 	}
 };
+
+// format designer, text mask: legend of the mask characters, no buttons with example masks
+T.format_mask_no_presets = async (s) => {
+	const p = s.ga;
+	await open(p, 'index.php?p=formats');
+	await p.click('#fmtNew');
+	await p.waitForSelector('input[name=nfdType][value=Text]', {state: 'attached'});
+	await p.evaluate(() => { const r = document.querySelector('input[name=nfdType][value=Text]'); r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true})); });
+	await p.waitForSelector('.nfdLegend');
+	const r = await p.evaluate(() => {
+		const leg = document.querySelector('.nfdLegend'), box = leg.closest('.modal-body') || document;
+		return {legend: leg.textContent.includes('digit'), presets: [...box.querySelectorAll('button')].filter((b) => /IBAN|Postcode|AHV/.test(b.textContent)).length};
+	});
+	expect(r.legend && r.presets === 0, JSON.stringify(r));
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};

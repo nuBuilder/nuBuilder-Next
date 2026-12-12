@@ -69,6 +69,43 @@ final class NuColumnChange
 		};
 	}
 
+	/**
+	 * Every column of a table with its database type, as design mode shows it under "ID / field" – one catalogue query, no row count.
+	 * @return array<string, array{sql_type: string, nullable: bool, pk: bool}>
+	 */
+	public static function types(string $table): array
+	{
+		$db = nu_db();
+		if (!NuDDL::validName($table) || stripos($table, 'zzzzsys') === 0 || !$db->tableExists($table)) return [];
+		$out = [];
+		try {
+			if ($db->type !== 'sqlsrv') {                   // SQLite: information_schema through NuSqlite
+				$rows = $db->all('SELECT COLUMN_NAME AS name, DATA_TYPE AS dt, COLUMN_TYPE AS ct, IS_NULLABLE AS nul, COLUMN_KEY AS ck
+					FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION', [$table]);
+			} else {
+				$rows = $db->all("SELECT c.COLUMN_NAME AS name, c.DATA_TYPE AS dt, c.IS_NULLABLE AS nul, c.CHARACTER_MAXIMUM_LENGTH AS len,
+					c.NUMERIC_PRECISION AS prec, c.NUMERIC_SCALE AS scale,
+					CASE WHEN EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE k JOIN INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc ON tc.CONSTRAINT_NAME = k.CONSTRAINT_NAME
+						WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND k.TABLE_NAME = c.TABLE_NAME AND k.COLUMN_NAME = c.COLUMN_NAME) THEN 'PRI' ELSE '' END AS ck
+					FROM INFORMATION_SCHEMA.COLUMNS c WHERE c.TABLE_NAME = ? ORDER BY c.ORDINAL_POSITION", [$table]);
+				foreach ($rows as &$c) {
+					$dt = strtolower((string)$c['dt']);
+					$c['ct'] = $dt . (in_array($dt, ['varchar', 'nvarchar', 'char', 'nchar'], true) ? '(' . ((int)$c['len'] === -1 ? 'max' : (int)$c['len']) . ')'
+						: (in_array($dt, ['decimal', 'numeric'], true) ? '(' . (int)$c['prec'] . ',' . (int)$c['scale'] . ')' : ''));
+				}
+				unset($c);
+			}
+		} catch (Throwable $ig) {
+			nu_ignored($ig, 'column types for design mode');
+			return [];
+		}
+		foreach ($rows as $c) {
+			$out[(string)$c['name']] = ['sql_type' => strtolower((string)($c['ct'] ?: $c['dt'])), 'nullable' => strtoupper((string)$c['nul']) === 'YES',
+				'pk' => (string)$c['ck'] === 'PRI'];
+		}
+		return $out;
+	}
+
 	private static function names(string $table, string $column): void
 	{
 		if (!NuDDL::validName($table) || !NuDDL::validName($column)) throw new RuntimeException(t('builder_colchg_err_name'));

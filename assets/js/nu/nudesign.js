@@ -132,6 +132,7 @@
 			cur.innerHTML = nf.innerHTML;
 			if (!D.safe && typeof window.nuNextRunDeferred === 'function') { try { window.nuNextRunDeferred(cur); } catch (e) { /* form code */ } }
 			if (N.fitButtons) { try { N.fitButtons(); } catch (e) { /* ignore */ } }
+			if (N.fitCanvases) { try { N.fitCanvases(); } catch (e) { /* ignore */ } }
 			// calculated objects: worked out again, as after loading (they came back empty), without marking the record as edited
 			if (N.mode === 'edit' && typeof window.nuCalculateForm === 'function') { try { window.nuCalculateForm(false); } catch (e) { /* form code */ } }
 			hiddenIds.forEach(function (id) { var w = document.getElementById('nuw_' + id); if (w) markHidden(w); });
@@ -178,6 +179,15 @@
 	var bRedo = el('button',
 		{type: 'button', 'class': 'btn btn-outline-secondary', id: 'nuDsRedo', title: t('ds_redo') + ' (Ctrl+Y)', 'aria-label': t('ds_redo'), onclick: redo},
 		[icon('bi-arrow-clockwise')]);   // review H2
+	// Preview: the form as users get it, with the draft (only for its author), in a new tab – reload that tab after a change
+	var bPreview = el('a', {'class': 'btn btn-outline-secondary', id: 'nuDsPreview', target: '_blank', rel: 'noopener', title: t('ds_preview_tip'),
+		'aria-label': t('builder_draft_preview')}, [icon('bi-eye me-1'), t('builder_draft_preview')]);
+	var previewUrl = function () {
+		var q = new URLSearchParams({p: 'form', f: N.form.id});
+		if (!BROWSE && N.record_id !== undefined && N.record_id !== null && N.record_id !== '') q.set('r', String(N.record_id));
+		if (DR && DR.id) q.set('draft', DR.id);
+		return 'index.php?' + q.toString();
+	};
 	var bDiscard = el('button', {type: 'button', 'class': 'btn btn-outline-secondary', id: 'nuDsDiscard', text: t('builder_draft_discard'), onclick: discard});
 	var bChanges = el('button',
 		{type: 'button', 'class': 'btn btn-outline-secondary', id: 'nuDsChangesBtn', title: t('ds_changes'), 'aria-label': t('ds_changes'), onclick: function () { openWork('changes'); }},
@@ -202,11 +212,22 @@
 	// Close: changes are saved to the draft as they are made – leaving only asks whether to publish them now
 	var bDone = el('a', {'class': 'btn btn-outline-primary', id: 'nuDsDone', href: D.exit, title: t('ds_close_tip'), onclick: done}, [icon('bi-x-lg me-1'), t('ds_close')]);
 	bar.appendChild(el('span', {'class': 'badge nuDsBadge'}, [icon('bi-pencil-square me-1'), el('span', {text: t('ds_mode')})]));
-	bar.appendChild(el('strong', {'class': 'nuDsTitle', text: N.form.description || N.form.code}));
+	var titleEl = el('strong', {'class': 'nuDsTitle', text: N.form.description || N.form.code});
+	bar.appendChild(titleEl);
 	if (D.safe) bar.appendChild(el('span', {'class': 'badge nuDsSafeBadge', id: 'nuDsSafeBadge', title: t('ds_safe_tip')}, [icon('bi-shield-check me-1'), t('ds_safe_on')]));
-	bar.appendChild(status);
-	bar.appendChild(el('span', {'class': 'nuDsSaving', id: 'nuDsSaving', 'aria-hidden': 'true'}, [el('span', {'class': 'spinner-border spinner-border-sm me-1'}), t('ds_saving')]));   // shown while a change is sent (html.nuDsBusy)
-	bar.appendChild(msg);
+	// the draft's status: a bar along the bottom of the form (from 992 px; phones show the dot in the top bar) – short state, what it
+	// means for users and the last change, so the top bar keeps its room for the buttons
+	var statusHint = el('span', {'class': 'nuDsStatusHint', id: 'nuDsStatusHint'});
+	var statusLast = el('span', {'class': 'nuDsStatusLast', id: 'nuDsStatusLast'});
+	document.body.appendChild(el('div', {'class': 'nuDsStatusBar', id: 'nuDsStatusBar'}, [status,
+		el('span', {'class': 'nuDsSaving', id: 'nuDsSaving', 'aria-hidden': 'true'}, [el('span', {'class': 'spinner-border spinner-border-sm me-1'}), t('ds_saving')]),   // shown while a change is sent (html.nuDsBusy)
+		statusHint, statusLast]));
+	// messages (Saved, Undone, errors): from 992 px in the status bar in place of the hint, below that in the top bar
+	var msgWide = window.matchMedia('(min-width: 992px)');
+	function placeMsg() {
+		if (msgWide.matches) { if (msg.parentNode !== statusHint.parentNode) statusHint.parentNode.insertBefore(msg, statusHint); }
+		else if (msg.parentNode !== bar) bar.insertBefore(msg, bMsgs.parentNode === bar ? bMsgs : null);
+	}
 	// messages of the form's own code (review H1): collected by nuruntime.js (N.formMsgs) instead of covering the panel
 	var bMsgs = el('button',
 		{type: 'button', 'class': 'btn btn-sm btn-outline-secondary nuDsFormMsgs', id: 'nuDsFormMsgs', hidden: 'hidden', title: t('ds_form_msgs_tip'), 'aria-label': t('ds_form_msgs'),
@@ -222,6 +243,8 @@
 	}
 	document.addEventListener('nu:formmsg', syncMsgs);
 	bar.appendChild(bMsgs);
+	placeMsg();
+	if (msgWide.addEventListener) msgWide.addEventListener('change', placeMsg);
 	setTimeout(syncMsgs, 0);
 	bar.appendChild(el('span', {'class': 'nuDsSpacer'}));
 	// phones: Structure and Add sit in the bar (no icon bar there)
@@ -261,13 +284,14 @@
 	bar.appendChild(bUndo);
 	bar.appendChild(bRedo);
 	bar.appendChild(bChanges);
+	bar.appendChild(bPreview);
 	bar.appendChild(bDiscard);
 	bar.appendChild(bPubGrp);
 	bar.appendChild(bDone);
 	// phones: one line – the bar's other buttons sit in a ⋯ menu (built when it opens, from the buttons that are shown),
 	// the status is a dot, and the bar slides away while scrolling down
 	var dot = el('span', {'class': 'nuDsDot', id: 'nuDsDot', role: 'img'});
-	bar.insertBefore(dot, status);
+	bar.insertBefore(dot, titleEl.nextSibling);
 	var phMenu = el('ul', {'class': 'dropdown-menu dropdown-menu-end nuDsPhMenu', id: 'nuDsPhMenu'});
 	var phMore = el('button', {type: 'button', 'class': 'btn btn-outline-secondary nuDsPhOnly', id: 'nuDsPhMore', 'data-bs-toggle': 'dropdown', 'aria-expanded': 'false',
 		title: t('ds_ph_menu'), 'aria-label': t('ds_ph_menu')}, [icon('bi-three-dots')]);
@@ -285,6 +309,7 @@
 		push(bUndo, t('builder_draft_undo'), 'bi-arrow-counterclockwise');
 		push(bRedo, t('ds_redo'), 'bi-arrow-clockwise');
 		push(bChanges, t('ds_changes'), 'bi-file-diff');
+		push(bPreview, t('builder_draft_preview'), 'bi-eye');
 		bar.querySelectorAll('.nuDsBarTool[data-fly="rules"], .nuDsBarTool[data-work]').forEach(function (b) { push(b, b.getAttribute('aria-label'),
 			b.querySelector('i') ? b.querySelector('i').className.replace(/\s*me-\d/, '') : ''); });
 		push(document.getElementById('nuDsReload'), t('ds_reload'), 'bi-arrow-repeat');
@@ -312,14 +337,24 @@
 
 	function draftEmpty() { return !!DR && +DR.changes === 0 && !(+DR.ddl > 0); }
 	function renderBar() {
-		if (D.unpublished) status.textContent = t('ds_status_unpublished');
-		else if (DR) status.textContent = DR.mine === false ? fmt(t('ds_status_draft_by'), DR.created_by, DR.changes) : fmt(t(+DR.changes === 1 ? 'ds_status_saved_1' : 'ds_status_saved'), DR.changes);
-		else status.textContent = t('ds_status_none');
+		var full;                                               // the whole sentence: tooltip of the bar and of the phones' dot
+		if (D.unpublished) {
+			status.textContent = t('ds_sb_unpub'); statusHint.textContent = t('ds_sb_hint_unpub'); full = t('ds_status_unpublished');
+		} else if (DR) {
+			var other = DR.mine === false;
+			status.textContent = other ? fmt(t('ds_sb_draft_by'), DR.created_by, DR.changes) : fmt(t(+DR.changes === 1 ? 'ds_sb_saved_1' : 'ds_sb_saved'), DR.changes);
+			statusHint.textContent = t(other ? 'ds_sb_hint_live' : 'ds_sb_hint_mine');
+			full = other ? fmt(t('ds_status_draft_by'), DR.created_by, DR.changes) : fmt(t(+DR.changes === 1 ? 'ds_status_saved_1' : 'ds_status_saved'), DR.changes);
+		} else {
+			status.textContent = t('ds_sb_none'); statusHint.textContent = t('ds_sb_hint_live'); full = t('ds_status_none');
+		}
 		// a draft of your own: every change is already stored – a tick in front says so
 		if (DR && DR.mine !== false && !D.unpublished) status.insertBefore(icon('bi-check2-circle me-1 nuDsSavedIcon'), status.firstChild);
-		status.title = status.textContent;                       // cut with … on narrow screens
+		statusLast.textContent = DR && DR.mine !== false && DR.undo_count > 0 && DR.undo_text ? fmt(t('ds_sb_last'), DR.undo_text) : '';
+		statusHint.title = statusHint.textContent; statusLast.title = statusLast.textContent;   // cut with … when the bar is narrow
+		status.title = full;
 		dot.className = 'nuDsDot ' + (D.unpublished ? 'nuDsDotNew' : DR ? 'nuDsDotDraft' : 'nuDsDotNone');
-		dot.title = status.textContent; dot.setAttribute('aria-label', status.textContent);
+		dot.title = full; dot.setAttribute('aria-label', full);
 		bUndo.disabled = D.unpublished ? false : !(DR && DR.undo_count > 0);
 		bRedo.disabled = !(DR && DR.redo_count > 0);
 		bRedo.hidden = !DR;
@@ -336,6 +371,8 @@
 		bDiscard.disabled = !!DR && draftEmpty();
 		bDiscard.title = !DR ? '' : draftEmpty() ? t('ds_discard_none') : fmt(t('ds_discard_tip'), DR.changes);
 		bChanges.hidden = !DR;
+		bPreview.hidden = DR ? DR.mine === false : !D.unpublished;                          // a never-published form is changed directly: the form itself
+		bPreview.href = previewUrl();
 		bPubGrp.hidden = !D.can_publish || (!D.unpublished && !DR);      // publishing needs the admin right formpublish
 		bPublish.textContent = D.unpublished ? t('builder_draft_publish_new') : t('builder_draft_publish_btn');
 		bPublish.title = D.unpublished ? t('ds_publish_new_tip') : t('ds_publish_tip');
@@ -344,8 +381,15 @@
 	var msgT = null;
 	function say(text, err, ms) {
 		clearTimeout(msgT);
-		msg.textContent = text || '';
+		msg.textContent = '';
 		msg.classList.toggle('nuDsMsgErr', !!err);
+		if (text) {
+			msg.appendChild(icon(err ? 'bi-exclamation-circle nuDsMsgIcon' : 'bi-check-lg nuDsMsgIcon'));
+			msg.appendChild(el('span', {'class': 'nuDsMsgText', text: text, title: text}));
+			// an error stays until it is closed or the next message comes
+			if (err) msg.appendChild(el('button', {type: 'button', 'class': 'nuDsMsgX', title: t('close'), 'aria-label': t('close'),
+				onclick: function () { say(''); }}, [icon('bi-x-lg')]));
+		}
 		if (!err) msgT = setTimeout(function () { msg.textContent = ''; }, ms || 2500);
 	}
 	function busy(on) { document.documentElement.classList.toggle('nuDsBusy', !!on); }
@@ -763,6 +807,36 @@
 	]);
 	var fly = el('div', {'class': 'nuDsFly', id: 'nuDsFly', role: 'dialog', 'aria-modal': 'false', hidden: true});
 	var flyKind = '', flyQ = '', tableCols = null;
+	// the database type of a field's column, shown under "ID / field": one request per table, kept for the session of the page
+	var colTypes = {}, colTypesBusy = {};
+	function colTypeLine(o, type) {
+		var tb = S && S.form ? String(S.form.sfo_table || '') : '';
+		if (!tb || VALUE_TYPES.indexOf(type) < 0) return null;
+		var line = el('div', {'class': 'nuDsColType', id: 'nuDsColTypeLine', 'data-table': tb});
+		var fill = function () {
+			line.textContent = '';
+			var all = colTypes[tb], c = all ? all[o.sob_all_id] : null;
+			if (!all) return;
+			if (!c) {
+				if (type === 'display' || type === 'calc') { line.hidden = true; return; }
+				line.appendChild(el('span', {'class': 'nuDsColTypeNo', text: fmt(t('ds_col_type_none'), tb)}));
+				return;
+			}
+			line.appendChild(icon('bi-database me-1'));
+			line.appendChild(el('code', {'class': 'nuDsColTypeSql', text: c.sql_type}));
+			line.appendChild(el('span', {text: ' · ' + (c.nullable ? 'NULL' : 'NOT NULL')}));
+			if (c.pk) line.appendChild(el('span', {'class': 'badge text-bg-light border ms-1', text: t('builder_colchg_pk')}));
+			if (type !== 'display' && type !== 'calc') line.appendChild(el('a', {href: '#', 'class': 'nuDsColTypeChange ms-auto', text: t('builder_colchg_btn'),
+				onclick: function (e) { e.preventDefault(); openColumnChange(o.sob_all_id); }}));
+		};
+		if (colTypes[tb]) fill();
+		else {
+			if (!colTypesBusy[tb]) colTypesBusy[tb] = api('column.types', {table: tb}, true).then(function (j) { colTypes[tb] = j.ok ? j.types || {} : {}; })
+				.catch(function () { colTypes[tb] = {}; });
+			colTypesBusy[tb].then(fill);
+		}
+		return line;
+	}
 	var flyTab = '', flyType = '', collapsedTabs = {};   // Structure: filters by tab and object type, folded tab sections
 	function toggleFly(kind) { if (flyKind === kind) closeFly(); else openFly(kind); }
 	function openFly(kind) {
@@ -2390,6 +2464,7 @@
 				running = false;
 				if (!r.ok) throw new Error(r.error || 'Error');
 				hide(root);
+				colTypes = {}; colTypesBusy = {};                          // the line under "ID / field" asks again
 				say(fmt(t('builder_colchg_done'), r.info.sql_type));
 			}).catch(function (e) { running = false; showErr(e.message); syncRun(); });
 		});
@@ -2536,6 +2611,7 @@
 		section('content', t('ds_sec_content'), [
 			field(t('builder_obj_id'), 'text', o.sob_all_id, function (v) { selIds = [v.trim()]; save('sob_all_id')(v.trim()); },
 				{key: 'sob_all_id', mono: true, check: function (v) { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(v.trim()); }, err: t('ds_err_id')}),
+			colTypeLine(o, type),
 			field(t('builder_obj_label'), 'text', o.sob_all_label, function (v) {
 				// the label element shows the new text already: no reload, unless there was none before or it is removed
 				saveObj(o, {sob_all_label: v}, !liveLabel(o, null) || v.trim() === '' || String(o.sob_all_label || '').trim() === '');

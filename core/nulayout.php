@@ -170,6 +170,7 @@ function nu_body_class(?string $add = null): string
 function nu_layout_start(string $title, string $active = '', array $opt = []): void
 {
 	$u = NuAuth::user();
+	if (!empty($_SESSION[NuSess::FORM_PREVIEW])) NuFormDraft::$pageForm = (string)($opt['preview_form'] ?? '');   // the banner names this form
 	nu_head($title, $opt['head'] ?? '');
 	nu_layout_buffer();
 	if (!empty($opt['bare'])) {
@@ -267,6 +268,7 @@ function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $side
 						data-url="<?= h(nu_url('palette')) ?>" data-vendor="<?= h(nu_url('vendor')) ?>" data-csrf="<?= h(nu_csrf_token()) ?>"
 							data-t="<?= h(json_encode($palT, JSON_UNESCAPED_UNICODE)) ?>"><i class="bi bi-search"></i></button>
 				<?php endif; ?>
+				<?= !empty($_SESSION[NuSess::FORM_PREVIEW]) ? NuFormDraft::pill() : '' /* form drafts previewed elsewhere: "Preview · n ▾" */ ?>
 				<?php nu_debug_bell(); ?>
 				<?php nu_bell(); ?>
 				<?php // compact bar on phones: theme and language move into the user menu (nu_menu_prefs) – the bar fits also with an environment label ?>
@@ -680,7 +682,7 @@ function nu_debug_bell(): void
 							<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none nuDbgRead"><?= h(t('dbg_mark_read')) ?></button>
 							<?php if (NuAcl::can(NuAcl::FORM_DEBUG, 'delete')): ?><button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-danger nuDbgDelAll"
 								id="nuDbgDelAll"><i class="bi bi-trash me-1" aria-hidden="true"></i><?= h(t('debug_delete_all')) ?></button><?php endif; ?>
-							<a class="text-decoration-none ms-auto" id="nuDbgOpen" href="<?= h(nu_url('debug')) ?>"><?= h(t('dbg_open')) ?> <i class="bi bi-arrow-right"></i></a></div>
+							<a class="text-decoration-none ms-auto" id="nuDbgOpen" href="<?= h(nu_url('debug')) ?>" target="_blank" rel="noopener"><?= h(t('dbg_open')) ?> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></div>
 					</div>
 				</div>
 	<?php

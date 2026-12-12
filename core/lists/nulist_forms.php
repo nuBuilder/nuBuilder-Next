@@ -33,6 +33,8 @@ trait NuListForms
 		// department / team of a form (sfo_json nunext.*): only rows with valid JSON; no ", " inside (the sort splits on it)
 		$tag = static fn(string $k): string => nu_db()->jsonText('f.sfo_json', "nunext.$k");
 		$tagsUsed = NuFormMeta::tagValues();
+		$previewing = !empty($_SESSION[NuSess::FORM_PREVIEW])                // drafts this session shows instead of the live forms
+			? array_map(static fn($d) => (string)$d['zzzzsys_nunext_form_draft_id'], NuFormDraft::previewList()) : [];
 		$cols = [
 			'actions' => ['label' => '', 'select' => ['lv_draft_id' => $dId], 'sort' => null, 'class' => 'text-nowrap nuRowActions',
 				'if' => static fn() => $designer, 'text' => static fn($r) => '', 'noexport' => true,
@@ -80,9 +82,17 @@ trait NuListForms
 					. h((string)$r['lv_st_code']) . '" data-nu-st="' . h((string)$r['lv_status']) . '" title="' . h(t('forms_status_change_tip')) . '">' : '')
 					. self::badge(t($status[(string)$r['lv_status']] ?? 'builder_status_1'), match ((string)$r['lv_status']) {
 					'0' => 'bg-warning-subtle text-warning-emphasis', '2' => 'bg-danger-subtle text-danger-emphasis', '3' => 'bg-secondary-subtle text-secondary-emphasis', default => 'bg-success-subtle text-success-emphasis' }) . ($canStatus ? '</span>' : '')],
-			'draft' => ['label' => t('forms_col_draft'), 'select' => ['lv_draft_by' => $dBy], 'sort' => $drafts ? $dBy : null, 'class' => 'small', 'if' => static fn() => $drafts,
+			'draft' => ['label' => t('forms_col_draft'), 'select' => ['lv_draft_by' => $dBy, 'lv_draft_id' => $dId], 'sort' => $drafts ? $dBy : null, 'class' => 'small',
+				'if' => static fn() => $drafts,
 				'text' => static fn($r) => $r['lv_draft_by'] !== null ? t('forms_draft_by', (string)$r['lv_draft_by']) : '',
-				'html' => static fn($r) => $r['lv_draft_by'] !== null ? self::badge(t('forms_draft_by', (string)$r['lv_draft_by']), 'bg-warning-subtle text-warning-emphasis') : ''],
+				// the drafts this session previews get an eye: "a draft exists" and "you are looking at it" are two things
+				'html' => static function ($r) use ($previewing): string {
+					if ($r['lv_draft_by'] === null) return '';
+					$on = ($r['lv_draft_id'] ?? '') !== '' && ($previewing[(string)$r['__id']] ?? '') === (string)$r['lv_draft_id'];
+					return self::badge(t('forms_draft_by', (string)$r['lv_draft_by']), 'bg-warning-subtle text-warning-emphasis')
+						. ($on ? ' <i class="bi bi-eye nuPvRowEye" role="img" title="' . h(t('forms_draft_previewing')) . '" aria-label="'
+							. h(t('forms_draft_previewing')) . '"></i>' : '');
+				}],
 			'id' => self::idCol('f.zzzzsys_form_id'),
 		];
 		$filters = [

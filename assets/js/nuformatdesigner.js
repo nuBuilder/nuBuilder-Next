@@ -231,11 +231,7 @@
 				h('span', {}, [h('code', {text: '9'}), ' ' + t('fmt_mask_9')]), h('span', {}, [h('code', {text: 'a'}), ' ' + t('fmt_mask_a')]),
 				h('span', {}, [h('code', {text: 'A'}), ' ' + t('fmt_mask_A')]), h('span', {}, [h('code', {text: '*'}), ' ' + t('fmt_mask_star')]),
 				h('span', {}, [h('code', {text: '\\'}), ' ' + t('fmt_mask_escape')])
-			]),
-			h('div', {'class': 'd-flex flex-wrap gap-1 mt-2'}, [['GB99 AAAA 9999 9999 9999 99', 'IBAN GB'], ['+1 999 999 9999', t('fmt_ex_phone')], ['9999', t('fmt_ex_zip')],
-				['999.9999.9999.99', t('fmt_ex_ahv')], ['AAA-999', t('fmt_ex_code')]].map(function (x) {
-				return h('button', {type: 'button', 'class': 'btn btn-sm btn-light border', onclick: function () { st.format = x[0]; document.getElementById(mid).value = x[0]; update(); }}, [x[1]]);
-			}))
+			])
 		]));
 		var sid = id('store'), store = h('select', {'class': 'form-select form-select-sm', id: sid, onchange: function () { st.store = this.value; update(); }});
 		[['masked', t('fmt_store_masked')], ['raw', t('fmt_store_raw')]].forEach(function (o) { store.appendChild(h('option', {value: o[0], text: o[1]})); });

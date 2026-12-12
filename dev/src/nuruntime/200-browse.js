@@ -79,7 +79,9 @@
 		var fid = N.form.redirect || N.form.id;
 		if (tg === '3' && g('nuPopupModal')) { nuPopup(fid, pk); return; }
 		if (tg === '2') newTab = true;
-		go(function () { return formUrl(fid, pk, N.iframe ? {iframe: '1'} : (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
+		// in an iframe the record keeps the frame's trail (Back to this list inside the frame)
+		go(function () { return formUrl(fid, pk, N.iframe ? $.extend({iframe: '1'}, !newTab && N.bt && N.bt.child ? {bt: N.bt.child} : {})
+			: (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
 			newTab ? 'blank' : (tg === '1' ? function (url) { window.location.replace(url); } : null));
 	}
 

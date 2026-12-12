@@ -35,6 +35,8 @@
 		items.forEach(function (it) {
 			var row = NuUtil.el('a', 'nuDbgItem' + (it.new ? ' nuDbgNew' : ''));
 			row.href = document.getElementById('nuDbgOpen').href;
+			row.target = '_blank';
+			row.rel = 'noopener';
 			row.appendChild(NuUtil.el('time', 'nuDbgAt', it.at));
 			var main = NuUtil.el('span', 'nuDbgMain');
 			main.appendChild(NuUtil.el('span', 'nuDbgTitle', it.title));

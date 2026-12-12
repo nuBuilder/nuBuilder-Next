@@ -17,7 +17,8 @@ T.lang_variants = async (s) => {
 		await p.check('#setLangVar_de_DE'); await p.uncheck('#setLangVar_de_CH');
 		await p.click('#setLangVar_de_DE');                                        // the last one of a language stays
 		expect(await p.isChecked('#setLangVar_de_DE'), 'last variant cannot be unticked');
-		await Promise.all([p.waitForLoadState('networkidle'), p.click('#setLangsSave')]);
+		await Promise.all([p.waitForNavigation(), p.click('#setLangsSave')]);   // networkidle could resolve on the page before the save
+		await p.waitForSelector('a[href*="p=lang&l="]', {state: 'attached', timeout: 10000}).catch(() => null);
 		const v = JSON.parse(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'language_variants'"));
 		expect(JSON.stringify(v.en) === '["en-GB","en-US"]' && JSON.stringify(v.de) === '["de-DE"]', 'stored: ' + JSON.stringify(v));
 		const menu = await p.$$eval('a[href*="p=lang&l="]', a => [...new Set(a.map(x => new URL(x.href).searchParams.get('l')))]);

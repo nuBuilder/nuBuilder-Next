@@ -15,15 +15,34 @@
 .nuDsSafeBadge { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); font-weight: 600; padding: .4em .65em; }
 .nuDsMenuNote { max-width: 260px; white-space: normal; }
 .nuDsTitle { flex: 0 1 auto; min-width: 0; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
-.nuDsStatus { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-size: .875rem; }
+.nuDsStatus { flex: none; white-space: nowrap; color: var(--bs-success-text-emphasis); font-weight: 600; }
+/* the draft's status along the bottom of the form, between the icon bar and the panel (phones and tablets: the dot in the top bar) */
+.nuDsStatusBar { position: fixed; z-index: 1013; left: 3.25rem; right: var(--nu-ds-panel); bottom: 0; height: 2rem; box-sizing: border-box;
+	display: flex; align-items: center; gap: .9rem; padding: 0 1rem; background: var(--bs-body-bg); border-top: 1px solid var(--bs-border-color);
+	font-size: .8125rem; color: var(--bs-secondary-color); }
+.nuDsStatusHint { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nuDsStatusLast { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; }
+.nuDsStatusLast:empty { display: none; }
+@media (min-width: 992px) {
+	.nuDesignMode .nuFormContainer { padding-bottom: 2.75rem !important; }
+}
+@media (max-width: 991.98px) { .nuDsStatusBar { display: none; } }
 .nuDsSavedIcon { color: var(--bs-success); }
 /* while a change is sent: "Saving…" in place of the status, then the status with its tick again */
-.nuDsSaving { display: none; flex: 1 1 0; min-width: 0; white-space: nowrap; color: var(--bs-secondary-color); font-size: .875rem; align-items: center; }
+.nuDsSaving { display: none; flex: none; white-space: nowrap; color: var(--bs-secondary-color); font-size: .875rem; align-items: center; }
 .nuDsBusy .nuDsSaving { display: inline-flex; }
 .nuDsBusy .nuDsStatus { display: none; }
-@media (min-width: 992px) { .nuDsBar { flex-wrap: nowrap; } .nuDsSpacer { display: none; } .nuDsBar > .btn, .nuDsBar > .badge { flex: 0 0 auto; } }
-.nuDsMsg { font-size: .875rem; color: var(--bs-success-text-emphasis); }
+/* one row while it fits; with a wide panel the buttons wrap to a second row instead of running under the panel */
+@media (min-width: 992px) { .nuDsSpacer { display: none; } .nuDsBar > .btn, .nuDsBar > .badge { flex: 0 0 auto; } }
+.nuDsMsg { font-size: .875rem; color: var(--bs-success-text-emphasis); display: inline-flex; align-items: center; gap: .35rem; min-width: 0; font-weight: 600; }
+.nuDsMsg:empty { display: none; }
 .nuDsMsg.nuDsMsgErr { color: var(--bs-danger-text-emphasis); }
+.nuDsMsgText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nuDsMsgX { flex: none; border: 0; background: transparent; color: inherit; padding: 0 .25rem; line-height: 1; border-radius: .25rem; font-size: .75rem; }
+.nuDsMsgX:hover { background: var(--bs-danger-bg-subtle); }
+/* in the status bar the message takes the place of the hint while it is shown */
+.nuDsStatusBar .nuDsMsg { flex: 1 1 auto; font-size: inherit; }
+.nuDsStatusBar .nuDsMsg:not(:empty) ~ .nuDsStatusHint { display: none; }
 .nuDsSpacer { flex: 1 1 auto; }
 
 .nuDsBusy .nuDsBar, .nuDsBusy .nuDsPanel { cursor: progress; }
@@ -51,7 +70,7 @@ html.nuDsResizing, html.nuDsResizing * { cursor: col-resize !important; user-sel
 	html.nuDsBarAway .nuDsBar { transform: translateY(calc(-100% - var(--nu-sticky-top, 57px))); }
 	.nuDsBar > .btn, .nuDsBar > .btn-group, .nuDsBar > .badge { flex: 0 0 auto; }
 	.nuDsBar .btn { padding: .3rem .55rem; }
-	.nuDsTitle, .nuDsStatus, .nuDsMsg:empty, #nuDsSafe, #nuDsMaint, #nuDsReload, #nuDsUndo, #nuDsRedo, #nuDsChangesBtn, #nuDsDiscard, #nuDsPublishGrp,
+	.nuDsTitle, .nuDsStatus, .nuDsMsg:empty, #nuDsSafe, #nuDsMaint, #nuDsReload, #nuDsUndo, #nuDsRedo, #nuDsChangesBtn, #nuDsPreview, #nuDsDiscard, #nuDsPublishGrp,
 	.nuDsBar .nuDsBarTool[data-work], .nuDsBar .nuDsBarTool[data-fly="rules"], .nuDsBar .nuDsFormMsgs, .nuDsBadge .bi + * { display: none !important; }
 	.nuDsBadge { font-size: 0; padding: .45em .5em; }
 	.nuDsBadge .bi { font-size: .9rem; margin: 0 !important; }
@@ -105,6 +124,11 @@ html.nuDsResizing, html.nuDsResizing * { cursor: col-resize !important; user-sel
 .nuDsEvents { font-size: .82rem; }
 .nuDsFoot { padding: .8rem 1rem 1.2rem; border-top: 1px solid var(--bs-border-color); margin: 0; }
 .nuDsHint { color: var(--bs-secondary-color); font-size: .8rem; }
+/* the database type of the selected field's column, under "ID / field" */
+.nuDsColType { display: flex; align-items: center; flex-wrap: wrap; gap: .1rem .25rem; margin: -.35rem 0 .6rem; font-size: .78rem; color: var(--bs-secondary-color); }
+.nuDsColType:empty { display: none; }
+.nuDsColTypeSql { color: inherit; font-size: inherit; }
+.nuDsColTypeNo { color: var(--bs-warning-text-emphasis); }
 .nuDsFoot a { text-decoration: none; }
 
 /* objects the form's code hides: faded, still selectable */

@@ -1414,3 +1414,29 @@ T.compat_hash_fix = async (s) => {
 		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_hf_proc'");
 	}
 };
+
+// debug icon: "Open Debug results" and the entries of the panel open the list in a new tab – the page stays
+T.debug_bell_new_tab = async (s) => {
+	const p = s.ga;
+	const gone = () => sql("DELETE FROM zzzzsys_debug WHERE zzzzsys_debug_id LIKE 'e2e_dbgt%'");
+	try {
+		gone();
+		await open(p, 'index.php?p=home');
+		await p.evaluate((u) => NuUtil.post(u, {action: 'read'}), await p.getAttribute('#nuDbg', 'data-url'));
+		await p.waitForTimeout(1100);
+		sql("INSERT INTO zzzzsys_debug (zzzzsys_debug_id, deb_message, deb_added) VALUES ('e2e_dbgt1', "
+			+ "'2026-01-01 10:00:00 - Browse SQL of e2e_dbgt\\n\\n<br>\\n\\n[0] : E2E tab', UNIX_TIMESTAMP())");
+		await open(p, 'index.php?p=users');
+		await p.click('#nuDbgBtn');
+		await p.waitForSelector('#nuDbg .nuDbgItem');
+		const t = await p.evaluate(() => ({o: document.getElementById('nuDbgOpen').target, i: document.querySelector('#nuDbg .nuDbgItem').target}));
+		expect(t.o === '_blank' && t.i === '_blank', 'targets: ' + JSON.stringify(t));
+		const [tab] = await Promise.all([p.context().waitForEvent('page'), p.click('#nuDbgOpen')]);
+		await tab.waitForLoadState('domcontentloaded');
+		expect(/[?&]p=debug\b/.test(tab.url()), 'new tab opened ' + tab.url());
+		expect(/[?&]p=users\b/.test(p.url()), 'the page itself left: ' + p.url());
+		await tab.close();
+	} finally {
+		gone();
+	}
+};

@@ -3,6 +3,87 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1601 – Release gate
+- Release gate (full test run: smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, security scan).
+- Documentation brought up to date: feature list and points to verify for 0.8.1585–0.8.1596.
+
+## 0.8.1600 – Forte frames: core pages left alone
+- Frames of form code: addresses below core/ are no longer looked up in nuBuilder Forte's folder – Forte's own pages
+  (the SQL builder's drawing area) need Forte's page around them and emptied the query when loaded inside nuBuilder Next.
+
+## 0.8.1599 – Frames of form code from nuBuilder Forte's folder
+- Frames that form code adds with an address relative to nuBuilder Forte's folder (an iframe set with innerHTML pointing to
+  a file the application wrote) were looked for in nuBuilder Next's folder and stayed empty – when the file is not there but
+  in Forte's folder, the frame is pointed there, as pictures already were
+- Tests: a security scan finding on the sort / page parameters of list exports recorded as known (read as numbers; the files
+  were checked to be the same)
+
+## 0.8.1598 – Test fix before the gate
+- Tests: the language variants test waits for the settings page to reload after Save
+
+## 0.8.1597 – Test fixes before the gate
+- Tests: the design panel test waits for the column type line and uses a taller window; a security scan finding on the
+  property scope key of list exports recorded as known (the key is checked and only looked up in the session)
+
+## 0.8.1596 – Back to the list inside an iframe
+- Lists shown in an iframe (run object, method iframe) keep their own navigation: a record opened from
+  such a list – by a row click, through the list's "Redirect to form", or with Add – shows Back and a
+  breadcrumb that lead back to that list inside the iframe (with its filter). Before, the record in the
+  frame had no way back to the list.
+
+## 0.8.1595 – Draft preview bar per form
+- Draft preview: the yellow bar now names the form of the page you are on, and only shows on forms that are
+  being previewed. With several previewed forms, "Previews: n" in the bar lists them with Open, Design
+  mode, Stop preview and Stop all previews. On every other page (forms list, other forms, tool pages) a
+  small "Preview n" button in the top bar opens the same list instead of the full bar.
+- Leave preview ends the preview of this form only; the previews of other forms stay on.
+- Forms list: an eye next to "Draft · user" marks the drafts you are previewing.
+
+## 0.8.1594 – Column type under ID / field in design mode
+- Design mode: the database type of a field's column is shown in grey under "ID / field" in the panel
+  (for example varchar(100) · NULL, with a Primary key badge), with a link "Change column…" next to it.
+  When the form's table has no column of that name, the line says so.
+
+## 0.8.1593 – Form area grows while designing
+- Design mode: the form's area now grows while objects are dragged, resized or moved with the arrow keys
+  below its end – before, it kept its height, the objects disappeared behind a scroll bar inside the tab
+  and stayed hidden until the page was loaded again.
+
+## 0.8.1592 – Dragging several objects to the edge keeps their layout
+- Design mode: several selected objects dragged towards the top or left edge of the form piled up on
+  top of each other – each object stopped at the edge on its own while the others kept moving. The
+  selection now stops as a whole at the edge and keeps its layout; the same for the arrow keys.
+
+## 0.8.1591 – Design mode messages in the status line
+- Design mode: messages such as "Saved", "Undone: …" and errors now appear in the status line at the
+  bottom of the form, in place of the hint, on screens from 992 px. A confirmation disappears after a few
+  seconds; an error stays in red with a × to close it. On phones and tablets the messages stay below
+  the top bar as before.
+
+## 0.8.1590 – Design status at the bottom
+- Design mode: the draft's status moved from the top bar to a slim bar along the bottom of the form – "Draft saved · 2 changes",
+  what it means for users and the last change, always in full; the top bar keeps its room for the buttons. Phones and tablets keep
+  the coloured dot.
+
+## 0.8.1589 – Preview button in design mode
+- Design mode: Preview button in the bar (next to Discard) – opens the form with your draft in a new tab, as users will get it
+  (only you see the draft); keep the tab open and reload it after a change. Also in the ⋯ menu on phones.
+
+## 0.8.1588 – Design bar with a wide panel
+- Design mode: with a wide properties panel the buttons of the bar (Discard, Publish, Close …) move to a second row instead
+  of running under the panel.
+
+## 0.8.1587 – Text mask without example buttons
+- Formats → New format → Text mask: the buttons with example masks (IBAN, phone, postcode …) are gone; the legend of the
+  mask characters stays.
+
+## 0.8.1586 – Debug results in a new tab
+- Debug icon: "Open Debug results" and the entries of its panel open the list in a new tab – the page you are on stays
+  as it is.
+
+## 0.8.1585 – Notes
+- Notes: release v0.8.1584 published on GitHub.
+
 ## 0.8.1584 – Release gate
 - Release gate: the full test suite (smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, ZAP) on the
   changes since 0.8.1577; documentation and open points brought up to date first.

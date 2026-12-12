@@ -8,7 +8,9 @@
 		$('#nuNewButton, #nuAddButton').on('click', function () {
 			// in a lookup window the new record stays in the lookup (and is chosen after saving)
 			var lo = new URL(window.location.href).searchParams.get('lo');
-			var extra = N.lookup ? $.extend({lookup: N.lookup}, lo ? {lo: lo} : {}) : (N.iframe ? {iframe: '1'} : {});
+			// in an iframe: the frame's trail goes along – Add of the list: the list is the step back; New on a record: the same step back
+			var ibt = N.bt ? (N.mode === 'browse' ? N.bt.child : N.bt.same) : '';
+			var extra = N.lookup ? $.extend({lookup: N.lookup}, lo ? {lo: lo} : {}) : (N.iframe ? $.extend({iframe: '1'}, ibt ? {bt: ibt} : {}) : {});
 			// Add of a list opens the "Redirect to form" as nuBuilder Forte's nuAddAction (redirect_form_id); a lookup's Add keeps its form
 			var fid = N.mode === 'browse' && !N.lookup && N.form.redirect ? N.form.redirect : N.form.id;
 			go(function () { return formUrl(fid, '-1', extra); });

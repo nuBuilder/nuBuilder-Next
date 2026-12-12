@@ -145,4 +145,32 @@
 		el.setAttribute('data-nu-forte', '1');
 		el.setAttribute('src', N.forte_base + src);
 	}, true);
+	// the same for frames form code adds (innerHTML = "<iframe src='file.php'>"): a frame fires no error, so the address is asked
+	// first – not found in nuBuilder Next's folder but in Forte's → the frame is pointed there
+	function forteFrame(el) {
+		if (!N.forte_base || el.getAttribute('data-nu-forte')) return;
+		var src = el.getAttribute('src') || '';
+		if (src === '' || /^([a-z][a-z0-9+.-]*:|\/|#|\?|\.\.\/|index\.php|api\.php|oauth\.php|core\/)/i.test(src)) return; // core/: Forte's own pages (SQL builder) need Forte's page around them
+		el.setAttribute('data-nu-forte', '1');
+		fetch(src, {method: 'HEAD', credentials: 'same-origin'}).then(function (r) {
+			if (r.status !== 404 && r.status !== 403) return;
+			return fetch(N.forte_base + src, {method: 'HEAD', credentials: 'same-origin'}).then(function (f) {
+				if (f.ok && el.getAttribute('src') === src) el.setAttribute('src', N.forte_base + src);
+			});
+		}).catch(function () { /* expected: offline – the frame keeps its address */ });
+	}
+	N.forteFrame = forteFrame;
+	if (window.MutationObserver) {
+		new MutationObserver(function (list) {
+			list.forEach(function (m) {
+				if (m.type === 'attributes') { if (m.target.tagName === 'IFRAME') { m.target.removeAttribute('data-nu-forte'); forteFrame(m.target); } return; }
+				Array.prototype.forEach.call(m.addedNodes, function (n) {
+					if (n.nodeType !== 1) return;
+					if (n.tagName === 'IFRAME') forteFrame(n);
+					else if (n.querySelectorAll) Array.prototype.forEach.call(n.querySelectorAll('iframe[src]'), forteFrame);
+				});
+			});
+		}).observe(document.documentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
+	}
+	$(function () { Array.prototype.forEach.call(document.querySelectorAll('#nuEditForm iframe[src]'), forteFrame); });
 

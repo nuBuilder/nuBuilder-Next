@@ -58,7 +58,10 @@ page) for how to use it.
   at the top (jump, fold / unfold all, one-line summaries of folded sections); *Set order by position* sorts the tab order by where
   the objects are (rows or columns, content boxes kept together); a selected content box keeps its objects visible and moves them
   along; *Discard* only while the draft holds changes; the switch *Audit columns* (Form settings → Data) shows and sets whether the server fills
-  created_at / created_by / updated_at / updated_by; the properties panel can be dragged wider (two columns of sections from about 620 px).
+  created_at / created_by / updated_at / updated_by; the properties panel can be dragged wider (two columns of sections from about 620 px); a status line at the
+  bottom shows the draft's state, the last change and short messages (Saved, Undone …, errors stay until closed); *Preview* opens the
+  draft in a new tab; the column's database type shows under *ID / field*; the form area grows while objects are dragged below it, and
+  several objects stop together at the edge.
 - **Content boxes as containers** – in forms with fixed positions a content box can hold its objects: hidden and shown with it,
   folded by its title (remembered per user), stretched to the form's width with anchors per object, one card on phones; objects
   join or leave by dragging, the Structure list nests them; positions stay on the tab, so nuBuilder Forte shows the form as before.
@@ -69,7 +72,8 @@ page) for how to use it.
 - **Form info** – the form's details in section cards (form, data, list, record), description and code changed right in the panel.
 - **Forms grouped** by group, department and team – shown and filtered in the forms list; forms, procedures, reports and SQL queries sorted by *Last opened*.
 - **Drafts and history** – changes go into a draft that you publish when ready; every published version can be compared
-  and restored.
+  and restored. While drafts are previewed, the form's bar names the form, other previewed forms are one menu away, a small
+  *Preview* button in the top bar lists them on other pages, and the forms list marks the drafts you are previewing.
 - **Validation rules without code** – as a builder or an expression, as errors or warnings, also for sub-form rows and per
   access level.
 - **Object types** – inputs, selects, lookups, sub-forms, charts, HTML, a WYSIWYG editor and run buttons (forms, reports,

@@ -159,6 +159,7 @@ $routes = [
 	'items'       => [],
 	'permissions' => [],
 	'impersonate' => [],
+	'draftpreview' => [],                // form drafts: stop the preview of one form / all (pages/nudraftpreview.php)
 	'sidebar'     => [],                 // side bar on / off, default, recently used, ☆ (pages/nusidebar.php)
 	'files'       => [],
 	'file'        => [],

@@ -137,6 +137,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       protect_fields is off.
 
 ## Forms and design mode
+- [ ] **Design mode status line, Preview, column type** (0.8.1589–0.8.1594) – please verify on a real form: the status line at the bottom (state, last change, Saved / Undone messages, an error that stays until ×); *Preview* opens the draft in a new tab; the column type under *ID / field*; dragging objects below the form's end and several objects to the top / left edge.
+- [ ] **Draft preview per form** (0.8.1595) – please verify with two or three previewed forms: the bar names the form of the page, *Previews: n* lists the others, the *Preview n* pill on other pages, Leave preview ends only that form, the eye in the forms list.
+- [ ] **Back inside an iframe** (0.8.1596, a tester's report) – please verify with the tester's two lists that redirect to one edit form: a record opened in the frame (row, Add) shows Back and a breadcrumb to the list of the frame, with its filter.
 - [ ] **Lists: fitted columns, sorting, redirect form** (0.8.1578, 0.8.1579, 0.8.1582) – a list whose column widths add up to more than the screen fits without sideways scrolling; sorting by a partly visible column does not move the list; a list with "Open records in form" on a Browse and Edit form opens that form on a row click and Add (also in a frame).
 - [ ] **Form info in the ⋮ menu** (0.8.1580) – the entry opens the panel below ⋮; on phones a dialogue.
 - [ ] **"Left by itself" notice** (0.8.1578) – no notice after a reload, Back or code that only rewrites the address (history.pushState).

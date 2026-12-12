@@ -22,7 +22,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) NuBuilderApi::err('Invalid request');
 
 // reading needs view rights on "nuform", every change needs save rights
-$readOnly = in_array($in['action'] ?? '', ['state', 'tables', 'columns', 'subform.fk', 'subform.columns', 'files', 'history.list', 'history.diff', 'draft.diff', 'draft.conflict'], true);
+$readOnly = in_array($in['action'] ?? '', ['state', 'tables', 'columns', 'column.types', 'subform.fk', 'subform.columns', 'files', 'history.list', 'history.diff', 'draft.diff', 'draft.conflict'], true);
 // publishing (form drafts) needs the right "Publish forms" – checked in NuFormDraft – and view rights on the builder
 $publish  = in_array($in['action'] ?? '', ['draft.publish', 'form.publishnew'], true);
 if (!NuAcl::can(NuAcl::FORM_FORM, $readOnly || $publish ? 'view' : 'save')) NuBuilderApi::err(t('err_forbidden'), 403);
@@ -84,6 +84,10 @@ try {
 		}
 	}
 	if (in_array($action, ['column.info', 'column.check', 'column.change'], true)) NuBuilderApi::column($formId, $action, $in);   // table-level
+	if ($action === 'column.types') {                     // design mode: the database types under "ID / field" (table-level, live or draft)
+		$tb = NuDDL::validName((string)($in['table'] ?? '')) ? (string)$in['table'] : NuBuilderApi::form($formId)->table();
+		NuBuilderApi::out(['ok' => true, 'types' => (object)NuColumnChange::types($tb)]);
+	}
 	$draftId = (string)($in['draft_id'] ?? '');
 	if ($draftId !== '' && !str_starts_with($action, 'draft.publish') && $action !== 'draft.discard' && $action !== 'draft.diff' && $action !== 'draft.conflict') {
 		NuBuilderApi::form($formId);

@@ -448,10 +448,79 @@ final class NuFormDraft
 		self::$previewCache = [];
 	}
 
-	public static function stopPreview(): void
+	/** Ends the preview: of one form (its draft is shown no more, the others stay), or of all forms (no form id). */
+	public static function stopPreview(string $formId = ''): void
 	{
-		unset($_SESSION[self::SESSION]);
+		$s = $_SESSION[self::SESSION] ?? null;
+		if ($formId !== '' && is_array($s)) {
+			unset($s['drafts'][$formId]);
+			if (!empty($s['drafts'])) $_SESSION[self::SESSION] = $s; else unset($_SESSION[self::SESSION]);
+		} else {
+			unset($_SESSION[self::SESSION]);
+		}
 		self::$previewCache = [];
+	}
+
+	/**
+	 * The forms this session previews (form id => draft row), the drafts that are still open – the banner, the top bar pill and the
+	 * forms list use it.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function previewList(): array
+	{
+		if (!self::previewActive()) return [];
+		$out = [];
+		foreach (array_keys((array)($_SESSION[self::SESSION]['drafts'] ?? [])) as $fid) {
+			$d = self::previewDraft((string)$fid);
+			if ($d) $out[(string)$fid] = $d;
+		}
+		return $out;
+	}
+
+	/** The form id of the page being drawn (nu_layout_start option preview_form): the banner names that form. */
+	public static string $pageForm = '';
+
+	/** The menu of the previewed forms (banner and top bar pill): per form Open / Design / Stop preview, at the end Stop all. */
+	private static function previewMenu(array $list, string $back): string
+	{
+		$designer = NuAcl::can(NuAcl::FORM_FORM, 'view');
+		$stop = static fn(string $fid, string $label, string $cls, string $icon): string =>
+			'<form method="post" action="' . h(nu_url('draftpreview')) . '" class="d-inline">' . nu_csrf_field()
+			. '<input type="hidden" name="f" value="' . h($fid) . '"><input type="hidden" name="back" value="' . h($back) . '">'
+			. '<button type="submit" class="' . $cls . '"><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . h($label) . '</button></form>';
+		$h = '<ul class="dropdown-menu dropdown-menu-end nuPvMenu">';
+		foreach ($list as $fid => $d) {
+			$info = self::info($d) ?? [];
+			$desc = (string)(self::snapshotOf($d)['form']['sfo_description'] ?? $fid);
+			$h .= '<li class="nuPvItem" data-form="' . h((string)$fid) . '"><div class="nuPvName">' . h($desc) . '</div>'
+				. '<div class="nuPvMeta">' . h(t('draft_preview_changes', (string)($info['changes'] ?? 0), (string)$d['created_by'])) . '</div>'
+				. '<div class="nuPvActs"><a class="btn btn-sm btn-outline-secondary nuPvOpen" href="' . h(nu_url('form', ['f' => $fid])) . '">'
+				. '<i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(t('draft_preview_open')) . '</a>'
+				. ($designer ? '<a class="btn btn-sm btn-outline-secondary nuPvDesign" href="' . h(nu_url('form', ['f' => $fid, 'design' => '1'])) . '">'
+					. '<i class="bi bi-tools me-1" aria-hidden="true"></i>' . h(t('ds_mode')) . '</a>' : '')
+				. $stop((string)$fid, t('draft_preview_stop'), 'btn btn-sm btn-outline-secondary nuPvStop', 'bi-eye-slash') . '</div></li>';
+		}
+		$h .= '<li><hr class="dropdown-divider"></li><li class="px-2">' . $stop('', t('draft_preview_stop_all'), 'btn btn-sm btn-dark w-100 nuPvStopAll', 'bi-box-arrow-right')
+			. '</li></ul>';
+		return $h;
+	}
+
+	/** The back address of a stop button: the page being shown (validated again when used). */
+	private static function backUrl(): string
+	{
+		$q = (string)($_SERVER['QUERY_STRING'] ?? '');
+		return 'index.php' . ($q !== '' ? '?' . $q : '');
+	}
+
+	/** Top bar: "Preview · n ▾" on pages that are not a previewed form – the forms list, other forms, tool pages. */
+	public static function pill(): string
+	{
+		$list = self::previewList();
+		if (!$list || isset($list[self::$pageForm])) return '';
+		return '<div class="dropdown nuPvPillWrap"><button type="button" class="btn btn-sm nuPvPill" id="nuPvPill" data-bs-toggle="dropdown" aria-expanded="false"'
+			. ' data-bs-popper-config=\'{"strategy":"fixed"}\' title="' . h(t('draft_preview_pill_tip')) . '">'
+			. '<i class="bi bi-cone-striped me-1" aria-hidden="true"></i><span class="nuPvPillTxt">' . h(t('draft_preview_pill')) . '</span>'
+			. ' <span class="badge nuPvPillN">' . count($list) . '</span></button>' . self::previewMenu($list, self::backUrl()) . '</div>';
 	}
 
 	private static function forgetPreview(string $draftId): void
@@ -515,23 +584,31 @@ final class NuFormDraft
 		if ($d && (int)$d['preview_saves'] === 1) $_SESSION[self::SESSION]['saves_ok'][(string)$d['zzzzsys_nunext_form_draft_id']] = true;
 	}
 
-	/** The yellow banner on every page while a preview is on (bare pages / iframes: a small badge). */
+	/**
+	 * The yellow banner while the page shows a previewed form (bare pages / iframes: a small badge). It names the form of the page;
+	 * other previewed forms are in its menu. Pages that are not a previewed form get the pill in the top bar instead (pill()).
+	 */
 	public static function banner(bool $bare): string
 	{
 		if (!self::previewActive()) return '';
 		if ($bare) return '<div class="nuDraftBadge" role="status"><i class="bi bi-cone-striped me-1" aria-hidden="true"></i>' . h(t('draft_preview_badge')) . '</div>';
-		$drafts = (array)($_SESSION[self::SESSION]['drafts'] ?? []);
-		$formId = (string)array_key_first($drafts);
-		$d = self::previewDraft($formId);
-		if (!$d) return '';
+		$list = self::previewList();
+		$formId = self::$pageForm;
+		if (!isset($list[$formId])) return '';
+		$d = $list[$formId];
 		$info = self::info($d) ?? [];
 		$desc = (string)(self::snapshotOf($d)['form']['sfo_description'] ?? $formId);
 		$saves = self::previewSaves($formId) || (int)$d['preview_saves'] === 1;
-		return '<div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 py-2 nuDraftBanner" role="status"><div class="container-fluid d-flex flex-wrap align-items-center gap-2">'
+		$more = count($list) > 1 ? '<div class="dropdown"><button type="button" class="btn btn-sm btn-outline-dark dropdown-toggle" id="nuPvMore" data-bs-toggle="dropdown"'
+			. ' aria-expanded="false" data-bs-popper-config=\'{"strategy":"fixed"}\'>' . h(t('draft_preview_n', (string)count($list))) . '</button>'
+			. self::previewMenu($list, self::backUrl()) . '</div>' : '';
+		return '<div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 py-2 nuDraftBanner" role="status" data-form="' . h($formId) . '">'
+			. '<div class="container-fluid d-flex flex-wrap align-items-center gap-2">'
 			. '<i class="bi bi-cone-striped" aria-hidden="true"></i><span class="me-auto"><strong>'
 				. h(t('draft_preview_banner', $desc, (string)$d['created_by'], (string)($info['changes'] ?? 0))) . '</strong> '
-			. h(t($saves ? 'draft_preview_saves_on' : 'draft_preview_saves_off')) . (count($drafts) > 1 ? ' (+' . (count($drafts) - 1) . ')' : '') . '</span>'
-			. (NuAcl::can(NuAcl::FORM_FORM, 'view') ? '<a class="btn btn-sm btn-outline-dark" href="' . h(nu_url('builder', ['f' => $formId, 'draft' => '1']))
+			. h(t($saves ? 'draft_preview_saves_on' : 'draft_preview_saves_off')) . '</span>'
+			. $more
+			. (NuAcl::can(NuAcl::FORM_FORM, 'view') ? '<a class="btn btn-sm btn-outline-dark" href="' . h(nu_url('form', ['f' => $formId, 'design' => '1']))
 				. '"><i class="bi bi-tools me-1" aria-hidden="true"></i>' . h(t('draft_preview_builder')) . '</a>' : '')
 			. '<a class="btn btn-sm btn-dark" id="nuDraftLeave" title="' . h(t('draft_preview_leave_tip')) . '" href="'
 				. h(nu_url('form', ['f' => $formId, 'draft' => 'off'])) . '"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>'

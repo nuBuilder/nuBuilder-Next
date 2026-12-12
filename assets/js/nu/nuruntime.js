@@ -451,6 +451,34 @@
 		el.setAttribute('data-nu-forte', '1');
 		el.setAttribute('src', N.forte_base + src);
 	}, true);
+	// the same for frames form code adds (innerHTML = "<iframe src='file.php'>"): a frame fires no error, so the address is asked
+	// first – not found in nuBuilder Next's folder but in Forte's → the frame is pointed there
+	function forteFrame(el) {
+		if (!N.forte_base || el.getAttribute('data-nu-forte')) return;
+		var src = el.getAttribute('src') || '';
+		if (src === '' || /^([a-z][a-z0-9+.-]*:|\/|#|\?|\.\.\/|index\.php|api\.php|oauth\.php|core\/)/i.test(src)) return; // core/: Forte's own pages (SQL builder) need Forte's page around them
+		el.setAttribute('data-nu-forte', '1');
+		fetch(src, {method: 'HEAD', credentials: 'same-origin'}).then(function (r) {
+			if (r.status !== 404 && r.status !== 403) return;
+			return fetch(N.forte_base + src, {method: 'HEAD', credentials: 'same-origin'}).then(function (f) {
+				if (f.ok && el.getAttribute('src') === src) el.setAttribute('src', N.forte_base + src);
+			});
+		}).catch(function () { /* expected: offline – the frame keeps its address */ });
+	}
+	N.forteFrame = forteFrame;
+	if (window.MutationObserver) {
+		new MutationObserver(function (list) {
+			list.forEach(function (m) {
+				if (m.type === 'attributes') { if (m.target.tagName === 'IFRAME') { m.target.removeAttribute('data-nu-forte'); forteFrame(m.target); } return; }
+				Array.prototype.forEach.call(m.addedNodes, function (n) {
+					if (n.nodeType !== 1) return;
+					if (n.tagName === 'IFRAME') forteFrame(n);
+					else if (n.querySelectorAll) Array.prototype.forEach.call(n.querySelectorAll('iframe[src]'), forteFrame);
+				});
+			});
+		}).observe(document.documentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
+	}
+	$(function () { Array.prototype.forEach.call(document.querySelectorAll('#nuEditForm iframe[src]'), forteFrame); });
 
 	// =================================================================== values
 	function rawValue(el) {
@@ -2281,7 +2309,9 @@
 		var fid = N.form.redirect || N.form.id;
 		if (tg === '3' && g('nuPopupModal')) { nuPopup(fid, pk); return; }
 		if (tg === '2') newTab = true;
-		go(function () { return formUrl(fid, pk, N.iframe ? {iframe: '1'} : (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
+		// in an iframe the record keeps the frame's trail (Back to this list inside the frame)
+		go(function () { return formUrl(fid, pk, N.iframe ? $.extend({iframe: '1'}, !newTab && N.bt && N.bt.child ? {bt: N.bt.child} : {})
+			: (!newTab && tg !== '1' && N.bt && N.bt.child ? {bt: N.bt.child} : {})); },
 			newTab ? 'blank' : (tg === '1' ? function (url) { window.location.replace(url); } : null));
 	}
 
@@ -6785,7 +6815,9 @@
 		$('#nuNewButton, #nuAddButton').on('click', function () {
 			// in a lookup window the new record stays in the lookup (and is chosen after saving)
 			var lo = new URL(window.location.href).searchParams.get('lo');
-			var extra = N.lookup ? $.extend({lookup: N.lookup}, lo ? {lo: lo} : {}) : (N.iframe ? {iframe: '1'} : {});
+			// in an iframe: the frame's trail goes along – Add of the list: the list is the step back; New on a record: the same step back
+			var ibt = N.bt ? (N.mode === 'browse' ? N.bt.child : N.bt.same) : '';
+			var extra = N.lookup ? $.extend({lookup: N.lookup}, lo ? {lo: lo} : {}) : (N.iframe ? $.extend({iframe: '1'}, ibt ? {bt: ibt} : {}) : {});
 			// Add of a list opens the "Redirect to form" as nuBuilder Forte's nuAddAction (redirect_form_id); a lookup's Add keeps its form
 			var fid = N.mode === 'browse' && !N.lookup && N.form.redirect ? N.form.redirect : N.form.id;
 			go(function () { return formUrl(fid, '-1', extra); });

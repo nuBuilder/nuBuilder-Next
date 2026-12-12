@@ -2581,3 +2581,70 @@ T.list_redirect_form = async (s) => {
 		setR(old);
 	}
 };
+
+T.iframe_record_back = async (s) => {
+	// a record opened from a list inside a frame gets Back (and a breadcrumb) to that list – also with "Redirect to form"; Add too
+	const p = s.ga;
+	const all = sql('SELECT sample_all_id FROM sample_all ORDER BY 1 LIMIT 1');
+	if (!all) { s.skip = 'no sample data'; return; }
+	const old = sql("SELECT COALESCE(sfo_browse_redirect_form_id, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleproduct'");
+	const setR = (v) => execSync('mysql ' + DB, {input: "UPDATE zzzzsys_form SET sfo_browse_redirect_form_id = '" + v + "' WHERE zzzzsys_form_id = 'sampleproduct'"});
+	const frame = (re) => p.frames().find((f) => re.test(f.url()));
+	try {
+		for (const redirect of ['', 'samplecustomer']) {
+			setR(redirect);
+			await open(p, 'index.php?p=form&f=sampleall&r=' + encodeURIComponent(all)); await p.waitForTimeout(1200);
+			await p.evaluate(() => { const f = [...document.querySelectorAll('iframe')].find((x) => /f=sampleproduct/.test(x.src));
+				const pane = f && f.closest('.tab-pane'); const t = pane && document.querySelector('.nuTab[data-nu-tab="' + pane.getAttribute('data-nu-tab') + '"]');
+				if (t) t.click(); else if (pane && window.nuSelectTab) window.nuSelectTab(+(pane.id.replace(/\D/g, '') || 0)); });
+			await p.waitForTimeout(500);
+			let fr = frame(/f=sampleproduct/);
+			expect(!!fr, 'product list frame');
+			const listUrl = fr.url();
+			await fr.evaluate(() => document.querySelector('#nuRECORD tr.nuBrowseRow .nuCell').click());
+			await p.waitForTimeout(2000);
+			const target = redirect ? /f=samplecustomer.*iframe=1/ : /f=sampleproduct.*r=(?!-1)/;
+			fr = frame(target);
+			expect(!!fr, 'record in the frame (' + (redirect || 'own') + '): ' + p.frames().map((f) => f.url()).join(' | '));
+			const a = await fr.evaluate(() => ({back: (document.getElementById('nuBackButton') || {}).href || '', crumbs: document.querySelectorAll('#nuBreadcrumbHolder .breadcrumb-item').length}));
+			expect(/f=sampleproduct/.test(a.back) && /iframe=1/.test(a.back) && a.crumbs === 2, 'Back to the frame list: ' + JSON.stringify(a));
+			await fr.evaluate(() => document.getElementById('nuBackButton').click()); await p.waitForTimeout(1800);
+			expect(!!frame(/f=sampleproduct(?!.*r=)/), 'Back returns to the list in the frame: ' + p.frames().map((f) => f.url()).join(' | ') + ' was ' + listUrl);
+		}
+		// Add in the frame list: the new record has Back too
+		let fr = frame(/f=sampleproduct/);
+		await fr.evaluate(() => document.getElementById('nuAddButton').click()); await p.waitForTimeout(1800);
+		fr = frame(/r=-1/);
+		expect(!!fr && await fr.locator('#nuBackButton').count() === 1, 'new record in the frame: Back');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		setR(old);
+	}
+};
+
+// a frame form code adds with an address relative to nuBuilder Forte's folder (innerHTML = "<iframe src='file.php'>") – not found in
+// nuBuilder Next's folder: pointed to Forte's folder, as images are
+T.forte_frame_relative = async (s) => {
+	if (!SITE || !fs.existsSync(path.join(SITE, '..', 'index.php'))) { s.skip = 'SITE inside a nuBuilder Forte folder needed'; return; }
+	const p = s.ga, name = 'e2e_frame_' + Date.now() + '.html', file = path.join(SITE, '..', name);
+	fs.writeFileSync(file, '<!doctype html><title>x</title><body>forte frame ok</body>');
+	try {
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1');
+		await p.evaluate((n) => { const d = document.createElement('div'); d.id = 'e2eFrameBox'; d.innerHTML = "<iframe src='" + n + "' width='300' height='80'></iframe>"; document.getElementById('nuEditForm').appendChild(d); }, name);
+		await p.waitForFunction((n) => { const f = document.querySelector('#e2eFrameBox iframe'); return f && f.getAttribute('src') !== n; }, name, {timeout: 8000}).catch(() => null);
+		const src = await p.$eval('#e2eFrameBox iframe', (f) => f.getAttribute('src'));
+		expect(src === '../' + name, 'frame pointed to Forte\'s folder: ' + src);
+		await p.waitForTimeout(600);
+		const txt = await p.$eval('#e2eFrameBox iframe', (f) => { try { return f.contentDocument.body.textContent; } catch (e) { return 'err ' + e.message; } });
+		expect(txt === 'forte frame ok', 'frame shows the file: ' + txt);
+		// an address nuBuilder Next has stays as it is
+		await p.evaluate(() => { document.getElementById('e2eFrameBox').innerHTML = "<iframe src='index.php?p=home'></iframe>"; });
+		await p.waitForTimeout(800);
+		expect(await p.$eval('#e2eFrameBox iframe', (f) => f.getAttribute('src')) === 'index.php?p=home', 'own address kept');
+		await p.evaluate(() => { document.getElementById('e2eFrameBox').innerHTML = "<iframe src='core/nuselect.php'></iframe>"; });
+		await p.waitForTimeout(800);
+		expect(await p.$eval('#e2eFrameBox iframe', (f) => f.getAttribute('src')) === 'core/nuselect.php', 'Forte core page not redirected');
+	} finally {
+		try { fs.unlinkSync(file); } catch (e) { /* none */ }
+	}
+};

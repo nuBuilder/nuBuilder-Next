@@ -12,7 +12,14 @@ defined('NU_ROOT') || exit;
 NuTranslate::activate();   // texts in the reader's language (zzzzsys_translate)
 // form drafts: draft=<id> starts the preview of a draft in this session, draft=off ends it
 if (is_string($_GET['draft'] ?? null) && $_GET['draft'] !== '') {
-	try { $_GET['draft'] === 'off' ? NuFormDraft::stopPreview() : NuFormDraft::startPreview($_GET['draft']); }
+	// off = this form only (the previews of other forms stay), alloff = every form
+	try {
+		match ($_GET['draft']) {
+			'off' => NuFormDraft::stopPreview((string)($_GET['f'] ?? '')),
+			'alloff' => NuFormDraft::stopPreview(),
+			default => NuFormDraft::startPreview($_GET['draft']),
+		};
+	}
 	catch (Throwable $e) { nu_flash('warning', $e->getMessage()); }
 }
 $fParam = (string)($_GET['f'] ?? '');
@@ -52,7 +59,9 @@ $psIn    = is_string($_GET['ps'] ?? null) ? $_GET['ps'] : '';
 $caller = NuHash::$caller = NuProps::caller($psIn);   // fields of the edit form it was opened from
 $bare     = $iframe || $lookupTo !== '' || ($_GET['print'] ?? '') === '1';
 $r        = isset($_GET['r']) ? (string)$_GET['r'] : null;
-$btKey    = $bare ? null : (is_string($_GET['bt'] ?? null) ? $_GET['bt'] : null);
+// a list in an iframe (run object) keeps a trail of its own: the record opened in the frame gets Back to the list of the frame
+$frameTrail = $iframe && $lookupTo === '' && !$rdView && ($_GET['print'] ?? '') !== '1';
+$btKey    = $bare && !$frameTrail ? null : (is_string($_GET['bt'] ?? null) ? $_GET['bt'] : null);
 $trail    = NuTrail::get($btKey);                  // breadcrumbs of the forms this one was opened from (run objects, nuForm)
 
 // browse-only form opened with a record → its redirect form (nuBuilder sfo_browse_redirect_form_id)
@@ -125,7 +134,7 @@ if ($trail !== null) $breadcrumbs = array_merge([$breadcrumbs[0]], $trail, [end(
 // trails for forms opened from here: child = add a breadcrumb, same = replace this one
 $selfTrail = array_slice($breadcrumbs, 1);
 $selfTrail[count($selfTrail) - 1]['url'] = NuTrail::currentUrl();
-$bt = $bare ? ['child' => '', 'same' => ''] : ['child' => NuTrail::store($selfTrail), 'same' => NuTrail::store(array_slice($selfTrail, 0, -1))];
+$bt = $bare && !$frameTrail ? ['child' => '', 'same' => ''] : ['child' => NuTrail::store($selfTrail), 'same' => NuTrail::store(array_slice($selfTrail, 0, -1))];
 
 // a form opens instead of the tile page (start page "Home form" of the access level / $nuConfigGlobeadminHome): the first
 // breadcrumb is that form, as in nuBuilder Forte – "Home" would only lead back to it. On the form itself (or below it) no extra crumb.
@@ -587,7 +596,7 @@ if ($mode === 'edit' && !$client['is_new'] && $meta->type() !== 'launch' && !$ba
 	nu_body_class('nuRvPending');
 }
 nu_layout_start($title, $meta->id === 'nunotes' || $meta->id === 'nunotescategroy' ? 'notes' : 'forms',
-	['head' => $head, 'bare' => $bare, 'nu_form' => [$mode, (string)$meta->form['sfo_code']], 'container' => 'container-fluid nuFormContainer',
+	['head' => $head, 'bare' => $bare, 'nu_form' => [$mode, (string)$meta->form['sfo_code']], 'preview_form' => $meta->id, 'container' => 'container-fluid nuFormContainer',
 		// nuLookupPage = the lookup's list only: a record opened from it (+) keeps its header with Save
 		// nuBrowseBody / nuEditBody: nuBuilder Forte's body classes (nuform.js) – form code styles or selects with them
 		'body_class' => 'nuForm nuForm-' . $mode . ' ' . ($mode === 'browse' ? 'nuBrowseBody' : 'nuEditBody') . ($lookupTo !== '' && $mode === 'browse' ? ' nuLookupPage' : '') . (!empty($printMode) ? ' nuPrintView' : '')
@@ -616,6 +625,16 @@ nu_layout_start($title, $meta->id === 'nunotes' || $meta->id === 'nunotescategro
 			<?php endforeach; ?>
 		</ol>
 	</nav>
+	<?php elseif ($frameTrail && count($breadcrumbs) > 1): // a record opened from the frame's list: the frame's own trail ?>
+	<nav aria-label="breadcrumb">
+		<ol class="breadcrumb mb-0 nuBreadcrumbHolder" id="nuBreadcrumbHolder">
+			<?php foreach ($breadcrumbs as $i => $b): ?>
+				<li class="breadcrumb-item<?= $b['url'] === '' ? ' active' : '' ?>"><?php if ($b['url'] !== ''): ?><a class="nuBreadcrumb" id="nuBreadcrumb<?= (int)$i ?>"
+					href="<?= h($b['url']) ?>"><?= h($b['title']) ?></a><?php else: ?><span class="nuBreadcrumb fw-semibold"
+					id="nuBreadcrumb<?= (int)$i ?>"><?= h($b['title']) ?></span><?php endif; ?></li>
+			<?php endforeach; ?>
+		</ol>
+	</nav>
 	<?php else: ?>
 	<div class="nuBreadcrumbHolder" id="nuBreadcrumbHolder"><span class="fw-semibold nuBreadcrumb" id="nuBreadcrumb0"><?= h($title) ?></span></div>
 	<?php endif; ?>
@@ -624,7 +643,7 @@ nu_layout_start($title, $meta->id === 'nunotes' || $meta->id === 'nunotescategro
 		<?php
 		// Back: to the previous breadcrumb – the list, the Forms list or the start page; not in iframes / lookup windows
 		$backIdx = null;
-		if (!$bare) for ($bi = count($breadcrumbs) - 2; $bi >= 0; $bi--) if (($breadcrumbs[$bi]['url'] ?? '') !== '') { $backIdx = $bi; break; }
+		if (!$bare || $frameTrail) for ($bi = count($breadcrumbs) - 2; $bi >= 0; $bi--) if (($breadcrumbs[$bi]['url'] ?? '') !== '') { $backIdx = $bi; break; }
 		?>
 		<?php if ($backIdx !== null && empty($printMode)): ?>
 			<a class="btn nuBtnAct nuActionButton" id="nuBackButton" data-nu-crumb="<?= (int)$backIdx ?>"
