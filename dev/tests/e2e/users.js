@@ -3070,3 +3070,30 @@ T.user_help_lang = async (s) => {
 		sql("DELETE FROM zzzzsys_nunext_help WHERE code LIKE 'e2e_lang%'");
 	}
 };
+
+T.users_sort_menu = async (s) => {                    // Sort ▾ of the system lists (also hidden columns), view "Newest first", created dates from the log
+	const p = s.ga;
+	await open(p, 'index.php?p=users');
+	expect(await p.isVisible('.nuLvSortBtn'), 'users list: Sort button');
+	await p.click('.nuLvSortBtn'); await p.waitForTimeout(250);
+	const items = await p.$$eval('.nuLvSortMenu .nuLvSortItem', (a) => a.map((x) => x.dataset.sort));
+	expect(items.includes('created'), 'Sort menu lists the hidden column Created: ' + items.join(','));
+	await Promise.all([p.waitForNavigation(), p.click('.nuLvSortMenu .nuLvSortItem[data-sort="created"]')]);
+	expect(/sort=created/.test(p.url()) && /dir=desc/.test(p.url()), 'Created starts newest first: ' + p.url());
+	expect(await p.isVisible('.nuLvSortBtn .bi-sort-down'), 'button shows the direction');
+	await open(p, 'index.php?p=users&view=newest');
+	const names = await p.$$eval('.nuLvSortMenu .nuLvSortItem.active', (a) => a.map((x) => x.dataset.sort));
+	expect(names[0] === 'created', 'view Newest first sorts by Created: ' + names.join(','));
+	// creation dates filled from the log (database step 0046)
+	const id = 'e2e_usc_' + Date.now();
+	sql(`INSERT INTO zzzzsys_user (zzzzsys_user_id, sus_login_name, sus_name, sus_json) VALUES ('${id}', '${id}', 'E2E sort', NULL)`);
+	sql(`INSERT INTO zzzzsys_nunext_log (zzzzsys_nunext_log_id, log_time, user_id, login, event, object, record_id, details) VALUES ('${id}', '2020-01-02 03:04:05', 'globeadmin', 'globeadmin', 'user_created', 'zzzzsys_user', '${id}', '{}')`);
+	try {
+		execSync('php -r ' + JSON.stringify("chdir('" + SITE + "'); require 'core/nuapp.php'; echo NuUserJson::fillCreated();"), { cwd: SITE });
+		const j = sql(`SELECT sus_json FROM zzzzsys_user WHERE zzzzsys_user_id = '${id}'`);
+		expect(/NUNEXT_CREATED/.test(j) && /2020-01-02/.test(j), 'fillCreated took the date from the log: ' + j);
+	} finally {
+		sql(`DELETE FROM zzzzsys_user WHERE zzzzsys_user_id = '${id}'`);
+		sql(`DELETE FROM zzzzsys_nunext_log WHERE zzzzsys_nunext_log_id = '${id}'`);
+	}
+};

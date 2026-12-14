@@ -21,7 +21,9 @@
 		return out;
 	}
 	function refreshCall(el, id, formId) {
-		return call('refresh', {object: id, object_form: formId || N.form.id, values: mainValues(), row: rowValues(el.getAttribute('data-nu-prefix') || '')});
+		var prefix = el.getAttribute('data-nu-prefix') || '', data = {object: id, object_form: formId || N.form.id, values: mainValues(), row: rowValues(prefix)};
+		if (prefix) { var rw = document.getElementById(prefix); data.row_pk = rw ? (rw.getAttribute('data-nu-primary-key') || '') : ''; }   // #RECORD_ID# of the row
+		return call('refresh', data);
 	}
 	function refreshSelect(prefix, selectId, formId, removeBlank) {
 		formId = formId || N.form.id;

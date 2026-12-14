@@ -1,6 +1,6 @@
 {
     "format": 1,
-    "version": "0.8.1601",
+    "version": "0.8.1609",
     "steps": [
         {
             "id": "0001-own-tables",
@@ -588,6 +588,17 @@
                     "table": "zzzzsys_nunext_recycle",
                     "kind": "table",
                     "what": "created when missing"
+                }
+            ]
+        },
+        {
+            "id": "0046-user-created",
+            "description": "Users without a created date get it from the log (sus_json NUNEXT_CREATED) – for sorting the users list by Created",
+            "changes": [
+                {
+                    "table": "zzzzsys_user",
+                    "kind": "data",
+                    "what": "sus_json NUNEXT_CREATED of users without one, from the log's creation entry"
                 }
             ]
         }

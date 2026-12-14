@@ -39,10 +39,22 @@
 	var sso = document.getElementById('submitSSO');
 	if (sso) sso.hidden = true;
 
-	// buttons with onclick="nuLoginRequest()" and type="button" submit the form
+	// buttons with onclick="nuLoginRequest()" (or no onclick) and type="button" submit the form; a button whose onclick calls an
+	// own function without arguments – onclick="AddUserFunction()" – calls that function instead (defined in Global code →
+	// All pages → JavaScript with "Sign-in pages" on), as nuBuilder Forte did; it never sends the sign-in
 	form.querySelectorAll('button, input[type=button], input[type=submit]').forEach(function (b) {
 		if (b === sso) return;
+		var call = (b.getAttribute('onclick') || '').match(/^\s*([A-Za-z_$][\w$]*)\s*\(\s*\)\s*;?\s*$/);
 		b.removeAttribute('onclick');
+		if (call && call[1] !== 'nuLoginRequest') {
+			var fn = call[1];
+			b.addEventListener('click', function (e) {
+				e.preventDefault();
+				if (typeof window[fn] === 'function') window[fn].call(b, e);
+				else if (window.console) console.warn('nuBuilder Next: ' + fn + '() is not defined – put it into Global code → All pages → JavaScript and switch "Sign-in pages" on');
+			});
+			return;
+		}
 		if (b.type === 'button') b.addEventListener('click', function () { form.requestSubmit ? form.requestSubmit() : form.submit(); });
 	});
 	if (pass) pass.removeAttribute('onkeypress');   // Enter submits the form natively

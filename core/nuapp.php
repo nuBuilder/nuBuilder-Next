@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1601');
+define('NU_VERSION', '0.8.1609');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -14,7 +14,7 @@ define('NU_FULLCALENDAR', NU_VENDOR . '/fullcalendar-7.1.5');   // calendars: li
 define('NU_TOMSELECT', NU_VENDOR . '/tom-select-2.7.0');
 define('NU_CODEMIRROR', NU_VENDOR . '/codemirror-6.44.2');
 define('NU_QRCODE', NU_VENDOR . '/qrcode-generator-2.0.4');
-define('NU_ACORN', NU_VENDOR . '/acorn-8.19.0');        // JavaScript parser of the syntax check (loaded by assets/js/nu/nucodetools.js)
+define('NU_ACORN', NU_VENDOR . '/acorn-8.19.2');        // JavaScript parser of the syntax check (loaded by assets/js/nu/nucodetools.js)
 define('NU_JQUERY', NU_VENDOR . '/jquery');
 define('NU_JQCONFIRM', NU_VENDOR . '/jquery-confirm');
 define('NU_JQUERY4', NU_VENDOR . '/jquery-4.1.0');               // jQuery 4 + Migrate (NuJquery)

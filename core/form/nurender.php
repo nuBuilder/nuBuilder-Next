@@ -1036,7 +1036,7 @@ final class NuRender
 			. '"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">' . h(t('delete')) . '</span></th>';
 
 		$isForm = strtolower(trim((string)$o['sob_subform_type'])) === 'f';
-		$rowFn  = $isForm
+		$rowFn0 = $isForm
 			? fn(string $row, ?array $data) => $this->subformFormRow($sub, $sf, $cols, $row, $data, $canDelete, $sfEvents)
 			: fn(string $row, ?array $data) => $this->subformRow($sub, $sf, $cols, $row, $data, $canDelete, $sfEvents);
 
@@ -1056,6 +1056,9 @@ final class NuRender
 				NuLookup::prime($c, $ids, $this->hash);
 			}
 		}
+		// each row is drawn with its own hash, as nuBuilder Forte (nuGetSubformRecords): #RECORD_ID# = the row's key (-1 in the blank row)
+		$pkCol = $sub->primaryKey();
+		$rowFn = fn(string $row, ?array $data) => $this->inRow($data, $pkCol, fn() => $rowFn0($row, $data));
 		$body = '';
 		foreach ($rows as $i => $r) $body .= $rowFn(sprintf('%03d', $i), $r);
 		if ($canAdd) $body .= $rowFn(sprintf('%03d', count($rows)), null);
@@ -1087,6 +1090,23 @@ final class NuRender
 			. '<table class="table table-sm align-middle mb-0 nuSubformTable' . $phCards . ($fit ? ' nuSubformFit" style="min-width:' . $fitMin . 'px' : '')
 				. '"><thead><tr>' . $head . '</tr></thead><tbody class="nuSubformBody">' . $body . '</tbody></table></div>'
 			. $template . '</div>';
+	}
+
+	/**
+	 * Runs $draw with the hash of one sub-form row: its columns (as text) over the form's hash, RECORD_ID = the row's key, '-1' for the
+	 * blank row – nuBuilder Forte sets $_POST['nuHash']['RECORD_ID'] per row, so Display / Select SQL and HTML of a row see that row.
+	 * The columns go over the form's values as in nuSubformRefreshDisplayObject (row values first).
+	 */
+	private function inRow(?array $data, string $pkCol, callable $draw): string
+	{
+		$keep = $this->hash;
+		$keepPage = $this->pageHash;
+		$row = [];
+		foreach ($data ?? [] as $k => $v) if (is_string($k) && (is_scalar($v) || $v === null)) $row[$k] = (string)$v;
+		$id = $data !== null ? (string)($data[$pkCol] ?? '') : '-1';
+		$this->hash = ['RECORD_ID' => $id] + $row + $keep;
+		$this->pageHash = ['RECORD_ID' => $id] + $keepPage;           // HTML objects: only the key – the row's columns may be withheld
+		try { return $draw(); } finally { $this->hash = $keep; $this->pageHash = $keepPage; }
 	}
 
 	private function subformRow(NuFormMeta $sub, string $sf, array $cols, string $row, ?array $data, bool $canDelete, array $sfEvents): string
@@ -1294,10 +1314,18 @@ final class NuRender
 	 */
 	public function options(array $o): array
 	{
-		$key = $o['zzzzsys_object_id'];
-		if (isset($this->selectCache[$key])) return $this->selectCache[$key];
 		$src = trim((string)$o['sob_select_sql']);
 		$proc = trim((string)($o['sob_select_procedure'] ?? ''));
+		// a source that names a hash variable of the row (sub-form rows: RECORD_ID and the row's columns) is read per row
+		$key = $o['zzzzsys_object_id'];
+		if ($proc !== '') $key .= '|' . ($this->hash['RECORD_ID'] ?? '');
+		elseif (preg_match_all('/#([A-Za-z_][A-Za-z0-9_]*)#/', $src, $m)) {
+			$used = [];
+			$lc = array_change_key_case($this->hash);              // #record_id# works too
+			foreach (array_unique($m[1]) as $n) $used[$n] = $this->hash[$n] ?? $lc[strtolower($n)] ?? null;
+			$key .= '|' . md5(serialize($used));
+		}
+		if (isset($this->selectCache[$key])) return $this->selectCache[$key];
 		if ($proc !== '') return $this->selectCache[$key] = $this->selectProcedure($o, $proc);   // nuBuilder Forte 4.9
 		try {
 			$opts = NuSelectSource::options($src, ['OBJECT_ID' => (string)$o['zzzzsys_object_id']] + $this->hash);

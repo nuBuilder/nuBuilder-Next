@@ -3,6 +3,46 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1609 – Release gate
+- Release gate
+
+## 0.8.1608 – Sub-form rows with their own hash variables
+- Sub-forms: Display objects of a sub-form row are worked out for that row, as in nuBuilder Forte – #RECORD_ID# is the
+  row's key (-1 in the blank new row) and the row's columns are hash variables too. Before, every row used the main
+  record's values, so a Display SQL filtering on #RECORD_ID# stayed empty. The same applies to select options and HTML
+  of the row's objects (HTML: #RECORD_ID# only) and to nuSubformRefreshDisplayObject.
+
+## 0.8.1607 – Sort lists by any column
+- Lists: a "Sort by" button in the title bar of nuBuilder Next's own lists (users, access levels, forms, procedures,
+  log …) lists every column the list can be sorted by – also columns the current view does not show, such as the
+  users' Created, Last changed and Last login – plus Ascending / Descending. It works on phones too, where the cards
+  have no column titles; date columns start with the newest first.
+- Users: new view "Newest first" (the usual columns, sorted by the creation date, last added first).
+- Users: when updating, users without a creation date get it once from the log entry of their creation, where the log
+  still has it.
+
+## 0.8.1606 – Notes
+- Notes: TCPDF 7.0.33 pack and libraries.json uploaded to the GitHub release libraries.
+
+## 0.8.1605 – Own sign-in page: buttons calling a function
+- Own sign-in page ($nuWelcomeBodyInnerHTML): a further button with onclick="MyFunction()" (a function name without
+  arguments, as nuBuilder Forte's HTML often has) now calls that function instead of sending the sign-in. Inline code is
+  still not run – the function goes into Global code → All pages → JavaScript with "Sign-in pages" switched on.
+  Buttons with onclick="nuLoginRequest()" or without onclick sign in as before. Docs (configuration) and nuconfig-sample.php.
+
+## 0.8.1604 – TCPDF 7.0.33, Acorn 8.19.2
+- TCPDF 7.0.33 library pack (fixes of TCPDF and its tc-lib libraries; tc-lib-pdf 8.93.0) – in the GitHub release
+  libraries; install it on Update → Libraries. Reports tested with it: pictures, rich text, Excel, page breaks.
+- Acorn 8.19.2 (the JavaScript parser of the syntax check in the code editors; fixes only).
+
+## 0.8.1603 – Back keeps the tab
+- Back and the breadcrumb open a form on the tab it was left on: a form opened from a run button on the second tab of a
+  menu (launch) form led back to that form's first tab – as in nuBuilder Forte, which keeps the tab in the breadcrumb, the
+  tab stays. A form opened anew still starts on its first tab.
+
+## 0.8.1602 – Notes
+- Notes: release v0.8.1601 published on GitHub.
+
 ## 0.8.1601 – Release gate
 - Release gate (full test run: smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, security scan).
 - Documentation brought up to date: feature list and points to verify for 0.8.1585–0.8.1596.

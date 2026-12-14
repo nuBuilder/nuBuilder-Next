@@ -1002,7 +1002,7 @@
 			htmlScript: '<script> غير مغلق', htmlStyle: '<style> غير مغلق'}
 	};
 	var TC = TEXTS_CHK[LANG] || TEXTS_CHK.en;
-	var ACORN = BASE + 'vendor/bundled/acorn-8.19.0/acorn.min.js';
+	var ACORN = BASE + 'vendor/bundled/acorn-8.19.2/acorn.min.js';
 	var CHECKS = {JS: 1, CSS: 1, HTML: 1, PHP: 1, SQL: 1};   // SQL: parsed by the database (pages/nucodecheck.php lang=sql)
 
 	function loadAcorn() {

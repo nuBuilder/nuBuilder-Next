@@ -101,6 +101,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Health check, please verify** (0.8.1335) – ?p=health with a monitoring tool (key as header), the cron warning gone once the server's cron runs nucron.php.
 
 ## Sign-in and security
+- [ ] **Buttons of the sign-in page's own HTML** (0.8.1605) – please verify a button of $nuWelcomeBodyInnerHTML with onclick="Name()" calls the function of Global JS (scope sign-in page).
 - [ ] **Test an admin role** (0.8.1318) – role form → Test role: view only / full access on a chosen user, the role's tools on the start page and their pages open, nothing saved to the user, Back returns to the role form; as an admin-role user with Act as user + Admin roles only roles within your own rights.
 - [ ] **Own PHP apps with nuexternal.php** (0.8.1273) – please verify on the live server: an app in a sub-folder of nuBuilder Next gets the signed-in user, returns there after the sign-in, loses access after signing out; with $nuConfigSettingsFromDB the timeout of zzzzsys_config counts
 - [ ] **Hardening from the security check of 0.8.1061** (decision: which to build) – no exploitable finding; four optional points:
@@ -139,6 +140,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 ## Forms and design mode
 - [ ] **Design mode status line, Preview, column type** (0.8.1589–0.8.1594) – please verify on a real form: the status line at the bottom (state, last change, Saved / Undone messages, an error that stays until ×); *Preview* opens the draft in a new tab; the column type under *ID / field*; dragging objects below the form's end and several objects to the top / left edge.
 - [ ] **Draft preview per form** (0.8.1595) – please verify with two or three previewed forms: the bar names the form of the page, *Previews: n* lists the others, the *Preview n* pill on other pages, Leave preview ends only that form, the eye in the forms list.
+- [ ] **Back keeps the tab** (0.8.1603, a tester's report) – please verify: a form opened from a tab of a launch form, then Back / breadcrumb: the launch form opens on that tab again.
+- [ ] **Sub-form rows with their own hash variables** (0.8.1608, a tester's report) – please verify a sub-form Display / select whose SQL uses #RECORD_ID# or a column of the row, also after nuSubformRefreshDisplayObject.
 - [ ] **Back inside an iframe** (0.8.1596, a tester's report) – please verify with the tester's two lists that redirect to one edit form: a record opened in the frame (row, Add) shows Back and a breadcrumb to the list of the frame, with its filter.
 - [ ] **Lists: fitted columns, sorting, redirect form** (0.8.1578, 0.8.1579, 0.8.1582) – a list whose column widths add up to more than the screen fits without sideways scrolling; sorting by a partly visible column does not move the list; a list with "Open records in form" on a Browse and Edit form opens that form on a row click and Add (also in a frame).
 - [ ] **Form info in the ⋮ menu** (0.8.1580) – the entry opens the panel below ⋮; on phones a dialogue.
@@ -355,7 +358,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Reports with AI** (0.8.1097) – please verify with a real AI chat: a new report from a table (grouping, totals, page numbers), a
       change to an existing report (ids kept – untouched objects stay as they were), the variant with a query written by the AI, the preview
       of a report with a launch form (criteria are empty), Restore on the History tab; on SQL Server the query check is untested.
-- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.0.29 pack (0.8.1562); Roll back to 6 if anything is left out
+- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.0.33 pack (0.8.1604); Roll back to 6 if anything is left out
 - [ ] **Report pictures with TCPDF 7** (0.8.1062): a report with photos (`<img src="/folder/x.jpg">` in an HTML field, an image object with an
       address of the own server) on a server with the TCPDF 7 pack – they were left out before. Pictures from another host stay blocked
       with TCPDF 7 (decision: a setting for further hosts?).
@@ -401,6 +404,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Tom Select 2.7.0** (0.8.1131) – searchable selects in light / dark (caret, empty option first, search with ß / umlauts).
 
 ## Update page, backups and admin tools
+- [ ] **Sort by any column** (0.8.1607) – please verify on the live server: Users → *Newest first*, *Sort by* → Created on a phone; users from before the update got their created date from the log.
 - [ ] **Plugins, please verify** (0.8.1364) – on a live server: upload into plugins/ (folder rights of the web server; with an unwritable folder the copy by FTP), a plugin's REST route through a real API client, a plugin's tables on SQL Server (dropping them with Remove), a fatal PHP error inside a plugin's file (switched off at the end of the request), and a real third-party plugin against the API – which events / hooks are still missing.
 - [ ] **Dumps with views on a host without CREATE VIEW, please verify** (0.8.1454) – Reset database / installer with a dump holding views as a database user without the right: the check names the views, the import only runs with "Import without these views", their SQL is shown at the end; a backup restore leaves them out and logs their SQL.
 - [ ] **File Manager, please verify** (0.8.1309 / 0.8.1314 / 0.8.1315) – on a phone the toolbar follows the selection; ticking several files no longer unticks the others; the globeadmin starts in the share webroot.

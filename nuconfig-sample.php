@@ -121,7 +121,8 @@ $nuConfigFileMaxKB						= 300;						//-- Maximum size of files uploaded into for
 // Own login page (same variable as nuBuilder, so nuBuilder's HTML works as it is). Replaces nuBuilder Next's login card; error messages,
 // the "Forgot password?" link and the language / theme menus stay. Needs a <form> with a username and a password input
 // (name="username" / name="password", or nuBuilder's ids nuusername / nupassword). style="…" is allowed, but inline
-// scripts and onclick="…" are not run (nuBuilder Next wires the form itself). Image paths "core/graphics/…" point to nuBuilder's folder.
+// scripts are not run (nuBuilder Next wires the form itself). A button with onclick="MyFunction()" (a name, no arguments) calls
+// that function, which must be in Global code → All pages → JavaScript with "Sign-in pages" on. Image paths "core/graphics/…" point to nuBuilder's folder.
 /*
 $nuWelcomeBodyInnerHTML = "
 

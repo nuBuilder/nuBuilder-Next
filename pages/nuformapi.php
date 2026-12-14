@@ -113,6 +113,8 @@ try {
 			$o = NuFormApiPage::object($meta, (string)$row['zzzzsys_object_id']);
 			$rowValues = is_array($in['row'] ?? null) ? $in['row'] : [];
 			$hash = NuHash::forForm($meta, $record, $rowValues + $values, $props, ['SUBFORM_ID' => NuFormApiPage::subformId($meta, $objForm)]);
+			// a sub-form row: #RECORD_ID# is the row's key ('-1' in a new row), as when the form was drawn (nuBuilder Forte)
+			if (isset($in['row_pk']) && is_scalar($in['row_pk'])) $hash['RECORD_ID'] = (string)$in['row_pk'] !== '' ? (string)$in['row_pk'] : '-1';
 			$r = new NuRender($meta, $record, [], $hash, 'absolute');
 			if (NuFieldAccess::withheld($o)) NuFormApiPage::out(['ok' => true, 'found' => false]);   // field data access
 			if ($o['sob_all_type'] === 'display') NuFormApiPage::out(['ok' => true, 'found' => true, 'value' => (string)NuFieldAccess::shown($o, $r->display($o))]);

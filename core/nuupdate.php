@@ -992,6 +992,7 @@ final class NuMigrate
 			'0043-code-replace' => ['Search and replace of the code search: undo data (zzzzsys_nunext_code_replace)', static fn() => NuSchema::create()],
 			'0044-start-page-forte' => ['Start page of access levels: on a database from nuBuilder Forte every level with a Home form starts on it, as in Forte', static fn() => NuHome::startFromForte()],
 			'0045-recycle' => ['Recycle bin for records (zzzzsys_nunext_recycle): forms that keep their deleted records for a number of days', static fn() => NuSchema::create()],
+			'0046-user-created' => ['Users without a created date get it from the log (sus_json NUNEXT_CREATED) – for sorting the users list by Created', static function (): void { NuUserJson::fillCreated(); }],
 		];
 	}
 
@@ -1052,6 +1053,7 @@ final class NuMigrate
 		'0043-code-replace' => [['zzzzsys_nunext_code_replace', 'table', 'created when missing']],
 		'0044-start-page-forte' => [['zzzzsys_nunext_setting', 'data', 'row start_page: access levels with a Home form start on it (database from nuBuilder Forte only)']],
 		'0045-recycle' => [['zzzzsys_nunext_recycle', 'table', 'created when missing']],
+		'0046-user-created' => [['zzzzsys_user', 'data', 'sus_json NUNEXT_CREATED of users without one, from the log\'s creation entry']],
 	];
 
 	/** the start page hook procedures got the codes nu_home / nu_home_user – existing ones are renamed once (not when the new code is taken). */

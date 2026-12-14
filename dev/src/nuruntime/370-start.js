@@ -18,14 +18,25 @@
 		$('#nuJsErrors').on('click', function () { nuMessage(M.js_errors || 'JS errors', N.jsErrors.map(esc)); });
 		$(document).on('click', '.nuPhAdd', function () { $('#nuAddButton').trigger('click'); });   // phones: Add next to the search
 
-		if (N.mode !== 'edit') document.documentElement.classList.remove('nuFormTabPending');   // a list page has no tabs to restore
+		if (N.mode !== 'edit') { document.documentElement.classList.remove('nuFormTabPending'); nuStore.session.remove('nunext-tab-back'); }   // a list page has no tabs to restore
 		if (N.mode === 'edit') {
 			if (window.nuOnEditorLoad) { try { window.nuOnEditorLoad(); } catch (x) { reportError(x.message, 'nuOnEditorLoad'); } }
 			else $('#nuEditForm textarea.nuEditor').each(function () { nuInitTinyMCE(this.id); });
 			// the last tab only for the same record shown again: after Save, a reload, back / forward or another layout of it –
 			// a record opened anew (from the list, a link, a lookup …) starts on the first tab
+			// Back / a breadcrumb to this form (nuBuilder Forte keeps the tab in the breadcrumb): the tab it was left on
+			var backHere = false;
+			try {
+				var bk = sessionStorage.getItem('nunext-tab-back');
+				sessionStorage.removeItem('nunext-tab-back');
+				if (bk) {
+					var bu = new URL(bk, window.location.href), hu = new URL(window.location.href);
+					backHere = bu.searchParams.get('p') === 'form' && bu.searchParams.get('f') === N.form.id
+						&& (bu.searchParams.get('r') || '') === (hu.searchParams.get('r') || '');
+				}
+			} catch (x) { /* no storage */ }
 			var sameRecord = function () {
-				if (N.saved) return true;
+				if (N.saved || backHere) return true;
 				var nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
 				if (nav && (nav.type === 'reload' || nav.type === 'back_forward')) return true;
 				try {

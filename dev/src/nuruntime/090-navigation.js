@@ -145,6 +145,7 @@
 		if (n !== undefined && bc[n] && bc[n].url && n < bc.length - 1) {
 			var to = new URL(bc[n].url, window.location.href);
 			if (N.iframe) to.searchParams.set('iframe', '1');
+			nuStore.session.set('nunext-tab-back', to.toString());   // going back: the form opens on the tab it was left on
 			window.location.href = to.toString();
 			return;
 		}
@@ -160,7 +161,7 @@
 	});
 	api('nuOpenPreviousBreadcrumb', function () {
 		var bc = N.breadcrumbs || [];
-		for (var i = bc.length - 2; i >= 0; i--) if (bc[i].url) { window.location.href = bc[i].url; return; }
+		for (var i = bc.length - 2; i >= 0; i--) if (bc[i].url) { nuStore.session.set('nunext-tab-back', bc[i].url); window.location.href = bc[i].url; return; }
 	});
 	// the browser tab's title as nuBuilder Forte (nuSetBrowserTabTitle) when a shared setting asks for it: "<prefix> - <title>"
 	function tabTitle(t) {

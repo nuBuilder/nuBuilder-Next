@@ -204,6 +204,9 @@ trait NuListUsers
 					'sort' => ['name', 'asc'], 'filters' => ['shown' => ['access', 'pos', 'dept', 'team', 'state'], 'values' => ['state' => 'active']]],   // department + team
 				'compact' => ['columns' => ['name', 'access', 'login'], 'card' => ['title' => 'name', 'badge' => 'access', 'lines' => ['login']],
 					'sort' => ['name', 'asc'], 'filters' => ['shown' => ['access', 'state'], 'values' => ['state' => 'active']]],
+				// the newest users first (Created = the stamp nuBuilder Next writes; users without one get it from the log, NuUserJson::fillCreated)
+				'newest' => ['columns' => ['name', 'dept', 'position', 'access', 'login', 'code', 'email'], 'card' => ['title' => 'name', 'badge' => 'access', 'lines' => ['login', 'dept', 'email']],
+					'sort' => ['created', 'desc'], 'filters' => ['shown' => ['access', 'state'], 'values' => ['state' => 'active']]],
 				'all' => ['columns' => array_keys($cols), 'card' => ['title' => 'name', 'badge' => 'access', 'lines' => ['login', 'dept', 'email', 'status']],
 					'sort' => ['name', 'asc'], 'filters' => ['shown' => array_keys($filters), 'values' => []]],
 			],

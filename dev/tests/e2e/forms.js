@@ -2648,3 +2648,57 @@ T.forte_frame_relative = async (s) => {
 		try { fs.unlinkSync(file); } catch (e) { /* none */ }
 	}
 };
+
+// Back / a breadcrumb to a form opens it on the tab it was left on (as nuBuilder Forte keeps the tab in the breadcrumb):
+// a form opened from tab 3 of another form, then Back → tab 3 again
+T.back_keeps_tab = async (s) => {
+	const p = s.ga;
+	await open(p, 'index.php?p=form&f=samplecustomer&r=sample_cus_1');
+	await p.click('.nuTab[data-nu-tab="2"]');
+	await p.waitForTimeout(300);
+	await Promise.all([p.waitForNavigation(), p.evaluate(() => nuForm('sampleorder', 'sample_ord_1'))]);
+	await p.waitForSelector('#nuBackButton');
+	await Promise.all([p.waitForNavigation(), p.click('#nuBackButton')]);
+	await p.waitForFunction(() => !document.documentElement.classList.contains('nuFormTabPending'), null, {timeout: 5000}).catch(() => null);
+	const act = await p.$eval('.nuTab.active', (t) => t.getAttribute('data-nu-tab'));
+	expect(act === '2', 'Back opens the tab the form was left on: ' + act);
+	// the breadcrumb link too
+	await Promise.all([p.waitForNavigation(), p.evaluate(() => nuForm('sampleorder', 'sample_ord_1'))]);
+	await Promise.all([p.waitForNavigation(), p.evaluate(() => nuOpenPreviousBreadcrumb())]);
+	await p.waitForTimeout(500);
+	expect(await p.$eval('.nuTab.active', (t) => t.getAttribute('data-nu-tab')) === '2', 'nuOpenPreviousBreadcrumb keeps the tab');
+	// opened anew (not going back): first tab
+	await open(p, 'index.php?p=home');
+	await open(p, 'index.php?p=form&f=samplecustomer&r=sample_cus_1');
+	expect(await p.$eval('.nuTab.active', (t) => t.getAttribute('data-nu-tab')) === '0', 'opened anew starts on the first tab');
+};
+
+T.subform_display_row_hash = async (s) => {           // Display objects of sub-form rows: #RECORD_ID# = the row's key, the row's columns too (Forte: per row)
+	const p = s.ga;
+	const ord = sql("SELECT ori_sample_order_id FROM sample_order_item GROUP BY ori_sample_order_id HAVING COUNT(*) > 1 LIMIT 1");
+	expect(ord !== '', 'an order with two lines');
+	try {
+		execSync('mysql ' + DB, {input: "CREATE TEMPORARY TABLE e2e_rd AS SELECT * FROM zzzzsys_object WHERE zzzzsys_object_id = 'sample_order_item_o2';"
+			+ " UPDATE e2e_rd SET zzzzsys_object_id = 'e2e_rd', sob_all_id = 'e2e_rd', sob_all_type = 'display', sob_all_order = 99, sob_all_label = 'Row',"
+			+ " sob_display_sql = 'SELECT CONCAT(''#RECORD_ID#'', ''|'', ''#ori_qty#'')', sob_display_procedure = NULL; INSERT INTO zzzzsys_object SELECT * FROM e2e_rd; DROP TEMPORARY TABLE e2e_rd;"});
+		await open(p, 'index.php?p=form&f=sampleorder&r=' + encodeURIComponent(ord));
+		const got = await p.$$eval('[id^="sample_items"][id$="e2e_rd"]', (a) => a.map((x) => [x.closest('[data-nu-primary-key]').getAttribute('data-nu-primary-key'), x.value]));
+		const rows = got.filter((g) => g[0] !== '');
+		expect(rows.length > 1, 'display in every row: ' + JSON.stringify(got));
+		for (const [pk, v] of rows) {
+			const qty = sql(`SELECT CONCAT(ori_qty) FROM sample_order_item WHERE sample_order_item_id = '${pk}'`);
+			expect(v === pk + '|' + qty, 'row ' + pk + ': ' + v + ' (qty ' + qty + ')');
+		}
+		const blank = got.find((g) => g[0] === '');
+		expect(!blank || blank[1].startsWith('-1|'), 'blank row: RECORD_ID -1: ' + JSON.stringify(blank));
+		// nuSubformRefreshDisplayObject: the same row hash
+		const id0 = await p.evaluate(() => document.querySelector('[id^="sample_items"][id$="e2e_rd"]').id);
+		const prefix = id0.slice(0, -'e2e_rd'.length);
+		await p.evaluate((pf) => { document.getElementById(pf + 'e2e_rd').value = ''; return nuSubformRefreshDisplayObject(pf, 'e2e_rd', 'sampleorderitem'); }, prefix);
+		await p.waitForTimeout(600);
+		const again = await p.evaluate((pf) => [document.getElementById(pf).getAttribute('data-nu-primary-key'), document.getElementById(pf + 'e2e_rd').value], prefix);
+		expect(again[1].startsWith(again[0] + '|'), 'refreshed: ' + JSON.stringify(again));
+	} finally {
+		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id = 'e2e_rd'");
+	}
+};

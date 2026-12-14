@@ -23,6 +23,14 @@
 		if (ft !== null && ft !== '0') {
 			var nv = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null, same = /[?&]saved=1(&|$)/.test(fq)
 				|| (nv && (nv.type === 'reload' || nv.type === 'back_forward'));
+			if (!same) {   // Back / a breadcrumb to this form (nuapp.js / nuruntime.js note the target)
+				var bk = sessionStorage.getItem('nunext-tab-back');
+				if (bk) {
+					var bu = new URL(bk, window.location.href);
+					same = bu.searchParams.get('p') === 'form' && bu.searchParams.get('f') === decodeURIComponent(ff)
+						&& (bu.searchParams.get('r') || '') === decodeURIComponent(fr);
+				}
+			}
 			if (!same && document.referrer) {
 				var rf = new URL(document.referrer);
 				same = rf.origin === window.location.origin && rf.pathname === window.location.pathname && rf.searchParams.get('p') === 'form'

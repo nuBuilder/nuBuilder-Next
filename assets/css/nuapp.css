@@ -3510,3 +3510,6 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 .nuOptionsMenu { position: relative; }
 .nuOptionsMenu > .nuFiInMenu { position: absolute; top: 0; right: 0; width: 0; height: 100%; }
 .nuOptionsMenu > .nuFiInMenu > .btn { display: none !important; }
+
+/* Sort ▾ of the system lists: long lists of columns scroll inside the window */
+.nuLvSortMenu { max-height: min(70vh, 32rem); overflow-y: auto; }

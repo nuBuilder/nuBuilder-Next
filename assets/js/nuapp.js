@@ -2214,6 +2214,7 @@ window.nuPageNoGo = function (value) {
 		if (!l || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (l.target && l.target !== '_self')) return;
 		if (!(l.hasAttribute('data-nu-back-default') || l.hasAttribute('data-nu-back') || l.matches('.nuBackBtn, #nuBackButton, .nuPhBack, .breadcrumb a, a.nuBreadcrumb'))) return;
 		nuStore.session.set(GO, rel(l.getAttribute('href') || ''));
+		nuStore.session.set('nunext-tab-back', l.href);   // a form reached by going back opens on the tab it was left on (nuruntime.js)
 	}, true);
 	// the list swapped in place (pushState of nulistsmooth.js / the form runtime) – keep the entry's address current
 	function keepCurrent() {

@@ -1113,6 +1113,25 @@ final class NuUserJson
 		}
 	}
 
+	/**
+	 * Users without a created stamp get it from the log's creation entry (user_created …), when the log still has it – so "Newest
+	 * first" of the users list also places users made before the stamps existed. Users made in nuBuilder Forte (no log entry) keep
+	 * none. Returns the number of users stamped. Database step 0046.
+	 */
+	public static function fillCreated(): int
+	{
+		if (!self::available() || !nu_db()->tableExists('zzzzsys_nunext_log')) return 0;
+		$n = 0;
+		foreach (nu_db()->all('SELECT zzzzsys_user_id, sus_json FROM zzzzsys_user') as $r) {
+			$j = json_decode((string)($r['sus_json'] ?? ''), true);
+			if (is_array($j) && is_array($j[self::CREATED] ?? null)) continue;
+			[$lc] = NuFormInfo::loggedRaw('zzzzsys_user', (string)$r['zzzzsys_user_id']);
+			if (!$lc) continue;
+			if (self::setMany((string)$r['zzzzsys_user_id'], [self::CREATED => ['t' => $lc['t'], 'by' => $lc['by'], 'via' => 'log']])) $n++;
+		}
+		return $n;
+	}
+
 	/** The stamps as text for a panel: [created, changed] – '' when unknown. */
 	public static function stamps(string $userId): array
 	{

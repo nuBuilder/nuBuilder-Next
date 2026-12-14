@@ -15,6 +15,7 @@ page) for how to use it.
   coloured status badges; cells that open a form, a filtered list, a procedure or a report.
 - **Totals and groups** – a row of totals below a list (sum, average, minimum, maximum, count) over everything the search matches, the totals of ticked rows, and lists grouped by a column with a heading and subtotals per group.
 - **Row details** – a ▸ on each row of a list shows hidden columns, cut text, a read-only detail form and related lists as tabs (sub-forms and child tables, e.g. the items and invoices of an order) below the row; one or several open, Expand all, kept while paging, hooks for own content.
+- **Sort by any column** – the Sort ▾ button of the system lists also offers columns the view does not show (users: Created, Last changed, Last login), on phones too; users view "Newest first"
 - **Lists by keyboard** – search, ↓ into the rows, ↑ / ↓ / Page Down to move, Enter to open, Esc back to the search; the row is kept when you come back,
   shown with a soft rounded highlight and always scrolled into view.
 - **Export** – every list as print page, CSV or Excel; copy rows straight into Excel or Word.

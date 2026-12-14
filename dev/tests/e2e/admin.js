@@ -1440,3 +1440,39 @@ T.debug_bell_new_tab = async (s) => {
 		gone();
 	}
 };
+
+// own sign-in page ($nuWelcomeBodyInnerHTML): a further button with onclick="MyFunction()" calls that function (Global code with
+// "Sign-in pages" on) instead of signing in; the sign-in button still signs in
+T.login_custom_onclick = async (s) => {
+	if (!SITE) { s.skip = 'SITE needed (nuconfig.php is changed for the test)'; return; }
+	const cfg = path.join(SITE, 'nuconfig.php'), orig = fs.readFileSync(cfg, 'utf8');
+	const html = "<form id='nuLoginForm' action='#' method='post' onsubmit='return false'>"
+		+ "<input id='nuusername' type='text'><input id='nupassword' type='password'>"
+		+ "<input id='submit' type='button' class='nuButton' onclick='nuLoginRequest()' value='Log in'>"
+		+ "<input id='submit1' style='width:180px' type='submit' class='nuButton' onClick='AddUserFunction()' value='RegAbit'/></form>";
+	const keep = sql("SELECT IFNULL(GROUP_CONCAT(CONCAT(zzzzsys_nunext_setting_id, '=', setting_value) SEPARATOR '\\n'), '') FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id IN ('custom_js', 'custom_scope')");
+	const setJs = (js, scope) => {
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id IN ('custom_js', 'custom_scope')");
+		sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('custom_js', '" + js.replace(/'/g, "''") + "'), ('custom_scope', '" + scope + "')");
+	};
+	const ctx = await s.ga.context().browser().newContext(), q = await ctx.newPage();
+	try {
+		fs.writeFileSync(cfg, orig.replace(/\?>\s*$/, '') + '\n$nuWelcomeBodyInnerHTML = "' + html.replace(/"/g, '\\"') + '";\n');
+		setJs("function AddUserFunction() { window.e2eAddUser = (window.e2eAddUser || 0) + 1; }", '{"forms":true,"app":true,"login":true}');
+		await new Promise(r => setTimeout(r, 3500));                // OPcache checks the file every 2 s
+		await q.goto(BASE + 'index.php?p=login');
+		await q.click('#submit1');
+		await q.waitForTimeout(600);
+		expect(/p=login/.test(q.url()), 'stays on the sign-in page: ' + q.url());
+		expect(await q.evaluate(() => window.e2eAddUser) === 1, 'AddUserFunction() ran once');
+		await q.fill('#nuusername', GA[0]); await q.fill('#nupassword', GA[1]);
+		await Promise.all([q.waitForNavigation(), q.click('#submit')]);
+		expect(!/p=login/.test(q.url()), 'the sign-in button still signs in: ' + q.url());
+	} finally {
+		await ctx.close();
+		fs.writeFileSync(cfg, orig);
+		await new Promise(r => setTimeout(r, 3500));
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id IN ('custom_js', 'custom_scope')");
+		keep.split('\n').filter(Boolean).forEach((l) => { const i = l.indexOf('='); sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('" + l.slice(0, i) + "', '" + l.slice(i + 1).replace(/'/g, "''") + "')"); });
+	}
+};

@@ -100,7 +100,7 @@ final class NuListView
 	public static function views(array $L): array
 	{
 		$list = $L['key'];
-		$names = ['default' => t('lv_builtin_default'), 'compact' => t('lv_builtin_compact'), 'all' => t('lv_builtin_all'), 'problems' => t('lv_builtin_problems'), 'recent' => t('lv_builtin_recent')];
+		$names = ['default' => t('lv_builtin_default'), 'compact' => t('lv_builtin_compact'), 'all' => t('lv_builtin_all'), 'problems' => t('lv_builtin_problems'), 'recent' => t('lv_builtin_recent'), 'newest' => t('lv_builtin_newest')];
 		$out = [];
 		foreach ($L['builtin'] as $id => $d) $out[$id] = ['id' => $id, 'name' => $names[$id] ?? $id, 'scope' => 'builtin', 'owner' => '', 'levels' => [],
 			'def' => self::normalize($d, $L), 'editable' => false, 'group' => 'builtin'];
@@ -666,6 +666,7 @@ final class NuListView
 				title="<?= h(t('lv_phone_toggle')) ?>" aria-label="<?= h(t('lv_phone_toggle')) ?>"><i class="bi bi-table nuLvPhoneToTable"
 				aria-hidden="true"></i><i class="bi bi-card-list nuLvPhoneToCards" aria-hidden="true"></i></button>
 			<?php endif; ?>
+			<?= $total > 1 && empty($opt['no_sort_menu']) ? self::sortMenu($L, $def, $sort, $dir, $keep) : '' /* every sortable field, also those the view does not show */ ?>
 			<?= $total > 0 || !empty($view['def']['filters']['values']) ? self::menu($L, $views, $view, $keepSort) : '' /* no records: no view menu – unless the view's own filters hide them */ ?>
 			<?= $total > 0 ? NuListExport::buttons($L['form'], $route, $rp + $keepSort, false, 'btn-outline-secondary nuToolBtn', $more ? 'd-none d-sm-inline-block' : '') : '' /* no records: nothing to export */ ?>
 			<?= $opt['buttons_end'] ?? '' ?>
@@ -834,6 +835,49 @@ final class NuListView
 		return '<div class="dropdown d-sm-none nuMoreMenu"><button class="btn btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="nuMoreBtn"'
 			. ' title="' . h(t('more_actions')) . '" aria-label="' . h(t('more_actions')) . '"><i class="bi bi-three-dots-vertical"></i></button>'
 			. '<ul class="dropdown-menu dropdown-menu-end shadow-sm">' . $menu . '</ul></div>' . $btns;
+	}
+
+	/**
+	 * Sort ▾ of the title bar: every column that can be sorted – the view's own columns first, then the ones it does not show
+	 * (users: Created, Changed, Last sign-in) – and the direction. A date column starts with the newest; the phones' cards have
+	 * no column titles to click, so this is their only way to sort.
+	 */
+	private static function sortMenu(array $L, array $def, string $sort, string $dir, array $keep): string
+	{
+		$cols = $L['columns'];
+		$ok = static fn($k) => !empty($cols[$k]['sort']) && (string)($cols[$k]['label'] ?? '') !== '';
+		$shown = array_values(array_filter(array_column($def['columns'], 'key'), $ok));
+		$other = array_values(array_filter(array_keys($cols), static fn($k) => $ok($k) && !in_array($k, $shown, true)));
+		if (count($shown) + count($other) < 2) return '';
+		$types = array_column(NuListDefs::advColumns($L), 'type', 'index');
+		$first = static fn($k) => ($types[$k] ?? '') === 'date' ? 'desc' : 'asc';
+		$base = array_diff_key($keep, ['sort' => 1, 'dir' => 1]);
+		$item = static function (string $k) use ($L, $cols, $sort, $dir, $first, $base): string {
+			$on = $k === $sort;
+			$d = $on ? $dir : $first($k);
+			$icon = $on ? ($dir === 'desc' ? 'bi-sort-down' : 'bi-sort-up') : '';
+			return '<li><a class="dropdown-item d-flex align-items-center nuLvSortItem' . ($on ? ' active' : '') . '" data-sort="' . h($k) . '"'
+				. ($on ? ' aria-current="true"' : '') . ' href="' . h(self::url($L, ['sort' => $k, 'dir' => $d] + $base)) . '">'
+				. '<span class="me-auto">' . h((string)$cols[$k]['label']) . '</span>'
+				. ($icon !== '' ? '<i class="bi ' . $icon . ' ms-2" aria-hidden="true"></i>' : '') . '</a></li>';
+		};
+		$items = '';
+		foreach (['asc' => ['bi-sort-up', 'lv_sort_asc'], 'desc' => ['bi-sort-down', 'lv_sort_desc']] as $d => [$ic, $tx]) {
+			$items .= '<li><a class="dropdown-item nuLvSortDir' . ($d === $dir ? ' active' : '') . '" data-dir="' . $d . '" href="'
+				. h(self::url($L, ['sort' => $sort, 'dir' => $d] + $base)) . '"><i class="bi ' . $ic . ' me-2" aria-hidden="true"></i>' . h(t($tx)) . '</a></li>';
+		}
+		$items .= '<li><hr class="dropdown-divider"></li>';
+		foreach ($shown as $k) $items .= $item($k);
+		if ($other) {
+			$items .= '<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">' . h(t('lv_sort_hidden')) . '</h6></li>';
+			foreach ($other as $k) $items .= $item($k);
+		}
+		$cur = (string)($cols[$sort]['label'] ?? '');
+		$tip = t('lv_sort') . ($cur !== '' ? ': ' . $cur . ' ' . ($dir === 'desc' ? '↓' : '↑') : '');
+		return '<div class="dropdown nuPhKeep"><button class="btn btn-outline-secondary nuToolBtn dropdown-toggle nuLvSortBtn" type="button" data-bs-toggle="dropdown"'
+			. ' aria-expanded="false" title="' . h($tip) . '" aria-label="' . h($tip) . '"><i class="bi ' . ($dir === 'desc' ? 'bi-sort-down' : 'bi-sort-up') . '"></i>'
+			. '<span class="d-none d-lg-inline ms-1">' . h(t('lv_sort')) . '</span></button>'
+			. '<ul class="dropdown-menu dropdown-menu-end shadow-sm nuLvSortMenu">' . $items . '</ul></div>';
 	}
 
 	private static function menu(array $L, array $views, array $view, array $keep): string
