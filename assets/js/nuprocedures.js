@@ -11,6 +11,7 @@
 	if (!form) return;
 	var ro = !!form.querySelector('fieldset[disabled]');
 	var editors = {};
+	window.nuProcEditors = editors;   // the AI assistant (nuprocai.js) works on them
 
 	function el(tag, attrs, kids) { return NuUtil.el(tag, attrs, kids); }
 

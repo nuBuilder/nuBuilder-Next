@@ -102,6 +102,7 @@ $routes = [
 	'apiclients'  => [],
 	'aiproviders' => [],   // AI providers (pages/nuaiproviders.php)
 	'aiask'       => ['json' => true],   // "Ask AI" of the AI dialogues (pages/nuaiask.php)
+	'procai'      => ['json' => true],   // AI assistant of the procedure editor (pages/nuprocai.php)
 	'webhooks'    => [],
 	'recyclebin'  => [],   // recycle bin for records (pages/nurecyclebin.php)   // webhooks (pages/nuwebhooks.php)
 	'helppages'   => [],   // user help pages: list / editor (pages/nuhelppages.php)

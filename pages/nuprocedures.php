@@ -54,6 +54,7 @@ if ($id === '') {
 // ------------------------------------------------------------------ view
 $head = '';
 $foot = '';
+$procAi = null;
 if ($id !== '') {
 	// nuOnProcedureRun() of the JS tab is run with eval (as nuBuilder) – this page allows it
 	header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-eval'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
@@ -61,13 +62,16 @@ if ($id !== '') {
 		'msg' => ['unsaved' => t('proc_run_unsaved'), 'running' => t('proc_running'), 'done' => t('proc_run_done'), 'failed' => t('proc_run_failed'),
 			'js' => t('proc_run_js'), 'output' => t('proc_run_output'), 'debug' => t('proc_run_debug'), 'cancelled' => t('proc_run_cancelled'),
 			'snippet' => t('proc_snippet'), 'search' => t('search'), 'none' => t('no_records')]];
+	$procAi = !$locked ? NuProcAi::client() : null;   // AI assistant (core/nuprocai.php, assets/js/nuprocai.js)
+	if ($procAi) $data['procai'] = $procAi;
 	$head = '<link rel="stylesheet" href="' . nu_asset(NU_CODEMIRROR . '/codemirror.css') . '">' . nu_ts_head();
 	$foot = '<script type="application/json" id="procData">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>'
 		. '<script src="' . nu_asset(NU_CODEMIRROR . '/codemirror-bundle.js') . '"></script>'
 		. '<script src="' . nu_asset('assets/js/nu/nucodetools.js') . '"></script>'
 		. '<script src="' . nu_asset('assets/js/nu/nuhashvars.js') . '"></script>'
 		. nu_ts_foot()   // Launch form: searchable
-		. '<script src="' . nu_asset('assets/js/nuprocedures.js') . '"></script>';
+		. '<script src="' . nu_asset('assets/js/nuprocedures.js') . '"></script>'
+		. ($procAi ? '<script src="' . nu_asset('assets/js/nuprocai.js') . '"></script>' : '');
 }
 if ($id !== '') nu_body_class('nuRecPage');
 nu_layout_start(t('proc_title'), 'forms', ['head' => $head]);
@@ -130,6 +134,8 @@ nu_layout_start(t('proc_title'), 'forms', ['head' => $head]);
 		<a class="btn nuBtnAct" href="<?= h(nu_url('procedures')) ?>"><i class="bi bi-arrow-left me-1"></i><?= h(t('back')) ?></a>
 		<?php if (!$locked): ?><button data-nu-save class="btn nuBtnAct nuBtnSave" type="submit" form="nuRecordForm"
 			id="procSave"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
+		<?php if (!empty($procAi)): ?><button class="btn nuBtnAct nuProcAiBtn" type="button" id="procAiBtn" aria-expanded="false" aria-controls="procAi"
+			title="<?= h(t('pai_tip')) ?>"><i class="bi bi-stars me-1"></i><?= h(t('pai_open')) ?></button><?php endif; ?>
 		<?php if ($proc && $rights['clone']): ?>
 			<a class="btn nuBtnAct" href="<?= h(nu_url('procedures', ['id' => 'new', 'clone' => $id])) ?>" id="procClone"><i class="bi bi-copy me-1"></i><?= h(t('clone')) ?></a>
 		<?php endif; ?>

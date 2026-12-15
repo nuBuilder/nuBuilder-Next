@@ -35,6 +35,18 @@
 <li>Your own helper functions: <code>$nuConfigIncludePHP</code>.</li>
 </ul>
 </div>
+	<div class="doc-sub" data-doc="admin"><h3 id="procedure-ai">AI assistant</h3>
+<p>The button <em>AI assistant</em> on a procedure opens a pane next to the code. Ask a question, describe a change, or – on an empty procedure – describe what the new procedure should do.</p>
+<ul>
+<li><strong>What it works on</strong>: the lines you selected in the PHP editor, otherwise the whole procedure.</li>
+<li><strong>What is sent</strong> is shown as chips below the title – click a chip to leave it out: the procedure's PHP and JavaScript, the selection, the structure of the tables the code names (found by themselves; add more in the <em>+ table</em> field), the function reference and hash variables, and – off by default – the output of the last <em>Test now</em> and three sample rows of each table (columns with secret-looking names are left out). The context goes with the first request of a conversation; follow-up questions send the conversation and the current code.</li>
+<li><strong>The answer</strong>: a short explanation and the proposed code as a list of changes (+ / −). It is checked on the server: PHP syntax, and tables or columns its SQL names that do not exist.</li>
+<li><em>Apply to editor</em> puts the proposal into the editor – nothing is saved until you press <em>Save</em>, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it, and the <em>History</em> tab keeps the saved versions. If the lines changed since the request, the assistant asks first or tells you to copy the code.</li>
+<li><strong>Quick actions</strong>: <em>Explain</em>, <em>Fix errors</em> (sends the syntax check of the current code and the last test output), <em>Add comments</em>, <em>Quote hash variables</em>.</li>
+<li><strong>Without an AI service</strong>: <em>Copy prompt</em> copies the whole request for any AI chat; paste its answer with <em>Paste answer</em> – it goes through the same check and change list.</li>
+<li>Needs the right to change procedures; <em>Ask AI</em> also needs an <a href="#ai-providers">AI provider</a> you may use. The assistant is not offered in demo mode or on locked procedures.</li>
+</ul>
+</div>
 	<div class="doc-sub" data-doc="admin"><h3 id="procedure-cron">Procedures by cron</h3>
 <p>A procedure that should run by itself – every night, every hour, on the first of the month – is started by the server's cron. The crontab decides when; nuBuilder Next runs the procedure, writes a log entry and sends an e-mail when it fails.</p>
 <pre><code># every day at 6:00

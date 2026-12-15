@@ -367,6 +367,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Dashboard table widgets** (0.8.682): column nu_record_id + link to a form → rows open the record; option "Open in a new tab".
 
 ## Code editors and libraries
+- [ ] **Procedure AI assistant – please verify** (0.8.1611) – with a real AI service: a change to selected lines, a new procedure from a description, Fix errors after a failed *Test now*; check that the proposals keep the rest of the code and that the column warnings make sense for your tables.
 - [ ] **Code search Replace button** (0.8.1386) – please verify on a phone and on a wide screen
 - [ ] **Where procedures are used** (0.8.1380 / 0.8.1382) – please verify the Used in column and its sorting, the Usage tab and the delete block on a real database; calls built at run time are not found
 - [ ] **Bootstrap 5.3.9** (0.8.1188) – fixes only; please glance at modals, tooltips, dropdowns and tabs on the live server (also form code that
@@ -458,6 +459,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Sample change history** (0.8.1256) – please verify on Settings → Sample data: tab *Changes* per sample; an outdated sample shows what is new in Overview.
 
 ## nuBuilder Forte compatibility
+- [ ] **Sub-form width and nuGetBreadcrumb() – please verify** (0.8.1613 / 0.8.1614) – with the testers' applications: sub-forms keep the width of their object although a style of the application sets display / width on .nuSubform; nuGetBreadcrumb() without a number reopens the current form on its tab (also after form code changed the address); ⋮ → All objects as a table (Ctrl+Shift+G) opens Forte's Form Objects list for the form. Open: an iframe of a tester stays invisible – waiting for the error text.
 - [ ] **Existing database of nuBuilder Forte before 4.9** (0.8.1418) – the installer (content step: tick “Bring the database to nuBuilder Forte 4.9”) and Set up the database (button *Bring to nuBuilder Forte 4.9*) on a real old database; afterwards Forte's old system forms (e.g. run list, table list of the report builder) need Forte's own update to 4.9 – check with Forte running on the same database.
 - [ ] **Forum code fixes – please verify** (0.8.1394) – from running the forum's code: `nuSubformObject('')` = the main form;
   `nuCreateTableFromSelect` / `db_fetch_value` / `nuEncodeQueryRowResults` go on after a database error (Debug result); popup / lookup

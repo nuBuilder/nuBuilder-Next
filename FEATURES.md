@@ -66,6 +66,8 @@ page) for how to use it.
 - **Content boxes as containers** – in forms with fixed positions a content box can hold its objects: hidden and shown with it,
   folded by its title (remembered per user), stretched to the form's width with anchors per object, one card on phones; objects
   join or leave by dragging, the Structure list nests them; positions stay on the tab, so nuBuilder Forte shows the form as before.
+- **All objects as a table** – ⋮ → All objects as a table (Ctrl+Shift+G): every object of a form in one editable table with
+  filters by tab and type, nuBuilder Forte's Form Objects list.
 - **A list's design in a side pane** – browse SQL, PHP (Before Browse), JavaScript, columns with all their settings, row details and list settings next to the running list;
   *As run* shows the SQL the list really ran, hash variables filled in and unset ones marked; *▶ Run* (Ctrl+Enter) runs the SQL in the editor, also unsaved, and shows the rows with paging.
 - **A form's code beside the record** – every JavaScript, CSS and PHP event of a form in a side pane on the record (Ctrl+Shift+B), grouped in cards, saved in one go;
@@ -96,6 +98,9 @@ page) for how to use it.
 - **Reports as Excel** – any report also downloads as an Excel file: groups and totals as in the PDF on one sheet, all rows on a second.
 - **Reports with AI** – describe a report, paste the AI chat's answer: the layout is checked, previewed as PDF and applied; optionally
   with a query written by the AI; earlier layouts are kept and can be restored.
+- **AI assistant for procedures** – a pane next to the PHP editor: explain, change (selected lines or all) or write a procedure; the
+  proposal is shown as a list of changes, checked for syntax and unknown tables / columns, and put into the editor only on Apply;
+  works with an AI provider or by copying the prompt.
 - **AI providers** – configurations for Claude, OpenAI-compatible services (also local models) and Gemini; the AI dialogues then offer
   "Ask AI": prompt sent from the server, answer checked with one automatic correction round; per configuration access levels or a
   password that also encrypts the API key, a monthly token limit and a usage list. The prompt generator sends its prompt directly too –

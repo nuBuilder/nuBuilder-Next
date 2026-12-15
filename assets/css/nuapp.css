@@ -529,6 +529,55 @@ body.nuCfgPage main#main { padding-bottom: .5rem !important; margin-bottom: 0 !i
 #procTabJs .procCM, #procTabJs .procCM .CodeMirror-scroll { min-height: 16rem; }
 .procCM.procCMFit, .procCM.procCMFit .CodeMirror-scroll { min-height: 0; max-height: none; }   /* height set by nuprocedures.js: the window below it */
 .procResultPre { max-height: 14rem; overflow: auto; white-space: pre-wrap; margin: .25rem 0 0; font-size: .8rem; background: var(--bs-body-bg); padding: .4rem; border-radius: .3rem; }
+.nuProcAiBtn.active, .nuProcAiBtn[aria-expanded="true"] { background: #f3eefc; border-color: #b9a2e3; color: #5a32a3; }
+[data-bs-theme="dark"] .nuProcAiBtn.active, [data-bs-theme="dark"] .nuProcAiBtn[aria-expanded="true"] { background: #2c2342; border-color: #6f56a3; color: #d6c8f5; }
+/* AI assistant of the procedure editor (assets/js/nuprocai.js) */
+.nuProcAi { position: fixed; top: var(--nu-nav-h, 56px); right: 0; bottom: 0; width: 440px; max-width: 100vw; z-index: 1014; display: flex; flex-direction: column;
+	background: var(--bs-body-bg); border-left: 1px solid var(--bs-border-color); box-shadow: -4px 0 16px rgba(0, 0, 0, .06); }
+html.nuProcAiOpen #main { margin-right: 440px; }
+@media (max-width: 991.98px) { html.nuProcAiOpen #main { margin-right: 0; } .nuProcAi { width: auto; left: 0; top: 0; z-index: 1030; } .nuPaiKeys { display: none; } }
+.nuPaiHead { display: flex; align-items: center; gap: .5rem; padding: .6rem .75rem; border-bottom: 1px solid var(--bs-border-color); }
+.nuPaiTitle { font-weight: 600; margin-right: auto; }
+.nuPaiTitle .bi { color: #6f42c1; }
+.nuPaiProv { padding: .5rem .75rem 0; display: grid; gap: .4rem; }
+.nuPaiSent { padding: .5rem .75rem; border-bottom: 1px solid var(--bs-border-color); }
+.nuPaiLabel { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color); margin-bottom: .3rem; }
+.nuPaiChips { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.nuPaiChip { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; line-height: 1.3; padding: .15rem .5rem; border-radius: 1rem;
+	border: 1px dashed var(--bs-border-color); background: transparent; color: var(--bs-secondary-color); }
+.nuPaiChip.nuPaiOn { border-style: solid; border-color: #b9a2e3; background: #f3eefc; color: #4a2a8a; }
+[data-bs-theme="dark"] .nuPaiChip.nuPaiOn { border-color: #6f56a3; background: #2c2342; color: #d6c8f5; }
+.nuPaiChip:disabled { opacity: 1; }
+.nuPaiAddTable { width: 9.5rem; font-size: .8rem; padding: .1rem .45rem; border-radius: 1rem; }
+.nuPaiLog { flex: 1 1 auto; overflow-y: auto; padding: .75rem; display: flex; flex-direction: column; gap: .75rem; min-height: 0; }
+.nuPaiMsg { max-width: 100%; }
+.nuPaiWho { font-size: .75rem; color: var(--bs-secondary-color); margin-bottom: .15rem; }
+.nuPaiUser { align-self: flex-end; max-width: 88%; }
+.nuPaiUser .nuPaiText { background: var(--bs-tertiary-bg); border-radius: .6rem; padding: .45rem .65rem; white-space: pre-wrap; }
+.nuPaiUser .nuPaiWho { text-align: right; }
+.nuPaiAi .nuPaiText { font-size: .9rem; line-height: 1.5; }
+.nuPaiText code { font-size: .85em; }
+.nuPaiMeta, .nuPaiNote { font-size: .78rem; color: var(--bs-secondary-color); margin-top: .25rem; }
+.nuPaiCard { margin-top: .5rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; overflow: hidden; }
+.nuPaiCardHead { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .4rem .6rem; background: var(--bs-tertiary-bg); font-size: .85rem; }
+.nuPaiCount { font-variant-numeric: tabular-nums; margin-left: auto; }
+.nuPaiPlus { color: #1a7f37; } .nuPaiMinus { color: #cf222e; }
+[data-bs-theme="dark"] .nuPaiPlus { color: #56d364; } [data-bs-theme="dark"] .nuPaiMinus { color: #f8817e; }
+.nuPaiWarn { margin: 0; padding: .35rem .6rem .35rem 1.6rem; font-size: .8rem; background: #fff8e1; color: #6b4e00; border-bottom: 1px solid var(--bs-border-color); }
+[data-bs-theme="dark"] .nuPaiWarn { background: #3a3014; color: #f1d58a; }
+.nuPaiDiff, .nuPaiFull { margin: 0; max-height: 22rem; overflow: auto; font-family: var(--bs-font-monospace); font-size: .78rem; line-height: 1.45; }
+.nuPaiFull { padding: .4rem .6rem; white-space: pre; }
+.nuPaiLine { white-space: pre; padding: 0 .6rem 0 0; min-width: max-content; }
+.nuPaiSign { display: inline-block; width: 1.4rem; text-align: center; color: var(--bs-secondary-color); user-select: none; }
+.nuPaiAdd { background: #e6ffec; } .nuPaiDel { background: #ffebe9; }
+[data-bs-theme="dark"] .nuPaiAdd { background: #12361f; } [data-bs-theme="dark"] .nuPaiDel { background: #3d1518; }
+.nuPaiGap { color: var(--bs-secondary-color); padding-left: 1.4rem; background: var(--bs-tertiary-bg); }
+.nuPaiActs { display: flex; flex-wrap: wrap; gap: .4rem; padding: .5rem .6rem 0; }
+.nuPaiCard .nuPaiNote { padding: .3rem .6rem .5rem; }
+.nuPaiFoot { border-top: 1px solid var(--bs-border-color); padding: .6rem .75rem; display: grid; gap: .45rem; }
+.nuPaiQuick { display: flex; flex-wrap: wrap; gap: .3rem; }
+.nuPaiQuick .btn { font-size: .8rem; }
+.nuPaiBtns { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .procHistCode { max-height: 18rem; overflow: auto; white-space: pre-wrap; font-size: .78rem; background: var(--bs-tertiary-bg); padding: .5rem; border-radius: .3rem; }
 .procAccessList { max-height: 50vh; overflow-y: auto; }
 [data-bs-theme="dark"] .procCM .CodeMirror { background: var(--bs-body-bg); color: var(--bs-body-color); }

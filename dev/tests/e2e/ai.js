@@ -182,7 +182,8 @@ T.form_ai_design = async (s) => {
 			});
 			const cur = JSON.parse(pr.match(/## The current form\n```json\n([\s\S]*?)\n```/)[1]);
 			cur.tabs[0].objects.push({id: newId, type: 'input', input: 'text', label: label});
-			await p.fill('#nuDsAiAns', JSON.stringify(cur)); await p.click('#nuDsAiCheck'); await p.waitForTimeout(800);
+			await p.fill('#nuDsAiAns', JSON.stringify(cur)); await p.click('#nuDsAiCheck');
+			await p.waitForFunction(() => (document.querySelector('#nuDsAiPlan') || {}).textContent, null, {timeout: 15000}).catch(() => {});
 			expect(new RegExp(newId).test(await p.textContent('#nuDsAiPlan')), 'plan without ' + newId + ': ' + await p.textContent('#nuDsAiPlan'));
 			if (await p.locator('#nuDsAiDdlBox').isVisible()) await p.check('#nuDsAiDdl');
 			await Promise.all([p.waitForNavigation(), p.click('#nuDsAiApply')]); await p.waitForLoadState('networkidle'); await p.waitForTimeout(500);
@@ -716,5 +717,90 @@ T.ai_context = async (s) => {
 	} finally {
 		sql("UPDATE sample_customer SET cus_name = '" + old.replace(/'/g, "''") + "' WHERE sample_customer_id = '" + cus + "'");
 		sql("DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'samplecustomer'");
+	}
+};
+
+T.procedure_ai = async (s) => {
+	// AI assistant of the procedure editor: pane, context chips, selection, diff card, check, Apply without saving, history, copy prompt
+	const ga = s.ga;
+	const port = 8773, stamp = Date.now(), log = path.join(os.tmpdir(), 'e2e-pai-' + stamp + '.log'), answers = path.join(os.tmpdir(), 'e2e-pai-' + stamp + '.json');
+	const dump = path.join(os.tmpdir(), 'nunext-e2e-1611.sql');
+	execSync(`mysqldump ${DB} zzzzsys_nunext_ai_provider zzzzsys_nunext_ai_call zzzzsys_nunext_setting zzzzsys_nunext_log zzzzsys_php > ${dump}`);
+	const srv = require('child_process').spawn('python3', ['-I', path.join(__dirname, 'fakeai.py'), String(port), log, answers], { stdio: 'ignore' });
+	const lines = () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(x => x.path.endsWith('/messages')) : [];
+	const reauth = async (url) => { if (/p=reauth/.test(ga.url())) { await ga.fill('#reauthPassword', GA[1]); await Promise.all([ga.waitForLoadState('networkidle'), ga.evaluate(() => document.getElementById('reauthPassword').form.requestSubmit())]); await open(ga, url); } };
+	try {
+		await new Promise(r => setTimeout(r, 700));
+		const php0 = sql("SELECT sph_php FROM zzzzsys_php WHERE zzzzsys_php_id = 'sample_proc_hello'");
+		// without a configuration: the pane works with Copy prompt / Paste answer only
+		if (sql('SELECT COUNT(*) FROM zzzzsys_nunext_ai_provider').trim() === '0') {
+			await open(ga, 'index.php?p=procedures&id=sample_proc_hello');
+			await ga.click('#procAiBtn'); await ga.waitForSelector('#procAi:not([hidden])');
+			expect(await ga.locator('#procAiNoProvider').count() === 1 && await ga.locator('#procAiAsk[disabled]').count() === 1, 'no provider: hint, Ask AI greyed');
+		}
+		await open(ga, 'index.php?p=aiproviders'); await reauth('index.php?p=aiproviders');
+		if (!(await ga.isChecked('#aipAllowPrivate'))) await Promise.all([ga.waitForNavigation(), ga.check('#aipAllowPrivate')]);
+		await open(ga, 'index.php?p=aiproviders&id=new');
+		await ga.fill('#aipName', 'e2e procedure AI');
+		await ga.selectOption('#aipKind', 'anthropic');
+		await ga.fill('#aipUrl', `http://127.0.0.1:${port}/anthropic`);
+		await ga.fill('#aipKey', 'test-key');
+		await ga.fill('#aipModel', 'fake-large');
+		await Promise.all([ga.waitForNavigation(), ga.click('#aipTest')]);
+		const id = sql("SELECT zzzzsys_nunext_ai_provider_id FROM zzzzsys_nunext_ai_provider WHERE name = 'e2e procedure AI'").trim();
+		expect(id !== '', 'provider saved');
+
+		await open(ga, 'index.php?p=procedures&id=sample_proc_hello');
+		await ga.selectOption('#procAiProvider', id).catch(() => {});
+		await ga.click('#procAiBtn'); await ga.waitForSelector('#procAi:not([hidden])');
+		expect(await ga.evaluate(() => document.documentElement.classList.contains('nuProcAiOpen')), 'pane open');
+		await ga.waitForSelector('#procAiChips [data-chip="t:0"]', { timeout: 10000 });
+		expect((await ga.textContent('#procAiChips')).includes('sample_customer'), 'the table the code names is a chip: ' + await ga.textContent('#procAiChips'));
+		await ga.selectOption('#procAiProvider', id);
+		// select lines 2–3, ask: the answer changes them
+		await ga.evaluate(() => { const cm = window.nuProcEditors.sph_php; cm.setSelection({line: 1, ch: 0}, {line: 2, ch: cm.getLine(2).length}); });
+		await ga.waitForSelector('#procAiChips [data-chip="sel"]');
+		const sel = await ga.evaluate(() => { const cm = window.nuProcEditors.sph_php; return [cm.getLine(1), cm.getLine(2)].join('\n'); });
+		const proposal = "$n = db_fetch_row(nuRunQuery('SELECT COUNT(*) FROM sample_customer WHERE cus_no_such_col = ?', ['x']))[0] ?? 0;\necho '<h3>Hi #USER_FIRST_NAME#</h3>';";
+		fs.writeFileSync(answers, JSON.stringify(['Counts the customers and says hi.\n\n```php\n' + proposal + '\n```', 'Second answer, no code.']));
+		await ga.fill('#procAiReq', 'Greet with Hi');
+		await ga.click('#procAiAsk');
+		await ga.waitForSelector('#procAiLog .nuPaiCard', { timeout: 20000 });
+		await ga.waitForFunction(() => !/…/.test(document.querySelector('#procAiLog .nuPaiSyntax').textContent), null, { timeout: 10000 });
+		let l = lines();
+		const first = JSON.parse(l[l.length - 1].body).messages;
+		expect(first.length === 1 && first[0].content.includes('Greet with Hi') && first[0].content.includes('Selected lines 2–3') && first[0].content.includes('cus_name')
+			&& first[0].content.includes('## PHP functions'), 'first prompt: request, selection, table structure, function reference');
+		const card = await ga.evaluate(() => { const c = document.querySelector('#procAiLog .nuPaiCard'); return {head: c.querySelector('.nuPaiCardHead').textContent, ok: c.querySelector('.nuPaiSyntax').className, warn: c.querySelector('.nuPaiWarn').textContent, add: c.querySelectorAll('.nuPaiAdd').length, del: c.querySelectorAll('.nuPaiDel').length}; });
+		expect(/2–3/.test(card.head) && /success/.test(card.ok) && card.warn.includes('cus_no_such_col') && card.add === 2 && card.del === 2, 'diff card: ' + JSON.stringify(card));
+		await ga.click('#procAiLog .nuPaiApply');
+		const after = await ga.evaluate(() => window.nuProcEditors.sph_php.getValue());
+		expect(after.includes('Hi #USER_FIRST_NAME#') && !after.includes(sel.split('\n')[1]) && await ga.locator('#procSave.nuSaveEdited').count() === 1, 'applied to the editor, Save turns red');
+		expect(sql("SELECT sph_php FROM zzzzsys_php WHERE zzzzsys_php_id = 'sample_proc_hello'") === php0, 'nothing saved');
+		// a follow-up sends the conversation
+		await ga.evaluate(() => window.nuProcEditors.sph_php.setCursor({line: 0, ch: 0}));
+		await ga.fill('#procAiReq', 'And now?');
+		await ga.click('#procAiAsk');
+		await ga.waitForFunction(() => document.querySelectorAll('#procAiLog .nuPaiAi:not(.nuPaiWait)').length === 2, null, { timeout: 20000 });
+		l = lines();
+		const second = JSON.parse(l[l.length - 1].body).messages;
+		expect(second.length === 3 && second[1].role === 'assistant' && second[2].content.includes('And now?') && !second[2].content.includes('## PHP functions'), 'history sent, no context the second time: ' + second.length);
+		expect((await ga.textContent('#procAiLog')).includes('no code block') || (await ga.locator('#procAiLog .nuPaiMeta').count()) > 0, 'answer without code shown as text');
+		// Copy prompt + Paste answer (sites without a provider)
+		await ga.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+		await ga.fill('#procAiReq', 'Add a footer');
+		await ga.click('#procAiCopy');
+		await ga.waitForSelector('#procAiPasteBox:not([hidden])');
+		await ga.fill('#procAiPaste', 'Done.\n```php\n' + after.replace("echo '<h3>", "echo '<footer>x</footer>';\necho '<h3>") + '\n```');
+		await ga.click('#procAiUse');
+		await ga.waitForFunction(() => document.querySelectorAll('#procAiLog .nuPaiCard').length === 2);
+		expect((await ga.evaluate(() => { const c = document.querySelectorAll('#procAiLog .nuPaiCardHead'); return c[c.length - 1].textContent; })).includes('whole'), 'pasted answer: diff of the whole procedure');
+		expect(lines().length === l.length, 'Copy prompt sent nothing');
+		expect(sql(`SELECT COUNT(*) FROM zzzzsys_nunext_ai_call WHERE provider_id = '${id}' AND feature = 'procedure'`).trim() === '2', 'two usage rows for the feature procedure');
+		await ga.keyboard.press('Escape');
+		expect(ga.errors.length === 0, ga.errors.slice(0, 2).join(' | '));
+	} finally {
+		srv.kill();
+		execSync(`mysql ${DB} < ${dump}`);
 	}
 };

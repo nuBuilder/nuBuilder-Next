@@ -152,10 +152,22 @@
 		try {
 			if (window.parent !== window && window.parent.nuNext) { $.extend(N.props, window.parent.nuNext.props); propsDirty = true; }
 		} catch (e) { /* cross-origin */ }
+		// no breadcrumb given: the current form again (Forte: the last breadcrumb), on the tab it shows. The address is built from the
+		// form and record, not taken from the address bar – form code may have rewritten that (history.pushState)
 		go(function () {
-			var u = new URL(window.location.href);
+			var u = new URL(window.location.href), keep = u.searchParams.get('p') === 'form' && u.searchParams.get('f') === String(N.form.id);
+			if (!keep) {
+				u = new URL(N.base || 'index.php', window.location.href);
+				u.search = '';
+				u.searchParams.set('p', 'form');
+				u.searchParams.set('f', String(N.form.id));
+				if (N.mode === 'edit' && N.record_id !== undefined && N.record_id !== null && N.record_id !== '') u.searchParams.set('r', String(N.record_id));
+				if (N.iframe) u.searchParams.set('iframe', '1');
+			}
 			u.searchParams.set('ps', N.ps || '');
 			u.searchParams.delete('saved');
+			nuStore.session.set('nunext-tab-back', u.toString());   // the form opens again on the tab it shows now
+			if (window.console && console.info) console.info('[nuBuilder Next] nuGetBreadcrumb() reloads', u.toString());
 			return u.toString();
 		});
 	});

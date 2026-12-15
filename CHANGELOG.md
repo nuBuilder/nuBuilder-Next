@@ -3,6 +3,41 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1615 – Release gate
+- Release gate (full test run: smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, security scan).
+- Documentation brought up to date: feature list and points to verify for 0.8.1611–0.8.1614.
+- Tests: form_ai_design waits for the check's answer instead of a fixed time; new e2e framed_list_temp_table (a list in a run
+  object on a second tab whose Before Browse builds #TABLE_ID# from a field of the outer form, reloaded with nuGetBreadcrumb()).
+
+## 0.8.1614 – nuGetBreadcrumb() reload
+- nuGetBreadcrumb() without a breadcrumb number opens the current form again on the tab it shows, and builds the address from
+  the form and record: form code that rewrote the browser's address (history.pushState / replaceState) made it open another
+  page. The browser console shows the address it opens ("nuGetBreadcrumb() reloads …").
+
+## 0.8.1613 – Sub-form width, all objects as a table
+- Sub-forms keep the width set in their object also when a style of the application sets display or width on sub-forms – the box no
+  longer shrinks to the width of its columns (nuBuilder Forte sets the width directly on the sub-form, so such styles had no effect there).
+- New entry in the ⋮ menu of form pages, "All objects as a table" (Ctrl+Shift+G, as in nuBuilder Forte): every object of the form in one
+  editable table with tab, ID, type, label, position, size, validation and access – nuBuilder Forte's Form Objects list.
+
+## 0.8.1612 – PhpSpreadsheet 5.13.0
+- PhpSpreadsheet 5.13.0 as a library pack (reading .xlsx / .xls / .ods for the data import, Excel exports of procedures): many formula
+  results now match Excel, cyclic formulas no longer loop, an .xlsx reader no longer keeps its file open. The pack and a new signed index
+  are ready for the GitHub release "libraries"; install it with Update → Libraries once it is there.
+
+## 0.8.1611 – AI assistant for procedures
+- AI assistant for procedures: the new button "AI assistant" on a procedure opens a pane next to the code. Ask a question, describe a
+  change, or describe a new procedure; the assistant works on the selected lines, otherwise on the whole procedure.
+- What is sent is shown as chips and can be switched off: the procedure's code, the selection, the structure of the tables the code
+  names (more can be added), the function reference and hash variables, and – off by default – the last test output and three sample rows.
+- The proposal is shown as a list of changes and checked on the server (PHP syntax, tables and columns that do not exist). "Apply to
+  editor" puts it into the editor only – nothing is saved until Save, Ctrl+Z undoes it. Follow-up questions keep the conversation.
+- Quick actions Explain, Fix errors, Add comments and Quote hash variables. Without an AI service, Copy prompt and Paste answer work the
+  same way. Needs the right to change procedures; Ask AI also needs an AI provider (new feature "Procedure assistant" in their usage list).
+
+## 0.8.1610 – Notes
+- Notes: release v0.8.1609 published on GitHub.
+
 ## 0.8.1609 – Release gate
 - Release gate
 

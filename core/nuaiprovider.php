@@ -40,7 +40,7 @@ final class NuAiProvider
 	public const ACCESS = ['all', 'levels', 'password'];
 	/** feature => text key (shown in the usage list). Who may use a feature: featureAllowed(). */
 	public const FEATURES = ['form' => 'aip_f_form', 'design' => 'aip_f_design', 'report' => 'aip_f_report', 'help' => 'aip_f_help', 'translate' => 'aip_f_translate',
-		'prompt' => 'aip_f_prompt', 'test' => 'aip_f_test'];
+		'prompt' => 'aip_f_prompt', 'procedure' => 'aip_f_procedure', 'test' => 'aip_f_test'];
 
 	private static ?array $defs = null;
 	/** Test hook: callable(string $method, string $url, array $headers, string $body, int $timeout) → [code, body, error]. */
@@ -212,6 +212,7 @@ final class NuAiProvider
 			'help' => NuAdmin::can('userhelp', 'change'),
 			'translate' => NuAcl::can(NuAcl::FORM_TRANSLATE, 'save'),
 			'prompt' => NuAcl::can(NuAcl::FORM_PROMPT, 'view'),
+			'procedure' => NuAcl::can(NuAcl::FORM_PROCEDURE, 'save'),
 			'test' => NuAdmin::can('aiproviders', 'change'),
 			default => false,
 		};

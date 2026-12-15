@@ -2702,3 +2702,45 @@ T.subform_display_row_hash = async (s) => {           // Display objects of sub-
 		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id = 'e2e_rd'");
 	}
 };
+
+T.subform_width_css = async (s) => {
+	// sub-forms keep the object's width although a style of the application sets display / width on .nuSubform (Forte sets them inline);
+	// ⋮ → All objects as a table = Forte's Form Objects grid (Ctrl+Shift+G)
+	const p = s.ga;
+	const ord = sql('SELECT sample_order_id FROM sample_order ORDER BY 1 LIMIT 1');
+	const want = +sql("SELECT sob_all_width FROM zzzzsys_object WHERE sob_all_id = 'sample_items'");
+	await open(p, 'index.php?p=form&f=sampleorder&r=' + encodeURIComponent(ord) + '&layout=absolute');
+	await p.addStyleTag({content: '.nuSubform { display: inline-block; width: auto; }'});
+	await p.waitForTimeout(200);
+	const w = await p.evaluate(() => Math.round(document.getElementById('sample_items').getBoundingClientRect().width));
+	expect(w === want, 'sub-form box ' + w + ' px instead of ' + want);
+	await p.click('#nuOptions'); await p.waitForTimeout(200);
+	const k = await p.$$eval('.nuOptionsList [data-nu-shortcut]', (b) => b.map((x) => x.getAttribute('data-nu-shortcut')));
+	expect(k.includes('g'), 'no "All objects as a table" entry: ' + k);
+	await p.keyboard.press('Escape');
+	const [tab] = await Promise.all([p.context().waitForEvent('page'), p.keyboard.press('Control+Shift+G')]);
+	await tab.waitForLoadState();
+	expect(/f=nuobjectgrid/.test(tab.url()) && /r=sampleorder/.test(tab.url()), 'object grid not opened: ' + tab.url());
+	await tab.waitForSelector('#nuRECORD');
+	expect((await tab.content()).includes('sample_items'), 'the grid lists the form\'s objects');
+	await tab.close();
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.breadcrumb_reload_tab = async (s) => {
+	// nuGetBreadcrumb() without a breadcrumb opens the current form again on the tab it shows – also when form code rewrote the address
+	const p = s.ga;
+	const id = sql('SELECT sample_all_id FROM sample_all ORDER BY 1 LIMIT 1');
+	for (const rewrite of [false, true]) {
+		await open(p, 'index.php?p=form&f=sampleall&r=' + encodeURIComponent(id));
+		await p.locator('.nuTab').nth(2).click(); await p.waitForTimeout(300);
+		const tab = await p.evaluate(() => document.querySelector('.nuTab.nuTabSelected').textContent);
+		if (rewrite) await p.evaluate(() => history.replaceState(null, '', '?f=sampleall&h=abc'));
+		await Promise.all([p.waitForNavigation(), p.evaluate(() => nuGetBreadcrumb())]);
+		await p.waitForSelector('.nuTab.nuTabSelected');
+		const now = await p.evaluate(() => document.querySelector('.nuTab.nuTabSelected').textContent);
+		expect(/p=form/.test(p.url()) && /f=sampleall/.test(p.url()) && /[?&]r=/.test(p.url()) && now === tab,
+			'reload' + (rewrite ? ' after a rewritten address' : '') + ': ' + p.url() + ' tab ' + now + ' instead of ' + tab);
+	}
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};

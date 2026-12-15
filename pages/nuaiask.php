@@ -6,6 +6,8 @@ defined('NU_ROOT') || exit;
  * "Ask AI" (core/nuaiprovider.php, assets/js/nuaiask.js): the AI dialogues send their prompt to a configured AI service.
  *   unlock  provider, password                          → {ok, error}             a password-protected configuration, once per session
  *   ask     provider, feature, prompt[, prev, errors[]] → {ok, text, error, note} prev + errors = the automatic correction round
+ *           history = JSON [[user|assistant, text], …] of a conversation before this prompt (procedure assistant): the first
+ *           turn and the last HISTORY_KEEP messages are sent
  * The answer is only handed to the dialogue, which checks it as a pasted answer – nothing is applied here.
  */
 header('Content-Type: application/json; charset=utf-8');
@@ -21,7 +23,16 @@ if ($action === 'unlock') {
 	$out(['ok' => $e === '', 'error' => $e]);
 }
 if ($action === 'ask') {
-	$messages = [['user', (string)($_POST['prompt'] ?? '')]];
+	$messages = [];
+	$hist = json_decode((string)($_POST['history'] ?? ''), true);
+	if (is_array($hist)) {
+		foreach ($hist as $m) {
+			if (is_array($m) && in_array($m[0] ?? '', ['user', 'assistant'], true) && is_string($m[1] ?? null) && trim($m[1]) !== '') $messages[] = [$m[0], $m[1]];
+		}
+		if (count($messages) > 9) $messages = array_merge(array_slice($messages, 0, 2), array_slice($messages, -8));
+		while ($messages && end($messages)[0] === 'user') array_pop($messages);   // the request alternates: … assistant, user
+	}
+	$messages[] = ['user', (string)($_POST['prompt'] ?? '')];
 	$prev = (string)($_POST['prev'] ?? '');
 	$errors = array_values(array_filter(array_map('strval', (array)($_POST['errors'] ?? [])), 'strlen'));
 	if ($prev !== '' && $errors) { $messages[] = ['assistant', $prev]; $messages[] = ['user', NuAiProvider::fixMessage($errors)]; }

@@ -1079,13 +1079,17 @@ final class NuRender
 
 		$h = (int)$o['sob_all_height'];
 		if ($isForm) {
-			return '<div class="nuSubform nuSubformForm" id="' . h($sf) . '" data-nu-subform="' . h($sf) . '" data-nu-object-id="' . h($o['zzzzsys_object_id']) . '">'
+			return '<div class="nuSubform nuSubformForm" id="' . h($sf) . '" data-nu-subform="' . h($sf) . '" data-nu-object-id="'
+				. h($o['zzzzsys_object_id']) . '" style="width:100%">'
 				. '<div class="nuSubformScroll" id="' . h($sf) . 'scrollDiv"' . ($h > 0 ? ' style="max-height:' . max(120, $h) . 'px"' : '') . '>'
 				. '<div class="nuSubformBody">' . $body . '</div></div>' . $template . '</div>';
 		}
 		// phones (usability review G15): each row a small card with the column titles as labels – unless nunext.phone = 'table'
 		$phCards = ((($o['nunext'] ?? NuFormMeta::nunextJson($o['sob_all_json'] ?? null))['phone'] ?? '') !== 'table') ? ' nuSfPhCards' : '';
-		return '<div class="nuSubform" id="' . h($sf) . '" data-nu-subform="' . h($sf) . '" data-nu-object-id="' . h($o['zzzzsys_object_id']) . '">'
+		// width / height inline (100 % of the wrapper = the object's size) as nuBuilder Forte sets them on its sub-form div: a style of the
+		// application for .nuSubform (display, width …) must not shrink the box to its columns
+		return '<div class="nuSubform" id="' . h($sf) . '" data-nu-subform="' . h($sf) . '" data-nu-object-id="' . h($o['zzzzsys_object_id'])
+			. '" style="width:100%">'
 			. '<div class="nuSubformScroll" id="' . h($sf) . 'scrollDiv"' . ($h > 0 ? ' style="max-height:' . max(80, $h) . 'px"' : '') . '>'
 			. '<table class="table table-sm align-middle mb-0 nuSubformTable' . $phCards . ($fit ? ' nuSubformFit" style="min-width:' . $fitMin . 'px' : '')
 				. '"><thead><tr>' . $head . '</tr></thead><tbody class="nuSubformBody">' . $body . '</tbody></table></div>'

@@ -320,6 +320,9 @@ $client = [
 		'recycle' => NuRecycle::days($meta) > 0 && $rights['delete'] ? nu_url('recyclebin', ['form' => $meta->id]) : '',   // ⋮ → Recycle bin
 		'formaccess' => !$meta->isPage() && NuAcl::can(NuAcl::FORM_ACCESS) && empty($u['demo']),   // ⋮ → Access levels… (assets/js/nu/nuformaccess.js)
 		// ⋮ → Find in this form's code: the code search with this form as filter
+		// ⋮ → All objects as a table: nuBuilder Forte's Form Objects grid (nuobjectgrid, Forte's Ctrl+Shift+G) for this form
+		'objectgrid' => !$meta->isSystem() && !$meta->isPage() && nu_form_exists('nuobjectgrid') && NuAcl::can('nuobjectgrid')
+			? nu_url('form', ['f' => 'nuobjectgrid', 'r' => $meta->id]) : '',
 		'codesearch' => NuCodeSearch::allowed() ? nu_url('codesearch', ['f' => [$meta->id], 'go' => '1', 'sys' => $meta->isSystem() ? '1' : null, 'drafts' => '1', 'pages' => '1']) : '',
 	],
 	'shortcuts' => NuFormPage::shortcutLabels(), 'dev_mode' => NuHash::devMode(), 'db_type' => nu_db()->type, 'db_name' => $u['globeadmin']

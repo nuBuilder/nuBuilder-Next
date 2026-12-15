@@ -66,6 +66,8 @@
 			['', 'code_search', 'bi-search', 1, !!T.codesearch, function () { openTab(T.codesearch); }],   // the code search with this form as filter
 			['f', 'form_properties', 'bi-gear', 0, T.design, function () { openTab(builderUrl('form')); }],
 			['o', 'object_list', 'bi-list-ul', 0, T.design, function () { openTab(builderUrl('objects')); }],
+			// every object of the form as one editable table – nuBuilder Forte's Form Objects (Ctrl+Shift+G there too)
+			['g', 'object_grid', 'bi-table', 1, !!T.objectgrid, function () { openTab(T.objectgrid); }],
 			['s', 'save', 'bi-floppy', 0, edit && has('nuSaveButton'), function () { if (document.activeElement) $(document.activeElement).trigger('blur'); nuSaveAction(); }],
 			['y', 'delete', 'bi-trash', 0, edit && has('nuDeleteButton'), function () { nuDeleteAction(); }],
 			['c', 'clone', 'bi-copy', 0, edit && has('nuCloneButton'), function () { nuCloneAction(); }],

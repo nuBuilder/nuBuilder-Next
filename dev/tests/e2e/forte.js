@@ -1947,3 +1947,55 @@ T.forte_object_order = async (s) => {
 		execSync('mysql ' + DB, {input: `DELETE FROM zzzzsys_object WHERE zzzzsys_object_id IN ('e2e_oo_run', 'e2e_oo_box'); UPDATE zzzzsys_object SET sob_all_order = ${parseInt(old, 10) || 20} WHERE sob_all_zzzzsys_form_id = 'samplecustomer' AND sob_all_id = 'cus_name';`});
 	}
 };
+
+T.framed_list_temp_table = async (s) => {
+	// a list in a run object (iframe) on the second tab of an edit form: its Before Browse builds #TABLE_ID# with CREATE TABLE … SELECT from a
+	// field of the outer form, the list SQL is SELECT * FROM #TABLE_ID#; the frame shows the rows and reloads after the field changed
+	const p = s.ga, L = 'e2e_ftt_outer', B = 'e2e_ftt_list', T = 'e2e_ftt_tab';
+	const b64 = (t) => Buffer.from(t).toString('base64');
+	const drop = () => sql(`DELETE FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id IN ('${L}', '${B}'); DELETE FROM zzzzsys_event WHERE zzzzsys_event_id = 'e2e_ftt_ev';
+		DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '${B}_BB';
+		DELETE FROM zzzzsys_tab WHERE syt_zzzzsys_form_id IN ('${L}', '${B}'); DELETE FROM zzzzsys_browse WHERE sbr_zzzzsys_form_id = '${B}'; DELETE FROM zzzzsys_form WHERE zzzzsys_form_id IN ('${L}', '${B}')`);
+	drop();
+	const errs = []; const onErr = (e) => errs.push(String(e)); p.on('pageerror', onErr);
+	try {
+		const bb = `$sql = "
+CREATE TABLE #TABLE_ID#
+SELECT c.*, TRIM(TRAILING '-' FROM CONCAT(c.cus_code, '-', COALESCE(CASE WHEN c.cus_country = 'GB' THEN 'ORG.' ELSE '-' END))) AS Cnr
+FROM sample_customer c
+JOIN (SELECT x.sample_customer_id, x.cus_country FROM sample_customer x WHERE x.cus_country = '#Lijst_Id#') bron
+WHERE c.sample_customer_id = bron.sample_customer_id
+ORDER BY c.cus_code;";
+nuRunQuery($sql);`;
+		sql(`INSERT INTO zzzzsys_form (zzzzsys_form_id, sfo_type, sfo_code, sfo_description, sfo_table, sfo_primary_key, sfo_browse_sql, sfo_browse_rows_per_page) VALUES
+			('${B}', 'browse', '${B}', 'E2E framed temp list', 'sample_customer', 'sample_customer_id', 'SELECT * FROM #TABLE_ID#', 50),
+			('${L}', 'browseedit', '${L}', 'E2E outer edit form', 'sample_customer', 'sample_customer_id', 'SELECT * FROM sample_customer', 20);
+			INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_php, sph_system) VALUES ('${B}_BB', '${B}_BB', 'e2e', FROM_BASE64('${b64(bb)}'), '1');
+			INSERT INTO zzzzsys_tab (zzzzsys_tab_id, syt_zzzzsys_form_id, syt_title, syt_order) VALUES ('${T}', '${L}', 'Main', 10), ('${T}2', '${L}', 'Lines', 20), ('${T}b', '${B}', 'Main', 10);
+			INSERT INTO zzzzsys_browse (zzzzsys_browse_id, sbr_zzzzsys_form_id, sbr_title, sbr_display, sbr_align, sbr_width, sbr_order) VALUES ('e2e_ftt_b1', '${B}', 'Nr', 'Cnr', 'l', 120, 10);
+			INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_id, sob_all_label, sob_all_type, sob_select_sql, sob_all_top, sob_all_left, sob_all_width, sob_all_height, sob_all_order, sob_input_file_target) VALUES
+			('e2e_ftt_o1', '${L}', '${T}', 'Lijst_Id', 'Country', 'select', 'GB|GB|US|US', 20, 120, 80, 20, 10, 0);
+			INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_id, sob_all_label, sob_all_type, sob_run_zzzzsys_form_id, sob_run_method, sob_all_top, sob_all_left, sob_all_width, sob_all_height, sob_all_order, sob_input_file_target) VALUES
+			('e2e_ftt_o2', '${L}', '${T}2', 'e2e_ftt_run', '', 'run', '${B}', 'i', 20, 20, 600, 400, 20, 0);
+			INSERT INTO zzzzsys_event (zzzzsys_event_id, sev_zzzzsys_object_id, sev_event, sev_javascript) VALUES ('e2e_ftt_ev', 'e2e_ftt_o1', 'onchange', '$("#e2e_ftt_run")[0].contentWindow.nuGetBreadcrumb();');`);
+		const rec = sql("SELECT sample_customer_id FROM sample_customer WHERE cus_country = 'GB' ORDER BY cus_code LIMIT 1");
+		sql(`DELETE FROM zzzzsys_debug WHERE deb_added > UNIX_TIMESTAMP() - 3600 AND deb_message LIKE '%e2e_ftt%'`);
+		await open(p, 'index.php?p=form&f=' + L + '&r=' + rec + '&layout=absolute'); await p.waitForSelector('#e2e_ftt_run', {state: 'attached'});
+		await p.evaluate(() => { const e = document.getElementById('Lijst_Id'); e.value = 'GB'; });
+		await p.click('.nuTab >> nth=1'); await p.waitForTimeout(1500);
+		const read = async () => { const h = await p.$('#e2e_ftt_run'); const f = await h.contentFrame();
+			await f.waitForSelector('#nuBrowseTable, .alert, body', {state: 'attached', timeout: 15000});
+			return f.evaluate(() => ({rows: Array.from(document.querySelectorAll('#nuRECORD tr.nuBrowseRow')).map(r => (r.querySelector('div.nuCell') || {}).textContent.trim()),
+				text: document.body.innerText.slice(0, 300), h: window.frameElement ? window.frameElement.getBoundingClientRect().height : -1})); };
+		const r1 = await read();
+		const want = (c) => sql(`SELECT GROUP_CONCAT(TRIM(TRAILING '-' FROM CONCAT(cus_code, '-', CASE WHEN cus_country = 'GB' THEN 'ORG.' ELSE '-' END)) ORDER BY cus_code SEPARATOR ',') FROM sample_customer WHERE cus_country = '${c}'`);
+		console.log('  framed first', JSON.stringify(r1).slice(0, 400));
+		expect(r1.h > 50, 'frame invisible, height ' + r1.h);
+		await p.click('.nuTab >> nth=0'); await p.evaluate(() => { const e = document.getElementById('Lijst_Id'); e.value = 'US'; jQuery(e).trigger('change'); });
+		await p.waitForTimeout(2500); await p.click('.nuTab >> nth=1'); await p.waitForTimeout(800);
+		const r2 = await read();
+		console.log('  framed after change', JSON.stringify(r2).slice(0, 400), 'want', want('US'), errs.join(' | '));
+		expect(r2.rows.join(',') === want('US'), 'after change rows ' + r2.rows.join(',') + ' want ' + want('US') + ' / ' + r2.text);
+		expect(!errs.length, 'script errors ' + errs.join(' | '));
+	} finally { p.off('pageerror', onErr); drop(); }
+};

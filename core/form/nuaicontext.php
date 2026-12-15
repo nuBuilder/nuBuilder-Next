@@ -160,7 +160,7 @@ final class NuAiContext
 	}
 
 	/** Hash variables with their English description. */
-	private static function hashText(): string
+	public static function hashText(): string
 	{
 		static $en = null;
 		$en ??= require NU_ROOT . '/lang/en.php';

@@ -5103,7 +5103,7 @@
     "g": "nav",
     "n": "nuGetBreadcrumb",
     "s": "nuGetBreadcrumb(n)",
-    "d": "Goes to a breadcrumb (number) – without argument reloads the form.",
+    "d": "Goes to a breadcrumb (number) – without argument reloads the form on the tab it shows.",
     "o": "nb",
     "e": "nuGetBreadcrumb(0);   // back to the first breadcrumb",
     "p": {
