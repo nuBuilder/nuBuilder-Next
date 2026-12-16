@@ -25,9 +25,19 @@ const execSync = !process.env.SQLITE ? realExec : (cmd, opt) => {
 		const flags = words.filter(w => /^--(no-create-info|insert-ignore|replace)$/.test(w)).concat(m[3] === '>>' ? ['--append'] : [])
 			.concat(words.filter(w => w.startsWith('--where=')).map(w => q(w.replace(/^--where="(.*)"$/s, '--where=$1'))));
 		const rest = words.filter(w => w[0] !== '-');
-		return realExec(php + ' dump ' + q(m[4]) + ' ' + flags.join(' ') + ' ' + rest.slice(1).map(q).join(' '), opt);
+		// "mysqldump … " without a file: the dump goes to stdout – written to a temp file and handed back
+		const out = m[4] || path.join(os.tmpdir(), 'nunext-sqlq-' + process.pid + '-' + Date.now() + '.sql');
+		const r = realExec(php + ' dump ' + q(out) + ' ' + flags.join(' ') + ' ' + rest.slice(1).map(q).join(' '), opt);
+		if (m[4]) return r;
+		try { return fs.readFileSync(out); } finally { try { fs.unlinkSync(out); } catch (ig) { /* expected: already gone */ } }
 	}
 	if (m[3] === '<') return realExec(php + ' restore ' + q(m[4]), opt);
+	// "mysql …" fed with a dump of sqlq (stdin): restored like a file
+	if (opt && opt.input !== undefined && String(opt.input).startsWith('-- sqlq dump\n')) {
+		const f = path.join(os.tmpdir(), 'nunext-sqlq-in-' + process.pid + '-' + Date.now() + '.sql');
+		fs.writeFileSync(f, opt.input);
+		try { return realExec(php + ' restore ' + q(f), Object.assign({}, opt, { input: undefined })); } finally { try { fs.unlinkSync(f); } catch (ig) { /* expected */ } }
+	}
 	const e = words.indexOf('-e');
 	const extra = (words.includes('-r') || words.includes('--raw') ? ' -r' : '') + (e >= 0 ? ' -e ' + q(words[e + 1].replace(/^"(.*)"$/s, '$1')) : '');
 	if (!words.some(w => w[0] !== '-' && w !== (e >= 0 ? words[e + 1] : null))) return realExec(cmd, opt);   // no database: root's tools (skipped tests)

@@ -3,6 +3,13 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1625 – SQLite test shim
+- Tests (SQLite): the stand-in for mysqldump / mysql of the browser tests also handles a dump written to the screen and fed back
+  through mysql – the backup restore tests failed in the SQLite job of CI
+
+## 0.8.1624 – Notes
+- Notes: v0.8.1623 published on GitHub
+
 ## 0.8.1623 – Release gate
 - Release gate (docs: grid sub-forms keep their width on every record)
 
