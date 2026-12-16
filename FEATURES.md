@@ -66,7 +66,7 @@ page) for how to use it.
 - **Content boxes as containers** – in forms with fixed positions a content box can hold its objects: hidden and shown with it,
   folded by its title (remembered per user), stretched to the form's width with anchors per object, one card on phones; objects
   join or leave by dragging, the Structure list nests them; positions stay on the tab, so nuBuilder Forte shows the form as before.
-- **All objects as a table** – ⋮ → All objects as a table (Ctrl+Shift+G): every object of a form in one editable table with
+- **All objects as a table** – ⋮ → All objects as a table (Ctrl+Shift+G): every object of a form (and of each sub-form's form) in one editable table – filter, sort, edit cells, set one value for several rows; saved into a form draft with Publish / Discard, on every installation
   filters by tab and type, nuBuilder Forte's Form Objects list.
 - **A list's design in a side pane** – browse SQL, PHP (Before Browse), JavaScript, columns with all their settings, row details and list settings next to the running list;
   *As run* shows the SQL the list really ran, hash variables filled in and unset ones marked; *▶ Run* (Ctrl+Enter) runs the SQL in the editor, also unsaved, and shows the rows with paging.

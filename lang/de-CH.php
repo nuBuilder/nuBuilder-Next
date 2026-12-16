@@ -336,6 +336,8 @@ Oder von Hand aktualisieren: die Dateien aus nunext.zip über die alten hochlade
 	'set_missing' => 'Die Einstellungstabelle zzzzsys_config kann in der Datenbank «%s» (aus nuconfig.php) nicht gelesen werden. Ein älteres nuBuilder Forte legt die Tabelle mit seinem Datenbank-Update an.',
 	'set_create_confirm' => 'Tabelle zzzzsys_config mit den Standardeinstellungen von nuBuilder Forte in der Datenbank «%s» anlegen?',
 	'sh_bk_rule_d' => 'Welche Sicherungen gelöscht werden – die neueste und die vor einem Zurücksetzen bleiben immer erhalten. Wird nach jedem Update angewendet, wenn eingeschaltet, oder mit «Jetzt löschen» auf der Update-Seite.',
+	'om_object_grid_sf' => 'Objekte des Unterformulars «%s» als Tabelle',
+	'og_tip' => 'Alle Objekte des Formulars in einer Tabelle: Reiter, ID, Beschriftung, Reihenfolge, Position, Grösse, Ausrichtung, Prüfung und Zugriff vieler Objekte auf einmal ändern. Änderungen gehen wie im Gestaltungsmodus in einen Entwurf des Formulars – hier oder im Gestaltungsmodus veröffentlichen.',
 	'fm_setup_hint' => 'Legt die eigene Seite «nufiles» mit zwei Ordnern an: Uploads (wohin Dateiobjekte hochladen, für freigegebene Benutzer) und das Web-Root (Code, nur Globeadmin, Passwort wird erneut abgefragt). Ordner und Berechtigte später im Seiten-Editor (Formulare → nufiles) → Einstellungen ändern.',
 	'demo_on' => 'Ein: Diese Benutzer sehen alles, was der Globeadmin sieht, nur zur Ansicht, und die Anmeldeseite zeigt «Demo ausprobieren».',
 	'demo_procs' => 'Prozeduren mit «Demo-Zugriff»: %s (sie laufen nur lesend)',

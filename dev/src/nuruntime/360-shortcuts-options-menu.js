@@ -68,6 +68,9 @@
 			['o', 'object_list', 'bi-list-ul', 0, T.design, function () { openTab(builderUrl('objects')); }],
 			// every object of the form as one editable table – nuBuilder Forte's Form Objects (Ctrl+Shift+G there too)
 			['g', 'object_grid', 'bi-table', 1, !!T.objectgrid, function () { openTab(T.objectgrid); }],
+		].concat((T.objectgrid_sf || []).map(function (x) {               // the same table for the form of each sub-form
+			return ['', 'object_grid_sf', 'bi-table', 1, true, function () { openTab(x[1]); }, x[0]];
+		}), [
 			['s', 'save', 'bi-floppy', 0, edit && has('nuSaveButton'), function () { if (document.activeElement) $(document.activeElement).trigger('blur'); nuSaveAction(); }],
 			['y', 'delete', 'bi-trash', 0, edit && has('nuDeleteButton'), function () { nuDeleteAction(); }],
 			['c', 'clone', 'bi-copy', 0, edit && has('nuCloneButton'), function () { nuCloneAction(); }],
@@ -95,7 +98,7 @@
 			['arrowleft', 'page_prev', '', 0, browse, function () { goPage((N.browse.page || 1) - 1); }],
 			['home', 'page_first', '', 0, browse, function () { goPage(1); }],
 			['end', 'page_last', '', 0, browse, function () { goPage(N.browse.pages || 1); }]
-		].filter(function (a) { return a[4]; });
+		]).filter(function (a) { return a[4]; });
 	}
 	// Mac: Control+Shift (⌃⇧) is shown – it never collides with macOS or the browser; Cmd+Shift works too where the browser lets it through
 	var IS_MAC = /Mac|iPhone|iPad/i.test([navigator.userAgentData && navigator.userAgentData.platform, navigator.platform, navigator.userAgent].join(' '));
@@ -217,7 +220,7 @@
 			last = a[3];
 			var b = $('<button type="button" class="dropdown-item d-flex align-items-center gap-2"></button>').attr({'data-nu-shortcut': a[0], 'data-nu-act': a[1]})
 				.append($('<i class="bi"></i>').addClass(a[2]))
-				.append($('<span class="me-auto"></span>').text(S[a[1]] || a[1]))
+				.append($('<span class="me-auto"></span>').text(a[6] || S[a[1]] || a[1]))
 				.append(TOUCH_ONLY || !a[0] ? null : $('<kbd class="nuKbd"></kbd>').text(keyLabel(a[0])));
 			b.on('click', a[5]);
 			ul.append($('<li></li>').append(b));

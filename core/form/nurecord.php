@@ -179,6 +179,9 @@ final class NuRecord
 			'new' => $isNew, 'values' => $values]);
 		if ($plg !== null) return self::fail($plg);                 // a plugin refused the save
 		if (!NuPhp::run($meta->php('BS'), $hash, 'Before Save', ['nudata' => $formData])) return ['ok' => false] + NuPhp::result();
+		// as nuBuilder Forte: Before Save may insert the row of a record id that was not there yet (Forte's procedure form does so for
+		// the event code <object id>_AB of a code button) – the UPDATE then writes the edited fields into it
+		if ($ghost && ($made = self::load($meta, $recordId)) !== null) { $ghost = false; $oldRow = $made; }
 		$jsBefore = NuPhp::$js;
 		$cbBefore = NuPhp::$callbackAt;
 		self::applyFormData($formData, $values, $edited, $posted);   // nuSetNuDataValue() in Before Save changes what is saved

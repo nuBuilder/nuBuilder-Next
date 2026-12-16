@@ -1999,3 +1999,33 @@ nuRunQuery($sql);`;
 		expect(!errs.length, 'script errors ' + errs.join(' | '));
 	} finally { p.off('pageerror', onErr); drop(); }
 };
+
+T.forte_pop_php = async (s) => {
+	// the code buttons of nuBuilder Forte's Objects form: After Browse of a lookup = nuPopPHP(event, 'AB') opens the event's PHP
+	// (<object id>_AB, filter justphp) in a popup; saving there writes the procedure row of the event
+	const p = s.ga;
+	const obj = sql("SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_type = 'lookup' AND zzzzsys_object_id NOT LIKE 'nu%' AND zzzzsys_object_id NOT IN (SELECT LEFT(zzzzsys_php_id, LENGTH(zzzzsys_php_id) - 3) FROM zzzzsys_php WHERE zzzzsys_php_id LIKE '%\\_AB') ORDER BY 1 LIMIT 1");
+	expect(obj !== '', 'no lookup object without After Browse code');
+	try {
+		await open(p, 'index.php?p=form&f=nuobject&r=' + encodeURIComponent(obj));
+		const fns = await p.evaluate(() => [typeof nuPopPHP, typeof nuPopSQL, typeof nuPopEvent]);
+		expect(fns.every((t) => t === 'function'), 'functions missing: ' + fns);
+		await p.evaluate(() => { const b = document.getElementById('ab_event'); if (b) b.click(); else nuPopPHP(null, 'AB'); });
+		await p.waitForSelector('#nuPopupModal.show #nuWindow');
+		await p.waitForTimeout(800);
+		const fr = p.frameLocator('#nuPopupModal #nuWindow');
+		const src = await p.$eval('#nuPopupModal #nuWindow', (f) => f.getAttribute('src') || '');
+		expect(/f=nuphp/.test(src) && src.indexOf(encodeURIComponent(obj + '_AB')) >= 0 && /justphp/.test(src), 'popup address: ' + src);
+		const frame = p.frames().find((f) => /f=nuphp/.test(f.url()));
+		await frame.waitForSelector('#nuRECORD');
+		await frame.evaluate(() => { nuSetValue('sph_php', '// e2e after browse'); });
+		await frame.evaluate(() => nuSaveAction());
+		await p.waitForTimeout(2500);
+		const row = sql("SELECT sph_php FROM zzzzsys_php WHERE zzzzsys_php_id = '" + obj + "_AB'");
+		expect(row === '// e2e after browse', 'After Browse code not saved: ' + JSON.stringify(row));
+		void fr;
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '" + obj + "_AB'");
+	}
+};

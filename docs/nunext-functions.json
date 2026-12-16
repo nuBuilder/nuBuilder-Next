@@ -5093,6 +5093,56 @@
    },
    {
     "g": "nav",
+    "n": "nuPopEvent",
+    "s": "nuPopEvent(e, formId, event)",
+    "d": "Opens the code of an object's or form's event as nuBuilder Forte's code buttons do: 'nuphp' = the PHP of <record id>_<event> (filter justphp), 'nuselect' = the SQL (filter justsql) – in a popup, with Ctrl (Mac: Cmd) in this window.",
+    "o": "nb",
+    "e": "$('#btn_ab').on('click', function (e) { nuPopEvent(e, 'nuphp', 'AB'); });",
+    "p": {
+     "e": "the click event (Ctrl / Cmd = this window)",
+     "formId": "'nuphp' or 'nuselect'",
+     "event": "event code, e.g. 'AB', 'BE', 'BS'"
+    },
+    "a": [
+     "nuPopPHP",
+     "nuPopSQL",
+     "nuPopup"
+    ]
+   },
+   {
+    "g": "nav",
+    "n": "nuPopPHP",
+    "s": "nuPopPHP(e, event)",
+    "d": "The PHP of the open record's event <record id>_<event> in a popup (Ctrl / Cmd: this window) – the After Browse button of a lookup in nuBuilder Forte's Objects form.",
+    "o": "nb",
+    "e": "$('#btn_ab').on('click', function (e) { nuPopPHP(e, 'AB'); });",
+    "p": {
+     "e": "the click event",
+     "event": "event code, e.g. 'AB'"
+    },
+    "a": [
+     "nuPopEvent",
+     "nuPopSQL"
+    ]
+   },
+   {
+    "g": "nav",
+    "n": "nuPopSQL",
+    "s": "nuPopSQL(e, event)",
+    "d": "The SQL (SQL builder) of the open record's event <record id>_<event> in a popup (Ctrl / Cmd: this window).",
+    "o": "nb",
+    "e": "$('#btn_sql').on('click', function (e) { nuPopSQL(e, 'BR'); });",
+    "p": {
+     "e": "the click event",
+     "event": "event code"
+    },
+    "a": [
+     "nuPopEvent",
+     "nuPopPHP"
+    ]
+   },
+   {
+    "g": "nav",
     "n": "nuClosePopup",
     "s": "nuClosePopup()",
     "d": "Closes the popup or lookup dialog.",
@@ -9011,7 +9061,10 @@
      "id": "ID of the content box",
      "fold": "true (default) = fold, false = unfold"
     },
-    "a": ["nuHide", "nuShow"]
+    "a": [
+     "nuHide",
+     "nuShow"
+    ]
    },
    {
     "g": "hooks",

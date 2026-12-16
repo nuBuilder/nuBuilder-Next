@@ -282,6 +282,42 @@ final class NuBuilderApi
 	 * actions below, on the draft's snapshot (NuDraftStore). Every change is a new revision of the draft (undo list); nothing reaches
 	 * nuBuilder's tables before draft.publish.
 	 */
+	/** Fields the object table may change (objects.batch) – type and everything else stays with design mode. */
+	public const BATCH_FIELDS = ['sob_all_id', 'sob_all_label', 'sob_all_zzzzsys_tab_id', 'sob_all_order', 'sob_all_top', 'sob_all_left', 'sob_all_width',
+		'sob_all_height', 'sob_all_cloneable', 'sob_all_align', 'sob_all_validate', 'sob_all_access'];
+
+	/**
+	 * objects.batch: [{object_id, fields}] → [object id => checked fields] (numbers as integers, choices from their lists).
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function batchItems(array $items): array
+	{
+		$out = [];
+		$int = ['sob_all_order', 'sob_all_top', 'sob_all_left', 'sob_all_width', 'sob_all_height'];
+		$pick = ['sob_all_align' => ['left', 'center', 'right'], 'sob_all_validate' => ['0', '1', '2', '3'], 'sob_all_access' => ['0', '1', '2', '3', '4', '9'],
+			'sob_all_cloneable' => ['0', '1']];
+		foreach (array_slice($items, 0, 2000) as $it) {
+			if (!is_array($it) || !is_array($it['fields'] ?? null)) continue;
+			$oid = (string)($it['object_id'] ?? '');
+			if ($oid === '') continue;
+			$f = [];
+			foreach (array_intersect_key($it['fields'], array_flip(self::BATCH_FIELDS)) as $k => $v) {
+				$v = is_scalar($v) ? trim((string)$v) : '';
+				if (in_array($k, $int, true)) {
+					if (!preg_match('/^-?\d{1,6}$/', $v)) self::err(t('og_err_number', $k));
+					$f[$k] = (int)$v;
+				} elseif (isset($pick[$k])) {
+					if (!in_array($v, $pick[$k], true)) self::err(t('og_err_value', $k));
+					$f[$k] = $v;
+				} else {
+					$f[$k] = $v;
+				}
+			}
+			if ($f) $out[$oid] = ($out[$oid] ?? []) + $f;
+		}
+		return $out;
+	}
+
 	public static function draft(NuDraftStore $store, string $action, array $in): never
 	{
 		$out = static fn(array $extra = []) => NuBuilderApi::out(['ok' => true] + $extra + $store->state(NB_HOOKS));
@@ -380,6 +416,17 @@ final class NuBuilderApi
 					if ($store->object($oid)) $store->objectSave($oid, $f, $g, null, false, null);
 				}
 				$store->commit('objects.geometry');
+				$out();
+
+			case 'objects.batch':                                  // All objects as a table: several objects in one step (one undo step)
+				$items = NuBuilderApi::batchItems(is_array($in['items'] ?? null) ? $in['items'] : []);
+				foreach ($items as $oid => $f) {
+					$ex = $store->object($oid);
+					if (!$ex) NuBuilderApi::err(t('record_not_found'), 404);
+					try { $store->objectSave($oid, $f + ['sob_all_type' => (string)$ex['sob_all_type']], null, null, false, null); }
+					catch (RuntimeException $x) { NuBuilderApi::err((string)($ex['sob_all_id'] ?? '') . ': ' . $x->getMessage()); }
+				}
+				$store->commit('objects.batch');
 				$out();
 
 			case 'object.order':

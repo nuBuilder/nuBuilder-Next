@@ -804,6 +804,8 @@ final class NuInstall
 		// (0640 before 0.8.206). Changes by FTP: download, edit, upload – or Admin tools → nuconfig.php.
 		@chmod($tmp, 0644);
 		if (!@rename($tmp, $path)) { @unlink($tmp); return false; }
+		// OPcache (always on from PHP 8.5) would keep serving the old file – e.g. the old globeadmin password right after a reinstall
+		if (function_exists('opcache_invalidate')) @opcache_invalidate($path, true);
 		return self::validConfig($path);
 	}
 

@@ -66,9 +66,9 @@ const NB_HOOKS      = ['BB', 'BE', 'BS', 'AS', 'BD', 'AD'];
 
 
 
-const NB_SNAPSHOT_ACTIONS = ['form.save', 'rules.save', 'object.save', 'object.clone', 'objects.geometry', 'object.delete', 'object.order', 'tabs.save', 'browse.save', 'layout.convert'];
+const NB_SNAPSHOT_ACTIONS = ['form.save', 'rules.save', 'object.save', 'object.clone', 'objects.geometry', 'objects.batch', 'object.delete', 'object.order', 'tabs.save', 'browse.save', 'layout.convert'];
 /** Live changes – refused or confirmed while a draft is open (form drafts). */
-const NB_WRITE_ACTIONS = ['form.save', 'rules.save', 'object.save', 'object.clone', 'objects.geometry', 'object.delete', 'object.order', 'tabs.save',
+const NB_WRITE_ACTIONS = ['form.save', 'rules.save', 'object.save', 'object.clone', 'objects.geometry', 'objects.batch', 'object.delete', 'object.order', 'tabs.save',
 	'browse.save', 'layout.convert', 'column.add', 'history.restore', 'history.undo'];
 
 try {
@@ -427,6 +427,30 @@ try {
 					}
 					if ($f) $db->update('zzzzsys_object', $f, 'zzzzsys_object_id', $oid);
 				}
+			});
+			NuBuilderApi::out(['ok' => true] + NuBuilderApi::state($formId));
+
+		case 'objects.batch':                                  // All objects as a table: several objects in one step
+			NuBuilderApi::form($formId);
+			$items = NuBuilderApi::batchItems(is_array($in['items'] ?? null) ? $in['items'] : []);
+			$taken = [];
+			foreach ($db->all('SELECT zzzzsys_object_id, sob_all_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ?', [$formId]) as $r) {
+				$taken[(string)$r['zzzzsys_object_id']] = (string)$r['sob_all_id'];
+			}
+			$tabs = array_flip(array_map('strval', array_column($db->all('SELECT zzzzsys_tab_id FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = ?', [$formId]), 'zzzzsys_tab_id')));
+			$after = $taken;
+			foreach ($items as $oid => $f) {
+				if (!isset($taken[$oid])) NuBuilderApi::err(t('record_not_found'), 404);
+				if (isset($f['sob_all_id'])) {
+					if ($f['sob_all_id'] !== $taken[$oid] && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $f['sob_all_id'])) NuBuilderApi::err(t('builder_err_id') . ' (' . $f['sob_all_id'] . ')');
+					$after[$oid] = $f['sob_all_id'];
+				}
+				if (isset($f['sob_all_zzzzsys_tab_id']) && !isset($tabs[$f['sob_all_zzzzsys_tab_id']])) NuBuilderApi::err(t('builder_err_tab'));
+			}
+			$dup = array_keys(array_filter(array_count_values($after), static fn($n) => $n > 1));
+			if ($dup) NuBuilderApi::err(t('builder_err_id_taken', (string)$dup[0]));
+			$db->transaction(static function (NuDB $db) use ($items) {
+				foreach ($items as $oid => $f) $db->update('zzzzsys_object', $f, 'zzzzsys_object_id', $oid);
 			});
 			NuBuilderApi::out(['ok' => true] + NuBuilderApi::state($formId));
 

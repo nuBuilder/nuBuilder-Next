@@ -178,6 +178,7 @@ $routes = [
 	'calendar'    => ['json' => true],   // calendars: list view, calendar objects, moving events (pages/nucalendar.php)
 	'viewfirst'   => ['json' => true],   // view mode: "Always open in view mode" of a form, for me (pages/nuviewfirst.php)
 	'formstatus'  => ['json' => true],   // maintenance of forms on / off (pages/nuformstatus.php)
+	'objectgrid'  => [],                 // All objects as a table: every object of one form in an editable table (pages/nuobjectgrid.php)
 	'formaccess'  => ['json' => true],   // access levels of one form – dialog of the form's ⋮ menu / design mode (pages/nuformaccess.php)   // function list of the code editors (pages/nufnlist.php)
 	'builder'     => [],
 	'formai'      => [],                     // form with AI

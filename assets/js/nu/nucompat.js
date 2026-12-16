@@ -164,6 +164,16 @@
 		return /macintosh|mac os x/i.test(navigator.userAgent);
 	});
 	api('nuIsCtrlOrCmdPressed', function (e) { return e ? (nuIsMacintosh() ? e.metaKey : e.ctrlKey) : false; });
+	// code buttons of nuBuilder Forte's Objects / Forms forms (e.g. After Browse of a lookup = nuPopPHP(event, 'AB')): the event's PHP
+	// (zzzzsys_php <record id>_<event>) or SQL (zzzzsys_select) in a popup, Ctrl / Cmd + click in this window – as Forte's nuPopEvent
+	api('nuPopEvent', function (e, formId, nuEvent) {
+		var filter = formId === 'nuphp' ? 'justphp' : formId === 'nuselect' ? 'justsql' : '';
+		if (!filter) { console.warn('nuPopEvent: unknown formId "' + formId + '"'); return; }
+		var id = nuRecordId() + '_' + nuEvent;
+		if (!nuIsCtrlOrCmdPressed(e)) nuPopup(formId, id, filter); else nuForm(formId, id, filter, '', '');
+	});
+	api('nuPopPHP', function (e, nuEvent) { nuPopEvent(e, 'nuphp', nuEvent); });
+	api('nuPopSQL', function (e, nuEvent) { nuPopEvent(e, 'nuselect', nuEvent); });
 	api('nuCtrlCmdShiftName', function (k) { return k === '' ? '' : (nuIsMacintosh() ? 'Cmd' : 'Ctrl') + '+Shift+' + k; });
 	if (!String.prototype.nuHasHTMLTag) {
 		String.prototype.nuHasHTMLTag = function (tag) {

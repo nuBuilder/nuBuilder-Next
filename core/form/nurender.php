@@ -1029,8 +1029,9 @@ final class NuRender
 			$w = max(30, (int)$c['sob_all_width'] + ($c['sob_all_type'] === 'lookup' ? self::lookupDescWidth($c) + 40 : 0)) + 4;
 			$head .= '<th id="title_' . h($sf . $c['sob_all_id']) . '" class="nuSubformTitle' . ((string)$c['sob_all_validate'] === '1' ? ' nuBlank' : '') . '" data-nu-field="' . h($c['sob_all_id']) . '" data-nu-obj="'
 				. h((string)$c['zzzzsys_object_id']) . '" data-nu-sf-form="' . h((string)$o['sob_subform_zzzzsys_form_id']) . '" style="min-width:' . $w
-				. 'px;width:' . $w . 'px' . ($hidden ? ';display:none' : '') . '">'
-				. self::closeFragment((string)$c['sob_all_label']) . $this->marks($c) . '</th>';
+				. 'px;width:' . $w . 'px' . ($hidden ? ';display:none' : '') . '" title="' . h(trim(html_entity_decode(strip_tags((string)$c['sob_all_label']), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) . '">'
+				// the title is cut to the column (as nuBuilder Forte's fixed-width titles): a longer label must not widen the column
+				. '<span class="nuSfTitleText" style="width:' . max(1, $w - 8) . 'px">' . self::closeFragment((string)$c['sob_all_label']) . $this->marks($c) . '</span></th>';
 		}
 		if ($canDelete) $head .= '<th class="nuSubformDeleteTitle"' . ($fit ? ' style="width:40px"' : '') . ' title="' . h(t('delete'))
 			. '"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">' . h(t('delete')) . '</span></th>';

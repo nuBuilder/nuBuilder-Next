@@ -2720,9 +2720,9 @@ T.subform_width_css = async (s) => {
 	await p.keyboard.press('Escape');
 	const [tab] = await Promise.all([p.context().waitForEvent('page'), p.keyboard.press('Control+Shift+G')]);
 	await tab.waitForLoadState();
-	expect(/f=nuobjectgrid/.test(tab.url()) && /r=sampleorder/.test(tab.url()), 'object grid not opened: ' + tab.url());
-	await tab.waitForSelector('#nuRECORD');
-	expect((await tab.content()).includes('sample_items'), 'the grid lists the form\'s objects');
+	expect(/p=objectgrid/.test(tab.url()) && /f=sampleorder(&|$)/.test(tab.url()), 'object grid not opened: ' + tab.url());
+	await tab.waitForSelector('#ogTable tbody tr[data-id]');
+	expect(await tab.$$eval('#ogTable [data-og-f=sob_all_id]', (e) => e.some((x) => x.value === 'sample_items')), 'the grid lists the form\'s objects');
 	await tab.close();
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
@@ -2743,4 +2743,94 @@ T.breadcrumb_reload_tab = async (s) => {
 			'reload' + (rewrite ? ' after a rewritten address' : '') + ': ' + p.url() + ' tab ' + now + ' instead of ' + tab);
 	}
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.subform_columns_fixed = async (s) => {
+	// grid sub-form columns keep the object widths as in nuBuilder Forte: a long title is cut (full text as tooltip) instead of widening
+	// its column, and the table is not stretched to the box; the ⋮ menu offers the object table of each sub-form's form
+	const p = s.ga;
+	const ord = sql('SELECT sample_order_id FROM sample_order ORDER BY 1 LIMIT 1');
+	const was = sql("SELECT sob_all_label FROM zzzzsys_object WHERE sob_all_id = 'ori_qty' AND sob_all_zzzzsys_form_id = 'sampleorderitem'");
+	sql("UPDATE zzzzsys_object SET sob_all_label = 'Quantity ordered by the customer' WHERE sob_all_id = 'ori_qty' AND sob_all_zzzzsys_form_id = 'sampleorderitem'");
+	try {
+		await open(p, 'index.php?p=form&f=sampleorder&r=' + encodeURIComponent(ord) + '&layout=absolute');
+		const m = await p.evaluate(() => {
+			const box = document.getElementById('sample_items'), tbl = box.querySelector('table.nuSubformTable');
+			const th = [...tbl.querySelectorAll('thead th.nuSubformTitle')].map((t) => [Math.round(t.getBoundingClientRect().width), parseInt(t.style.width, 10), t.title]);
+			return {box: Math.round(box.getBoundingClientRect().width), table: Math.round(tbl.getBoundingClientRect().width), th};
+		});
+		for (const [w, want, title] of m.th) expect(Math.abs(w - want) <= 1, 'column ' + title + ' is ' + w + ' px instead of ' + want);
+		expect(m.th.some((t) => t[2] === 'Quantity ordered by the customer'), 'full title as tooltip: ' + JSON.stringify(m.th));
+		expect(m.table < m.box, 'table stretched to the box: ' + m.table + ' / ' + m.box);
+		await p.click('#nuOptions'); await p.waitForTimeout(200);
+		const sf = await p.$$eval('.nuOptionsList [data-nu-act="object_grid_sf"]', (b) => b.map((x) => x.textContent));
+		expect(sf.length === 1, 'no sub-form object table entry: ' + sf);
+		const [tab] = await Promise.all([p.context().waitForEvent('page'), p.click('.nuOptionsList [data-nu-act="object_grid_sf"]')]);
+		await tab.waitForLoadState();
+		expect(/p=objectgrid/.test(tab.url()) && /f=sampleorderitem/.test(tab.url()), 'object grid of the sub-form not opened: ' + tab.url());
+		await tab.close();
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql("UPDATE zzzzsys_object SET sob_all_label = '" + was.replace(/'/g, "''") + "' WHERE sob_all_id = 'ori_qty' AND sob_all_zzzzsys_form_id = 'sampleorderitem'");
+	}
+};
+
+T.object_grid_page = async (s) => {
+	// All objects as a table = an own page: edit cells, set a value for several rows, save into a draft (one undo step), publish
+	const p = s.ga;
+	const was = sql("SELECT CONCAT(sob_all_width, '|', sob_all_label) FROM zzzzsys_object WHERE sob_all_id = 'ord_note' AND sob_all_zzzzsys_form_id = 'sampleorder'");
+	const wasAlign = sql("SELECT GROUP_CONCAT(CONCAT(sob_all_id, '=', sob_all_align) ORDER BY sob_all_id) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = 'sampleorder'");
+	sql("DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder'");
+	try {
+		await open(p, 'index.php?p=objectgrid&f=sampleorder');
+		await p.waitForSelector('#ogTable tbody tr[data-id]');
+		const nid = await p.$$eval('#ogTable [data-og-f=sob_all_id]', (e) => e.find((x) => x.value === 'ord_note').closest('tr').getAttribute('data-id'));
+		const row = p.locator('#ogTable tbody tr[data-id="' + nid + '"]');
+		await row.locator('[data-og-f=sob_all_width]').fill('333');
+		await row.locator('[data-og-f=sob_all_label]').fill('Note e2e');
+		await row.locator('[data-og-f=sob_all_label]').press('Tab');
+		expect(await p.$eval('#ogCount', (e) => e.textContent) === '1', 'one changed object');
+		// bulk: align right for two rows
+		await p.locator('#ogTable tbody tr .ogSel').nth(0).check();
+		await p.locator('#ogTable tbody tr .ogSel').nth(1).check();
+		expect(await p.isVisible('#ogBulk'), 'bulk bar shown');
+		await p.selectOption('#ogBulkField', 'sob_all_align');
+		await p.selectOption('#ogBulkValue', 'center');
+		await p.click('#ogBulkApply');
+		expect(await p.$eval('#ogCount', (e) => e.textContent) === '3', 'three changed objects: ' + await p.$eval('#ogCount', (e) => e.textContent));
+		await p.click('#ogSave');
+		await p.waitForFunction(() => document.getElementById('ogCount').textContent === '0');
+		// saved into a draft, the live form unchanged
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder' AND status = 'open'") === '1', 'a draft was started');
+		expect(sql("SELECT sob_all_width FROM zzzzsys_object WHERE sob_all_id = 'ord_note' AND sob_all_zzzzsys_form_id = 'sampleorder'") === was.split('|')[0], 'live form changed before publishing');
+		expect(/333/.test(sql("SELECT snapshot FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder' AND status = 'open'")), 'draft holds the new width');
+		expect(await p.isVisible('#ogPublish'), 'Publish shown');
+		await p.click('#ogPublish');
+		// the sample form has an object without a column: publishing asks once (warnings)
+		await p.waitForSelector('.modal.show');
+		await p.locator('.modal.show .modal-footer button').last().click();
+		await p.waitForFunction(() => document.getElementById('ogPublish').hidden);
+		await p.waitForTimeout(500);
+		expect(sql("SELECT CONCAT(sob_all_width, '|', sob_all_label) FROM zzzzsys_object WHERE sob_all_id = 'ord_note' AND sob_all_zzzzsys_form_id = 'sampleorder'") === '333|Note e2e', 'published values');
+		expect(Number(sql("SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = 'sampleorder' AND sob_all_align = 'center'")) === 2, 'bulk value published');
+		// filters and sort
+		await p.selectOption('#ogType', 'lookup');
+		expect(await p.$$eval('#ogTable tbody tr[data-id]', (r) => r.length) === 1, 'type filter');
+		await p.selectOption('#ogType', '');
+		await p.click('#ogTable th[data-sort=sob_all_width]');
+		const ws = await p.$$eval('#ogTable [data-og-f=sob_all_width]', (e) => e.map((x) => +x.value));
+		expect(ws.every((w, i) => i === 0 || ws[i - 1] <= w), 'sorted by width: ' + ws);
+		// a bad id is refused
+		const r0 = p.locator('#ogTable tbody tr').first();
+		await r0.locator('[data-og-f=sob_all_id]').fill('bad id');
+		await r0.locator('[data-og-f=sob_all_id]').press('Tab');
+		await p.click('#ogSave');
+		await p.waitForFunction(() => document.getElementById('ogMsg').classList.contains('text-danger'));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		const [w, l] = was.split('|');
+		sql("UPDATE zzzzsys_object SET sob_all_width = " + Number(w) + ", sob_all_label = '" + l.replace(/'/g, "''") + "' WHERE sob_all_id = 'ord_note' AND sob_all_zzzzsys_form_id = 'sampleorder'");
+		for (const kv of wasAlign.split(',')) { const [id, a] = kv.split('='); sql("UPDATE zzzzsys_object SET sob_all_align = '" + a + "' WHERE sob_all_id = '" + id + "' AND sob_all_zzzzsys_form_id = 'sampleorder'"); }
+		sql("DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder'");
+	}
 };

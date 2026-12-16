@@ -3562,3 +3562,19 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 
 /* Sort ▾ of the system lists: long lists of columns scroll inside the window */
 .nuLvSortMenu { max-height: min(70vh, 32rem); overflow-y: auto; }
+
+/* All objects as a table (pages/nuobjectgrid.php) */
+.ogTable td, .ogTable th { white-space: nowrap; padding-top: .2rem; padding-bottom: .2rem; }
+.ogTable th.ogSort { cursor: pointer; user-select: none; }
+.ogTable th.ogSort[aria-sort=ascending]::after { content: " ▲"; font-size: .75rem; }
+.ogTable th.ogSort[aria-sort=descending]::after { content: " ▼"; font-size: .75rem; }
+.ogTable .form-control-sm, .ogTable .form-select-sm { min-width: 6rem; font-size: .8125rem; padding-top: .15rem; padding-bottom: .15rem; }
+.ogTable [data-og-col=sob_all_id] .form-control-sm { min-width: 10rem; }
+.ogTable [data-og-col=sob_all_label] .form-control-sm { min-width: 12rem; }
+.ogTable [data-og-col=sob_all_zzzzsys_tab_id] .form-select-sm { min-width: 8rem; }
+.ogTable .ogNum { width: 4.75rem; min-width: 0; }
+.ogTable td.ogChanged { background: color-mix(in srgb, var(--bs-warning) 22%, transparent); }
+.ogTable .ogSelCol { width: 2rem; }
+#ogSearch { max-width: 22rem; }
+#ogTab, #ogType { max-width: 14rem; }
+.ogBulk .form-select-sm, .ogBulk .form-control-sm { width: auto; max-width: 14rem; }

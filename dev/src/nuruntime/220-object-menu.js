@@ -524,7 +524,10 @@
 				}));
 			menu = $('<ul class="dropdown-menu show nuObjMenu nuSfColMenu shadow" role="menu"></ul>').append(head, divider(),
 				item('bi-sliders', T.properties, function () { window.open(url(oid), '_blank'); }),
-				item('bi-ui-checks-grid', T.sf_form || T.properties, function () { window.open(url(''), '_blank'); })
+				item('bi-ui-checks-grid', T.sf_form || T.properties, function () { window.open(url(''), '_blank'); }),
+				(N.tools || {}).objectgrid ? item('bi-table', T.sf_grid || 'All objects as a table', function () {
+					window.open(N.base + '?p=objectgrid&f=' + encodeURIComponent(f), '_blank');
+				}) : null
 			).appendTo('body');
 			placeMenu(x, y);
 		}

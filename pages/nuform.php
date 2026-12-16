@@ -321,8 +321,9 @@ $client = [
 		'formaccess' => !$meta->isPage() && NuAcl::can(NuAcl::FORM_ACCESS) && empty($u['demo']),   // ⋮ → Access levels… (assets/js/nu/nuformaccess.js)
 		// ⋮ → Find in this form's code: the code search with this form as filter
 		// ⋮ → All objects as a table: nuBuilder Forte's Form Objects grid (nuobjectgrid, Forte's Ctrl+Shift+G) for this form
-		'objectgrid' => !$meta->isSystem() && !$meta->isPage() && nu_form_exists('nuobjectgrid') && NuAcl::can('nuobjectgrid')
-			? nu_url('form', ['f' => 'nuobjectgrid', 'r' => $meta->id]) : '',
+		'objectgrid' => NuFormPage::objectGridOk($meta) ? nu_url('objectgrid', ['f' => $meta->id]) : '',
+		// ⋮ → the same table for the form of each sub-form on this form: [label, url]
+		'objectgrid_sf' => NuFormPage::objectGridOk($meta) ? NuFormPage::subformGrids($meta) : [],
 		'codesearch' => NuCodeSearch::allowed() ? nu_url('codesearch', ['f' => [$meta->id], 'go' => '1', 'sys' => $meta->isSystem() ? '1' : null, 'drafts' => '1', 'pages' => '1']) : '',
 	],
 	'shortcuts' => NuFormPage::shortcutLabels(), 'dev_mode' => NuHash::devMode(), 'db_type' => nu_db()->type, 'db_name' => $u['globeadmin']
@@ -358,7 +359,7 @@ $client = [
 		'm' => ['object' => t('om_object'), 'copied' => t('om_copied'), 'properties' => t('om_properties'), 'rename' => t('om_rename'), 'rename_prompt' => t('om_rename_prompt'),
 			'actions' => t('om_actions'), 'clone' => t('om_clone'), 'delete' => t('delete'), 'delete_confirm' => t('om_delete_confirm'), 'move' => t('om_move_tab'), 'access' => t('om_access'),
 			'align' => t('om_align'), 'left' => t('om_left'), 'center' => t('om_center'), 'right' => t('om_right'), 'validation' => t('om_validation'),
-			'unsaved' => t('om_unsaved'), 'error' => t('form_error'), 'sf_form' => t('om_sf_form'),
+			'unsaved' => t('om_unsaved'), 'error' => t('form_error'), 'sf_form' => t('om_sf_form'), 'sf_grid' => t('om_sf_grid'),
 			'access_v' => array_map(static fn($i) => t('bf_access_' . $i), range(0, 4)), 'validate_v' => array_map(static fn($i) => t('bf_validate_' . $i), range(0, 3)),
 			'tab' => t('om_tab'), 'tab_rename' => t('ds_tab_rename'), 'tab_rename_prompt' => t('om_tab_rename_prompt'), 'tab_access' => t('om_tab_access'),
 			'tab_visible' => t('om_tab_visible'), 'tab_hide' => t('ds_tab_hide'), 'tab_hide_users' => t('ds_tab_hide_users'), 'tab_left' => t('ds_tab_left'),

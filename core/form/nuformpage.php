@@ -196,6 +196,27 @@ final class NuFormPage
 	}
 
 
+	/** All objects as a table (?p=objectgrid): own forms and User Home, not custom pages; view right on the forms form. */
+	public static function objectGridOk(NuFormMeta $meta): bool
+	{
+		return (!$meta->isSystem() || $meta->isUserHome()) && !$meta->isPage() && NuAcl::can(NuAcl::FORM_FORM, 'view');
+	}
+
+	/** ⋮ entries "Objects of the sub-form … as a table": one per sub-form object whose form exists – [label, url of the object grid]. */
+	public static function subformGrids(NuFormMeta $meta): array
+	{
+		$out = $seen = [];
+		foreach ($meta->objects as $o) {
+			if (($o['sob_all_type'] ?? '') !== 'subform') continue;
+			$f = trim((string)($o['sob_subform_zzzzsys_form_id'] ?? ''));
+			if ($f === '' || isset($seen[$f]) || !nu_form_exists($f)) continue;
+			$seen[$f] = true;
+			$label = trim(html_entity_decode(strip_tags((string)($o['sob_all_label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+			$out[] = [t('om_object_grid_sf', $label !== '' ? $label : (string)$o['sob_all_id']), nu_url('objectgrid', ['f' => $f])];
+		}
+		return $out;
+	}
+
 	public static function script(string $code, string $label): string
 	{
 		if (trim($code) === '') return '';

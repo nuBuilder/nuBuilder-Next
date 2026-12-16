@@ -3,6 +3,35 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1620 – Release gate
+- Release gate: full test run (smoke, all end-to-end tests, cross-tests against nuBuilder Forte, installer wizard, security scan).
+
+## 0.8.1619 – All objects as a table as own page
+- All objects as a table is now nuBuilder Next's own page and works on every installation (it opened nuBuilder Forte's Form Objects
+  form before, which a database set up by nuBuilder Next does not have). One row per object: tab, ID, type, label, order, top, left,
+  width, height, alignment, validation, access and Cloneable – filter by text, tab and type, show only changed rows, sort by any column,
+  edit cells directly, and set one value for several ticked rows at once.
+- Saving follows the rules of form drafts, as in design mode: the changes go into the form's open draft or into a new one (one undo
+  step), a form never published is changed directly; Publish and Discard draft are on the page. Each row opens its object in design
+  mode; on a database that has nuBuilder Forte's own form, a link opens that one too.
+- The ⋮ entries for sub-forms and the sub-form column menu open the same page for the sub-form's form.
+
+## 0.8.1618 – Code buttons of Forte's Objects form
+- The code buttons of nuBuilder Forte's Objects form work in nuBuilder Next (e.g. After Browse on the Lookup tab): nuPopPHP(), nuPopSQL()
+  and nuPopEvent() are added – the event's PHP or SQL opens in a popup, with Ctrl / Cmd + click in the same window, as in Forte.
+- A record that Before Save creates itself (as Forte's procedure form does for the code of a new event) now gets the edited fields saved
+  into it – before, the first save of such event code was lost.
+
+## 0.8.1617 – Sub-form column widths, object table of sub-forms
+- Grid sub-forms keep the columns at the widths of their objects, as in nuBuilder Forte: the table is no longer stretched to the width of
+  the sub-form box (the extra width was spread over the columns, so sub-forms with the same column widths came out differently), and a
+  column title longer than its column is cut with … (full title as tooltip) instead of widening the column.
+- ⋮ menu: "All objects as a table" also for the form of each sub-form on the form (one entry per sub-form), and in the right-click menu of
+  a sub-form's column title.
+
+## 0.8.1616 – Notes
+- Notes: release v0.8.1615 published on GitHub.
+
 ## 0.8.1615 – Release gate
 - Release gate (full test run: smoke, end-to-end, compatibility with nuBuilder Forte, installer wizard, security scan).
 - Documentation brought up to date: feature list and points to verify for 0.8.1611–0.8.1614.
