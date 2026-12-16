@@ -1033,7 +1033,7 @@ final class NuRender
 				// the title is cut to the column (as nuBuilder Forte's fixed-width titles): a longer label must not widen the column
 				. '<span class="nuSfTitleText" style="width:' . max(1, $w - 8) . 'px">' . self::closeFragment((string)$c['sob_all_label']) . $this->marks($c) . '</span></th>';
 		}
-		if ($canDelete) $head .= '<th class="nuSubformDeleteTitle"' . ($fit ? ' style="width:40px"' : '') . ' title="' . h(t('delete'))
+		if ($canDelete) $head .= '<th class="nuSubformDeleteTitle" style="width:40px" title="' . h(t('delete'))
 			. '"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">' . h(t('delete')) . '</span></th>';
 
 		$isForm = strtolower(trim((string)$o['sob_subform_type'])) === 'f';

@@ -3,6 +3,19 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1623 – Release gate
+- Release gate (docs: grid sub-forms keep their width on every record)
+
+## 0.8.1622 – Sub-forms keep their width with any data
+- Grid sub-forms: the table is laid out with fixed columns (the widths of the column titles), so a long value in a row no longer
+  widens it – before, the same sub-form looked wider or narrower depending on the record shown; a hidden column gives its room back
+- The delete column of a grid sub-form has a fixed width
+
+## 0.8.1621 – Installer: nuconfig.php not cached after writing
+- Installer on PHP 8.5 and newer: after writing nuconfig.php the installer now clears PHP's cached copy of it (OPcache, always on
+  from PHP 8.5). A reinstall on an existing database could otherwise keep reading the old file for a while, so signing in with the
+  new globeadmin password failed right after the installation (seen in the CI rows for PHP 8.5 / 8.6).
+
 ## 0.8.1620 – Release gate
 - Release gate: full test run (smoke, all end-to-end tests, cross-tests against nuBuilder Forte, installer wizard, security scan).
 

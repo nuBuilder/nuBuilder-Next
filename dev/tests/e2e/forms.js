@@ -2834,3 +2834,28 @@ T.object_grid_page = async (s) => {
 		sql("DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder'");
 	}
 };
+
+T.subform_width_data = async (s) => {
+	// a grid sub-form is as wide as its columns whatever the rows hold: a long value in a cell does not widen the table
+	// (with width max-content it did – the box looked different from record to record), a hidden column gives its room back
+	const p = s.ga;
+	const ord = sql('SELECT sample_order_id FROM sample_order ORDER BY 1 LIMIT 1');
+	const widths = [];
+	for (const r of [ord, '-1']) {
+		await open(p, 'index.php?p=form&f=sampleorder&r=' + encodeURIComponent(r) + '&layout=absolute');
+		widths.push(await p.evaluate(() => Math.round(document.querySelector('#sample_items table.nuSubformTable').getBoundingClientRect().width)));
+	}
+	expect(widths[0] === widths[1], 'width differs with the rows: ' + widths);
+	const m = await p.evaluate(() => {
+		const t = document.querySelector('#sample_items table.nuSubformTable'), td = t.querySelector('tbody td');
+		const sp = document.createElement('span'); sp.style.whiteSpace = 'nowrap'; sp.textContent = 'x'.repeat(200); td.appendChild(sp);
+		const long = Math.round(t.getBoundingClientRect().width); sp.remove();
+		const th = t.querySelector('thead th.nuSubformTitle:not([style*="display:none"]):not([style*="display: none"])');
+		const before = Math.round(t.getBoundingClientRect().width); th.style.display = 'none';
+		const hid = Math.round(t.getBoundingClientRect().width); th.style.display = '';
+		return {long, before, hid};
+	});
+	expect(m.long === widths[0], 'a long value widened the table: ' + JSON.stringify(m) + ' / ' + widths[0]);
+	expect(m.hid < m.before, 'a hidden column kept its room: ' + JSON.stringify(m));
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
