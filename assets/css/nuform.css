@@ -905,7 +905,7 @@ body.nuLabelNoSelect #nuEditForm label[id^="label_"] { -webkit-user-select: none
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='7' width='10' height='7' rx='1.5' fill='none' stroke='%238a929a' stroke-width='1.4'/%3E%3Cpath d='M5.5 7V5a2.5 2.5 0 015 0v2' fill='none' stroke='%238a929a' stroke-width='1.4'/%3E%3C/svg%3E");
 	background-repeat: no-repeat; background-position: right .5rem center; background-size: 13px 13px; padding-right: 1.65rem;
 }
-.nuEditForm input.nuReadonly.nuCalculator {
+.nuEditForm input.nuReadonly.nuCalculator:not(table *) {   /* not in sub-form cells: the "=" sat over the digits */
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6h10M3 10h10' stroke='%238a929a' stroke-width='1.4'/%3E%3C/svg%3E");
 }
 .nuEditForm textarea:is(.nuReadonly, [readonly], :disabled) { background-position: right .5rem top .55rem; }
@@ -914,6 +914,7 @@ body.nuLabelNoSelect #nuEditForm label[id^="label_"] { -webkit-user-select: none
 	background-image: none; padding-right: .75rem;
 }
 .nuEditForm .nuAbsNarrow input.form-control { padding-right: 3px; }
+.nuEditForm table :is(input, textarea).form-control:is(.nuReadonly, [readonly], :disabled) { padding-right: 3px; }   /* sub-form cells: the value keeps the room of the column, as in nuBuilder Forte */
 .nuEditForm :is(input, textarea).form-control:is([readonly], .nuReadonly):focus { box-shadow: none; border-color: transparent; }
 /* context menus of form code (nucompat.js window.ctxmenu / nuOpenContextMenu – nuBuilder Forte's ctxmenu) */
 .nuCtxMenu { min-width: 12rem; margin: 0; }

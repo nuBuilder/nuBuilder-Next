@@ -638,7 +638,7 @@ T.run_button_url = async (s) => {
 		sql(`UPDATE zzzzsys_object SET sob_all_json = '{"nunext":{"url":"https://example.org/frame"}}' WHERE zzzzsys_object_id = 'e2eru_ifr'`);
 		const resp = await p.goto(BASE + 'index.php?p=form&f=samplecustomer&r=' + rec); await p.waitForLoadState('domcontentloaded');
 		const csp = (await resp.headerValue('content-security-policy')) || '';
-		expect(/frame-src 'self' https:\/\/example\.org/.test(csp), 'frame-src: ' + csp.slice(0, 300));
+		expect(/frame-src 'self' https: https:\/\/example\.org/.test(csp), 'frame-src: ' + csp.slice(0, 300));
 		const name = sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = '" + rec + "'");
 		const u = await p.getAttribute('#e2e_ru_btn', 'data-nu-run-url');
 		expect(u === 'https://example.com/c?id=' + rec + '&n=' + encodeURIComponent(name).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()), 'url: ' + u);
@@ -2857,5 +2857,52 @@ T.subform_width_data = async (s) => {
 	});
 	expect(m.long === widths[0], 'a long value widened the table: ' + JSON.stringify(m) + ' / ' + widths[0]);
 	expect(m.hid < m.before, 'a hidden column kept its room: ' + JSON.stringify(m));
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.subform_readonly_cells = async (s) => {
+	// read-only cells of a sub-form with cut values do not widen the sub-form box (fitReadonly grew the wrapper – only records
+	// with such rows got a wider box), and calculated cells show no "=" over their digits
+	const p = s.ga;
+	const ord = sql('SELECT sample_order_id FROM sample_order ORDER BY 1 LIMIT 1');
+	await open(p, 'index.php?p=form&f=sampleorder&r=' + encodeURIComponent(ord) + '&layout=absolute');
+	const m = await p.evaluate(() => {
+		const sf = document.querySelector('#sample_items'), wrap = sf.closest('.nuAbs');
+		const inp = sf.querySelector('tbody tr.nuSubformRow input.form-control:not([type=hidden])');
+		const before = Math.round(wrap.getBoundingClientRect().width);
+		inp.readOnly = true; inp.value = 'x'.repeat(120);
+		window.nuNext.fitReadonly();
+		const after = Math.round(wrap.getBoundingClientRect().width);
+		inp.classList.add('nuReadonly', 'nuCalculator');
+		const cs = getComputedStyle(inp);
+		return {before, after, img: cs.backgroundImage, pad: cs.paddingRight};
+	});
+	expect(m.before === m.after, 'the sub-form box grew: ' + JSON.stringify(m));
+	expect(m.img === 'none', 'icon in a sub-form cell: ' + m.img);
+	expect(m.pad === '3px', 'padding of a read-only cell: ' + m.pad);
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.form_iframe_runtime = async (s) => {
+	// an <iframe> of another https site that form code adds while the form is open (innerHTML from a procedure's
+	// nuJavascriptCallback …) is not blocked by the page's Content Security Policy – nuBuilder Forte sends none
+	const p = s.ga;
+	const rec = sql('SELECT MIN(sample_customer_id) FROM sample_customer');
+	await p.context().route('https://example.net/**', (r) => r.fulfill({status: 200, contentType: 'text/html', body: '<p id="ok">ok</p>'}));
+	try {
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(rec));
+		const m = await p.evaluate(() => new Promise((res) => {
+			const bad = []; document.addEventListener('securitypolicyviolation', (e) => bad.push(e.violatedDirective + ' ' + e.blockedURI));
+			const d = document.createElement('div'); document.querySelector('#nuEditForm').appendChild(d);
+			d.innerHTML = "<iframe src='https://example.net/screen.php' width='100%' height='100'></iframe>";
+			d.firstChild.addEventListener('load', () => setTimeout(() => res({bad, loaded: true}), 300));
+			setTimeout(() => res({bad, loaded: false}), 4000);
+		}));
+		expect(m.bad.length === 0, 'blocked: ' + m.bad.join(' | '));
+		const fr = p.frames().find((f) => /example\.net/.test(f.url()));
+		expect(fr && await fr.$('#ok'), 'frame content not shown: ' + JSON.stringify(m));
+	} finally {
+		await p.context().unroute('https://example.net/**');
+	}
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };

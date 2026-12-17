@@ -321,7 +321,9 @@
 	function fitReadonly(root) {
 		$(root || document).find('.nuAbsoluteCanvas > .nuAbs input.form-control').each(function () {
 			var el = this, wrap = el.closest('.nuAbs');
-			if (!(el.readOnly || el.disabled) || el.type === 'hidden' || el.closest('template') || !el.offsetWidth) return;
+			// not inside a sub-form: its cells keep the column widths, and growing the wrapper widened the whole box
+			// (only on records whose rows hold cut values – the box changed from record to record)
+			if (!(el.readOnly || el.disabled) || el.type === 'hidden' || el.closest('template') || el.closest('.nuSubform') || !el.offsetWidth) return;
 			var need = el.scrollWidth - el.clientWidth;
 			if (need <= 0) return;
 			var canvas = wrap.parentNode, r = wrap.getBoundingClientRect(), limit = canvas.getBoundingClientRect().right - 4;

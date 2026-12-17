@@ -23,7 +23,7 @@ NuTranslate::activate();
 
 // the output is the procedure's own HTML (inline scripts and styles, like the form pages it was opened from)
 $inc = NuIncludes::cspSources();
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'{$inc['style']}; script-src 'self' 'unsafe-inline' 'unsafe-eval'{$inc['script']}; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'self' data: blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'{$inc['style']}; script-src 'self' 'unsafe-inline' 'unsafe-eval'{$inc['script']}; font-src 'self' data:; connect-src 'self'; frame-src 'self' https:; object-src 'self' data: blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'");
 header('X-Frame-Options: SAMEORIGIN');
 header('Content-Type: text/html; charset=utf-8');
 

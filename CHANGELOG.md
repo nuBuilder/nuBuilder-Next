@@ -3,6 +3,20 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1628 – Release gate
+- Release gate (sub-form frames and calculated cells, iframes of other sites on form pages)
+
+## 0.8.1627 – Iframes of other sites on form pages
+- Form pages allow iframes of other https sites: an iframe that form code adds while the form is open (for example through
+  nuJavascriptCallback from a procedure) was refused by the page's Content Security Policy (frame-src). nuBuilder Forte sends
+  no such policy; the other site must still allow being framed. The same for the output page of nuRunPHP.
+
+## 0.8.1626 – Sub-form frames and calculated cells
+- Grid sub-forms: the frame stays as wide as the sub-form object on every record. A read-only cell whose value was cut widened
+  the whole frame (only on records whose rows held such values), so the frames of sub-forms of the same width differed.
+- Calculated read-only cells of sub-forms no longer show the "=" sign over their digits (it looked like lines through the
+  zeros), and read-only cells keep the column's room for the value.
+
 ## 0.8.1625 – SQLite test shim
 - Tests (SQLite): the stand-in for mysqldump / mysql of the browser tests also handles a dump written to the screen and fed back
   through mysql – the backup restore tests failed in the SQLite job of CI

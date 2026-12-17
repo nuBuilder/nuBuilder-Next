@@ -95,8 +95,10 @@ $googleLoader = $usesCharts
 			. implode('', array_map(static fn($o) => (string)($o['sob_html_code'] ?? ''), $meta->objects))));
 $gs = $usesCharts ? ' https://www.gstatic.com' : '';
 $inc = NuIncludes::cspSources();   // $nuConfigIncludeJS / CSS from other hosts
-$fr = NuRender::urlFrameSources($meta->objects);   // run objects of type URL shown as iframe: their hosts
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'$gs{$inc['style']}; script-src 'self' 'unsafe-inline' 'unsafe-eval'$gs{$inc['script']}; font-src 'self' data:; connect-src 'self'$gs; frame-src 'self'$fr; object-src 'self' data: blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'");
+$fr = NuRender::urlFrameSources($meta->objects);   // run objects of type URL shown as iframe: their hosts (http: ones – https: is allowed anyway)
+// frame-src https:: form code may add an <iframe> of another site at run time (innerHTML of a procedure's nuJavascriptCallback …) –
+// nuBuilder Forte sends no CSP; framing another site gives form code nothing it lacks here (inline scripts, https: pictures)
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'$gs{$inc['style']}; script-src 'self' 'unsafe-inline' 'unsafe-eval'$gs{$inc['script']}; font-src 'self' data:; connect-src 'self'$gs; frame-src 'self' https:$fr; object-src 'self' data: blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'");
 header('X-Frame-Options: SAMEORIGIN');
 
 $layout = $meta->layout();
