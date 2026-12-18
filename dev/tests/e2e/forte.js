@@ -2029,3 +2029,23 @@ T.forte_pop_php = async (s) => {
 		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '" + obj + "_AB'");
 	}
 };
+
+T.browse_title_phone = async (s) => {
+	// nuSetBrowseTitle / nuSetTitle change every place the title shows: the heading on wide screens (last breadcrumb), the phone
+	// heading .nuPhTitle, the browser tab and nuFORM.getProperty('title') – the phone heading stayed as it was
+	const ctx = await browser.newContext({viewport: {width: 1400, height: 900}, storageState: await s.ga.context().storageState()});
+	const p = await ctx.newPage();
+	try {
+		for (const w of [1400, 390]) {
+			await p.setViewportSize({width: w, height: 900});
+			await p.goto(BASE + 'index.php?p=form&f=samplecustomer'); await p.waitForSelector('#nuBrowseTable');
+			const m = await p.evaluate(() => {
+				nuSetBrowseTitle('E2E title');
+				const vis = [...document.querySelectorAll('h1')].filter((h) => h.offsetParent).map((h) => h.textContent.trim());
+				return {vis, title: document.title, prop: nuFORM.getProperty('title')};
+			});
+			expect(m.vis.length === 1 && m.vis[0] === 'E2E title', w + ' px: heading ' + JSON.stringify(m.vis));
+			expect(/E2E title/.test(m.title) && m.prop === 'E2E title', w + ' px: ' + JSON.stringify(m));
+		}
+	} finally { await ctx.close(); }
+};

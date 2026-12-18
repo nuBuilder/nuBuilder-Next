@@ -1237,7 +1237,15 @@
 		document.title = tt.show ? (tt.prefix ? tt.prefix + ' - ' : '') + (t || 'Properties') : tt.prefix;
 		return true;
 	}
-	api('nuSetTitle', function (t) { var f = safeFrag(t); if (!tabTitle(f.textContent.trim())) document.title = f.textContent.trim(); $('.nuBreadcrumb').last().empty().append(f); });
+	// the title everywhere it shows: browser tab, last breadcrumb (the heading on wide screens), the phone heading .nuPhTitle and
+	// nuFORM.getProperty('title') – as nuBuilder Forte, which keeps the title in the breadcrumb property
+	api('nuSetTitle', function (t) {
+		var f = safeFrag(t), txt = f.textContent.trim();
+		if (!tabTitle(txt)) document.title = txt;
+		$('.nuBreadcrumb').last().empty().append(f);
+		$('.nuPhTitle').text(txt);
+		if (nuFORM && nuFORM.setProperty) nuFORM.setProperty('title', txt);
+	});
 	$(function () { if (N.tab_title) tabTitle(($('.nuBreadcrumb').last().text() || '').trim()); });
 
 	// =================================================================== tabs

@@ -3,6 +3,19 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1631 – Release gate
+- Release gate (title on phones, FullCalendar 7.2.0, Prettier 3.10.3, sql-formatter 15.10.1, Uppy 6.0.9 pack)
+
+## 0.8.1630 – Library updates
+- Libraries: FullCalendar 7.2.0 (calendars – fixes; toolbar buttons no longer wrap their labels, drag with a short snap
+  duration, months outside the valid range), Prettier 3.10.3 and sql-formatter 15.10.1 (code formatting – fixes).
+- Library pack Uppy 6.0.9 (uploads; @uppy/core 6.4.0, locales 5.3.3) – published in the GitHub release "libraries";
+  install it with Update → Libraries.
+
+## 0.8.1629 – Title on phones
+- nuSetBrowseTitle() and nuSetTitle() also change the heading on phones (it kept the form's title) and the title that
+  nuFORM.getProperty('title') returns, as in nuBuilder Forte. On wider screens the heading is the last breadcrumb, which already changed.
+
 ## 0.8.1628 – Release gate
 - Release gate (sub-form frames and calculated cells, iframes of other sites on form pages)
 

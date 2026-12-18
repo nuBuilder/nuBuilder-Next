@@ -90,7 +90,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **nginx rules** from Help → Security.
 - [ ] **mod_deflate rules** (0.8.765): pages still load with the rules in assets/.htaccess and vendor/bundled/.htaccess (needs
       "AllowOverride FileInfo"); a .js file's response headers show Content-Encoding: gzip.
-- [ ] **Uploads with Uppy** into the real upload folder – with the Uppy 6.0.8 pack (0.8.1542, was nuBuilder Forte's 4.2.0: same look,
+- [ ] **Uploads with Uppy** into the real upload folder – with the Uppy 6.0.9 pack (0.8.1542 / 0.8.1630, was nuBuilder Forte's 4.2.0: same look,
       tested with the upload template and the 20 languages; also nuBuilder Forte's own upload forms on the same server).
 - [ ] **Webhooks with a real receiver** (0.8.715): n8n, Teams workflow, Zapier over https; the call is sent after the answer on PHP-FPM
       (fastcgi_finish_request – the test server is PHP's built-in one); retries with the real cron; a CSV import into a form's table = one
@@ -459,6 +459,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Sample change history** (0.8.1256) – please verify on Settings → Sample data: tab *Changes* per sample; an outdated sample shows what is new in Overview.
 
 ## nuBuilder Forte compatibility
+- [ ] **Title on phones – please verify** (0.8.1629) – nuSetBrowseTitle() / nuSetTitle() change the heading on phones too.
 - [ ] **Iframes of other sites added by form code – please verify** (0.8.1627) – with a tester's form: an iframe of another https site set through nuJavascriptCallback (innerHTML) shows on the form page; the other site must allow being framed.
 - [ ] **Sub-form columns, code buttons, All objects as a table – please verify** (0.8.1617–0.8.1626) – with a tester's form: three grid sub-forms with the same column widths come out equally wide on every record, with or without rows – the table and its frame (fixed columns at the object widths, long titles and values cut; read-only cells no longer widen the frame, calculated cells show no "=" over the digits); After Browse / SQL code buttons of Forte's Objects form open the code in a popup and its first save keeps the code; All objects as a table on a database without Forte's Form Objects form – edit, bulk set, Save into a draft, Publish.
 - [ ] **Sub-form width and nuGetBreadcrumb() – please verify** (0.8.1613 / 0.8.1614) – with the testers' applications: sub-forms keep the width of their object although a style of the application sets display / width on .nuSubform; nuGetBreadcrumb() without a number reopens the current form on its tab (also after form code changed the address); ⋮ → All objects as a table (Ctrl+Shift+G) opens Forte's Form Objects list for the form. Open: an iframe of a tester stays invisible – waiting for the error text.

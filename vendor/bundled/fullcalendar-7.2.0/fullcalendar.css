@@ -1,93 +1,85 @@
-/* FullCalendar 7.1.5 (MIT) – skeleton + classic theme + palette */
-
-:root {
-  --fc-sticky-header-footer-z: 3;
-  --fc-popover-z: 4;
-}
+/* FullCalendar 7.2.0 (MIT) – skeleton + classic theme + palette */
 
 /* Z-index */
 /* ------------------------------------------------------------------------------------------------- */
 
 /*
 The stacking order is FullCalendar's, so these are !important, like the rest of this file. They come
-before the sticky and popover rules, which win on an element that has both.
+before the sticky rules, which win on an element that has both. The popover's z-index isn't here: it
+comes from popoverClass (see MorePopover).
 */
 
-.fc-5r {
+.fc-ju {
   z-index: 0 !important;
 }
 
-.fc-de {
+.fc-Tr {
   z-index: 1 !important;
 }
 
-.fc-h9 {
+.fc-wz {
   z-index: 2 !important;
 }
 
-.fc-Ox {
+.fc-I3 {
   z-index: 3 !important;
 }
 
-.fc-4g {
+.fc-X4 {
   z-index: 4 !important;
 }
 
-.fc-zk {
+.fc-qG {
   z-index: 5 !important;
 }
 
-.fc-a0 {
+.fc-Ci {
   z-index: 1000 !important;
 }
 
-.fc-ql {
+.fc-xp {
   z-index: 9999 !important;
 }
 
-.fc-RJ:focus-visible {
+.fc-z8:focus-visible {
   z-index: 2 !important;
 }
 
-.fc-7k {
-  z-index: var(--fc-popover-z) !important;
-}
-
-.fc-tX {
+.fc-PS {
   isolation: isolate !important;
 }
 
 /*
 This will prevent all ancestors from customizing their box size unless they use .contentBox
 */
-.fc-Wz,
-.fc-Wz *,
-.fc-Wz *:before,
-.fc-Wz *:after {
+.fc-RV,
+.fc-RV *,
+.fc-RV *:before,
+.fc-RV *:after {
   box-sizing: border-box !important;
 }
 
 /* classes attached to <body> */
-.fc-NA,
-.fc-NA * {
+.fc-CL,
+.fc-CL * {
   cursor: not-allowed !important;
 }
 
-.fc-vt {
+.fc-2q {
   -ms-overflow-style: none !important; /* IE and Edge */
   scrollbar-width: none !important; /* Firefox */
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */
-.fc-vt::-webkit-scrollbar {
+.fc-2q::-webkit-scrollbar {
   display: none !important;
 }
 
-.fc-YA {
+.fc-35 {
   flex-shrink: 0 !important;
 }
 
-.fc-uw .fc-De {
+.fc-Ae .fc-xw {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: wrap !important;
@@ -95,75 +87,75 @@ This will prevent all ancestors from customizing their box size unless they use 
 
 /* HACK for Safari. Can't do break-inside:avoid with flexbox items, likely b/c it's not standard:
    https://stackoverflow.com/a/60256345 */
-.fc-ZA .fc-De > * {
+.fc-vZ .fc-xw > * {
   float: left !important;
 }
 
-[dir=rtl] .fc-ZA .fc-De > *,
-.fc-ZA[dir=rtl] .fc-De > * {
+[dir=rtl] .fc-vZ .fc-xw > *,
+.fc-vZ[dir=rtl] .fc-xw > * {
   float: right !important;
 }
 
-.fc-ZA .fc-De::after {
+.fc-vZ .fc-xw::after {
   content: "" !important;
   display: block !important;
   clear: both !important;
 }
 
-.fc-jF {
+.fc-mO {
   cursor: pointer !important;
 }
 
-.fc-TD {
+.fc-DT {
   cursor: n-resize !important;
 }
 
-.fc-3Z {
+.fc-Cc {
   cursor: s-resize !important;
 }
 
-.fc-dx {
+.fc-xC {
   cursor: w-resize !important;
 }
 
-[dir=rtl] .fc-dx {
+[dir=rtl] .fc-xC {
   cursor: e-resize !important;
 }
 
-.fc-ec {
+.fc-qT {
   cursor: e-resize !important;
 }
 
-[dir=rtl] .fc-ec {
+[dir=rtl] .fc-qT {
   cursor: w-resize !important;
 }
 
-.fc-AA {
+.fc-tv {
   cursor: col-resize !important;
 }
 
-.fc-ai,
-.fc-bx,
-.fc-i9 {
+.fc-uZ,
+.fc-xT,
+.fc-qY {
   position: absolute !important;
   box-sizing: content-box !important;
   width: 100% !important;
   height: 100% !important;
 }
 
-.fc-ai {
+.fc-uZ {
   padding: 10px !important;
   margin: -10px !important;
 }
 
-.fc-bx {
+.fc-xT {
   padding-left: 10px !important;
   padding-right: 10px !important;
   margin-left: -10px !important;
   margin-right: -10px !important;
 }
 
-.fc-i9 {
+.fc-qY {
   padding-top: 10px !important;
   padding-bottom: 10px !important;
   margin-top: -10px !important;
@@ -171,7 +163,7 @@ This will prevent all ancestors from customizing their box size unless they use 
 }
 
 /* QUESTION: why not use -left -right instead of negative margins/padding for ALL? */
-.fc-hx {
+.fc-PY {
   position: absolute !important;
   top: 0 !important;
   bottom: 0 !important;
@@ -179,7 +171,7 @@ This will prevent all ancestors from customizing their box size unless they use 
   right: -5px !important;
 }
 
-.fc-fg {
+.fc-Zg {
   -webkit-user-select: none !important;
      -moz-user-select: none !important;
           user-select: none !important;
@@ -188,68 +180,76 @@ This will prevent all ancestors from customizing their box size unless they use 
 /* Border Utils */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-4z {
+.fc-Xa {
   border: 0 !important;
 }
 
-.fc-ca {
+.fc-Pp {
   border-left: 0 !important;
   border-right: 0 !important;
 }
 
-.fc-Zq {
+.fc-fu {
   border-top: 0 !important;
   border-bottom: 0 !important;
 }
 
-.fc-Im {
+.fc-Yo {
   border-top: 0 !important;
 }
 
-.fc-67 {
+.fc-G7 {
   border-bottom: 0 !important;
 }
 
-.fc-MR {
+.fc-os {
   border-inline-start: 0 !important;
 }
 
-.fc-Y4 {
+.fc-W4 {
   border-inline-end: 0 !important;
 }
 
 /* Flexbox Utils */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-lJ {
+.fc-RQ {
   display: flex !important;
   flex-direction: row !important;
 }
 
-.fc-Xt {
+.fc-aV {
   display: flex !important;
   flex-direction: column !important;
 }
 
-.fc-0U {
+.fc-M0 {
+  flex-wrap: wrap !important;
+}
+
+.fc-YG {
+  justify-content: space-between !important;
+}
+
+.fc-jC {
   flex-grow: 1 !important;
 }
 
-.fc-6W {
+.fc-DW {
   flex-grow: 1 !important;
   flex-basis: 0 !important;
   min-width: 0 !important;
   min-height: 0 !important;
 }
 
-.fc-jx {
+.fc-UV {
   min-height: 0 !important;
 }
 
 /*
 TODO: use liquidX/Y elsewhere because frees up min other dimension; less collisions
 */
-.fc-p5 {
+.fc-vK {
   flex-grow: 1 !important;
   flex-basis: 0 !important;
   min-width: 0 !important;
@@ -258,7 +258,7 @@ TODO: use liquidX/Y elsewhere because frees up min other dimension; less collisi
 /* Semantic Print Table */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-wU {
+.fc-F1 {
   width: 100% !important;
   table-layout: fixed !important;
   border: 0 !important;
@@ -266,21 +266,21 @@ TODO: use liquidX/Y elsewhere because frees up min other dimension; less collisi
   border-spacing: 0 !important;
 }
 
-.fc-wU > thead {
+.fc-F1 > thead {
   /* Both properties are needed for cross-browser repeated headers across printed pages. */
   -moz-column-break-inside: avoid !important;
        break-inside: avoid !important;
   page-break-inside: avoid !important;
 }
 
-.fc-wU > tbody {
+.fc-F1 > tbody {
   /* Timeline print-layout hack (resource and non-resource): lets shared absolute backgrounds show through. */
   background: transparent !important;
 }
 
-.fc-wU > thead > tr > th,
-.fc-wU > tbody > tr > th,
-.fc-wU > tbody > tr > td {
+.fc-F1 > thead > tr > th,
+.fc-F1 > tbody > tr > th,
+.fc-F1 > tbody > tr > td {
   vertical-align: top !important;
   font-weight: inherit !important;
   text-align: inherit !important;
@@ -289,49 +289,49 @@ TODO: use liquidX/Y elsewhere because frees up min other dimension; less collisi
 /* Table Utils */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-jj {
+.fc-NA {
   padding: 0 !important;
 }
 
-.fc-jf {
+.fc-BB {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }
 
-.fc-Kp {
+.fc-zc {
   margin: 0 !important;
 }
 
-.fc-G5 {
+.fc-B5 {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
 }
 
-.fc-Ut {
+.fc-Sn {
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
 
-.fc-Eu {
+.fc-i5 {
   white-space: nowrap !important;
 }
 
-.fc-Ex {
+.fc-am {
   white-space: pre !important;
 }
 
 /* Misc Utils */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-FS {
+.fc-hy {
   overflow-anchor: none !important;
 }
 
-.fc-A2 {
+.fc-fs {
   pointer-events: none !important;
 }
 
-.fc-ip {
+.fc-OQ {
   overflow: hidden !important;
 }
 
@@ -340,28 +340,28 @@ TODO: eventually use this on daygrid/timegrid events' inner, time, and title, FO
 Needed to prevent wrapping to multiple lines, increasing height, throwing off print-positioning,
 which can't rely on dynamic height detection after print-flag activated.
 */
-.fc-i0 {
+.fc-iF {
   white-space: nowrap !important;
   overflow: hidden !important;
 }
 
-.fc-hC {
+.fc-Lc {
   position: relative !important;
 }
 
-.fc-My {
+.fc-s9 {
   position: absolute !important;
 }
 
-.fc-X7 {
+.fc-NX {
   inset-inline-start: 0 !important;
 }
 
-.fc-WB {
+.fc-Ap {
   inset-inline-end: 0 !important;
 }
 
-.fc-YR {
+.fc-JI {
   position: absolute !important;
   top: 0 !important;
   left: 0 !important;
@@ -369,68 +369,68 @@ which can't rely on dynamic height detection after print-flag activated.
   bottom: 0 !important;
 }
 
-.fc-dz,
-.fc-Db {
+.fc-e8,
+.fc-v8 {
   position: absolute !important;
   left: 0 !important;
   right: 0 !important;
 }
 
-.fc-QB,
-.fc-3q {
+.fc-VY,
+.fc-Ni {
   position: absolute !important;
   top: 0 !important;
   bottom: 0 !important;
 }
 
-.fc-dz {
+.fc-e8 {
   top: 0 !important;
 }
 
-.fc-3q {
+.fc-Ni {
   left: 0 !important;
   right: 0 !important;
   width: 0 !important;
 }
 
 @media not print {
-  .fc-Jx {
+  .fc-Mc {
     position: sticky !important;
   }
 
-  .fc-Gm {
+  .fc-r3 {
     position: sticky !important;
     top: 0 !important;
   }
 
   /* Sticks to either left or right (the flex "start") depending on ltr/rtl */
-  .fc-HK {
+  .fc-Sk {
     position: sticky !important;
     inset-inline-start: 0 !important;
   }
 
-  .fc-cF {
+  .fc-S7 {
     position: sticky !important;
     top: 0 !important;
-    z-index: var(--fc-sticky-header-footer-z) !important;
+    z-index: 3 !important;
   }
 }
 
 /* Only needed when padding/border must be separate from width/height */
-.fc-KX {
+.fc-8u {
   box-sizing: content-box !important;
 }
 
 /* Out of view but keeps its real size, for measurement probes. For screen-reader text, use .srOnly.
 Hidden also means not focusable, clickable, or read by screen readers */
-.fc-Gb {
+.fc-Ww {
   position: absolute !important;
   left: -10000px !important;
   visibility: hidden !important;
 }
 
 /* Visually hidden but read by screen readers. Unlike .offscreen, never causes scroll overflow */
-.fc-8Z {
+.fc-87 {
   position: absolute !important;
   width: 1px !important;
   height: 1px !important;
@@ -442,82 +442,126 @@ Hidden also means not focusable, clickable, or read by screen readers */
   white-space: nowrap !important;
 }
 
-.fc-Id {
+.fc-NE {
   align-items: center !important;
 }
 
-.fc-PS {
+.fc-d3 {
   align-items: flex-start !important;
 }
 
-.fc-Ot {
+.fc-4n {
   align-items: flex-end !important;
 }
 
 /* Footer Scrollbar */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-Sm {
+.fc-HF {
   position: sticky !important;
   bottom: 0 !important;
-  z-index: var(--fc-sticky-header-footer-z) !important;
+  z-index: 3 !important;
 }
 
-.fc-Rw > * {
+.fc-JY > * {
   margin-top: -1px !important;
 }
 
-.fc-Rw > * > * {
+.fc-JY > * > * {
   height: 1px !important;
 }
 
 /* Print Utils */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-AH {
+.fc-s5 {
   -moz-column-break-inside: avoid !important;
        break-inside: avoid !important;
   page-break-inside: avoid !important;
 }
 
-.fc-Xq {
+.fc-eh {
   min-height: 4em !important;
 }
 
-.fc-sr {
+.fc-Jd {
   display: flow-root !important;
 }
 
 /* INTERNAL MARKER -- used to mark an element for internal significance */
 /* ------------------------------------------------------------------------------------------------- */
 
-.fc-Lg {}
+.fc-I0 {}
 
-.fc-Bq {}
-.fc-Nb {}
-.fc-Wg {}
-.fc-nT {}
-.fc-sK {}
-.fc-LZ {}
-.fc-k1 {}
-.fc-CC {}
+.fc-Ga {}
+.fc-TL {}
+.fc-Fy {}
+.fc-wU {}
+.fc-Ix {}
+.fc-b2 {}
+.fc-HS {}
+.fc-V6 {}
 
-.fc-Wh {}
+.fc-Ym {}
 
-.fc-ju {}
+.fc-ie {}
 
-.fc-2b {}
+.fc-B9 {}
 
-.fc-bK {}
+.fc-fH {}
 
-.fc-wB {}
+.fc-fr {}
 
-.fc-TW {}
+.fc-ub {}
+
+/*
+Classic's sizes and shapes. An app changes any of them by declaring it on :root in its own plain CSS,
+which wins in any load order, since :where() has no specificity.
+*/
+:where(:root) {
+  /* toolbar */
+  --fc-classic-toolbar-title-font-size: 24px;
+  --fc-classic-toolbar-title-font-weight: 700;
+  --fc-classic-toolbar-padding: 0;
+  --fc-classic-toolbar-borderless-padding: 0 12px;
+  --fc-classic-toolbar-gap: 12px;
+  --fc-classic-toolbar-view-gap: 20px;
+
+  /* buttons */
+  --fc-classic-button-font-size: 14px;
+  --fc-classic-button-padding: 8px 12px;
+  --fc-classic-icon-button-padding: 8px 10px;
+  --fc-classic-button-radius: 4px;
+  --fc-classic-button-disabled-opacity: .65;
+
+  /* view */
+  --fc-classic-view-radius: 0;
+  --fc-classic-border-style: solid;
+  --fc-classic-day-header-font-size: 14px;
+  --fc-classic-day-number-font-size: 14px;
+  --fc-classic-day-number-padding: 4px;
+  --fc-classic-slot-header-font-size: 14px;
+  --fc-classic-now-line-width: 1px;
+
+  /* events */
+  --fc-classic-event-font-size: 12px;
+  /* --fc-classic-block-event-title-font-weight isn't declared: unset, the title inherits the event's weight */
+  --fc-classic-event-radius: 4px;
+  --fc-classic-event-padding: 1px;
+  --fc-classic-event-margin-inline: 2px;
+  --fc-classic-event-margin-bottom: 1px;
+  --fc-classic-more-link-font-size: 12px;
+  --fc-classic-small-dot-width: 8px;
+  --fc-classic-large-dot-width: 10px;
+
+  /* popover */
+  --fc-classic-popover-radius: 0;
+  --fc-classic-popover-shadow: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a;
+}
 
 .fc-classic-n5m {
   font-size: 16px;
   line-height: 1.5;
-  --fc-classic-border-style: solid;
 }
 
 .fc-classic-Z9U {
@@ -572,7 +616,7 @@ Hidden also means not focusable, clickable, or read by screen readers */
   inset-inline-start: 0
 }
 
-.fc-classic-bEw {
+.fc-classic-Tuc {
   inset-inline-end: -4px
 }
 
@@ -614,6 +658,10 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 .fc-classic-88I {
   order: -1
+}
+
+.fc-classic-NPw {
+  order: 1
 }
 
 .fc-classic-gMS {
@@ -676,8 +724,20 @@ Hidden also means not focusable, clickable, or read by screen readers */
   margin-inline-end: -4px
 }
 
-.fc-classic-3e1 {
-  margin-inline-end: 2px
+.fc-classic-t5x {
+  margin-inline: var(--fc-classic-event-margin-inline)
+}
+
+.fc-classic-y61 {
+  margin-inline-start: var(--fc-classic-event-margin-inline)
+}
+
+.fc-classic-VQn {
+  margin-inline-end: var(--fc-classic-event-margin-inline)
+}
+
+.fc-classic-bEM {
+  margin-bottom: var(--fc-classic-event-margin-bottom)
 }
 
 .fc-classic-B3G {
@@ -712,16 +772,8 @@ Hidden also means not focusable, clickable, or read by screen readers */
   display: contents
 }
 
-.fc-classic-I48 {
-  display: block
-}
-
 .fc-classic-dl1 {
   display: flex
-}
-
-.fc-classic-i3N {
-  display: grid
 }
 
 .fc-classic-pps {
@@ -815,10 +867,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
   flex-direction: row
 }
 
-.fc-classic-dNl {
-  flex-wrap: wrap
-}
-
 .fc-classic-XpK {
   align-items: center
 }
@@ -847,8 +895,12 @@ Hidden also means not focusable, clickable, or read by screen readers */
   gap: 12px
 }
 
-.fc-classic-yth {
-  gap: 20px
+.fc-classic-Dtk {
+  gap: var(--fc-classic-toolbar-gap)
+}
+
+.fc-classic-pxD {
+  gap: var(--fc-classic-toolbar-view-gap)
 }
 
 .fc-classic-sI7 {
@@ -859,8 +911,46 @@ Hidden also means not focusable, clickable, or read by screen readers */
   overflow: hidden
 }
 
-.fc-classic-Ig4 {
-  border-radius: 4px
+.fc-classic-DbR {
+  border-radius: var(--fc-classic-button-radius)
+}
+
+.fc-classic-FS1 {
+  border-radius: var(--fc-classic-event-radius)
+}
+
+.fc-classic-mVf {
+  border-radius: var(--fc-classic-popover-radius)
+}
+
+.fc-classic-Blx {
+  border-start-start-radius: var(--fc-classic-event-radius);
+  border-end-start-radius: var(--fc-classic-event-radius)
+}
+
+.fc-classic-4xc {
+  border-start-end-radius: var(--fc-classic-event-radius);
+  border-end-end-radius: var(--fc-classic-event-radius)
+}
+
+.fc-classic-PwO {
+  border-top-left-radius: var(--fc-classic-event-radius);
+  border-top-right-radius: var(--fc-classic-event-radius)
+}
+
+.fc-classic-5Px {
+  border-top-left-radius: var(--fc-classic-view-radius);
+  border-top-right-radius: var(--fc-classic-view-radius)
+}
+
+.fc-classic-1eq {
+  border-bottom-right-radius: var(--fc-classic-event-radius);
+  border-bottom-left-radius: var(--fc-classic-event-radius)
+}
+
+.fc-classic-rv3 {
+  border-bottom-right-radius: var(--fc-classic-view-radius);
+  border-bottom-left-radius: var(--fc-classic-view-radius)
 }
 
 .fc-classic-AAA {
@@ -871,43 +961,13 @@ Hidden also means not focusable, clickable, or read by screen readers */
   border-radius: 4px
 }
 
-.fc-classic-kmj {
-  border-start-start-radius: 4px;
-  border-end-start-radius: 4px
-}
-
-.fc-classic-Skl {
-  border-start-end-radius: 4px;
-  border-end-end-radius: 4px
-}
-
 .fc-classic-C2g {
   border-end-end-radius: 4px
-}
-
-.fc-classic-Z7Q {
-  border-top-left-radius: 4px;
-  border-top-right-radius: 4px
-}
-
-.fc-classic-2qh {
-  border-bottom-right-radius: 4px;
-  border-bottom-left-radius: 4px
 }
 
 .fc-classic-wsy {
   border-style: var(--fc-classic-border-style);
   border-width: 1px
-}
-
-.fc-classic-5JF {
-  border-style: var(--fc-classic-border-style);
-  border-width: 4px
-}
-
-.fc-classic-yDA {
-  border-style: var(--fc-classic-border-style);
-  border-width: 5px
 }
 
 .fc-classic-Mjo {
@@ -943,6 +1003,16 @@ Hidden also means not focusable, clickable, or read by screen readers */
 .fc-classic-3J4 {
   border-inline-start-style: var(--fc-classic-border-style);
   border-inline-start-width: 1px
+}
+
+.fc-classic-3Q0 {
+  border-top-style: var(--fc-classic-border-style);
+  border-top-width: var(--fc-classic-now-line-width)
+}
+
+.fc-classic-OLA {
+  border-inline-start-style: var(--fc-classic-border-style);
+  border-inline-start-width: var(--fc-classic-now-line-width)
 }
 
 .fc-classic-hhi {
@@ -1037,10 +1107,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
   border-inline-end-color: #000
 }
 
-.fc-classic-1Aa {
-  border-top-color: var(--fc-classic-now)
-}
-
 .fc-classic-Jk3 {
   background-color: var(--fc-classic-background)
 }
@@ -1107,12 +1173,32 @@ Hidden also means not focusable, clickable, or read by screen readers */
   padding: 1px
 }
 
+.fc-classic-NHS {
+  padding: var(--fc-classic-button-padding)
+}
+
+.fc-classic-3aL {
+  padding: var(--fc-classic-day-number-padding)
+}
+
+.fc-classic-pcb {
+  padding: var(--fc-classic-icon-button-padding)
+}
+
+.fc-classic-fTg {
+  padding: var(--fc-classic-toolbar-borderless-padding)
+}
+
+.fc-classic-IiE {
+  padding: var(--fc-classic-toolbar-padding)
+}
+
 .fc-classic-oQ2 {
   padding-inline: 2px
 }
 
-.fc-classic-Eaq {
-  padding-inline: 10px
+.fc-classic-aCI {
+  padding-inline: 4px
 }
 
 .fc-classic-Apf {
@@ -1123,12 +1209,12 @@ Hidden also means not focusable, clickable, or read by screen readers */
   padding-inline: 1px
 }
 
-.fc-classic-2rx {
-  padding-block: 2px
+.fc-classic-6T9 {
+  padding-inline: var(--fc-classic-event-padding)
 }
 
-.fc-classic-Jhn {
-  padding-block: 4px
+.fc-classic-2rx {
+  padding-block: 2px
 }
 
 .fc-classic-End {
@@ -1145,6 +1231,10 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 .fc-classic-z5u {
   padding-block: 1px
+}
+
+.fc-classic-Mn2 {
+  padding-block: var(--fc-classic-event-padding)
 }
 
 .fc-classic-a7i {
@@ -1171,11 +1261,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
   text-align: end
 }
 
-.fc-classic-AVD {
-  font-size: 24px;
-  line-height: calc(2/1.5)
-}
-
 .fc-classic-vQz {
   font-size: 11px;
   line-height: 1.09091
@@ -1196,6 +1281,46 @@ Hidden also means not focusable, clickable, or read by screen readers */
   line-height: calc(1/.75)
 }
 
+.fc-classic-34i {
+  font-size: var(--fc-classic-button-font-size)
+}
+
+.fc-classic-2YO {
+  font-size: var(--fc-classic-day-header-font-size)
+}
+
+.fc-classic-ehM {
+  font-size: var(--fc-classic-day-number-font-size)
+}
+
+.fc-classic-XAf {
+  font-size: var(--fc-classic-event-font-size)
+}
+
+.fc-classic-Wj5 {
+  font-size: var(--fc-classic-more-link-font-size)
+}
+
+.fc-classic-XqF {
+  font-size: var(--fc-classic-slot-header-font-size)
+}
+
+.fc-classic-BIC {
+  font-size: var(--fc-classic-toolbar-title-font-size)
+}
+
+.fc-classic-Eb7 {
+  line-height: calc(1.25/.875)
+}
+
+.fc-classic-nq2 {
+  line-height: calc(1/.75)
+}
+
+.fc-classic-HRa {
+  line-height: calc(2/1.5)
+}
+
 .fc-classic-DIS {
   font-weight: 700
 }
@@ -1206,10 +1331,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 .fc-classic-TZ4 {
   white-space: nowrap
-}
-
-.fc-classic-jm6 {
-  white-space: pre
 }
 
 .fc-classic-taq {
@@ -1240,8 +1361,8 @@ Hidden also means not focusable, clickable, or read by screen readers */
   opacity: .5
 }
 
-.fc-classic-Q3Z {
-  opacity: .65
+.fc-classic-wIv {
+  opacity: var(--fc-classic-button-disabled-opacity)
 }
 
 .fc-classic-iTG {
@@ -1270,11 +1391,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 .fc-classic-yKG {
   --fc-classic-ring-color: var(--fc-classic-background)
-}
-
-.fc-classic-2R2 {
-  outline-style: solid;
-  outline-width: 1px
 }
 
 .fc-classic-0Bj {
@@ -1306,6 +1422,18 @@ Hidden also means not focusable, clickable, or read by screen readers */
   background: linear-gradient(var(--fc-classic-strong), var(--fc-classic-strong))var(--fc-classic-background)
 }
 
+.fc-classic-CzD {
+  font-weight: var(--fc-classic-block-event-title-font-weight)
+}
+
+.fc-classic-Q0Y {
+  font-weight: var(--fc-classic-toolbar-title-font-weight)
+}
+
+.fc-classic-Hmx {
+  box-shadow: var(--fc-classic-popover-shadow)
+}
+
 .fc-classic-mAY:not(:is(:where(.fc-classic-bCs):hover *)) {
   opacity: .65
 }
@@ -1332,14 +1460,14 @@ Hidden also means not focusable, clickable, or read by screen readers */
   }
 }
 
-.fc-classic-uk6:first-child {
-  border-start-start-radius: 4px;
-  border-end-start-radius: 4px
+.fc-classic-abo:first-child {
+  border-start-start-radius: var(--fc-classic-button-radius);
+  border-end-start-radius: var(--fc-classic-button-radius)
 }
 
-.fc-classic-Tuc:last-child {
-  border-start-end-radius: 4px;
-  border-end-end-radius: 4px
+.fc-classic-bhG:last-child {
+  border-start-end-radius: var(--fc-classic-button-radius);
+  border-end-end-radius: var(--fc-classic-button-radius)
 }
 
 @media (hover:hover) {
@@ -1455,9 +1583,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
   --fc-classic-highlight: #cffafe66;
   --fc-classic-today: #facc1526;
   --fc-classic-now: #ef4444;
-  /* non-colors */
-  --fc-classic-small-dot-width: 8px;
-  --fc-classic-large-dot-width: 10px;
 
   /* neutral backgrounds */
   --fc-classic-background: #ffffff;
