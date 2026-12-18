@@ -181,7 +181,46 @@ final class NuInstall
 			['sodium', function_exists('sodium_crypto_sign_verify_detached'), function_exists('sodium_crypto_sign_verify_detached') ? 'ok' : t('ins_sodium_hint'), false],   // signatures of packs / updates
 			[t('ins_writable'), is_writable($cfgDir), is_writable($cfgDir) ? 'ok' : t('ins_writable_hint'), false],
 			['HTTPS', $https, $https ? 'ok' : t('ins_https_hint'), false],
+			...(($prot = self::protectionProbe()) === 'skip' ? [] : [[t('ins_protect'), $prot === 'ok', match ($prot) {
+				'ok' => 'ok', 'open' => t('ins_protect_open'), default => t('ins_protect_unknown') }, $prot === 'open', false]]),
 		];
+	}
+
+	/**
+	 * Are the deny-all folders really closed to the web? A file with random content is written into _install/ and asked for
+	 * through the web server itself. 'ok' = refused, 'open' = served (the server ignores .htaccess, e.g. nginx or AllowOverride
+	 * None: the setup token, backups and code would be readable – the installer stops), 'unknown' = the server could not be
+	 * reached from itself, 'skip' = PHP's built-in server (development; it never reads .htaccess). Once per request.
+	 */
+	public static function protectionProbe(): string
+	{
+		static $r = null;
+		if ($r !== null) return $r;
+		if (PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli' || !function_exists('curl_init')) return $r = 'skip';
+		$name = 'probe-' . bin2hex(random_bytes(8)) . '.txt';
+		$body = bin2hex(random_bytes(16));
+		$f = self::dir() . '/' . $name;
+		if (@file_put_contents($f, $body) === false) return $r = 'unknown';
+		try {
+			$https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+			$port = (int)($_SERVER['SERVER_PORT'] ?? ($https ? 443 : 80));
+			$host = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost')) ?: 'localhost';
+			$addr = (string)($_SERVER['SERVER_ADDR'] ?? '127.0.0.1');
+			if (!filter_var($addr, FILTER_VALIDATE_IP)) $addr = '127.0.0.1';
+			$dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+			$url = ($https ? 'https' : 'http') . '://' . $host . ':' . $port . $dir . '/_install/' . $name;
+			$ch = curl_init($url);
+			curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 4, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false,
+				CURLOPT_PROXY => '', CURLOPT_NOPROXY => '*', CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0,   // only the content is compared
+				CURLOPT_RESOLVE => [$host . ':' . $port . ':' . (str_contains($addr, ':') ? '[' . $addr . ']' : $addr)]]);
+			$got = curl_exec($ch);
+			$code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+			unset($ch);
+			if ($got === false || $code === 0) return $r = 'unknown';
+			return $r = is_string($got) && str_contains($got, $body) ? 'open' : 'ok';
+		} finally {
+			@unlink($f);
+		}
 	}
 
 	public static function requirementsOk(): bool

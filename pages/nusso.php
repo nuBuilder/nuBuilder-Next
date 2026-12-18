@@ -36,6 +36,7 @@ if (isset($_GET['state']) && str_starts_with((string)$_GET['state'], NuSso::STAT
 			$row['sus_zzzzsys_access_id'] = $res['access'];
 		}
 		$err = NuAuth::loginSso($row);
+		if ($err === null) NuSso::link((string)$row['zzzzsys_user_id'], $r['claims']);
 		if ($err !== null) throw new RuntimeException(str_contains($err, ' ') ? $err : t($err));
 		nu_redirect(NuAuth::takeNext());
 	} catch (Throwable $e) {

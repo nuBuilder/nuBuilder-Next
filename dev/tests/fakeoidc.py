@@ -1,7 +1,7 @@
 # Fake OpenID Connect provider for the e2e test of single sign-on (0.8.863): python3 fakeoidc.py <log file> <port>
 #   GET  /.well-known/openid-configuration      issuer http://127.0.0.1:<port>, endpoints below
 #   GET  /jwks                                  one RSA key (kid k1), generated at start
-#   POST /set   JSON {email, name, groups, email_verified, deny, bad_sig, nonce, aud}  the "person" of the next sign-ins (the test sets it)
+#   POST /set   JSON {email, sub, name, groups, email_verified (default true), deny, bad_sig, nonce, aud}  the "person" of the next sign-ins (the test sets it)
 #   GET  /authorize?…                           checks client_id cid, S256 challenge, redirect_uri, state, nonce → 302 redirect_uri?code=…&state=…
 #   POST /token                                 code + code_verifier (S256) + client cid / csec → id_token RS256 (wrong key with bad_sig)
 # Every request is logged as one line. Needs the Python package "cryptography".
@@ -97,10 +97,9 @@ class H(BaseHTTPRequestHandler):
                 self.note('token pkce or code refused')
                 return self.answer(400, {'error': 'invalid_grant'})
             now = int(time.time())
-            claims = {'iss': ISS, 'sub': 'sub-' + person.get('email', ''), 'aud': person.get('aud', 'cid'), 'iat': now, 'exp': now + 300,
+            claims = {'iss': ISS, 'sub': person.get('sub', 'sub-' + (person.get('email') or '')), 'aud': person.get('aud', 'cid'), 'iat': now, 'exp': now + 300,
                       'nonce': person.get('nonce', c['nonce']), 'email': person.get('email'), 'name': person.get('name', ''), 'groups': person.get('groups', [])}
-            if 'email_verified' in person:
-                claims['email_verified'] = person['email_verified']
+            claims['email_verified'] = person.get('email_verified', True)
             return self.answer(200, {'access_token': 'at-' + secrets.token_hex(4), 'token_type': 'Bearer', 'expires_in': 300,
                                      'id_token': jwt(claims, OTHER if person.get('bad_sig') else KEY)})
         self.answer(404, {'error': 'not_found'})

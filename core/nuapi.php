@@ -110,7 +110,11 @@ final class NuApi
 	{
 		if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') return true;
 		if (nu_cfg('nuConfigTrustProxy') && strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') return true;
-		if (in_array((string)($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true)) return true;
+		if (in_array((string)($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true)) {   // the same computer – unless a proxy there forwarded it
+			$fwd = false;
+			foreach (['HTTP_X_FORWARDED_FOR', 'HTTP_FORWARDED', 'HTTP_X_REAL_IP', 'HTTP_CLIENT_IP', 'HTTP_X_FORWARDED_PROTO'] as $h) $fwd = $fwd || !empty($_SERVER[$h]);
+			if (!$fwd) return true;
+		}
 		return (bool)nu_cfg('nuConfigApiAllowHttp');
 	}
 
@@ -402,9 +406,9 @@ final class NuApi
 	private static function guardUser(array $row): void
 	{
 		if (NuApiClient::isServiceUser((string)$row['zzzzsys_user_id'])) throw new NuApiError(403, 'API service users cannot be changed through the API.');
-		if (NuSecurity::restricted() && NuSecurity::adminRightsOf((string)$row['sus_zzzzsys_access_id'])) {
-			throw new NuApiError(403, 'Users with admin-equivalent rights can only be changed by the globeadmin.');
-		}
+		$why = NuSecurity::userGuard((string)$row['zzzzsys_user_id']);   // admin roles and additional levels too
+		if ($why === 'secchk_err_admin_role_user') throw new NuApiError(403, 'This user has an admin role with rights the API client\'s user does not have.');
+		if ($why !== '') throw new NuApiError(403, 'Users with admin-equivalent rights can only be changed by the globeadmin.');
 	}
 
 	/** Validates API fields and returns zzzzsys_user columns. */

@@ -150,8 +150,9 @@ final class NuHealth
 		$key = self::requestKey();
 		if ($key !== '') {
 			[$ok] = self::database();
-			$full = $ok ? self::keyOk($key) : true;               // the database is down: the key cannot be checked – the details say so
-			if ($ok && !$full) { http_response_code(401); echo json_encode(['status' => 'unauthorized']); return; }
+			if (!$ok) { http_response_code(503); echo json_encode(['status' => 'fail']); return; }   // the key cannot be checked: no details
+			$full = self::keyOk($key);
+			if (!$full) { http_response_code(401); echo json_encode(['status' => 'unauthorized']); return; }
 		}
 		$r = self::report($full);
 		$code = $r['status'] === 'fail' || ($r['status'] === 'warn' && ($_GET['strict'] ?? '') === '1') ? 503 : 200;

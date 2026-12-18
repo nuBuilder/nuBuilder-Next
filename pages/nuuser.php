@@ -373,7 +373,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 									</div>
 								</details>
 							<?php endif; ?>
-							<?php if (!$isNew && $me['globeadmin'] && empty($me['demo']) && nu_cfg('nuConfigAutoLogin') && (string)($existing['sus_login_password'] ?? '') !== ''): // never for demo visitors: it logs in as that user
+							<?php if (!$isNew && $me['globeadmin'] && empty($me['demo']) && NuAuth::autoLoginReady() && (string)($existing['sus_login_password'] ?? '') !== ''): // never for demo visitors: it logs in as that user
 								$alLinks = [];
 								foreach ([7, 1, 30, 90, 0] as $d) $alLinks[$d] = NuAuth::autoLoginLink($existing, $d); ?>
 								<details class="mt-2" id="autoLoginBox"><summary class="small"><i class="bi bi-link-45deg me-1"></i><?= h(t('user_autologin')) ?></summary>
@@ -769,7 +769,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 <form method="post" id="userPkForm" action="<?= h(nu_url('user', ['id' => $id])) ?>" data-confirm="<?= h(t('pk_remove_confirm_admin')) ?>"
 	  data-confirm-ok="<?= h(t('pk_remove')) ?>" data-confirm-class="btn btn-danger"><?= nu_csrf_field() ?><input type="hidden" name="action" value="passkey_remove"></form>
 <?php endif; ?>
-<?php if (!$isNew && $me['globeadmin'] && empty($me['demo']) && nu_cfg('nuConfigAutoLogin')): ?>
+<?php if (!$isNew && $me['globeadmin'] && empty($me['demo']) && NuAuth::autoLoginReady()): ?>
 <form method="post" id="autoLoginRevokeForm" action="<?= h(nu_url('user', ['id' => $id])) ?>" data-confirm="<?= h(t('user_autologin_revoke_confirm')) ?>"
 	  data-confirm-ok="<?= h(t('user_autologin_revoke')) ?>" data-confirm-class="btn btn-danger"><?= nu_csrf_field() ?><input type="hidden" name="action" value="autologin_revoke"></form>
 <?php endif; ?>

@@ -694,6 +694,12 @@ T.sso_login = async (s) => {
 		expect(!/p=login/.test(q.url()) && await q.locator('#nuSsoBtn').count() === 0, 'anna not signed in: ' + q.url() + ' ' + (await q.textContent('body')).slice(0, 300));
 		expect(+sql(`SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'login' AND details LIKE '%sso%' AND user_id = (SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = '${anna}')`) >= 1, 'login via sso not logged');
 		await q.context().close();
+		// the provider account is linked: a new e-mail at the provider still finds anna, another account with her e-mail does not
+		expect(/NUNEXT_SSO/.test(sql(`SELECT sus_json FROM zzzzsys_user WHERE sus_login_name = '${anna}'`)), 'provider account not linked');
+		await person({ email: 'renamed.sso@example.com', sub: 'sub-Anna.SSO@example.com', name: 'Anna' });
+		q = await ssoLogin();
+		expect(!/p=login/.test(q.url()), 'linked account with a new e-mail refused: ' + q.url() + ' ' + sql("SELECT IFNULL(MAX(details), '-') FROM zzzzsys_nunext_log WHERE event = 'sso_refused'") + ' ' + (await q.textContent('body')).replace(/\s+/g, ' ').slice(0, 200));
+		await q.context().close();
 		// refusals
 		const refused = async (j, re, what) => {
 			await person(j);
@@ -704,6 +710,9 @@ T.sso_login = async (s) => {
 		await refused({ email: 'nobody@example.com', name: 'Nobody' }, /no user with this e-mail/, 'unknown user');
 		await refused({ email: 'anna.sso@example.com', bad_sig: true }, /could not be verified \(signature\)/, 'bad signature');
 		await refused({ email: 'anna.sso@example.com', email_verified: false }, /no verified e-mail/, 'unverified e-mail');
+		await refused({ email: 'anna.sso@example.com' + '', email_verified: null }, /no verified e-mail/, 'e-mail without email_verified');
+		await refused({ email: 'anna.sso@example.com', sub: 'someone-else' }, /another single sign-on account/, 'e-mail of a linked user');
+		await refused({ email: 'nomail', preferred_username: 'anna.sso@example.com' }, /no verified e-mail/, 'preferred_username used');
 		await refused({ email: 'anna.sso@example.com', aud: 'other-client' }, /could not be verified \(audience\)/, 'audience');
 		await refused({ email: 'anna.sso@example.com', nonce: 'x' }, /could not be verified \(nonce\)/, 'nonce');
 		await refused({ email: 'anna.sso@example.com', deny: true }, /refused the sign-in: access_denied/, 'provider error');
@@ -745,6 +754,7 @@ T.sso_login = async (s) => {
 		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id IN ('sso', 'sso_cache')");
 		sql("DELETE FROM zzzzsys_user WHERE sus_email = 'new.sso@example.com'");
 		sql(`UPDATE zzzzsys_user SET sus_email = ${oldMail === '-' ? 'NULL' : "UNHEX('" + oldMail + "')"} WHERE sus_login_name = '${anna}'`);
+		sql(`UPDATE zzzzsys_user SET sus_json = JSON_REMOVE(sus_json, '$.NUNEXT_SSO') WHERE sus_login_name = '${anna}' AND JSON_VALID(sus_json)`);
 		sql("DELETE FROM zzzzsys_nunext_log WHERE event IN ('login_failed', 'login_locked', 'sso_refused', 'sso_test', 'sso_user_created', 'sso_access_changed')");
 		fs.rmSync(olog, { force: true });
 	}
@@ -3095,5 +3105,57 @@ T.users_sort_menu = async (s) => {                    // Sort ▾ of the system 
 	} finally {
 		sql(`DELETE FROM zzzzsys_user WHERE zzzzsys_user_id = '${id}'`);
 		sql(`DELETE FROM zzzzsys_nunext_log WHERE zzzzsys_nunext_log_id = '${id}'`);
+	}
+};
+
+T.user_guard_admin_role = async () => {                   // security review of 0.8.1630: a "Users" admin cannot change a user whose admin role is stronger
+	const id = (l) => sql(`SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = '${l}'`);
+	const anna = id('sample_anna'), ben = id('sample_ben'), carla = id('sample_carla');
+	const benName = sql(`SELECT sus_name FROM zzzzsys_user WHERE zzzzsys_user_id = '${ben}'`);
+	const carlaName = sql(`SELECT sus_name FROM zzzzsys_user WHERE zzzzsys_user_id = '${carla}'`);
+	const clean = () => {
+		sql(`DELETE FROM zzzzsys_nunext_admin_user WHERE zzzzsys_nunext_admin_user_id IN ('${anna}', '${ben}')`);
+		sql("DELETE FROM zzzzsys_nunext_admin_role WHERE zzzzsys_nunext_admin_role_id IN ('e2e_grd_users', 'e2e_grd_full')");
+		sql("DELETE FROM zzzzsys_nunext_log WHERE event IN ('login_failed', 'login_locked')");
+	};
+	let q;
+	try {
+		clean();
+		sql("INSERT INTO zzzzsys_nunext_admin_role (zzzzsys_nunext_admin_role_id, code, name, rights, sort_order) VALUES ('e2e_grd_users', 'e2egrdu', 'E2E users', '{\"users\":\"change\"}', 98)");
+		sql("INSERT INTO zzzzsys_nunext_admin_role (zzzzsys_nunext_admin_role_id, code, name, rights, sort_order) VALUES ('e2e_grd_full', 'e2egrdf', 'E2E full', '{\"procedures\":\"change\"}', 99)");
+		sql(`INSERT INTO zzzzsys_nunext_admin_user (zzzzsys_nunext_admin_user_id, role_id) VALUES ('${anna}', 'e2e_grd_users'), ('${ben}', 'e2e_grd_full')`);
+		q = await login('sample_anna', UPW);
+		const tryName = async (uid, name) => {
+			await q.goto(BASE + 'index.php?p=user&id=' + uid); await q.waitForLoadState('networkidle');
+			expect(await q.locator('#sus_name').count() === 1, 'user form not open for ' + uid + ': ' + q.url());
+			await q.fill('#sus_name', name);
+			await Promise.all([q.waitForNavigation(), q.click('button[data-nu-save]')]);
+			await q.waitForLoadState('networkidle');
+			return (await q.textContent('body')).replace(/\s+/g, ' ');
+		};
+		const txt = await tryName(ben, 'E2E taken over');
+		expect(/admin role with rights you do not have/.test(txt), 'refusal not shown: ' + txt.slice(0, 300));
+		expect(sql(`SELECT sus_name FROM zzzzsys_user WHERE zzzzsys_user_id = '${ben}'`) === benName, 'stronger admin was changed');
+		await tryName(carla, 'E2E Carla');
+		expect(sql(`SELECT sus_name FROM zzzzsys_user WHERE zzzzsys_user_id = '${carla}'`) === 'E2E Carla', 'a user without a role could not be changed');
+		expect(q.errors.length === 0, q.errors.slice(0, 2).join(' | '));
+	} finally {
+		if (q) await q.context().close();
+		sql(`UPDATE zzzzsys_user SET sus_name = '${carlaName.replace(/'/g, "''")}' WHERE zzzzsys_user_id = '${carla}'`);
+		sql(`UPDATE zzzzsys_user SET sus_name = '${benName.replace(/'/g, "''")}' WHERE zzzzsys_user_id = '${ben}'`);
+		clean();
+	}
+};
+
+T.file_served_safe_type = async (s) => {                  // security review of 0.8.1630: stored files that are not pictures go out as application/octet-stream
+	const fid = 'e2e_file_js';
+	const js = 'data:application/javascript;base64,' + Buffer.from('#!/usr/bin/env node\nalert(1)').toString('base64');
+	try {
+		sql(`DELETE FROM zzzzsys_file WHERE zzzzsys_file_id = '${fid}'`);
+		sql(`INSERT INTO zzzzsys_file (zzzzsys_file_id, sfi_code, sfi_description, sfi_json) VALUES ('${fid}', 'e2e_file_js', 'e2e', '${JSON.stringify({ file: Buffer.from(js).toString('base64'), name: 'x.js', size: 30, type: 'application/javascript' })}')`);
+		const r = await s.ga.request.get(BASE + 'index.php?p=file&code=e2e_file_js');
+		expect(r.status() === 200 && r.headers()['content-type'] === 'application/octet-stream' && /attachment/.test(r.headers()['content-disposition'] || ''), 'type: ' + r.status() + ' ' + r.headers()['content-type']);
+	} finally {
+		sql(`DELETE FROM zzzzsys_file WHERE zzzzsys_file_id = '${fid}'`);
 	}
 };

@@ -380,6 +380,9 @@ def file_hashes(everything: list) -> dict:
     plugins = [p for p in everything if p.startswith('plugins/') and p not in ('plugins/.htaccess', 'plugins/README.md')]
     if plugins:                             # plugins belong to an installation, never to the package
         sys.exit('files under plugins/ must not be packaged: ' + ', '.join(plugins[:5]))
+    stray = [p for p in everything if re.match(r'(undefined|null|NaN)/', p)]
+    if stray:                               # a test or probe script wrote into a folder named after a missing variable
+        sys.exit('stray files (folder named after a missing variable): ' + ', '.join(stray[:5]))
     files = {}
     for p in everything:
         if deployed(p):

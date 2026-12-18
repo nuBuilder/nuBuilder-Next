@@ -80,7 +80,8 @@ final class NuFile
 		$body = $m[2] !== '' ? (string)base64_decode($body) : rawurldecode($body);
 		$type = preg_match('#^[\w.+-]+/[\w.+-]+$#', $m[1]) ? $m[1] : 'application/octet-stream';
 		$inline = !$download && in_array($type, ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/bmp'], true);
-		header('Content-Type: ' . $type);
+		// only pictures keep their type: a stored script / HTML / XML type would let <script src> run it on this site (CSP 'self')
+		header('Content-Type: ' . ($inline ? $type : 'application/octet-stream'));
 		header('X-Content-Type-Options: nosniff');
 		header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");   // an SVG cannot run script
 		header('Cache-Control: private, max-age=300');

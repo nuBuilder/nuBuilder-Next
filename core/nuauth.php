@@ -258,6 +258,15 @@ final class NuAuth
 		return hash_hmac('sha256', $msg, (string)nu_cfg('nuConfigSecretKey'));
 	}
 
+	/**
+	 * Auto-login links work: $nuConfigAutoLogin on AND a secret key of at least 16 characters. Without the key the link's HMAC
+	 * would be keyed with "" – anyone who has read the stored password hashes (a dump, an export) could make links.
+	 */
+	public static function autoLoginReady(): bool
+	{
+		return (bool)nu_cfg('nuConfigAutoLogin') && strlen(trim((string)nu_cfg('nuConfigSecretKey'))) >= 16;
+	}
+
 	/** Auto-login link of a user ($days 0 = no expiry; the epoch of NUNEXT_AUTOLOGIN_EPOCH is part of the hash). */
 	public static function autoLoginLink(array $userRow, int $days): string
 	{
@@ -413,7 +422,7 @@ final class NuAuth
 		if ($byHash) {
 			$exp = self::$urlExpires;
 			$epoch = (int)NuUserJson::get((string)$row['zzzzsys_user_id'], 'NUNEXT_AUTOLOGIN_EPOCH');
-			$ok = (string)$row['sus_login_password'] !== '' && ($exp === 0 || $exp >= time())
+			$ok = self::autoLoginReady() && (string)$row['sus_login_password'] !== '' && ($exp === 0 || $exp >= time())
 				&& hash_equals(self::urlHash((string)$row['sus_login_password'], $exp, $epoch), strtolower($password));
 			$legacy = false;
 		} else {

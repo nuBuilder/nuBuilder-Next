@@ -3,6 +3,14 @@ Grouped by topic (0.8.909, the owner): every point starts with a short **title**
 Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archive.md`.
 
 ## Decisions for the owner
+- [ ] **Hash variables in SQL outside quotes** (0.8.1632, security review) – `WHERE id = #X#` puts an escaped but unquoted value into
+  the SQL, so a value from the browser (a property) can add SQL there. Options: A turn on bound parameters by default
+  ($nuDevSelectQueryRunParameterised; breaks SQL pieces kept in hash variables – `WHERE #FILTER#` set by nuSetProperty in Before Browse –
+  and `LIMIT #N#` on MySQL) · B quote every unquoted value that is not a number (breaks the same SQL pieces) · C leave it, point to
+  Compatibility check → Fix quotes (the hash fix lists every unquoted place). Recommendation: C now, A per installation; PHP code is fixed.
+- [ ] **?redirect back to another website** (0.8.1632, security review) – after the sign-in nuBuilder Next goes back to the Referer of a
+  page opened with ?redirect (0.8.1424, the owner chose: no allow-list). A phishing page can use it to show a fake "sign in again" page.
+  Options: A allowed hosts as a setting (empty = off) · B keep as it is.
 - [ ] **Phone numbers without JavaScript** (0.8.1143, a forum post with a global JS formatter for one country) – options:
   A validation rule (matches, server + live; no reformat) · B HTML attributes pattern / inputmode="tel" (browser only) ·
   C Before Save PHP with nuNextSaveValue / nuNextSetSaveValue (per form) · D built-in format "Phone" P|<country> or
@@ -101,6 +109,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Health check, please verify** (0.8.1335) – ?p=health with a monitoring tool (key as header), the cron warning gone once the server's cron runs nucron.php.
 
 ## Sign-in and security
+- [ ] **Security fixes of 0.8.1632** – please verify on the live server: the installer's check "Protected folders" (ok on Apache with
+  AllowOverride All; on nginx only with the rules of Security check); SSO sign-in with Entra ID still works (e-mail claim) and users are
+  linked afterwards; procedures that use #variables# outside quotes (numbers, -1) still run; auto-login links need $nuConfigSecretKey.
 - [ ] **Buttons of the sign-in page's own HTML** (0.8.1605) – please verify a button of $nuWelcomeBodyInnerHTML with onclick="Name()" calls the function of Global JS (scope sign-in page).
 - [ ] **Test an admin role** (0.8.1318) – role form → Test role: view only / full access on a chosen user, the role's tools on the start page and their pages open, nothing saved to the user, Back returns to the role form; as an admin-role user with Act as user + Admin roles only roles within your own rights.
 - [ ] **Own PHP apps with nuexternal.php** (0.8.1273) – please verify on the live server: an app in a sub-folder of nuBuilder Next gets the signed-in user, returns there after the sign-in, loses access after signing out; with $nuConfigSettingsFromDB the timeout of zzzzsys_config counts

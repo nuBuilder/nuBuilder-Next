@@ -287,6 +287,64 @@ final class NuHash
 		return strtr($s, $map);
 	}
 
+	/**
+	 * Hash variables in PHP code (procedures, form events, nuProcedure()): each value is put in by where it stands, so a value
+	 * can never become code. Inside '…' / "…" strings as before (escaped); heredocs also get their line ends escaped, nowdocs
+	 * lose them (a line end could end the nowdoc); inside `…` shell arguments are quoted; comments get no line ends and no "?>"
+	 * / "*\/"; in plain code a whole number stays a number, anything else becomes a quoted string; next to a name or $variable
+	 * only letters, digits and _ are kept.
+	 */
+	public static function php(?string $code, array $hash): string
+	{
+		$code = (string)$code;
+		if ($code === '' || !str_contains($code, '#')) return $code;
+		$map = [];
+		$vals = [];
+		foreach ($hash as $k => $v) {
+			if (!is_string($k) || $k === '' || !str_contains($code, '#' . $k . '#')) continue;
+			if (is_array($v) || is_object($v)) $v = json_encode($v, JSON_UNESCAPED_UNICODE);
+			$mark = '__nuHV' . count($vals) . 'x' . bin2hex(random_bytes(4)) . '__';
+			$map['#' . $k . '#'] = $mark;
+			$vals[$mark] = (string)$v;
+		}
+		if (!$vals) return $code;
+		$code = strtr($code, $map);
+		$open = !preg_match('/^\s*<\?php/', $code);           // a leading <?php is part of the code
+		$tokens = token_get_all(($open ? '<?php ' : '') . $code);
+		if ($open) array_shift($tokens);
+		$re = '/__nuHV\d+x[0-9a-f]{8}__/';
+		$out = '';
+		$in = '';                                             // '"' string, '`' shell, 'h' heredoc, 'n' nowdoc
+		foreach ($tokens as $t) {
+			$id = is_array($t) ? $t[0] : null;
+			$txt = is_array($t) ? $t[1] : $t;
+			if ($id === T_START_HEREDOC) $in = str_contains($txt, "'") ? 'n' : 'h';
+			elseif ($id === T_END_HEREDOC) $in = '';
+			elseif ($txt === '"' || $txt === '`') $in = $in === $txt ? '' : ($in === '' ? $txt : $in);
+			if (!str_contains($txt, '__nuHV')) { $out .= $txt; continue; }
+			$out .= preg_replace_callback($re, static function (array $m) use ($vals, $id, $txt, $in): string {
+				$v = $vals[$m[0]] ?? '';
+				if ($id === T_COMMENT || $id === T_DOC_COMMENT) return str_replace(["\r", "\n", '?>', '*/'], [' ', ' ', '? >', '* /'], $v);
+				if ($id === T_INLINE_HTML) return str_replace('<?', '< ?', $v);
+				if ($id === T_CONSTANT_ENCAPSED_STRING) return self::escape($v, self::PHP);
+				if ($id === T_ENCAPSED_AND_WHITESPACE || $in !== '' && $id !== T_VARIABLE && $id !== T_STRING_VARNAME) {
+					return match ($in) {
+						'`'     => escapeshellarg($v),
+						'h'     => str_replace(["\n", "\r"], ['\n', '\r'], self::escape($v, self::PHP)),
+						'n'     => str_replace(["\r", "\n"], ' ', self::escape($v, self::PHP)),
+						default => self::escape($v, self::PHP),
+					};
+				}
+				if ($txt === $m[0]) {                             // the whole token: a value in plain code
+					if (preg_match('/^-?\d{1,18}(\.\d{1,18})?$/', $v)) return $v[0] === '-' ? '(' . $v . ')' : $v;
+					return var_export($v, true);
+				}
+				return preg_match('/^\w*$/', $v) ? $v : '';       // part of a name / $variable
+			}, $txt);
+		}
+		return $out;
+	}
+
 	public static function escape(string $v, string $context): string
 	{
 		return match ($context) {

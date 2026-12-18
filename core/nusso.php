@@ -19,6 +19,9 @@ defined('NU_ROOT') || exit;
  */
 final class NuSso
 {
+	/** sus_json key of the provider account a user is linked to (NuSso::subjectKey). */
+	public const LINK = 'NUNEXT_SSO';
+
 	public const KEY = 'sso';
 	public const CACHE = 'sso_cache';
 	public const STATE_PREFIX = 'sso.';
@@ -215,14 +218,29 @@ final class NuSso
 	}
 
 	/** E-mail of the claims: email, else preferred_username / upn holding an @ (Entra). '' = none or not verified. */
-	public static function email(array $c): string
+	public static function email(array $c, ?string $kind = null): string
 	{
-		if (array_key_exists('email_verified', $c) && ($c['email_verified'] === false || $c['email_verified'] === 'false')) return '';
-		foreach (['email', 'preferred_username', 'upn'] as $k) {
-			$v = strtolower(trim((string)($c[$k] ?? '')));
-			if ($v !== '' && filter_var($v, FILTER_VALIDATE_EMAIL)) return $v;
-		}
-		return '';
+		$kind ??= self::settings()['kind'];
+		$ok = $c['email_verified'] ?? null;
+		// Microsoft Entra ID sends no email_verified: its e-mail claim is accepted there, because only the configured tenant
+		// can sign in (the issuer is checked exactly). Every other provider must say the address is verified.
+		if ($kind === 'entra' ? ($ok === false || $ok === 'false') : !($ok === true || $ok === 'true')) return '';
+		$v = strtolower(trim((string)($c['email'] ?? '')));   // never preferred_username / upn: not meant for authorisation
+		return $v !== '' && filter_var($v, FILTER_VALIDATE_EMAIL) ? $v : '';
+	}
+
+	/** The stable id of a provider account: the issuer and the subject together, hashed. '' without a subject. */
+	public static function subjectKey(array $c): string
+	{
+		$sub = (string)($c['sub'] ?? '');
+		return $sub === '' ? '' : hash('sha256', (string)($c['iss'] ?? '') . "\n" . $sub);
+	}
+
+	/** Remembers the provider account of a user after a sign-in (sus_json NUNEXT_SSO), so later sign-ins match on it, not the e-mail. */
+	public static function link(string $userId, array $c): void
+	{
+		$k = self::subjectKey($c);
+		if ($k !== '' && NuUserJson::get($userId, self::LINK) !== $k) NuUserJson::set($userId, self::LINK, $k);
 	}
 
 	/** Groups of the claims (the configured claim; a string or a list). */
@@ -249,20 +267,29 @@ final class NuSso
 	public static function resolve(array $c): array
 	{
 		$s = self::settings();
-		$out = ['ok' => false, 'error' => '', 'email' => self::email($c), 'name' => trim((string)($c['name'] ?? '')), 'groups' => self::groups($c),
+		$out = ['ok' => false, 'error' => '', 'email' => self::email($c, $s['kind']), 'name' => trim((string)($c['name'] ?? '')), 'groups' => self::groups($c),
 			'user' => null, 'access' => '', 'create' => false, 'change' => false];
 		$email = $out['email'];
 		if ($email === '') { $out['error'] = 'sso_err_no_email'; return $out; }
 		if ($s['domains'] && !in_array(substr($email, strrpos($email, '@') + 1), $s['domains'], true)) { $out['error'] = 'sso_err_domain'; return $out; }
 		$db = nu_db();
-		$rows = $db->all('SELECT zzzzsys_user_id, sus_login_name, sus_login_password, sus_email, sus_name, sus_expires_on, sus_zzzzsys_access_id, sus_language FROM zzzzsys_user
-			WHERE LOWER(sus_email) = ? OR LOWER(sus_login_name) = ?', [$email, $email]);
-		$rows = array_values(array_filter($rows, static fn($r) => !(class_exists('NuApiClient') && NuApiClient::isServiceUser((string)$r['zzzzsys_user_id']))));
-		if (count($rows) > 1) {
-			$exact = array_values(array_filter($rows, static fn($r) => strtolower((string)$r['sus_email']) === $email));
-			$rows = count($exact) === 1 ? $exact : $rows;
+		$cols = 'zzzzsys_user_id, sus_login_name, sus_login_password, sus_email, sus_name, sus_expires_on, sus_zzzzsys_access_id, sus_language, sus_json';
+		$notService = static fn($r) => !(class_exists('NuApiClient') && NuApiClient::isServiceUser((string)$r['zzzzsys_user_id']));
+		$key = self::subjectKey($c);
+		$linkOf = static function (array $r): string {
+			$j = json_decode((string)($r['sus_json'] ?? ''), true);
+			return is_array($j) ? (string)($j[self::LINK] ?? '') : '';
+		};
+		$rows = $key === '' ? [] : array_values(array_filter($db->all("SELECT $cols FROM zzzzsys_user WHERE sus_json LIKE ?", ['%' . $key . '%']),
+			static fn($r) => $notService($r) && $linkOf($r) === $key));
+		if (!$rows) {   // not linked yet: the e-mail address of the user record (never the login name)
+			$rows = array_values(array_filter($db->all("SELECT $cols FROM zzzzsys_user WHERE LOWER(sus_email) = ?", [$email]), $notService));
+			if (count($rows) > 1) { $out['error'] = 'sso_err_ambiguous'; return $out; }
+			if ($rows && $linkOf($rows[0]) !== '') { $out['error'] = 'sso_err_linked'; return $out; }   // belongs to another provider account
 		}
 		if (count($rows) > 1) { $out['error'] = 'sso_err_ambiguous'; return $out; }
+		foreach ($rows as &$r) unset($r['sus_json']);
+		unset($r);
 		$mapped = self::mappedAccess($out['groups'], $s);
 		if (!$rows) {
 			if (!$s['create']) { $out['error'] = 'sso_err_no_user'; return $out; }

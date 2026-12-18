@@ -426,10 +426,10 @@ final class NuUserPage
 	 */
 	private static function guardAdmin(?array $existing, array $me, string $id): void
 	{
-		if (!$existing || !NuSecurity::restricted() || $existing['zzzzsys_user_id'] === $me['id']) return;
-		$lv = [(string)$existing['sus_zzzzsys_access_id'], ...array_column(NuUserAccess::rowsOf((string)$existing['zzzzsys_user_id']), 'access_id')];
-		if (!array_filter($lv, static fn($a) => (bool)NuSecurity::adminRightsOf((string)$a))) return;   // also through additional levels
-		nu_flash('danger', t('secchk_err_admin_user'));
+		if (!$existing || $existing['zzzzsys_user_id'] === $me['id']) return;
+		$why = NuSecurity::userGuard((string)$existing['zzzzsys_user_id']);
+		if ($why === '') return;
+		nu_flash('danger', t($why));
 		nu_redirect(nu_url('user', ['id' => $id]));
 	}
 

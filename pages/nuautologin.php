@@ -59,8 +59,8 @@ if ($token !== '' && $login !== '') {
 	nu_redirect(nu_url('login', ['user' => $found ? (string)$found['sus_login_name'] : $login]));
 }
 if ($hash !== '' && $login !== '') {
-	if (!nu_cfg('nuConfigAutoLogin')) {
-		nu_flash('warning', t('autologin_off'));
+	if (!NuAuth::autoLoginReady()) {
+		nu_flash('warning', t(nu_cfg('nuConfigAutoLogin') ? 'autologin_no_key' : 'autologin_off'));
 	} elseif (!preg_match('/^[a-f0-9]{64}$/', $hash)) {
 		NuLog::write('login_failed', '', '', ['reason' => 'login_err_invalid', 'via' => 'url'], ['id' => '', 'login' => $login]);
 		nu_flash('danger', t('login_err_invalid'));

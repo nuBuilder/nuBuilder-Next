@@ -74,7 +74,7 @@ final class NuLoginPage
 					nu_flash('danger', t($alErr));
 					nu_redirect(nu_url('login'));
 				}
-				if (!nu_cfg('nuConfigAutoLogin') || $al['hash'] === '') nu_redirect(nu_url('login', ['user' => (string)$al['login']]));
+				if (!NuAuth::autoLoginReady() || $al['hash'] === '') nu_redirect(nu_url('login', ['user' => (string)$al['login']]));
 				NuAuth::$urlExpires = (int)$al['e'];
 				$alErr = NuAuth::login((string)$al['login'], (string)$al['hash'], true);
 				if ($alErr === null) nu_redirect(NuAuth::takeNext());

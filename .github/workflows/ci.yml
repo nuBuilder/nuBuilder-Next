@@ -219,7 +219,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build and start
         run: |
-          export NUNEXT_ADMIN_PASSWORD=ci-globeadmin-pw NUNEXT_BASE_URL=http://127.0.0.1:8080 NUNEXT_VERSION=ci
+          export NUNEXT_ADMIN_PASSWORD=ci-globeadmin-pw NUNEXT_DB_PASSWORD=ci-db-pw NUNEXT_BASE_URL=http://127.0.0.1:8080 NUNEXT_VERSION=ci
           docker compose -f docker/compose.yml -f docker/compose.sample.yml up -d --build
           for i in $(seq 1 90); do
             if docker compose -f docker/compose.yml logs app | grep -q "sample application installed"; then break; fi

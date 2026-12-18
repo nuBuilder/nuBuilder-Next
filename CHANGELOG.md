@@ -3,6 +3,39 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1633 – Release gate
+- Release gate (security fixes of 0.8.1632)
+
+## 0.8.1632 – Security fixes
+- Security (from an outside security review):
+  - Admin roles: a user whose admin role has a right the acting user does not have himself can no longer be changed,
+    archived, deleted or reset by him – in the user form and through the REST API. Before, an admin with only the right
+    "Users" could set the password of a stronger admin (e.g. one with Procedures or Update) and sign in as him.
+  - Hash variables in PHP code (procedures, form events, nuProcedure()): a value can no longer become code, wherever the
+    #variable# stands. Inside quotes as before; in a heredoc the line ends are escaped, in a nowdoc they become spaces;
+    inside backticks the value is one quoted shell argument; in a comment it has no line ends; in plain code a whole number
+    stays a number (#RECORD_ID# == -1 keeps working) and anything else becomes a quoted string; next to a name or
+    $variable only letters, digits and _ are kept. Before, a value with a line end could add code (e.g. in a comment
+    holding a field value).
+  - Single sign-on: the first sign-in finds the user by the provider's verified e-mail address only (email_verified must
+    be true; Microsoft Entra ID's e-mail claim counts – only the configured tenant can sign in), no longer by the login
+    name or preferred_username / upn. The user is then linked to the provider account (issuer + subject): later sign-ins
+    use the link, also after the e-mail changes; another provider account with that e-mail is refused.
+  - Installer: the server check asks the web server for a test file in the protected folder _install. When it comes back
+    (the server ignores .htaccess – nginx without the rules, AllowOverride None) the installer stops, because the setup
+    token, backups and code would be readable by anyone.
+  - Stored files (?p=file): only pictures keep their own type; every other file goes out as application/octet-stream, so a
+    stored script cannot run on the application's own address.
+  - Auto-login links need a secret key ($nuConfigSecretKey, 16 characters or more); without one they are off (the
+    Security check shows it in red). Before, the link's signature used an empty key.
+  - Health check: while the database cannot be reached, a request with any key gets only {"status": "fail"} instead of
+    the full report.
+  - REST API: a request from the same computer counts as HTTPS only when no proxy forwarded it.
+  - FEATURES.md and .deepsource.toml are denied by the web server rules (.htaccess and the nginx rules); Docker: the image
+    leaves out FEATURES.md, .deepsource.toml and .gitignore, and docker/compose.yml needs a database password
+    (NUNEXT_DB_PASSWORD) instead of a fixed default.
+  - Packaging: a stray folder of test screenshots was removed; dev/release.py refuses folders named after a missing value.
+
 ## 0.8.1631 – Release gate
 - Release gate (title on phones, FullCalendar 7.2.0, Prettier 3.10.3, sql-formatter 15.10.1, Uppy 6.0.9 pack)
 

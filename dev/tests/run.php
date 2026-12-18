@@ -1332,7 +1332,10 @@ $other = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPE
 $bad = ['signature' => $mk($cl, $other), 'issuer' => $mk(['iss' => 'https://evil'] + $cl), 'audience' => $mk(['aud' => ['x', 'y']] + $cl),
 	'expired' => $mk(['exp' => 1000] + $cl), 'nonce' => $mk(['nonce' => 'n2'] + $cl), 'alg none' => $mk($cl, null, 'none')];
 foreach ($bad as $why => $tok) check('sso verify refuses: ' . $why, str_contains($ssoErr(fn() => NuSso::verify($tok, 'https://idp.example', 'cid', 'n1', [$jwk], 1500)), explode(' ', $why)[0]) || $why === 'alg none' && $ssoErr(fn() => NuSso::verify($tok, 'https://idp.example', 'cid', 'n1', [$jwk], 1500)) !== 'ok');
-check('sso email', NuSso::email($cl) === 'a@example.com' && NuSso::email(['email_verified' => false] + $cl) === '' && NuSso::email(['preferred_username' => 'u@x.org']) === 'u@x.org' && NuSso::email(['preferred_username' => 'nomail']) === '');
+check('sso email', NuSso::email(['email_verified' => true] + $cl, 'other') === 'a@example.com' && NuSso::email($cl, 'other') === '' && NuSso::email(['email_verified' => false] + $cl, 'other') === ''
+	&& NuSso::email($cl, 'entra') === 'a@example.com' && NuSso::email(['email_verified' => false] + $cl, 'entra') === '' && NuSso::email(['preferred_username' => 'u@x.org', 'email_verified' => true], 'other') === ''
+	&& NuSso::email(['upn' => 'u@x.org'], 'entra') === '');
+check('sso subject key', NuSso::subjectKey(['iss' => 'a', 'sub' => 'b']) !== NuSso::subjectKey(['iss' => 'a', 'sub' => 'c']) && NuSso::subjectKey(['iss' => 'a']) === '');
 check('sso issuer rule', NuSso::validIssuer('https://login.microsoftonline.com/t/v2.0') && NuSso::validIssuer('http://127.0.0.1:9000') && !NuSso::validIssuer('http://idp.example') && !NuSso::validIssuer('https://a?b=1'));
 check('sso group map: first match, any case', NuSso::mappedAccess(['Staff', 'admins'], ['group_map' => [['group' => 'ADMINS', 'access' => 'lvA'], ['group' => 'staff', 'access' => 'lvS']]]) === 'lvA'
 	&& NuSso::mappedAccess(['x'], ['group_map' => [['group' => 'y', 'access' => 'lvY']]]) === '');
@@ -1340,6 +1343,33 @@ $ssc = NuSso::clean(['scopes' => 'email  profile', 'domains' => 'Example.com, @b
 check('sso clean', $ssc['scopes'] === 'openid email profile' && $ssc['domains'] === ['example.com', 'b.org'] && $ssc['group_claim'] === 'roles' && $ssc['create'] === false && $ssc['sync'] === true, json_encode($ssc));
 
 // 0.8.867: #ACCESS_LEVEL_IDS# – quoted id list, inserted unescaped into SQL only while it has that form
+// hash variables in PHP code: a value never becomes code, wherever the variable stands (security review of 0.8.1630)
+$GLOBALS['nuHvPwn'] = 0;
+$hvEvil = ['A' => "x'\"\$y\n\$GLOBALS['nuHvPwn']=1;//`id`?>*/", 'N' => '42', 'M' => '-1', 'E' => "1; \$GLOBALS['nuHvPwn'] = 2; 1",
+	'B' => "\nEOT;\n\$GLOBALS['nuHvPwn']=3;\n\$z = <<<EOT\n", 'W' => 'abc'];
+$hvCases = [
+	["\$r = '#A#';", fn($r) => is_string($r) && str_contains($r, 'nuHvPwn')],
+	["// saving #A#\n\$r = 1;", fn($r) => $r === 1],
+	["/* #A# */ \$r = 2;", fn($r) => $r === 2],
+	["# #A#\n\$r = 3;", fn($r) => $r === 3],
+	["\$r = #N# * 2;", fn($r) => $r === 84],
+	["\$r = #M# == -1;", fn($r) => $r === true],
+	["\$r = #E#;", fn($r) => is_string($r) && str_contains($r, 'nuHvPwn')],
+	["\$r = <<<EOT\nv #B# w\nEOT;\n", fn($r) => is_string($r) && str_contains($r, 'nuHvPwn')],
+	["\$r = <<<'EOT'\nv #B# w\nEOT;\n", fn($r) => is_string($r)],
+	["\$v_#W# = 5; \$r = \$v_abc;", fn($r) => $r === 5],
+	["\$r = \"[#A#]\";", fn($r) => is_string($r) && str_contains($r, 'nuHvPwn')],
+];
+foreach ($hvCases as $i => [$code, $ok]) {
+	$GLOBALS['nuHvPwn'] = 0;
+	$php = NuHash::php($code, $hvEvil);
+	$r = null;
+	try { $r = (static function () use ($php) { $r = null; eval($php); return $r; })(); } catch (Throwable $e) { $r = 'ERR ' . $e->getMessage(); }
+	check("hash in PHP code, case $i", $GLOBALS['nuHvPwn'] === 0 && $ok($r), json_encode([$code, $php, $r, $GLOBALS['nuHvPwn']]));
+}
+check('hash in PHP: shell argument quoted', str_contains(NuHash::php('$r = `echo #E#`;', $hvEvil), "'1; \$GLOBALS"));
+check('hash in PHP: leading <?php kept', str_starts_with(NuHash::php("<?php \$r = '#N#';", $hvEvil), "<?php \$r = '42';"));
+check('hash in PHP: no # = unchanged', NuHash::php("\$x = 1; // #NOPE#", $hvEvil) === "\$x = 1; // #NOPE#");
 check('hash idList', NuHash::idList(['a1', 'b_2', "x'y", '']) === "'a1','b_2'" && NuHash::idList([]) === "''");
 check('hash ACCESS_LEVEL_IDS in SQL', NuHash::replace('IN (#ACCESS_LEVEL_IDS#)', ['ACCESS_LEVEL_IDS' => "'a1','b2'"], NuHash::SQL) === "IN ('a1','b2')"
 	&& str_contains(NuHash::replace('x = #FOO#', ['FOO' => "'a1','b2'"], NuHash::HTML), '&#039;'));

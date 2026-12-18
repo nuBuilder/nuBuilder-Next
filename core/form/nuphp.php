@@ -109,7 +109,7 @@ final class NuPhp
 		$errorsBefore = count(self::$errors);
 		$prevContext = NuDebugLog::$context;
 		NuDebugLog::$context = $label;
-		$code = NuHash::replace($code, $hash, NuHash::PHP);
+		$code = NuHash::php($code, $hash);
 		$code = preg_replace('/^\s*<\?php/', '', $code);
 		$code = self::forteIncludes($code);
 		$code = self::renameClashes($code);

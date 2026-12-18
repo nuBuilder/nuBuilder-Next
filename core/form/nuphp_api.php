@@ -368,7 +368,7 @@ if (!function_exists('nuRunQuery')) {
 	function nuProcedure(string $code): string
 	{
 		$php = nu_db()->value('SELECT sph_php FROM zzzzsys_php WHERE sph_code = ? OR zzzzsys_php_id = ?', [$code, $code]);   // code or id, as Forte
-		return NuHash::replace((string)$php, NuPhp::$hash, NuHash::PHP);
+		return NuHash::php((string)$php, NuPhp::$hash);
 	}
 
 	/** nuBuilder Forte: the form's row of zzzzsys_form as an object (false when there is none). */

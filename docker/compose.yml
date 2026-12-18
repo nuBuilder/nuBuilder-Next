@@ -1,7 +1,7 @@
 # nuBuilder Next with MariaDB – from the project folder:
 #   docker compose -f docker/compose.yml up -d        then open http://localhost:8080
 # The globeadmin password is printed by "docker compose -f docker/compose.yml logs app" unless NUNEXT_ADMIN_PASSWORD is set
-# (e.g. in a file docker/.env:  NUNEXT_ADMIN_PASSWORD=…  NUNEXT_DB_PASSWORD=…). Details: docker/README.md
+# (in a file docker/.env:  NUNEXT_DB_PASSWORD=…  (required)  NUNEXT_ADMIN_PASSWORD=…). Details: docker/README.md
 name: nunext
 services:
   app:
@@ -12,7 +12,7 @@ services:
       NUNEXT_DB_HOST: db
       NUNEXT_DB_NAME: nunext
       NUNEXT_DB_USER: nunext
-      NUNEXT_DB_PASSWORD: ${NUNEXT_DB_PASSWORD:-nunext-db-pw}
+      NUNEXT_DB_PASSWORD: ${NUNEXT_DB_PASSWORD:?set NUNEXT_DB_PASSWORD in docker/.env}
       NUNEXT_ADMIN_PASSWORD: ${NUNEXT_ADMIN_PASSWORD:-}
       NUNEXT_BASE_URL: ${NUNEXT_BASE_URL:-}
       NUNEXT_SAMPLE: ${NUNEXT_SAMPLE:-0}
@@ -24,7 +24,7 @@ services:
     environment:
       MARIADB_DATABASE: nunext
       MARIADB_USER: nunext
-      MARIADB_PASSWORD: ${NUNEXT_DB_PASSWORD:-nunext-db-pw}
+      MARIADB_PASSWORD: ${NUNEXT_DB_PASSWORD:?set NUNEXT_DB_PASSWORD in docker/.env}
       MARIADB_RANDOM_ROOT_PASSWORD: "1"
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes: ["db:/var/lib/mysql"]

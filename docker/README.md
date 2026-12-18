@@ -1,6 +1,10 @@
 # nuBuilder Next in Docker
 
-Quick start from the project folder:
+Quick start from the project folder – first put a database password into `docker/.env` (required):
+
+    echo "NUNEXT_DB_PASSWORD=$(openssl rand -hex 16)" > docker/.env
+
+then:
 
     docker compose -f docker/compose.yml up -d                                   # with MariaDB
     docker compose -f docker/compose.yml -f docker/compose.sample.yml up -d      # plus the sample application

@@ -159,6 +159,26 @@ final class NuSecurity
 	}
 
 	/** Restricted actor: not the globeadmin and the setting is on. */
+	/**
+	 * May the signed-in user change, archive, delete or reset the user $userId? '' = yes, else the text key of the refusal.
+	 * Refused: a target with an admin role that grants a right the acting user does not have himself (always – a "Users" admin
+	 * must not take over the account of a stronger admin), and, while rights_globeadmin_only is on, a target whose main or
+	 * additional access levels hold admin-equivalent rights. The globeadmin and the user himself always may. Used by the user
+	 * form (NuUserPage::guardAdmin) and the REST API (NuApi::guardUser).
+	 */
+	public static function userGuard(string $userId): string
+	{
+		$u = NuAuth::user();
+		if (!$u || $u['globeadmin'] || $userId === '' || (string)$u['id'] === $userId) return '';
+		$role = NuAdmin::roleOfUser($userId);
+		if ($role && NuAdmin::overGrant($role['rights'])) return 'secchk_err_admin_role_user';
+		if (!self::restricted()) return '';
+		$row = NuAuth::userRow($userId);
+		$lv = [(string)($row['sus_zzzzsys_access_id'] ?? ''), ...array_column(NuUserAccess::rowsOf($userId), 'access_id')];
+		foreach ($lv as $a) if (self::adminRightsOf((string)$a)) return 'secchk_err_admin_user';   // also through additional levels
+		return '';
+	}
+
 	public static function restricted(): bool
 	{
 		$u = NuAuth::user();
@@ -249,7 +269,7 @@ final class NuSecurity
 			. "# nginx (server block)\n"
 			. "add_header X-Content-Type-Options nosniff always;\n"
 			. "location ~ ^$b/(core|pages|lang|install|docs|dev|_backup|_install|_update|_libsrc|temp|custom|lib|apps|plugins)/ { deny all; }\n"
-			. "location ~ ^$b/(README\\.md|CHANGELOG\\.md|LICENSE|TODO\\.md|CLAUDE\\.md|nunext-manifest\\.json|nuconfig.*\\.php|nucron\\.php|nuexternal\\.php)$ { deny all; }\n"
+			. "location ~ ^$b/(README\\.md|CHANGELOG\\.md|LICENSE|TODO\\.md|CLAUDE\\.md|FEATURES\\.md|\\.deepsource\\.toml|nunext-manifest\\.json|nuconfig.*\\.php|nucron\\.php|nuexternal\\.php)$ { deny all; }\n"
 			. "location ~ /NUNEXT-VERSION\\.txt$ { deny all; }\n"
 			. "location ^~ /nu_uploads/ { deny all; }\n"
 			. "location ~ ^$b/vendor/(nuconfig\\.php|packs/(nunext-libs\\.php|index\\.html|[^/]+/nunext-lib\\.json))$ { deny all; }\n"
@@ -539,7 +559,7 @@ final class NuSecurity
 			&& $sod ? 'zip · sodium' : implode(' ', array_filter([$zip ? '' : t('secchk_chk_nozip'), $sod ? '' : t('secchk_chk_nosodium')])));
 		if (nu_cfg('nuConfigApiAllowHttp')) $add('api_http', 'bad', 'secchk_chk_api_http', t('secchk_chk_api_http_on'));
 		if (NuDemo::configured()) $add('demo', 'warn', 'secchk_chk_demo', t('secchk_chk_demo_on'), nu_url('vendor') . '#demomode');
-		if (nu_cfg('nuConfigAutoLogin')) $add('autologin', 'info', 'secchk_chk_autologin', t('secchk_chk_autologin_on'));
+		if (nu_cfg('nuConfigAutoLogin')) $add('autologin', NuAuth::autoLoginReady() ? 'info' : 'bad', 'secchk_chk_autologin', t(NuAuth::autoLoginReady() ? 'secchk_chk_autologin_on' : 'autologin_no_key'));
 		if (NuHomeHook::active()) $add('homehook', 'info', 'secchk_chk_homehook', t('secchk_chk_homehook_on'), nu_url('procedures', ['id' => (string)(NuHomeHook::procedure()['id'] ?? '')]));
 		if (!empty(nu_cfg('nuConfigDevMode'))) {             // developer mode relaxes the password confirmation of the globeadmin
 			$dm = (int)self::get('reauth_minutes_dev');
