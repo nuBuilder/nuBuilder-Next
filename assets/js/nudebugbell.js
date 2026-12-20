@@ -49,8 +49,7 @@
 	function check(withList) {
 		if (busy || document.hidden) return Promise.resolve();
 		busy = true;
-		return fetch(url + (withList ? '&list=1' : ''), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); })
+		return NuUtil.get(url + (withList ? '&list=1' : ''))
 			.then(function (d) { if (d && d.ok) { set(d.n); if (d.items) draw(d.items); } })
 			.catch(function () { /* next time */ })
 			.then(function () { busy = false; });

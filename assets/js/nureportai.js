@@ -14,29 +14,8 @@
 	function esc(s) { return NuUtil.esc(s); }
 	function allowSql() { var c = $('raiSql'); return c && c.checked ? '1' : '0'; }
 	function tables() { var s = $('raiTables'); return s ? Array.prototype.filter.call(s.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) : []; }
-	function body(data) {
-		var b = new URLSearchParams();
-		b.set('_csrf', D.csrf || '');
-		Object.keys(data).forEach(function (k) {
-			if (Array.isArray(data[k])) data[k].forEach(function (v) { b.append(k + '[]', v); }); else b.set(k, data[k]);
-		});
-		return b;
-	}
-	function post(data) {
-		return fetch(D.url, {method: 'POST', body: body(data), credentials: 'same-origin', headers: {Accept: 'application/json'}}).then(function (r) { return r.json(); });
-	}
-	function copy(text) {
-		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-		return new Promise(function (ok, fail) {
-			var ta = document.createElement('textarea');
-			ta.value = text; ta.setAttribute('readonly', ''); ta.className = 'position-fixed top-0 start-0 opacity-0';
-			dlg.appendChild(ta); ta.select();
-			var done = false;
-			try { done = document.execCommand('copy'); } catch (e) { done = false; }
-			ta.remove();
-			if (done) ok(); else fail(new Error('copy'));
-		});
-	}
+	function post(data) { return NuUtil.post(D.url, NuUtil.form(data), {csrf: D.csrf, strict: true}); }
+	function copy(text) { return NuUtil.copy(text, dlg); }                // inside the dialogue (its focus trap)
 	function say(text, bad) { var m = $('raiCopyMsg'); m.textContent = text || ''; m.classList.toggle('text-danger', !!bad); }
 
 	// ---- 1. the prompt
@@ -67,14 +46,8 @@
 	});
 	$('raiCtx').addEventListener('click', function () {
 		var samples = $('raiCtxSamples') && $('raiCtxSamples').checked ? '1' : '0';
-		fetch(D.url, {method: 'POST', body: body({action: 'context', samples: samples}), credentials: 'same-origin'}).then(function (r) {
-			var name = r.headers.get('X-Nu-File-Name') || 'nunext-report-context.md';
-			return r.blob().then(function (b) {
-				var a = document.createElement('a');
-				a.href = URL.createObjectURL(b); a.download = name;
-				dlg.appendChild(a); a.click(); a.remove();
-				setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-			});
+		NuUtil.post(D.url, NuUtil.form({action: 'context', samples: samples}), {csrf: D.csrf, raw: true, headers: {Accept: '*/*'}}).then(function (r) {
+			return r.blob().then(function (b) { NuUtil.save(b, NuUtil.fileName(r, 'nunext-report-context.md')); });
 		}).catch(function () { say('?', true); });
 	});
 

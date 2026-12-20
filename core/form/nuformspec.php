@@ -150,7 +150,6 @@ final class NuFormSpec
 
 	// ================================================================= the prompt
 
-	/** User tables with their columns (name type), for the prompt – at most $max tables, the form's own table first. */
 	/** Tables of the application (no zzzzsys_ tables), sorted. */
 	public static function appTables(): array
 	{
@@ -166,7 +165,10 @@ final class NuFormSpec
 	/** "None – new tables only" in the table choice: no existing table is described (the form's own table still is). */
 	public const NO_TABLES = '__none__';
 
-	/** $only ("Tables in the prompt"): just these tables; [] = all (up to $max); [NO_TABLES] = none. */
+	/**
+	 * User tables with their columns (name type), for the prompt – at most $max tables, the form's own table first.
+	 * $only ("Tables in the prompt"): just these tables; [] = all (up to $max); [NO_TABLES] = none.
+	 */
 	public static function schemaText(string $first = '', int $max = 80, array $only = []): string
 	{
 		$db = nu_db();

@@ -111,8 +111,7 @@
 		}
 		if (typeof src === 'string' && src !== '') {
 			var url = src + (src.indexOf('?') < 0 ? '?' : '&') + 'term=' + encodeURIComponent(term);
-			fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-				.then(function (r) { return r.json(); })
+			NuUtil.get(url)
 				.then(function (items) { done((Array.isArray(items) ? items : []).map(norm).filter(Boolean)); })
 				.catch(function () { done([]); });
 			return;

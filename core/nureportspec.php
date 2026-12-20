@@ -284,7 +284,7 @@ final class NuReportSpec
 		$sql = rtrim(trim($sql), "; \n\r\t");
 		if ($sql === '' || !NuDemo::readOnlySql(NuHash::replace($sql, [], NuHash::RAW))) throw new RuntimeException(t('sqb_err_select_only'));
 		try {
-			return NuSqlSelect::preview($sql, 1)['columns'] ?? [];
+			return NuSqlSelect::preview($sql, 1)['columns'];
 		} catch (Throwable $e) {
 			$u = NuAuth::user();
 			throw new RuntimeException(t('rai_err_sql') . (($u && $u['globeadmin'] && empty($u['demo'])) || nu_debug() ? ' ' . $e->getMessage() : ''));

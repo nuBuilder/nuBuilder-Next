@@ -74,6 +74,60 @@
 		});
 	}
 
+	/** GET with the session cookie, answer read as JSON (a page that is not JSON throws, like r.json()). */
+	function get(url, opt) {
+		opt = opt || {};
+		return fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}, signal: opt.signal}).then(function (r) { return r.json(); });
+	}
+
+	/** The body of a request from an object: arrays as name[] (PHP reads them as lists), other values as text. multipart true = FormData
+	 *  (for files: a Blob / File value is appended as it is), else URLSearchParams. */
+	function form(data, multipart) {
+		var b = multipart ? new FormData() : new URLSearchParams();
+		Object.keys(data || {}).forEach(function (k) {
+			var v = data[k];
+			if (Array.isArray(v)) v.forEach(function (x) { b.append(k + '[]', x); });
+			else if (v !== undefined) b.append(k, v === null ? '' : v);
+		});
+		return b;
+	}
+
+	/**
+	 * Puts a text on the clipboard. Promise: resolved when copied, rejected (Error 'copy') when the browser refused. Without
+	 * a secure context (http) a hidden text area and execCommand; $host: where it goes (inside an open dialogue: the dialogue,
+	 * whose focus trap would keep the selection out otherwise).
+	 */
+	function copy(text, host) {
+		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(String(text));
+		return new Promise(function (ok, fail) {
+			var ta = el('textarea', {readonly: '', 'class': 'nuCopyBuffer'});
+			ta.value = String(text);
+			(host || document.body).appendChild(ta); ta.select();
+			var done = false;
+			try { done = document.execCommand('copy'); } catch (e) { done = false; }
+			ta.remove();
+			if (done) ok(); else fail(new Error('copy'));
+		});
+	}
+
+	/** Saves a Blob (or a text with its MIME type) as a file in the browser's downloads. */
+	function save(data, name, type) {
+		var blob = data instanceof Blob ? data : new Blob([String(data)], {type: type || 'text/plain'});
+		var url = URL.createObjectURL(blob), a = el('a', {href: url, download: name || 'download', 'class': 'd-none'});
+		document.body.appendChild(a); a.click(); a.remove();
+		setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+	}
+
+	/** The file name of a download response: X-Nu-File-Name, else Content-Disposition (filename* first); null = not a download. */
+	function fileName(r, fallback) {
+		var x = r.headers.get('X-Nu-File-Name');
+		if (x) return x;
+		var cd = r.headers.get('Content-Disposition') || '';
+		if (!/attachment/i.test(cd)) return fallback || null;
+		var m = /filename\*=UTF-8''([^;]+)/i.exec(cd), m2 = /filename="?([^";]+)"?/i.exec(cd);
+		return m ? decodeURIComponent(m[1]) : (m2 ? m2[1] : (fallback || 'download'));
+	}
+
 	/** A message bottom right; ok false = error (stays longer, role alert). opt: {box: id of the stack, action: [label, fn], ms}. */
 	function toast(msg, ok, opt) {
 		opt = opt || {};
@@ -92,7 +146,7 @@
 		return a;
 	}
 
-	window.NuUtil = {el: el, esc: esc, csrf: csrf, post: post, toast: toast};
+	window.NuUtil = {el: el, esc: esc, csrf: csrf, get: get, post: post, form: form, copy: copy, save: save, fileName: fileName, toast: toast};
 
 	function store(kind) {
 		var s = function () { try { return window[kind]; } catch (e) { return null; } };

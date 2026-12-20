@@ -28,12 +28,12 @@ final class NuListDefs
 		NuListNotifications, NuListDashboards, NuListWebhooks, NuListAiProviders, NuListHelpPages, NuListWebhookCalls, NuListExports, NuListSelftest,
 		NuListProjects, NuListRecycleBin;
 
-	/** @return array<string, array> */
 	/** Keys of all lists with views (users, access; the other system lists). */
 	public const LISTS = ['users', 'access', 'forms', 'procedures', 'reports', 'files', 'items', 'translations', 'permissions', 'prompts', 'log', 'audit',
 		'emaillog', 'userfields', 'apiclients', 'aiproviders', 'adminroles', 'sqlbuilder', 'emailtemplates', 'notifications', 'dashboards', 'helppages',
 		'webhooks', 'webhookcalls', 'exports', 'selftest', 'projects', 'recyclebin'];
 
+	/** @return array<string, array> */
 	public static function get(string $list): ?array
 	{
 		$def = self::builtIn($list);

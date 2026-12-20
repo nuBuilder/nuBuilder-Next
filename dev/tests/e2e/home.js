@@ -364,6 +364,121 @@ T.start_page_form = async (s) => {
 	}
 };
 
+T.start_page_switch = async (s) => {
+	// a user of a level that starts on its Home form: the user menu switches between the home form and the tile page (on the tile page
+	// the home form by name), the tile page has a button back to it; with "Users may choose" the user picks what opens at Home
+	const p = s.ga;
+	const set0 = sql("SELECT IFNULL(MAX(setting_value), '') FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'start_page'");
+	const home = sql("SELECT IFNULL(sal_zzzzsys_form_id, '') FROM zzzzsys_access WHERE zzzzsys_access_id = 'sample_editor'");
+	if (!home) { s.skip = 'sample application missing'; return; }
+	const json0 = sql("SELECT IFNULL(sus_json, '') FROM zzzzsys_user WHERE zzzzsys_user_id = 'sample_ben'");
+	const setStart = (choose) => sql(`DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'start_page'; INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value)
+		VALUES ('start_page', '${JSON.stringify(Object.assign({ levels: { sample_editor: 'form' } }, choose ? { choose: { sample_editor: true } } : {}))}')`);
+	const pref = () => { const j = sql("SELECT IFNULL(sus_json, '') FROM zzzzsys_user WHERE zzzzsys_user_id = 'sample_ben'"); try { return (JSON.parse(j) || {}).NUNEXT_HOME_START || ''; } catch (e) { return ''; } };
+	let ben;
+	try {
+		setStart(false);
+		ben = await login('sample_ben', UPW);
+		await open(ben, 'index.php?p=home');
+		expect(new RegExp('f=' + home + '(&|$)').test(ben.url()), 'Home form not opened: ' + ben.url());
+		expect(await ben.locator('#nuMenuTiles').count() === 1 && await ben.locator('#nuMenuHomeForm').count() === 0 && await ben.locator('#nuMenuStartPref').count() === 0, 'menu on the home form');
+		// the tile page: the home form by name in the menu, a button back to it
+		await open(ben, await ben.getAttribute('#nuMenuTiles', 'href'));
+		expect(/p=home/.test(ben.url()) && /tiles=1/.test(ben.url()), 'tile page not opened: ' + ben.url());
+		const name = sql(`SELECT IF(sfo_description <> '', sfo_description, sfo_code) FROM zzzzsys_form WHERE zzzzsys_form_id = '${home}'`);
+		expect(await ben.locator('#nuMenuTiles').count() === 0 && (await ben.textContent('#nuMenuHomeForm')).includes(name), 'menu on the tile page: ' + await ben.locator('#nuMenuHomeForm').count());
+		expect(await ben.isVisible('#nuHomeBackForm') && (await ben.textContent('#nuHomeBackForm')).includes(name), 'button back to the home form');
+		await Promise.all([ben.waitForNavigation(), ben.click('#nuHomeBackForm')]);
+		expect(new RegExp('f=' + home + '(&|$)').test(ben.url()), 'back button: ' + ben.url());
+		// "Users may choose": the switch in the menu – on: Home opens the tile page (stored for the user), off: the home form again (nothing stored)
+		setStart(true);
+		await open(ben, 'index.php?p=form&f=' + home);
+		expect(await ben.getAttribute('#nuMenuStartPref', 'aria-checked') === 'false', 'switch not offered / not off');
+		await Promise.all([ben.waitForNavigation(), ben.evaluate(() => document.getElementById('nuMenuStartPref').click())]);
+		expect(/p=home/.test(ben.url()) && pref() === 'tiles', 'tile page chosen: ' + ben.url() + ' ' + pref());
+		await open(ben, 'index.php?p=home');
+		expect(/p=home/.test(ben.url()) && await ben.getAttribute('#nuMenuStartPref', 'aria-checked') === 'true' && await ben.isVisible('#nuHomeBackForm'), 'Home opens the tile page now: ' + ben.url());
+		await Promise.all([ben.waitForNavigation(), ben.evaluate(() => document.getElementById('nuMenuStartPref').click())]);
+		expect(new RegExp('f=' + home + '(&|$)').test(ben.url()) && pref() === '', 'home form again, nothing stored: ' + ben.url() + ' "' + pref() + '"');
+		// the access level page shows the checkbox; not choosing any more = the level's start again, the stored choice is ignored
+		await open(p, 'index.php?p=accesslevel&id=sample_editor&tab=start');
+		expect(await p.isChecked('#accStartChoose'), 'checkbox on the access level page');
+		sql(`UPDATE zzzzsys_user SET sus_json = '{"NUNEXT_HOME_START":"tiles"}' WHERE zzzzsys_user_id = 'sample_ben'`);
+		setStart(false);
+		await open(ben, 'index.php?p=home');
+		expect(new RegExp('f=' + home + '(&|$)').test(ben.url()) && await ben.locator('#nuMenuStartPref').count() === 0, 'choice ignored without "Users may choose": ' + ben.url());
+		expect(ben.errors.length === 0, ben.errors.slice(0, 2).join(' | '));
+	} finally {
+		if (ben) await ben.context().close();
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'start_page'");
+		if (set0 !== '') sql(`INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('start_page', '${set0.replace(/'/g, "''")}')`);
+		sql(`UPDATE zzzzsys_user SET sus_json = ${json0 === '' ? 'NULL' : "'" + json0.replace(/'/g, "''") + "'"} WHERE zzzzsys_user_id = 'sample_ben'`);
+	}
+};
+
+T.form_tile_icon = async (s) => {
+	// a form's own tile icon and colour (design mode → form settings, in the draft) is used by every tile page; a tile with an icon of its
+	// own (Customise → Edit tile) keeps it, an empty icon in the tile dialog follows the form
+	const p = s.ga, F = 'samplecustomer';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`) !== '1') { s.skip = 'sample application missing'; return; }
+	const json0 = sql(`SELECT IFNULL(sfo_json, '') FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`);
+	const lay0 = sql("SELECT COUNT(*) FROM zzzzsys_nunext_list_view WHERE list_key = 'home_user' AND access_ids = '[\"sample_viewer\"]'");
+	const tileIcon = (pg, label) => pg.$$eval('#nuHomeView [data-nu-tile]', (a, l) => {
+		const t = a.find(x => x.dataset.nuLabel === l); if (!t) return '';
+		const i = t.querySelector('.nuHomeIcon i'), c = t.querySelector('.nuHomeIcon');
+		return (i.className.match(/\bbi-[a-z0-9-]+/) || [''])[0] + '|' + (c.getAttribute('style') || '');
+	}, label);
+	let anna;
+	try {
+		if (lay0 !== '0') { s.skip = 'sample_viewer has a saved tile page'; return; }
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		// design mode: the two fields, saved in the draft (bad values are not stored)
+		await open(p, 'index.php?p=form&f=' + F + '&design=1'); await p.waitForSelector('#nuDsPanel .nuDsKicker'); await p.waitForTimeout(700);
+		if (!await p.locator('#nuDsPanel [data-key="tile_icon"]').count()) { await p.click('#nuDsPanel .nuDsAdv[data-adv]'); await p.waitForTimeout(300); }   // under "More settings"
+		expect(await p.locator('#nuDsPanel [data-key="tile_icon"]').count() === 1 && await p.locator('#nuDsPanel [data-key="tile_color"]').count() === 1, 'tile fields in the form settings');
+		await p.fill('#nuDsPanel [data-key="tile_icon"]', 'bi-people'); await p.press('#nuDsPanel [data-key="tile_icon"]', 'Tab'); await p.waitForTimeout(1200);
+		await p.fill('#nuDsPanel [data-key="tile_color"]', '#AA3300'); await p.press('#nuDsPanel [data-key="tile_color"]', 'Tab'); await p.waitForTimeout(1200);
+		const snap = sql(`SELECT snapshot FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}' AND status = 'open'`);
+		expect(/tile_icon[^a-z]{1,12}bi-people/.test(snap) && /tile_color[^a-z#]{1,12}#aa3300/.test(snap), 'not in the draft: ' + (snap.match(/.{0,40}tile_.{0,60}/) || [snap.slice(0, 120)])[0]);
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		// published: the automatic tile page of a user shows the form's icon and colour
+		sql(`UPDATE zzzzsys_form SET sfo_json = JSON_MERGE_PATCH(IF(JSON_VALID(sfo_json), sfo_json, '{}'), '{"nunext":{"tile_icon":"bi-people","tile_color":"#aa3300"}}') WHERE zzzzsys_form_id = '${F}'`);
+		anna = await login('sample_anna', UPW);
+		await open(anna, 'index.php?p=home');
+		let t = await tileIcon(anna, 'Sample: customers');
+		expect(/^bi-people\|/.test(t) && /aa3300/i.test(t), 'automatic page: ' + t);
+		// a saved page: a form tile with an empty icon follows the form, one with its own icon keeps it
+		await open(p, 'index.php?p=home&for=sample_viewer');
+		await homeEdit(p); await p.waitForTimeout(300);
+		await p.click('#nuHomeAddTile'); await p.waitForTimeout(500);
+		await p.selectOption('#htKind', 'form'); await p.selectOption('#htForm', F);
+		expect(await p.inputValue('#htIcon') === '' && await p.getAttribute('#htIcon', 'placeholder') === 'bi-people' && await p.isVisible('#htIconHint'), 'dialog: icon does not follow the form');
+		await p.fill('#htLabel', 'E2E follows');
+		await p.click('#nuHomeTileModal .modal-footer .btn-primary'); await p.waitForTimeout(500);
+		await p.click('#nuHomeAddTile'); await p.waitForTimeout(500);
+		await p.selectOption('#htKind', 'form'); await p.selectOption('#htForm', F);
+		await p.fill('#htLabel', 'E2E own icon'); await p.fill('#htIcon', 'bi-star');
+		await p.click('#nuHomeTileModal .modal-footer .btn-primary'); await p.waitForTimeout(500);
+		await Promise.all([p.waitForNavigation(), p.click('#nuHomeSave')]); await p.waitForLoadState('networkidle');
+		await open(anna, 'index.php?p=home');
+		t = await tileIcon(anna, 'E2E follows');
+		expect(/^bi-people\|/.test(t) && /aa3300/i.test(t), 'saved page, following tile: ' + t);
+		t = await tileIcon(anna, 'E2E own icon');
+		expect(/^bi-star\|/.test(t), 'saved page, own icon: ' + t);
+		// the form's icon removed: the tile that follows shows the table icon again
+		sql(`UPDATE zzzzsys_form SET sfo_json = JSON_REMOVE(sfo_json, '$.nunext.tile_icon', '$.nunext.tile_color') WHERE zzzzsys_form_id = '${F}'`);
+		await open(anna, 'index.php?p=home');
+		t = await tileIcon(anna, 'E2E follows');
+		expect(/^bi-table\|/.test(t) && !/aa3300/i.test(t), 'form icon removed: ' + t);
+		expect(anna.errors.length === 0 && p.errors.length === 0, anna.errors.concat(p.errors).slice(0, 2).join(' | '));
+	} finally {
+		if (anna) await anna.context().close();
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		sql(`UPDATE zzzzsys_form SET sfo_json = ${json0 === '' ? 'NULL' : "'" + json0.replace(/\\/g, '\\\\').replace(/'/g, "''") + "'"} WHERE zzzzsys_form_id = '${F}'`);
+		if (lay0 === '0') sql("DELETE FROM zzzzsys_nunext_list_view WHERE list_key = 'home_user' AND access_ids = '[\"sample_viewer\"]'");
+	}
+};
+
 // 0.8.543: setup wizard – picking a language switches the wizard (session language) at once, the choice stays selected
 T.wizard_lang = async (s) => {
 	const p = s.ga;
@@ -791,7 +906,9 @@ T.entry_files_renamed = async (s) => {
 	}
 	for (const [keep, gone] of [['api.php/v1/users', 'nuapi.php/v1/users'], ['oauth.php', 'nuoauth.php']]) {
 		const a = await p.request.get(BASE + keep, {maxRedirects: 0}), b = await p.request.get(BASE + gone, {maxRedirects: 0});
-		expect(a.status() !== 404 && b.status() === 404, keep + ' ' + a.status() + ' / ' + gone + ' ' + b.status());
+		// $nuConfigApi off on the test site: api.php answers itself with 404 problem+json "switched off" – the file is there
+		const here = a.status() !== 404 || /switched off/.test(await a.text());
+		expect(here && b.status() === 404 && !/switched off/.test(await b.text()), keep + ' ' + a.status() + ' / ' + gone + ' ' + b.status());
 	}
 	sql("REPLACE INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value, updated_at, updated_by) VALUES ('entry_files_notice', 'e2e', NOW(), 'e2e')");
 	try {

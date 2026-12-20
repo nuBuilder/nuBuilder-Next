@@ -15,28 +15,10 @@
 	function esc(s) { return NuUtil.esc(s); }
 	function fmt(t) { var a = Array.prototype.slice.call(arguments, 1), i = 0; return String(t || '').replace(/%[sd]/g, function () { return a[i++]; }); }
 	function kind() { var r = document.querySelector('input[name=faKind]:checked'); return r ? r.value : 'form'; }
-	function post(data) {
-		var body = new URLSearchParams();
-		body.set('_csrf', csrf ? csrf.value : '');
-		Object.keys(data).forEach(function (k) {
-			if (Array.isArray(data[k])) data[k].forEach(function (v) { body.append(k + '[]', v); });   // tables[]
-			else body.set(k, data[k]);
-		});
-		return fetch(window.location.href, {method: 'POST', body: body, credentials: 'same-origin', headers: {Accept: 'application/json'}})
-			.then(function (r) { return r.json(); });
+	function post(data) {                                          // tables[] as a list
+		return NuUtil.post(window.location.href, NuUtil.form(data), {csrf: csrf ? csrf.value : '', strict: true});
 	}
-	function copy(text) {
-		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-		return new Promise(function (ok, fail) {
-			var ta = document.createElement('textarea');
-			ta.value = text; ta.setAttribute('readonly', ''); ta.className = 'position-fixed top-0 start-0 opacity-0';
-			document.body.appendChild(ta); ta.select();
-			var done = false;
-			try { done = document.execCommand('copy'); } catch (e) { done = false; }
-			ta.remove();
-			if (done) ok(); else fail(new Error('copy'));
-		});
-	}
+	function copy(text) { return NuUtil.copy(text); }
 
 	// ---- 0. one form or a small app
 	var ph = reqEl.getAttribute('placeholder');
@@ -119,26 +101,19 @@
 	});
 
 	// ---- 1b. context file: functions, hash variables, guide, example forms – attached to the chat with the prompt
-	function download(blob, name) {
-		var url = URL.createObjectURL(blob), a = document.createElement('a');
-		a.href = url; a.download = name; a.className = 'd-none';
-		document.body.appendChild(a); a.click(); a.remove();
-		setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-	}
 	var ctxBox = $('faCtx');
 	if (ctxBox) ctxBox.addEventListener('click', function (e) {
 		var b = e.target.closest('[data-nu-ctx]');
 		if (!b) return;
 		var msg = $('faCopyMsg'), full = $('faCtxFull');
 		var body = new URLSearchParams();
-		body.set('_csrf', csrf ? csrf.value : ''); body.set('action', 'context'); body.set('kind', kind());
+		body.set('action', 'context'); body.set('kind', kind());
 		body.set('fmt', b.getAttribute('data-nu-ctx')); body.set('full', full && full.checked ? '1' : '0');
 		chosenTables().forEach(function (t) { body.append('tables[]', t); });
 		msg.textContent = '';
-		fetch(window.location.href, {method: 'POST', body: body, credentials: 'same-origin'}).then(function (r) {
+		NuUtil.post(window.location.href, body, {csrf: csrf ? csrf.value : '', raw: true, headers: {Accept: '*/*'}}).then(function (r) {
 			if (!r.ok) throw new Error('HTTP ' + r.status);
-			var name = r.headers.get('X-Nu-File-Name') || 'nunext-context.md';
-			return r.blob().then(function (bl) { download(bl, name); msg.textContent = L.fai_ctx_done; msg.className = 'small text-success'; });
+			return r.blob().then(function (bl) { NuUtil.save(bl, NuUtil.fileName(r, 'nunext-context.md')); msg.textContent = L.fai_ctx_done; msg.className = 'small text-success'; });
 		}).catch(function (x) { msg.textContent = fmt(L.fai_ctx_failed, x.message); msg.className = 'small text-danger'; });
 	});
 

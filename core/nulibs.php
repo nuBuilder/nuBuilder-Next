@@ -728,10 +728,6 @@ final class NuLibs
 
 	// ================================================================== overview
 
-	/**
-	 * One row per slot for the update page / installer: in use (version, where from), installed packs, roll back target, safe
-	 * version state, best candidate. @return array slot => array
-	 */
 	/** Is the slot of use on this database type? phpMyAdmin is MySQL / MariaDB only. */
 	public static function forDb(string $slot, string $dbType): bool
 	{
@@ -739,6 +735,10 @@ final class NuLibs
 		return $need === '' || $need === $dbType;
 	}
 
+	/**
+	 * One row per slot for the update page / installer: in use (version, where from), installed packs, roll back target, safe
+	 * version state, best candidate. @return array slot => array
+	 */
 	public static function overview(bool $installer = false, ?array $gh = null, ?string $dbType = null): array
 	{
 		if ($dbType === null && !$installer) { try { $dbType = nu_db()->type; } catch (Throwable) { $dbType = null; } }
@@ -830,7 +830,6 @@ final class NuLibs
 
 	// ================================================================== self-test
 
-	/** Quick check of the library in use. @return array{0: string, 1: string} status ok|warn|fail, text */
 	/**
 	 * A source map comment at the end of a .js / .css file whose map is not delivered: removed while installing (updates and
 	 * library packs – after the checksum check) and kept out of the package. Browsers' developer tools would load the map and the strict
@@ -849,6 +848,7 @@ final class NuLibs
 		return substr($data, 0, strlen($data) - strlen($tail) + (int)$m[0][1]) . "\n";
 	}
 
+	/** Quick check of the library in use. @return array{0: string, 1: string} status ok|warn|fail, text */
 	public static function selfTest(string $slot): array
 	{
 		try {

@@ -61,31 +61,10 @@ final class NuPwPolicy
 		$old = self::settings();
 		$new = self::clean($s + ['leak_url' => $old['leak_url']]);
 		if ($new === $old) return false;
-		self::write(self::KEY, $new);
+		nu_setting_json_save(self::KEY, $new);
 		NuMemo::put('set:pwpolicy', ['zzzzsys_nunext_setting'], $new);
 		NuLog::write('pw_policy_changed', 'zzzzsys_nunext_setting', self::KEY, ['from' => $old, 'to' => $new]);
 		return true;
-	}
-
-	private static function write(string $key, array $value): void
-	{
-		NuSchema::ensure();
-		$db = nu_db();
-		$json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-		if ($db->value('SELECT COUNT(*) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = ?', [$key])) {
-			$db->update('zzzzsys_nunext_setting', ['setting_value' => $json], 'zzzzsys_nunext_setting_id', $key);
-		} else {
-			$db->insert('zzzzsys_nunext_setting', ['zzzzsys_nunext_setting_id' => $key, 'setting_value' => $json]);
-		}
-	}
-
-	private static function readJson(string $key): array
-	{
-		try {
-			$v = nu_setting_value($key);
-			$a = is_string($v) ? json_decode($v, true) : [];
-			return is_array($a) ? $a : [];
-		} catch (Throwable) { return []; }
 	}
 
 	/** Minimum length in force: nuconfig.php's $nuConfigPasswordMinLength (nuBuilder Forte) or the policy's, whichever is higher. */
@@ -294,13 +273,13 @@ final class NuPwPolicy
 	{
 		try {
 			$s = self::settings();
-			$g = self::readJson(self::GA_SETTING);
+			$g = nu_setting_json(self::GA_SETTING);
 			$fp = substr(hash('sha256', 'ga|' . $password), 0, 16);
 			if (($g['fp'] ?? '') !== $fp) $g = ['fp' => $fp, 'since' => time(), 'leak' => null];
 			if ($s['leak'] !== 'off' && $s['leak_login'] && (!is_array($g['leak'] ?? null) || (int)$g['leak']['at'] < time() - self::RECHECK_DAYS * 86400)) {
 				$g['leak'] = ['at' => time(), 'hit' => self::leaked($password) !== 0];
 			}
-			self::write(self::GA_SETTING, $g);
+			nu_setting_json_save(self::GA_SETTING, $g);
 			$msgs = [];
 			if (!empty($g['leak']['hit'])) $msgs[] = t('ga_pw_leaked');
 			if ($s['ga_expire'] > 0 && (int)$g['since'] + $s['ga_expire'] * 86400 < time()) $msgs[] = t('ga_pw_expired', $s['ga_expire']);

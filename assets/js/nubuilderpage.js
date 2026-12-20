@@ -113,25 +113,10 @@
 	var prompt = $('#pgPrompt');
 	if (prompt) prompt.addEventListener('click', function () {
 		var csrf = document.querySelector('input[name=_csrf]');
-		var body = new URLSearchParams();
-		body.set('_csrf', csrf ? csrf.value : '');
-		body.set('action', 'prompt');
 		prompt.disabled = true;
-		fetch(window.location.href, {method: 'POST', body: body, credentials: 'same-origin', headers: {Accept: 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(window.location.href, new URLSearchParams({action: 'prompt'}), {csrf: csrf ? csrf.value : '', strict: true})
 			.then(function (d) {
-				var done = function () { flash(prompt.getAttribute('data-done'), 'success'); };
-				if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(d.text).then(done);
-				var ta = document.createElement('textarea');
-				ta.value = d.text;
-				ta.setAttribute('readonly', '');
-				ta.className = 'position-fixed top-0 start-0 opacity-0';
-				document.body.appendChild(ta);
-				ta.select();
-				var ok = document.execCommand('copy');
-				ta.remove();
-				if (!ok) throw new Error('copy');
-				done();
+				return NuUtil.copy(d.text).then(function () { flash(prompt.getAttribute('data-done'), 'success'); });
 			})
 			.catch(function () { flash(prompt.getAttribute('data-fail'), 'danger'); })
 			.then(function () { prompt.disabled = false; });

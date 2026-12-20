@@ -342,12 +342,6 @@ final class NuFormMeta
 		return $s === '' ? null : mb_substr($s, 0, self::TAG_MAX);
 	}
 
-	/** The tags present in a field list of form.save, cleaned (null = remove). */
-	/**
-	 * "Records only through the form's list" per form (the owner: A + B): sfo_json nunext.record_check = false skips the
-	 * check of NuRecord::visible() on this form (open, save, delete); set in design mode → Form → Data. design API field
-	 * record_check '1' (default, checked) | '0' (not checked). nuBuilder Forte ignores the key.
-	 */
 	/**
 	 * Audit columns (created_at / created_by / updated_at / updated_by filled by the server on save): sfo_json nunext.audit = true.
 	 * The design API's form.save field "audit" ('1' / '0') → the key (null removes it).
@@ -387,16 +381,60 @@ final class NuFormMeta
 		return ['browse_sql_client' => in_array((string)$fields['browse_sql_client'], ['1', 'true', 'on'], true) ? true : null];
 	}
 
+	/** Design API field select_stale: 'empty' (as nuBuilder Forte) or '' / anything else = the default greyed entry (key removed). */
+	public static function selectStaleIn(mixed $fields): array
+	{
+		if (!is_array($fields) || !array_key_exists('select_stale', $fields)) return [];
+		return ['select_stale' => (string)$fields['select_stale'] === 'empty' ? 'empty' : null];
+	}
+
+	/**
+	 * The form's look on tile pages (NuHome::formLook): sfo_json nunext.tile_icon (a Bootstrap Icons name bi-…) and nunext.tile_color
+	 * (#rrggbb) – every tile of the form uses them unless the tile has its own (Customise → Edit tile). Design API fields tile_icon /
+	 * tile_color; '' removes the key. nuBuilder Forte ignores both.
+	 */
+	public static function tileIn(mixed $fields): array
+	{
+		if (!is_array($fields)) return [];
+		$out = [];
+		if (array_key_exists('tile_icon', $fields)) {
+			$v = trim((string)$fields['tile_icon']);
+			$out['tile_icon'] = preg_match('/^bi-[a-z0-9-]{1,40}$/', $v) ? $v : null;
+		}
+		if (array_key_exists('tile_color', $fields)) {
+			$v = strtolower(trim((string)$fields['tile_color']));
+			$out['tile_color'] = preg_match('/^#[0-9a-f]{6}$/', $v) ? $v : null;
+		}
+		return $out;
+	}
+
+	/**
+	 * Test e-mails per form (core/numailredirect.php): sfo_json nunext.mail_redirect = 'always' | 'never'; '' / missing = the switch
+	 * decides. Design API field mail_redirect. nuBuilder Forte ignores the key.
+	 */
+	public static function mailRedirectIn(mixed $fields): array
+	{
+		if (!is_array($fields) || !array_key_exists('mail_redirect', $fields)) return [];
+		$v = (string)$fields['mail_redirect'];
+		return ['mail_redirect' => in_array($v, ['always', 'never'], true) ? $v : null];
+	}
+
 	public static function browseSqlToClient(?string $json): bool
 	{
 		return (self::nunextJson($json)['browse_sql_client'] ?? null) === true;
 	}
 
+	/**
+	 * "Records only through the form's list" per form (the owner: A + B): sfo_json nunext.record_check = false skips the
+	 * check of NuRecord::visible() on this form (open, save, delete); set in design mode → Form → Data. design API field
+	 * record_check '1' (default, checked) | '0' (not checked). nuBuilder Forte ignores the key.
+	 */
 	public static function recordCheckOff(?string $json): bool
 	{
 		return (self::nunextJson($json)['record_check'] ?? null) === false;
 	}
 
+	/** The tags present in a field list of form.save, cleaned (null = remove). */
 	public static function tagsIn(array $fields): array
 	{
 		$out = [];

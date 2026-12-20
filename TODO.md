@@ -76,6 +76,15 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
   variables (`@x`) in your own SQL.
 
 ## Live server, e-mail and deployment
+- [ ] **Outdated drop-down values – please verify** (0.8.1648) – on a real form: a record whose select value was removed from the options shows "<value> (no longer in the list)" greyed; saving without touching keeps the value; choosing another option replaces it; design mode → form → Data → Outdated values in drop-downs → Empty, as nuBuilder Forte shows nothing chosen.
+- [ ] **Form tile icons – please verify** (0.8.1644, forum) – design mode → form settings → More settings → Tile icon / Tile colour, publish: the form's tiles on the automatic page, saved tile pages and the globeadmin's start page use them; a tile with its own icon (pencil) keeps it, an empty icon follows the form again.
+- [ ] **Home form ↔ tile page – please verify** (0.8.1641, forum) – a level with start page "Home form": user menu Tile page / the home form by name on the tile page, the button back on the tile page; tick "Users may choose" and switch "Start with the tile page" in the user menu (sign-in, Home, logo); untick it again – the level's start applies.
+- [ ] **Form info redesign – please verify** (0.8.1638) – on a real form: list (records, search, sort, filters in the context line), record (Record first, last change, Unsaved changes after an edit), new record; copy on hover, pencil for description / code; footer Browse SQL / Code / History / Design; the phone version (dialogue) and dark mode.
+- [ ] **Panel docking – please verify** (0.8.1637) – design mode in a real browser: dock left / right with the head buttons, the ⋮ menu, Ctrl+Alt+←/→ (Cmd on a Mac – check the shortcut is not taken by the OS) and by dragging the head; resize from the inner edge on both sides; Structure / Add fly-outs over the left panel; Code and History workspaces; reload keeps the side.
+- [ ] **Test e-mails – please verify** (0.8.1636) – on the live server with real SMTP: mode "on for the globeadmin and test users" (subject [Test], box with
+  the real recipients, Bcc not delivered, the e-mail log status redirected); acting as a user and Test role; an admin role with the right "Test e-mails"
+  (own e-mail address, own address in the user menu); a form set to Never (newsletter) / Always; e-mail templates and reports by e-mail; an App cloner
+  copy starts in "every e-mail" – switch it off when the copy goes live. Not redirected on purpose: two-factor code, forgot password, login link.
 - [ ] **One-step statements, compressed pages, minified files** (0.8.1342) – please verify on the live server: pages load as before
       (MySQL: nuBuilder Next's own statements are sent in one step; procedures / form code / custom pages unchanged – a procedure with
       `nuRunQuery(… LIMIT ?, [n])` still works), the browser's network panel shows `Content-Encoding: gzip` on pages and `.min.js` /
@@ -470,6 +479,13 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Sample change history** (0.8.1256) – please verify on Settings → Sample data: tab *Changes* per sample; an outdated sample shows what is new in Overview.
 
 ## nuBuilder Forte compatibility
+- [ ] **Forum report: Forte session, request and external scripts – please verify** (0.8.1634) – with the reporter's application (Next in a
+  sub-folder of Forte, shared login off and on): procedures with `nuAllowedActivities()` (access level code, global_access, forms list – with the
+  shared login it is Forte's own session row); a Before Save check that reads `$_POST['nudata']` now stops the save; an error in a procedure opened
+  with nuRunPHP shows in the window, an upload procedure's error reaches Debug results (flag php error); a download script in Forte's folder
+  ported to `NuNextUser::currentOrTicket()` and opened with `nuNextTicketOpen()` (needs $nuConfigSecretKey); a script / stylesheet of form code
+  from Forte's folder; Compatibility check G12 ($_POST['nuSTATE'] …) / G13 (addresses only in Forte's folder) on the real application – false hits?
+  Not built: $_POST['nuSTATE'] itself (decide whether to fill it from the hash), a page that rewrites G13 links.
 - [ ] **Title on phones – please verify** (0.8.1629) – nuSetBrowseTitle() / nuSetTitle() change the heading on phones too.
 - [ ] **Iframes of other sites added by form code – please verify** (0.8.1627) – with a tester's form: an iframe of another https site set through nuJavascriptCallback (innerHTML) shows on the form page; the other site must allow being framed.
 - [ ] **Sub-form columns, code buttons, All objects as a table – please verify** (0.8.1617–0.8.1626) – with a tester's form: three grid sub-forms with the same column widths come out equally wide on every record, with or without rows – the table and its frame (fixed columns at the object widths, long titles and values cut; read-only cells no longer widen the frame, calculated cells show no "=" over the digits); After Browse / SQL code buttons of Forte's Objects form open the code in a popup and its first save keeps the code; All objects as a table on a database without Forte's Form Objects form – edit, bulk set, Save into a draft, Publish.

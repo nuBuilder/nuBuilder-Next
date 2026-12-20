@@ -58,10 +58,6 @@ final class NuSettings
 	private const PROTECTED = '/^nuConfig(DB(?!GlobeadminUsers$)|SecretKey$|SettingsFromDB$)/';
 
 	/**
-	 * nuBuilder Next's own rows in the settings table – added when missing (update step 0005, "Create" on the page);
-	 * nuBuilder shows them in its Settings too and ignores them.
-	 */
-	/**
 	 * Title of a shared setting in the user's language: the text cfgt_<setting> while the stored title is still the
 	 * default one (a title changed in nuBuilder Forte stays as it is).
 	 */
@@ -75,6 +71,10 @@ final class NuSettings
 		return t($k);
 	}
 
+	/**
+	 * nuBuilder Next's own rows in the settings table – added when missing (update step 0005, "Create" on the page);
+	 * nuBuilder shows them in its Settings too and ignores them.
+	 */
 	public const OWN = [
 		['zzzzsys_config_id' => 'nunextprimarydbm', 'zzzzsys_setup_id' => '1', 'cfg_order' => 115, 'cfg_category' => 'Admin', 'cfg_title' => 'Primary Database Tool',
 			'cfg_setting' => '$nuConfigPrimaryDatabaseManagement', 'cfg_value' => '',

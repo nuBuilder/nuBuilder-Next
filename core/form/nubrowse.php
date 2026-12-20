@@ -190,10 +190,6 @@ final class NuBrowse
 		return [$item, null];
 	}
 
-	/**
-	 * The query of the list: [inner SQL with nu_pk, nu_c<i> (the columns) and nu_o<k> (the browse SQL's own ORDER BY), outer default
-	 * order on nuT ('' = none)]. $cols: list of ['index' => i, 'expr' => display expression].
-	 */
 	/** Comment lines ("-- …", "/* … *\/") at the end of the SQL taken off – the SQL is wrapped and continued, a line comment would swallow the rest. */
 	public static function trimTrailingComments(string $sql): string
 	{
@@ -206,6 +202,10 @@ final class NuBrowse
 		return $sql;
 	}
 
+	/**
+	 * The query of the list: [inner SQL with nu_pk, nu_c<i> (the columns) and nu_o<k> (the browse SQL's own ORDER BY), outer default
+	 * order on nuT ('' = none)]. $cols: list of ['index' => i, 'expr' => display expression].
+	 */
 	public static function build(string $sql, string $pk, array $cols, ?callable $columnsOf = null): array
 	{
 		$sql = self::trimTrailingComments($sql);              // "… -- note" at the end would comment out what is added after it
@@ -809,7 +809,6 @@ function nu_browse_index_list(mixed $v): array
 	return array_values(array_unique(array_map('intval', array_filter(explode(',', $v), static fn($x) => ctype_digit(trim($x))))));
 }
 
-/** Browse state from the request: search, sort, direction, page and column filters. */
 /** nuBuilder Forte's breadcrumb keys of a list in nuHash() of Before Browse: search, page from 0, sort, direction, skipped columns. */
 function nu_browse_hash_state(): array
 {
@@ -818,6 +817,7 @@ function nu_browse_hash_state(): array
 		'sort_direction' => $st['sort'] === null ? 'desc' : $st['dir'], 'nosearch_columns' => implode(',', $st['nsc'])];
 }
 
+/** Browse state from the request: search, sort, direction, page and column filters. */
 function nu_browse_request(): array
 {
 	return nu_browse_request_from($_GET);

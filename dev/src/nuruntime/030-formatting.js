@@ -137,13 +137,24 @@
 
 	// images of form code with a path relative to nuBuilder Forte's folder (img src="custom/graphics/x.png") that are not in nuBuilder
 	// Next's folder: loaded once more from Forte's folder
+	// – and scripts / stylesheets that form code adds (<script src="myscripts/x.js">, <link rel="stylesheet" href="…">): a script is
+	// added once more as a new element (a changed src does not run it), a stylesheet gets the new href. nuBuilder Next's own files
+	// (assets/, vendor/, core/) are left alone.
 	document.addEventListener('error', function (e) {
-		var el = e.target;
-		if (!el || el.tagName !== 'IMG' || !N.forte_base || el.getAttribute('data-nu-forte')) return;
-		var src = el.getAttribute('src') || '';
-		if (src === '' || /^([a-z][a-z0-9+.-]*:|\/|#|\.\.\/)/i.test(src)) return;
+		var el = e.target, tag = el && el.tagName;
+		if (!N.forte_base || (tag !== 'IMG' && tag !== 'SCRIPT' && tag !== 'LINK') || el.getAttribute('data-nu-forte')) return;
+		var attr = tag === 'LINK' ? 'href' : 'src';
+		if (tag === 'LINK' && !/\bstylesheet\b/i.test(el.getAttribute('rel') || '')) return;
+		var src = el.getAttribute(attr) || '';
+		if (src === '' || /^([a-z][a-z0-9+.-]*:|\/|#|\?|\.\.\/)/i.test(src)) return;
+		if (tag !== 'IMG' && /^(\.\/)?(assets|vendor|core)\//i.test(src)) return;
 		el.setAttribute('data-nu-forte', '1');
-		el.setAttribute('src', N.forte_base + src);
+		if (tag !== 'SCRIPT') { el.setAttribute(attr, N.forte_base + src.replace(/^\.\//, '')); return; }
+		var s = document.createElement('script');
+		Array.prototype.forEach.call(el.attributes, function (a) { if (a.name !== 'src') s.setAttribute(a.name, a.value); });
+		if (el.nonce) s.nonce = el.nonce;
+		s.src = N.forte_base + src.replace(/^\.\//, '');
+		if (el.parentNode) el.parentNode.insertBefore(s, el.nextSibling); else document.head.appendChild(s);
 	}, true);
 	// the same for frames form code adds (innerHTML = "<iframe src='file.php'>"): a frame fires no error, so the address is asked
 	// first – not found in nuBuilder Next's folder but in Forte's → the frame is pointed there

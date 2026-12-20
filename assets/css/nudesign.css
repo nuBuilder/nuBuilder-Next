@@ -56,6 +56,37 @@
 .nuDsSplit:hover::after, .nuDsSplit:focus-visible::after, html.nuDsResizing .nuDsSplit::after { background: var(--bs-primary); }
 .nuDsSplit:focus-visible { outline: none; }
 html.nuDsResizing, html.nuDsResizing * { cursor: col-resize !important; user-select: none !important; }
+/* the panel docked on the left (Option A: rail | panel | form; nudesign.js dock) – wide screens only, phones keep the bottom sheet */
+@media (min-width: 992px) {
+	html.nuDsDockLeft .nuDsPanel { right: auto; left: 3.25rem; border-left: 0; border-right: 1px solid var(--bs-border-color); }
+	html.nuDsDockLeft .nuDsSplit { right: auto; left: calc(3.25rem + var(--nu-ds-panel) - 4px); }
+	html.nuDsDockLeft .nuDesignMode .nuFormContainer { margin-left: calc(3.25rem + var(--nu-ds-panel)); margin-right: 0; }
+	html.nuDsDockLeft .nuDsStatusBar { left: calc(3.25rem + var(--nu-ds-panel)); right: 0; }
+	html.nuDsDockLeft .nuDsFly { width: max(19rem, var(--nu-ds-panel)); }   /* a fly-out covers the whole panel, no strip of it beside */
+}
+/* the dock control in the panel head: two buttons (left / right) and the panel menu */
+.nuDsDock { display: flex; align-items: center; gap: .25rem; flex: none; }
+.nuDsDockSeg { display: flex; gap: 2px; padding: 2px; background: var(--bs-tertiary-bg); border-radius: .5rem; }
+.nuDsDockBtn { width: 1.75rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: .375rem;
+	background: none; color: var(--bs-secondary-color); }
+.nuDsDockBtn:hover { color: var(--bs-body-color); }
+.nuDsDockBtn[aria-pressed="true"] { background: var(--bs-body-bg); color: var(--bs-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
+.nuDsDockMore { width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: .375rem;
+	background: none; color: var(--bs-secondary-color); }
+.nuDsDockMore:hover, .nuDsDockMore[aria-expanded="true"] { background: var(--bs-tertiary-bg); color: var(--bs-body-color); }
+.nuDsDockMenu { min-width: 16rem; }
+.nuDsDockMenu .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: .875rem; }
+.nuDsDockMenu kbd { margin-left: auto; padding-left: 1rem; font-size: .72rem; max-width: none; overflow: visible; white-space: nowrap; background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
+@media (max-width: 991.98px) { .nuDsDock { display: none; } }
+/* dragging the panel by its head to an edge: drop zones at both edges, the panel follows the pointer */
+@media (min-width: 992px) { .nuDsPanel .nuDsHead { cursor: grab; } .nuDsPanel .nuDsHead button { cursor: pointer; } }
+html.nuDsDockDrag, html.nuDsDockDrag * { cursor: grabbing !important; user-select: none !important; }
+html.nuDsDockDrag .nuDsPanel { opacity: .85; box-shadow: 0 .75rem 2rem rgba(0, 0, 0, .2); transition: none; }
+.nuDsDockZone { position: fixed; z-index: 1016; top: var(--nu-sticky-top, 57px); bottom: 0; width: var(--nu-ds-panel); display: flex; align-items: center; justify-content: center;
+	border: 2px dashed var(--bs-primary-border-subtle); background: rgba(var(--bs-primary-rgb), .04); color: var(--bs-primary-text-emphasis); font-weight: 600; pointer-events: none; }
+.nuDsDockZone.nuDsDockZoneLeft { left: 3.25rem; }
+.nuDsDockZone.nuDsDockZoneRight { right: 0; }
+.nuDsDockZone.nuDsDockZoneOn { border-color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), .14); }
 @container nuds (min-width: 620px) {
 	.nuDsSecCols { columns: 2; column-gap: 0; column-rule: 1px solid var(--bs-border-color); }
 	.nuDsSecCols > .nuDsSec { break-inside: avoid; }
@@ -207,6 +238,7 @@ html.nuDsResizing, html.nuDsResizing * { cursor: col-resize !important; user-sel
 .nuDsPanel .ts-wrapper { font-size: .82rem; }
 @media (min-width: 1200px) {
 	.nuDsFlyOpen .nuDesignMode .nuFormContainer { margin-left: 22.25rem; }   /* wide screens: the open panel pushes the form */
+	html.nuDsFlyOpen.nuDsDockLeft .nuDesignMode .nuFormContainer { margin-left: calc(3.25rem + max(var(--nu-ds-panel), 19rem)); }   /* docked left: the fly-out lies over the panel */
 	/* the narrower bar keeps its buttons: the status and the badge's text give way (else Done ran under the properties panel) */
 	.nuDsFlyOpen .nuDsStatus, .nuDsFlyOpen .nuDsBadge .bi + * { display: none; }
 	.nuDsFlyOpen .nuDsBar { gap: .5rem .4rem; flex-wrap: wrap; }

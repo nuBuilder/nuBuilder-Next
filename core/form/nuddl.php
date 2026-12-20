@@ -22,7 +22,6 @@ final class NuDDL
 		return (bool)preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/', $name);
 	}
 
-	/** SQL type for an abstract type on the current driver. */
 	/**
 	 * MySQL table options for new tables that are joined with nuBuilder's tables: same character set and collation
 	 * as zzzzsys_object (joins between different collations fail with "Illegal mix of collations").
@@ -40,6 +39,53 @@ final class NuDDL
 		return $cache[$like] = ' ENGINE=InnoDB DEFAULT CHARSET=' . $m[1] . ' COLLATE=' . $coll;
 	}
 
+	/**
+	 * Creates a system table that may be missing (a database without nuBuilder Forte, or an older one); nothing when it exists.
+	 * true = created. Columns as for createSql.
+	 * @param array<string, string> $cols
+	 */
+	public static function ensureTable(string $table, array $cols): bool
+	{
+		$db = nu_db();
+		if ($db->tableExists($table)) return false;
+		$db->run(self::createSql($table, $cols) . $db->tableOptions());
+		NuDB::forgetColumns($table);
+		return true;
+	}
+
+	/**
+	 * CREATE TABLE (without table options) from name => spec; the first column is the primary key (NOT NULL PRIMARY KEY).
+	 * spec: "type" or "type:length" (sqlType) or "=SQL TYPE" written out; text after the first space replaces " NULL"
+	 * (e.g. "int NOT NULL DEFAULT 0").
+	 * @param array<string, string> $cols
+	 */
+	public static function createSql(string $table, array $cols): string
+	{
+		$out = [];
+		foreach ($cols as $name => $spec) {
+			[$type, $rest] = array_pad(explode(' ', $spec, 2), 2, '');
+			[$t, $len] = array_pad(explode(':', $type, 2), 2, '');
+			$sql = str_starts_with($t, '=') ? substr($t, 1) : self::sqlType($t, $len);
+			$out[] = $name . ' ' . $sql . ($out === [] ? ' NOT NULL PRIMARY KEY' : ' ' . ($rest !== '' ? $rest : 'NULL'));
+		}
+		return 'CREATE TABLE ' . $table . ' (' . implode(', ', $out) . ')';
+	}
+
+	/**
+	 * Column proposal for an object that stores a value but has no column in $table (design mode, live form and draft):
+	 * ['name' => …, 'type' => …, 'length' => …, 'table' => …] or null (no object, no stored value, the column exists, no table).
+	 */
+	public static function columnProposal(string $table, ?array $object): ?array
+	{
+		if (!$object) return null;
+		$proposal = self::typeForObject($object);
+		if ($proposal === null) return null;
+		$cols = nu_db()->columns($table);
+		if (!$cols || NuRecord::column($cols, (string)$object['sob_all_id']) !== null) return null;
+		return ['name' => (string)$object['sob_all_id'], 'type' => $proposal[0], 'length' => $proposal[1], 'table' => $table];
+	}
+
+	/** SQL type for an abstract type on the current driver. */
 	public static function sqlType(string $type, string $length = ''): string
 	{
 		$driver = nu_db()->type;
@@ -76,9 +122,9 @@ final class NuDDL
 	}
 
 	/**
+	 * $pkType 'id' (nuBuilder's id, VARCHAR(25)) or 'uuid' (VARCHAR(36): new records get a UUID).
 	 * @param array $columns [['name' => …, 'type' => …, 'length' => …], …]  (primary key excluded)
 	 */
-	/** $pkType 'id' (nuBuilder's id, VARCHAR(25)) or 'uuid' (VARCHAR(36): new records get a UUID). */
 	public static function createTable(string $table, string $pk, array $columns, bool $audit, bool $nulog = false, string $pkType = 'id'): void
 	{
 		$db = nu_db();

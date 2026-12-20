@@ -21,16 +21,10 @@ final class NuDebugBell
 		return NuAcl::can(NuAcl::FORM_DEBUG);
 	}
 
-	private static function who(): string
-	{
-		$u = NuAuth::user() ?? [];
-		return !empty($u['globeadmin']) ? 'globeadmin' : (string)($u['id'] ?? '');
-	}
-
 	public static function seen(): int
 	{
 		$s = nu_setting_json(self::SETTING);
-		return isset($s[self::who()]) ? (int)$s[self::who()] : time() - self::DEFAULT_HOURS * 3600;
+		return isset($s[NuAuth::ownerId()]) ? (int)$s[NuAuth::ownerId()] : time() - self::DEFAULT_HOURS * 3600;
 	}
 
 	/** @return array{n: int, last: int} */
@@ -78,7 +72,7 @@ final class NuDebugBell
 	public static function markRead(): void
 	{
 		$s = nu_setting_json(self::SETTING);
-		$s[self::who()] = time();
+		$s[NuAuth::ownerId()] = time();
 		nu_setting_json_save(self::SETTING, $s, (string)(NuAuth::user()['login'] ?? ''));
 	}
 }

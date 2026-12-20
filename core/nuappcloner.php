@@ -164,6 +164,13 @@ final class NuAppCloner
 			if ((!$this->o['files'] || $this->o['export']) && (int)nu_db()->value("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_type = 'page'")) $this->warn(t('ac_page_folders', NuPage::shownFolder('')));
 		} catch (Throwable $ig) { nu_ignored($ig); }
 
+		// a test copy sends no e-mail to real recipients: every e-mail goes to the test address (core/numailredirect.php) – not when
+		// moving this installation to MySQL (the same installation), not for a dry run or an SQL file
+		if (!$this->o['dry'] && !$this->o['export'] && empty($this->o['move'])) {
+			try { NuMailRedirect::markCopy($this->targetDb()); $this->say(t('ac_mail_redirect'), 'info'); }
+			catch (Throwable $e) { $this->warn(t('ac_mail_redirect_failed', $e->getMessage())); }
+		}
+
 		$this->say(t('ac_done_in', round(microtime(true) - $start, 1)), 'ok');
 		if (!$this->o['dry'] && !$this->o['export']) NuLog::write('app_cloned', 'database', (string)$this->o['target']['db'],
 			['stats' => $this->stats, 'files' => $this->o['files'] ? $this->o['target_path'] : '']);
@@ -245,6 +252,17 @@ final class NuAppCloner
 	private static function b(string $ident): string { return '[' . str_replace(']', ']]', $ident) . ']'; }
 	/** SQL Server: Unicode string literal. */
 	private static function nq(string $s): string { return "N'" . str_replace("'", "''", $s) . "'"; }
+
+	/** The copy's database as NuDB: a SQLite file, SQL Server for a SQL Server source, else MySQL / MariaDB. */
+	private function targetDb(): NuDB
+	{
+		$t = $this->o['target'];
+		$name = (string)($t['db'] ?? '');
+		if (self::isFileTarget($name)) return new NuDB(['type' => 'sqlite', 'name' => self::filePath($name)]);
+		return new NuDB(['type' => $this->ms ? 'sqlsrv' : 'mysql', 'host' => (string)$t['host'], 'port' => (string)($t['port'] ?? ''), 'name' => $name,
+			'user' => (string)$t['user'], 'password' => (string)$t['password'], 'charset' => (string)(($t['charset'] ?? '') ?: 'utf8mb4')]
+			+ ($this->ms ? ['trust_cert' => !empty($t['trust_cert'])] : []));
+	}
 
 	/** The target "database" names a file (a path or a name ending .sqlite / .sqlite3 / .db): an SQLite copy. */
 	public static function isFileTarget(string $db): bool
@@ -385,6 +403,7 @@ final class NuAppCloner
 		$this->o['skip_sessions'] = false;
 		$this->o['files'] = false;
 		$this->o['export'] = false;
+		$this->o['move'] = true;                                  // the same installation: its e-mail settings stay as they are
 		$r = $this->run($log);
 		$r['moved'] = false; $r['kept'] = '';
 		if ($this->o['dry']) return $r;

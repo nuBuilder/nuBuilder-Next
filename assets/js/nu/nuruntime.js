@@ -443,13 +443,24 @@
 
 	// images of form code with a path relative to nuBuilder Forte's folder (img src="custom/graphics/x.png") that are not in nuBuilder
 	// Next's folder: loaded once more from Forte's folder
+	// – and scripts / stylesheets that form code adds (<script src="myscripts/x.js">, <link rel="stylesheet" href="…">): a script is
+	// added once more as a new element (a changed src does not run it), a stylesheet gets the new href. nuBuilder Next's own files
+	// (assets/, vendor/, core/) are left alone.
 	document.addEventListener('error', function (e) {
-		var el = e.target;
-		if (!el || el.tagName !== 'IMG' || !N.forte_base || el.getAttribute('data-nu-forte')) return;
-		var src = el.getAttribute('src') || '';
-		if (src === '' || /^([a-z][a-z0-9+.-]*:|\/|#|\.\.\/)/i.test(src)) return;
+		var el = e.target, tag = el && el.tagName;
+		if (!N.forte_base || (tag !== 'IMG' && tag !== 'SCRIPT' && tag !== 'LINK') || el.getAttribute('data-nu-forte')) return;
+		var attr = tag === 'LINK' ? 'href' : 'src';
+		if (tag === 'LINK' && !/\bstylesheet\b/i.test(el.getAttribute('rel') || '')) return;
+		var src = el.getAttribute(attr) || '';
+		if (src === '' || /^([a-z][a-z0-9+.-]*:|\/|#|\?|\.\.\/)/i.test(src)) return;
+		if (tag !== 'IMG' && /^(\.\/)?(assets|vendor|core)\//i.test(src)) return;
 		el.setAttribute('data-nu-forte', '1');
-		el.setAttribute('src', N.forte_base + src);
+		if (tag !== 'SCRIPT') { el.setAttribute(attr, N.forte_base + src.replace(/^\.\//, '')); return; }
+		var s = document.createElement('script');
+		Array.prototype.forEach.call(el.attributes, function (a) { if (a.name !== 'src') s.setAttribute(a.name, a.value); });
+		if (el.nonce) s.nonce = el.nonce;
+		s.src = N.forte_base + src.replace(/^\.\//, '');
+		if (el.parentNode) el.parentNode.insertBefore(s, el.nextSibling); else document.head.appendChild(s);
 	}, true);
 	// the same for frames form code adds (innerHTML = "<iframe src='file.php'>"): a frame fires no error, so the address is asked
 	// first – not found in nuBuilder Next's folder but in Forte's → the frame is pointed there
@@ -1039,6 +1050,31 @@
 			}
 			if (fr) fr.srcdoc = (res && res.output) || '';
 			else if (w) { w.document.open(); w.document.write((res && res.output) || ''); w.document.close(); }
+		});
+	});
+
+	// a sign-in ticket for a script outside nuBuilder Next's folder (it does not get the sign-in cookie): resolves to the ticket,
+	// '' when there is none (no $nuConfigSecretKey – the message shows); the script checks it with NuNextUser::fromTicket(scope)
+	api('nuNextTicket', function (scope, seconds) {
+		return call('ticket', {scope: String(scope || ''), seconds: parseInt(seconds, 10) || 300}).then(function (res) {
+			if (res && res.ok && res.ticket) return res.ticket;
+			applyResult(res);
+			return '';
+		});
+	});
+
+	// opens url with a ticket added (nuticket=…): the window opens at once (a window opened after the answer is a blocked pop-up),
+	// a relative address is taken from nuBuilder Forte's folder (where such scripts are); target '_self' = this page
+	api('nuNextTicketOpen', function (url, scope, target) {
+		var self = target === '_self';
+		var w = self ? null : window.open('', target || '_blank');
+		var rel = !/^([a-z][a-z0-9+.-]*:|\/)/i.test(String(url || ''));
+		var abs = new URL((rel && N.forte_base ? N.forte_base : '') + String(url || ''), location.href);
+		return nuNextTicket(scope).then(function (t) {
+			if (!t) { if (w) w.close(); return null; }
+			abs.searchParams.set('nuticket', t);
+			if (self) location.href = abs.href; else if (w) w.location.href = abs.href;
+			return w;
 		});
 	});
 
@@ -4225,6 +4261,13 @@
 			this.selectedIndex = -1;
 		});
 	}
+	/** An outdated stored value (option.nuSelStale, core/form/nurender.php) is shown greyed while it is the chosen one. */
+	$(document).on('change', 'select.form-select', function () {
+		var o = this.options[this.selectedIndex];
+		var on = !this.multiple && !!o && o.classList.contains('nuSelStale');
+		this.classList.toggle('nuSelHasStale', on);
+		if (this.tomselect && this.tomselect.wrapper) this.tomselect.wrapper.classList.toggle('nuSelHasStale', on);   // searchable (Select2)
+	});
 	function initSelects(root) {
 		noBlank(root);
 		if (!window.TomSelect) return;
@@ -5999,6 +6042,11 @@
 					var frag = document.createDocumentFragment();
 					var nb = el.hasAttribute('data-nu-noblank'), any = false;   // no blank item: validation No Blanks / No Duplicates
 					if (removeBlank !== true && !el.multiple && !nb) frag.appendChild(new Option('', ''));
+					// a greyed "no longer in the list" entry (an outdated stored value) stays while its value is still not an option
+					var fresh = (res.options || []).map(function (o) { return String(o[0]); });
+					Array.prototype.forEach.call(el.querySelectorAll('option.nuSelStale'), function (o) {
+						if (o.selected && fresh.indexOf(o.value) < 0) { frag.appendChild(o.cloneNode(true)); any = true; }
+					});
 					(res.options || []).forEach(function (o) {
 						var opt = new Option(o[1], o[0]);
 						if (keep.indexOf(String(o[0])) >= 0) { opt.selected = true; any = true; }
@@ -6007,6 +6055,7 @@
 					el.innerHTML = '';
 					el.appendChild(frag);
 					if (nb && !any) el.selectedIndex = -1;
+					el.classList.toggle('nuSelHasStale', !el.multiple && !!el.querySelector('option.nuSelStale:checked'));
 					count = (res.options || []).length;
 					if (wasSaved) nuHasNotBeenEdited();
 				}
@@ -6472,6 +6521,7 @@
 	// (its hidden toggle sits in the ⋮ wrapper, the ⋮ button is the reference), on phones as a message
 	function infoPhone() {
 		var src = g('nuFormInfo'), btn = g('nuFormInfoBtn'), box = $('<div class="nuFormInfo nuFormInfoPhone"></div>');
+		if (src && typeof window.nuFormInfoPrep === 'function') window.nuFormInfoPrep(src);   // footer buttons, "Unsaved changes" (nuapp.js)
 		if (src) box.append($(src).children().clone());
 		box.find('.nuFiTitle').remove();                     // the message has the title; Copy all stays in the head
 		box.find('[id]').removeAttr('id');

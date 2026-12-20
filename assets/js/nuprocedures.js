@@ -151,21 +151,15 @@
 		result.innerHTML = '';
 		result.appendChild(el('div', {'class': 'small text-body-secondary', text: M.running}));
 		var fd = new FormData();
-		fd.append('_csrf', form.querySelector('input[name=_csrf]').value);
 		fd.append('action', 'run');
 		fd.append('props', JSON.stringify(props || {}));
-		return fetch(D.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+		return NuUtil.post(D.url, fd, {csrf: form.querySelector('input[name=_csrf]').value, raw: true})
 			.then(function (r) {
 				// a procedure that sends a file: saved, its name shown as the result
-				var cd = r.headers.get('Content-Disposition') || '';
-				if (r.ok && /attachment/i.test(cd)) {
-					var m = /filename\*=UTF-8''([^;]+)/i.exec(cd), m2 = /filename="?([^";]+)"?/i.exec(cd);
-					var name = m ? decodeURIComponent(m[1]) : (m2 ? m2[1] : 'download');
+				var name = r.ok ? NuUtil.fileName(r) : null;
+				if (name) {
 					return r.blob().then(function (bl) {
-						var url = URL.createObjectURL(bl), a = document.createElement('a');
-						a.href = url; a.download = name; a.className = 'd-none';
-						document.body.appendChild(a); a.click(); a.remove();
-						setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+						NuUtil.save(bl, name);
 						return {ok: true, file: name};
 					});
 				}

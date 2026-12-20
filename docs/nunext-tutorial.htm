@@ -183,7 +183,7 @@
 			<li><strong>Procedures</strong> and <strong>reports</strong>: on their own tabs.</li>
 			<li><strong>From the form</strong>: on any form, ⋮ → <em>Access levels…</em> (or <em>Tools</em> in design mode, or the number in the forms list's column <em>Access levels</em>) shows every level for that one form – the quick way to give a new form to several levels at once.</li>
 			<li><strong>Use two-factor authentication</strong>: users of this level confirm the login with an authenticator app or an e-mail code.</li>
-			<li>Tab <strong>Start page</strong>: what the level's users see after signing in – a <em>tile page</em> (next lesson) or the level's <strong>Home form</strong> (nuBuilder Forte's <em>home form</em>), with a preview of the tiles.</li>
+			<li>Tab <strong>Start page</strong>: what the level's users see after signing in – a <em>tile page</em> (next lesson) or the level's <strong>Home form</strong> (nuBuilder Forte's <em>home form</em>), with a preview of the tiles. Users switch between the home form and the tile page in their user menu; with <em>Users may choose</em> they also pick which one opens after sign-in (<a data-help="start-switch">more</a>).</li>
 			<li>An access level with users cannot be deleted. <em>Clone</em> copies it with all rights – the quickest way to a similar level.</li>
 		</ul>
 		<div class="tut-task">
@@ -201,6 +201,7 @@
 		<ul>
 			<li>Open an access level, go to the tab <strong>Start page</strong> and click <strong>Edit tile page</strong> (or <em>Access levels</em> ▾ → <em>Tile pages</em>). The page shows what its users would see – only tiles their rights allow.</li>
 			<li><strong>Customise</strong> works as on your own start page: groups, tabs, tiles for forms, <strong>reports</strong>, procedures and links. <em>Save</em> stores the page for that access level.</li>
+			<li><strong>Icons</strong>: a form's tiles show its own icon and colour when the form has one – design mode → form settings → <em>More settings</em> → <em>Tile icon</em> / <em>Tile colour</em>. The pencil on a tile gives that one tile a different icon (<a data-help="home-form-icon">icons of form tiles</a>).</li>
 			<li><strong>Only for</strong>: a tile or a whole group (the funnel next to its name) can be limited to a permission item, team, department or position. The editor marks such tiles with a funnel but shows them all.</li>
 			<li>Users <strong>personalise</strong> their page themselves: favourites and tiles they hide – only for them.</li>
 			<li><strong>Start pages</strong> (the button right of Customise on the start page) lists every Home form and every tile page with the access levels that use them, plus User Home – one click to open or design each (<a data-help="after-sign-in-homeforms">all start pages at a glance</a>). A tile page saved without any tile is not kept: the level uses the default again.</li>
@@ -355,6 +356,7 @@
 			<li><strong>Select and move</strong>: click an object, <kbd>Ctrl</kbd>+click for more, drag to move, the corner handle to resize, arrow keys for small steps; guide lines help to line objects up (<kbd>Alt</kbd> = no snapping), and dropping an object on another tab's title moves it there; <kbd>Delete</kbd> deletes after a question, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates.</li>
 			<li><strong>Properties</strong>: Content, Behaviour (access, validation, events), Layout and Style – <em>More settings</em> opens the rest. With nothing selected the panel shows the form's settings.</li>
 			<li><strong>Structure</strong> (icon bar, <kbd>Ctrl</kbd>+<kbd>K</kbd>) lists the tabs and objects – search, click to select, drag to change the order. <strong>Add</strong> lists the table's columns that are not on the form yet and every object type: click to add, or drag onto the form. <em>Sub-form</em> asks which rows to show – an existing sub-form, a table, or a new table it creates with its link column.</li>
+			<li><strong>Panel left or right</strong>: the two buttons at the top right of the panel dock it to the left (beside the icon bar) or the right; so do <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd> and dragging the panel's head to an edge. Drag its inner edge to change the width – both are remembered in this browser (<a data-help="design-dock">more</a>).</li>
 			<li><strong>Tabs</strong>: double-click a tab to rename it, <em>+</em> adds one, drag to reorder; right-click to hide, move or delete it.</li>
 			<li>Changes of a published form go into a <a data-lesson="adv-drafts">draft</a>: users keep the published form until you click <em>Publish</em>.</li>
 		</ul>
@@ -450,9 +452,10 @@
 			<li><em>Hidden</em> / <em>New tab</em> on the page run the saved version as a test.</li>
 			<li>Some codes have a special meaning in nuBuilder Forte: <code>nu_before_save</code> (for every form), <code>nu_startup</code>, <code>nu_check_password_policy</code>, <code>nu_send_welcome_email</code>.</li>
 			<li>Debug with <code>nuDebug($value)</code> – the output appears under <a data-open="debug">Debug</a>.</li>
+			<li><strong>Errors</strong> that stop the code – a typo in a function name, an exception – show above the output in the new tab and as a message after a hidden run. They are also written to <a data-open="debug">Debug</a> with the line, the form and the user, so you find them even when a user ran into them (users only see that the code failed).</li>
 		</ul>
 		<div class="tut-task">
-			<p>Create a procedure <code>tutorial_hello</code> with <code>echo 'Hello ' . '#USER_ID#';</code>, run it in a new tab, then write <code>nuDebug('test');</code> into it, run it hidden and look at <a data-open="debug">Debug</a>.</p>
+			<p>Create a procedure <code>tutorial_hello</code> with <code>echo 'Hello ' . '#USER_ID#';</code>, run it in a new tab, then write <code>nuDebug('test');</code> into it, run it hidden and look at <a data-open="debug">Debug</a>. Then add a line <code>tutorial_missing();</code>, run it in a new tab again and look at the red box and the new entry in <a data-open="debug">Debug</a>. Remove the line afterwards.</p>
 		</div>
 		<p><a data-help="procedures">Procedures in the documentation</a></p>
 	</section>
@@ -519,13 +522,14 @@
 			<li>SMTP server, port (465 = SSL/TLS, 587 = STARTTLS), user, password and sender. The password is never shown again – leave the field empty to keep it.</li>
 			<li><a data-open="email" data-args="tab=test">Test mail</a> shows the whole conversation with the server – the fastest way to find a wrong setting.</li>
 			<li><a data-open="email" data-args="tab=log">E-mail log</a>: every mail with its status and error.</li>
+			<li><strong>Test e-mails</strong> (card on the Settings tab): while you test, your e-mails go to a test address instead of customers – <em>Off</em>, <em>On for the globeadmin and test users</em> or <em>Every e-mail of the installation</em> (test copies; the App cloner sets it in a new copy). <em>Test e-mails</em> in the user menu switches it for your session; the envelope in the top bar shows it is on. A form can be set to always or never redirect (design mode → <em>Data</em>). Admin roles give it to other users with the right <em>Test e-mails</em>.</li>
 			<li><a data-open="emailtemplates">Templates</a>: subject and body with placeholders (<code>#cus_name#</code>), per language. The welcome e-mail comes from nuBuilder Next's read-only template <code>nu_send_welcome_email_template</code> – clone it to write your own (the copy, <code>nu_send_welcome_email</code>, is used instead).</li>
 		</ul>
 		<div class="tut-task">
-			<p>Enter your mail server and send a <a data-open="email" data-args="tab=test">test mail</a> to yourself. If it fails, read the server conversation.</p>
+			<p>Enter your mail server and send a <a data-open="email" data-args="tab=test">test mail</a> to yourself. If it fails, read the server conversation. Then set <em>Test e-mails</em> to <em>On for the globeadmin and test users</em> with your address, send an e-mail from a procedure to someone else and look at the subject <code>[Test]</code> and the box with the real recipient – and at the status <em>redirected</em> in the <a data-open="email" data-args="tab=log">E-mail log</a>.</p>
 		</div>
 		<p>For messages inside the application use <a data-open="notifications" data-args="tab=manage">Notifications</a>: the bell in the top bar turns red for the recipients – everybody, single users, departments, teams, positions or access levels – with read receipts and, if needed, a confirmation ("Got it") or an e-mail as well.</p>
-		<p><a data-help="email">E-mail in the documentation</a> · <a data-help="notifications">Notifications</a></p>
+		<p><a data-help="email">E-mail in the documentation</a> · <a data-help="mail-redirect">Test e-mails</a> · <a data-help="notifications">Notifications</a></p>
 	</section>
 
 	<section class="tut-lesson" id="branding" data-right="branding">
@@ -610,7 +614,7 @@
 		<ul>
 			<li>The <a data-open="log">Log</a> records logins and failed logins, two-factor events, password changes, changes to users, access levels, forms and settings, exports, imports and updates. Filter by event, user, date or text.</li>
 			<li>The <a data-open="audit">Audit trail</a> records every change made in the forms – one row per column with old and new value, also sub-form rows, deletes, clones and data imports. In a record, ⋮ → <em>History of this record</em> shows its changes; ↺ puts an old value or a deleted row back.</li>
-			<li><a data-open="debug">Debug</a> collects what <code>nuDebug()</code> writes in PHP code – your main tool when a procedure or event does not do what it should. A red bug next to the bell shows that new entries were written.</li>
+			<li><a data-open="debug">Debug</a> collects what <code>nuDebug()</code> writes in PHP code – your main tool when a procedure or event does not do what it should – and every error that stopped PHP code (flag <em>php error</em>, with line, form and user). A red bug next to the bell shows that new entries were written.</li>
 			<li><em>Keep the log (days)</em> in the security settings deletes old entries automatically (0 = keep for ever); <em>Delete older entries…</em> on the Log page cleans up by hand (globeadmin).</li>
 		</ul>
 		<p><a data-help="log">Log and debug results</a></p>
@@ -728,6 +732,8 @@
 			<li>Run the <a data-open="compat">Compatibility check</a>: it scans all JavaScript, events, procedures and SQL for nuBuilder Forte functions and shows whether each one is <em>supported</em>, a <em>stub</em> or <em>missing</em> in nuBuilder Next.</li>
 			<li>Its card <em>Hash variables outside quotes</em> has a <em>Fix</em> button: it puts <code>#field#</code> in quotes where that is safe, shows every line before and after, and can be undone.</li>
 			<li>Fix the <strong>hash variables outside quotes</strong> it lists – <code>WHERE id = #field#</code> lets a user put SQL into a field; write <code>'#field#'</code>.</li>
+			<li>Look at <em>nuBuilder Forte 4.9 features</em>: it lists PHP that reads <code>$_POST['nuSTATE']</code> and links in form code to files that exist only in nuBuilder Forte's folder. Own scripts there (downloads, previews) that check Forte's sign-in need a small change – <a data-help="pages-external-forte">Porting a nuBuilder Forte external script</a>.</li>
+			<li>Open <a data-open="debug">Debug results</a> after the first clicks: errors of procedures and events are collected there, also those of other users.</li>
 			<li>Check <a data-open="vendor">System status</a> (InnoDB, time zone) and the <a data-open="securitycheck">Security check</a>.</li>
 			<li>Act as a few typical users and click through their forms.</li>
 		</ol>
@@ -769,7 +775,7 @@ function nuBeforeSave() { return confirm('Save this task?'); }</code></pre>
 			<li>The <a data-open="help" data-args="tab=ref">Code reference</a> (tab of the help) lists every PHP and JavaScript function with parameters, return value, an example and a sample result.</li>
 			<li>In every code editor, <em>Insert</em> in the toolbar offers these functions, and suggestions appear while you type.</li>
 			<li><strong>Hash variables</strong> (<code>#RECORD_ID#</code>, <code>#USER_ID#</code>, <code>#ACCESS_LEVEL_CODE#</code>, fields of the record, values set with <code>nuSetProperty()</code>) are replaced in SQL, PHP and HTML – not in JavaScript, where <code>nuGetProperty('name')</code> reads them.</li>
-			<li><strong>Debugging</strong>: <code>nuDebug($a, $b)</code> writes to <a data-open="debug">Debug results</a>; the globeadmin's right-click on a label opens the object menu (properties, rename, clone, access, validation, top / left / width / height), on a tab the tab menu and on a column title of a list the column menu – also outside design mode. On a list, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> opens the browse SQL in a pane on the right (the pin keeps it open; its <em>Columns</em> tab edits the list's settings and columns, its left edge changes the width).</li>
+			<li><strong>Debugging</strong>: <code>nuDebug($a, $b)</code> writes to <a data-open="debug">Debug results</a>, and so does every error that stops PHP code (flag <em>php error</em>); the globeadmin's right-click on a label opens the object menu (properties, rename, clone, access, validation, top / left / width / height), on a tab the tab menu and on a column title of a list the column menu – also outside design mode. On a list, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> opens the browse SQL in a pane on the right (the pin keeps it open; its <em>Columns</em> tab edits the list's settings and columns, its left edge changes the width).</li>
 		</ul>
 		<div class="tut-task">
 			<p>Add <code>nuDebug('#tsk_title#', '#USER_ID#');</code> to the <em>Before Save</em> of <code>tutorial_task</code>, save a record and look at <a data-open="debug">Debug results</a>. Remove the line afterwards.</p>
@@ -798,11 +804,12 @@ function nuBeforeSave() { return confirm('Save this task?'); }</code></pre>
 			<li><em>Create from template</em> copies a working example; <em>Copy AI prompt</em> puts the guide and your tables into the clipboard for an AI.</li>
 			<li>It opens like any form – menu, tile, run button, iframe object – in a new tab, inside nuBuilder Next or in the whole window.</li>
 			<li><em>Settings (JSON)</em> configure the app, <code>secrets.php</code> holds API keys. A <em>draft</em> of the page's files can be tested before it is published.</li>
+			<li>An app that should stay as it is includes <code>nuexternal.php</code> instead and gets the signed-in user. A script in another folder – for example in nuBuilder Forte's folder – does not get the sign-in cookie: open it with <code>nuNextTicketOpen('myscripts/getfile.php', 'getfile')</code>, and the script checks the ticket with <code>NuNextUser::currentOrTicket('getfile')</code>.</li>
 		</ul>
 		<div class="tut-task">
 			<p>In <a data-open="forms">Forms</a> → <em>Add</em>, choose <em>Custom page</em> and create one with the code <code>tutorial_page</code>; in its editor click <em>Create from template</em> and open it. <em>Forms → Tools → Custom pages</em> lists all of them.</p>
 		</div>
-		<p><a data-help="pages">Custom pages</a></p>
+		<p><a data-help="pages">Custom pages</a> · <a data-help="pages-external">Own PHP apps</a> · <a data-help="pages-external-ticket">Sign-in tickets</a></p>
 	</section>
 
 	<section class="tut-lesson" id="adv-form-ai">
@@ -1024,6 +1031,9 @@ function nuBeforeSave() { return confirm('Save this task?'); }</code></pre>
 			<li><strong>Security</strong>: nuBuilder Next's own pages allow no inline scripts or styles (Content Security Policy). Form pages still run your form code as nuBuilder Forte does.</li>
 			<li><strong>Setup → Header / Style / Include</strong> still apply to forms; code for <em>all</em> pages (also the start page and the admin pages) goes into <a data-open="globalcode">Global code</a>.</li>
 			<li><strong>One page per form</strong>: nuBuilder Forte keeps one page for the whole session, nuBuilder Next loads a new page for every form, record and Save. A JavaScript variable your code set on one form (<code>window.x</code>) is empty on the next one – keep such values with <code>nuSetProperty</code>. Hash variables of the record a form was opened from are passed on as in nuBuilder Forte.</li>
+			<li><strong>Session and request</strong>: <code>nuAllowedActivities()</code> gives the user's access as in nuBuilder Forte, and <code>$_POST['nudata']</code> / <code>$_POST['nuHash']</code> are there while your code runs. <code>$_POST['nuSTATE']</code> is not – use <code>nuHash()</code>; the <a data-open="compat">Compatibility check</a> lists the places.</li>
+			<li><strong>Own scripts next to nuBuilder Forte</strong> (downloads, previews in Forte's folder) do not see a user signed in to nuBuilder Next: move them into a sub-folder of nuBuilder Next or open them with a sign-in ticket (<code>nuNextTicketOpen()</code>) – <a data-help="pages-external-forte">porting such a script</a>. Pictures, frames, scripts and stylesheets of form code with an address in Forte's folder load from there by themselves.</li>
+			<li><strong>Errors are not silent</strong>: an error in a procedure shows in its window and goes to <a data-open="debug">Debug results</a> with the line and the user – look there when something just does not happen.</li>
 			<li>A few nuBuilder Forte functions behave differently or were left out on purpose – each with its reason: <a data-help="porting">Differences and functions not ported</a>.</li>
 		</ul>
 		<div class="tut-task"><p class="mb-0">Open a procedure, place the cursor in the PHP code and pick a function from the <em>Insert</em> menu.</p></div>
@@ -1092,7 +1102,7 @@ function nuBeforeSave() { return confirm('Save this task?'); }</code></pre>
 		<h3>Integration</h3>
 		<ul>
 			<li>A <a data-help="api">REST API</a> with clients, scopes and tokens: users, access levels, permission items, reports as PDF, notifications, data exports and updates – and the <a data-open="apiplayground">API playground</a> to try it in the browser.</li>
-			<li><strong>Custom pages</strong>: your own PHP pages inside nuBuilder Next, with drafts and versions (<a data-help="pages">pages</a>).</li>
+			<li><strong>Custom pages</strong>: your own PHP pages inside nuBuilder Next, with drafts and versions (<a data-help="pages">pages</a>). Existing PHP apps get the signed-in user with <code>nuexternal.php</code>; scripts in other folders with a short-lived sign-in ticket (<a data-help="pages-external-ticket">sign-in tickets</a>).</li>
 			<li>E-mail with OAuth 2 (Google, Microsoft 365) and e-mail templates.</li>
 		</ul>
 	</section>

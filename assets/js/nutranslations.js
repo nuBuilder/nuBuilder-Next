@@ -24,8 +24,7 @@
 		var askHost = document.getElementById('trlAiAsk'), ansBox = document.getElementById('trlAiAnswer');
 		if (window.NuAiAsk && askHost && ansBox) window.NuAiAsk.mount(askHost, {
 			prompt: function () {
-				return fetch(form.getAttribute('data-url'), {method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: {Accept: 'application/json'}})
-					.then(function (r) { return r.json(); })
+				return NuUtil.post(form.getAttribute('data-url'), new FormData(form), {strict: true})
 					.then(function (d) {
 						if (!d.ok || !d.prompt) { msg.textContent = d.message || ''; msg.className = 'small ms-2 text-danger'; return ''; }
 						out.value = d.prompt;
@@ -38,8 +37,7 @@
 			e.preventDefault();
 			var btn = document.getElementById('trlAiCopy');
 			btn.disabled = true;
-			fetch(form.getAttribute('data-url'), {method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: {Accept: 'application/json'}})
-				.then(function (r) { return r.json(); })
+			NuUtil.post(form.getAttribute('data-url'), new FormData(form), {strict: true})
 				.then(function (d) {
 					msg.textContent = d.message || '';
 					msg.className = 'small ms-2 ' + (d.ok ? 'text-success' : 'text-danger');

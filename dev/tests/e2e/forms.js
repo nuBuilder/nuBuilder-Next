@@ -398,35 +398,27 @@ T.readonly_quiet = async (s) => {
 };
 
 T.form_info_size = async (s) => {
-	// 0.8.1180: the (i) panel is wider on wide screens, its SQL box shows a long SQL without its own scroll bar, the panel fits the window
+	// 0.8.1638 (layout "clean sheet, context first"): one width (32rem) – no stored browse SQL any more, on no page; the panel fits the window
 	const p = s.ga, fid = 'samplecustomer';
-	const old = sql("SELECT sfo_browse_sql FROM zzzzsys_form WHERE zzzzsys_form_id = '" + fid + "'");
-	const long = 'SELECT * FROM (\n' + Array.from({length: 14}, (_, i) => '  SELECT sample_customer_id AS c' + i + ' FROM sample_customer').join('\n  UNION ALL\n') + '\n) x WHERE 0 = 1\n-- end';
-	const q = (v) => v.replace(/\\/g, '\\\\').replace(/'/g, "''");
-	const measure = async (w) => {
+	const measure = async (w, url) => {
 		await p.setViewportSize({width: w, height: 900});
-		await open(p, 'index.php?p=form&f=' + fid + '&r=-1');   // the stored browse SQL: a record page (0.8.1187)
+		await open(p, url);
 		await fiOpen(p); await p.waitForTimeout(250);
 		return p.evaluate(() => {
-			const m = document.getElementById('nuFormInfo'), b = m.querySelector('.nuFormInfoRow[data-key="browse_sql"] .nuFormInfoSql'), r = m.getBoundingClientRect();
-			return {w: Math.round(r.width), bottom: Math.round(r.bottom), vh: innerHeight, sqlH: b ? b.clientHeight : -1, cut: !!(b && b.classList.contains('nuFiCut')), bar: b ? getComputedStyle(b).overflowY : '', run: !!m.querySelector('.nuFormInfoRow[data-key="browse_sql_run"]'), mh: m.style.maxHeight};
+			const m = document.getElementById('nuFormInfo'), r = m.getBoundingClientRect();
+			return {w: Math.round(r.width), right: Math.round(r.right), bottom: Math.round(r.bottom), vw: document.documentElement.clientWidth, vh: innerHeight,
+				sql: m.querySelectorAll('[data-key^="browse_"], .nuFormInfoSql').length, mh: m.style.maxHeight};
 		});
 	};
 	try {
-		sql("UPDATE zzzzsys_form SET sfo_browse_sql = '" + q(long) + "' WHERE zzzzsys_form_id = '" + fid + "'");
-		const wide = await measure(1400);
-		expect(wide.w >= 700, 'panel wider on a wide screen: ' + JSON.stringify(wide));
-		expect(wide.sqlH > 40 && wide.sqlH < 110 && wide.cut && wide.bar === 'hidden' && !wide.run, 'browse SQL: four lines, faded, no scroll bar (0.8.1182): ' + JSON.stringify(wide));
-		await p.click('#nuFormInfo .nuFormInfoRow[data-key="browse_sql"] .nuFormInfoSql'); await p.waitForSelector('#nuFormInfoDlg_browse_sql.show');
-		expect(/-- end/.test(await p.textContent('#nuFormInfoDlg_browse_sql pre')), 'a click on the box shows all of the SQL');
-		await p.click('#nuFormInfoDlg_browse_sql .btn-close'); await p.waitForSelector('#nuFormInfoDlg_browse_sql', {state: 'hidden'});
+		const wide = await measure(1400, 'index.php?p=form&f=' + fid + '&r=-1');
+		expect(wide.w >= 480 && wide.w <= 540 && wide.sql === 0, 'record page: 32rem, no browse SQL: ' + JSON.stringify(wide));
 		expect(wide.bottom <= wide.vh && wide.mh !== '', 'panel inside the window: ' + JSON.stringify(wide));
-		const mid = await measure(1000);
-		expect(mid.w >= 560 && mid.w < 700, 'panel at 1000 px: ' + JSON.stringify(mid));
-		const narrow = await measure(620);
+		const list = await measure(1400, 'index.php?p=form&f=' + fid);
+		expect(list.sql === 0, 'list: no browse SQL: ' + JSON.stringify(list));
+		const narrow = await measure(620, 'index.php?p=form&f=' + fid + '&r=-1');
 		expect(narrow.w <= 620 - 16 && narrow.bottom <= narrow.vh, 'narrow window: ' + JSON.stringify(narrow));
 	} finally {
-		sql("UPDATE zzzzsys_form SET sfo_browse_sql = '" + q(old) + "' WHERE zzzzsys_form_id = '" + fid + "'");
 		await p.setViewportSize({width: 1300, height: 900});
 	}
 };
@@ -481,33 +473,38 @@ T.form_info_edit = async (s) => {
 };
 
 T.form_info = async (s) => {
+	// 0.8.1638 (the owner picked Option A "clean sheet, context first"): head = description · code · type, a context line for the page,
+	// only what helps on that page – the list: Data · Form, rows / search / sort; a record: Record first; no stored browse SQL anywhere
 	const p = s.ga, id = sql('SELECT sample_customer_id FROM sample_customer ORDER BY 1 LIMIT 1');
 	const keys = () => p.$$eval('#nuFormInfo .nuFormInfoRow', rs => rs.map(r => r.dataset.key));
 	const val = k => p.textContent('#nuFormInfo .nuFormInfoRow[data-key="' + k + '"] dd').then(t => t.trim());
-	await open(p, 'index.php?p=form&f=samplecustomer');
+	const secs = () => p.$$eval('#nuFormInfo .nuFiSec', ss => ss.map(x => x.dataset.group + ':' + [...x.querySelectorAll('.nuFormInfoRow')].map(r => r.dataset.key).join(',')));
+	const head = () => p.$$eval('#nuFormInfo .nuFiHead .nuFormInfoRow', rs => rs.map(r => r.dataset.key).join(','));
+	await open(p, 'index.php?p=form&f=samplecustomer&q=a&sort=1&dir=desc');
 	await fiOpen(p);
 	let k = await keys();
-	expect(['code', 'description', 'type', 'form_id', 'table', 'pk'].every(x => k.includes(x)) && !k.includes('browse_sql') && !k.includes('browse_sql_run') && !k.includes('record_id'), 'browse: ' + k);
-	expect(await val('table') === 'sample_customer' && await val('form_id') === 'samplecustomer', 'browse values');
-	// grouped sections (0.8.1183): Form · Data on a list – the SQL as run moved to the side pane (0.8.1187); Copy all in the head
-	const secs = await p.$$eval('#nuFormInfo .nuFiSec', ss => ss.map(x => x.dataset.group + ':' + [...x.querySelectorAll('.nuFormInfoRow')].map(r => r.dataset.key).join(',')));
-	expect(secs.length === 2 && /^form:.*code/.test(secs[0]) && /^data:table,pk$/.test(secs[1]), 'sections: ' + secs);
-	expect(await p.locator('#nuFormInfo .nuFiHead #nuFormInfoCopyAll').count() === 1 && await p.locator('#nuFormInfo .nuFiSecHead').count() === 2, 'head / headings');
-	// a record page: the stored browse SQL – larger view in a dialogue + Edit in a new tab = design mode with Code on the browse SQL (0.8.676)
+	expect(['code', 'description', 'type', 'form_id', 'table', 'pk'].every(x => k.includes(x)) && !k.some(x => /^browse_/.test(x)) && !k.includes('record_id'), 'list: ' + k);
+	expect(await val('table') === 'sample_customer' && await val('form_id') === 'samplecustomer', 'list values');
+	expect(await head() === 'description,code,type', 'head: ' + await head());
+	let sc = await secs();
+	expect(sc.length === 2 && /^data:table,pk$/.test(sc[0]) && /^form:form_id/.test(sc[1]), 'list sections: ' + sc);
+	const ctx = (await p.textContent('#nuFormInfo .nuFiCtx[data-ctx="list"]')).replace(/\s+/g, ' ');
+	expect(/\d+ records/.test(ctx) && /search “a”/.test(ctx) && /sorted by .+ ↓/.test(ctx), 'list context: ' + ctx);
+	expect((await p.getAttribute('#nuFormInfoCopyAll', 'data-nu-copy-text')).includes('\nList: '), 'Copy all with the list line');
+	expect(await p.isVisible('#nuFormInfo .nuFiFoot [data-nu-fi-click="nuBrowseSqlEdit"]') && /design=1/.test(await p.getAttribute('#nuFormInfo .nuFiFoot a.nuFiLink', 'href')), 'list footer');
+	await p.click('#nuFormInfo .nuFiFoot [data-nu-fi-click="nuBrowseSqlEdit"]');
+	await p.waitForSelector('#nuBsqPane', { timeout: 8000 });
+	expect(!(await p.isVisible('#nuFormInfo')), 'footer Browse SQL: panel closed, side pane open');
+	// a new record: context "New record", no record section, no created / changed, no stored browse SQL; footer Code opens the code pane
 	await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
 	await fiOpen(p);
-	const sqlText = (await p.textContent('#nuFormInfo .nuFormInfoRow[data-key="browse_sql"] pre')).trim();   // the box also holds Copy (0.8.1184)
-	await p.click('#nuFormInfo .nuFormInfoView'); await p.waitForSelector('#nuFormInfoDlg_browse_sql.show');
-	expect((await p.textContent('#nuFormInfoDlg_browse_sql pre')).trim() === sqlText, 'dialogue does not show the SQL');
-	await p.click('#nuFormInfoDlg_browse_sql .btn-close'); await p.waitForSelector('#nuFormInfoDlg_browse_sql', { state: 'hidden' });
-	await fiOpen(p);
-	const ed = p.locator('#nuFormInfo .nuFormInfoEdit');
-	expect(await ed.getAttribute('target') === '_blank' && /dswork=code/.test(await ed.getAttribute('href')) && !(await ed.getAttribute('data-nu-bsq')), 'edit link: ' + await ed.getAttribute('href'));
-	const [tab] = await Promise.all([p.context().waitForEvent('page'), ed.click()]);
-	await tab.waitForSelector('#nuDsWork .CodeMirror', { timeout: 15000 }); await tab.waitForTimeout(300);
-	expect(await tab.locator('.nuDsCodeItem.active[data-code="sfo_browse_sql"]').count() === 1, 'Code does not open on the browse SQL');
-	expect((await tab.evaluate(() => document.querySelector('#nuDsWork .CodeMirror').CodeMirror.getValue())).trim() === sqlText, 'editor does not show the browse SQL');
-	await tab.close();
+	k = await keys();
+	expect(!k.includes('record_id') && !k.includes('created') && !k.some(x => /^browse_/.test(x)) && await p.locator('#nuFormInfo .nuFiCtx[data-ctx="new"]').count() === 1, 'new record: ' + k);
+	expect(await p.locator('#nuFormInfo .nuFiDirty').isHidden(), 'not edited: no Unsaved changes');
+	if (await p.isVisible('#nuFormInfo .nuFiFoot [data-nu-fi-click="nuEditCodeEdit"]')) {
+		await p.click('#nuFormInfo .nuFiFoot [data-nu-fi-click="nuEditCodeEdit"]');
+		await p.waitForSelector('.nuEcpPane', { timeout: 8000 });
+	}
 	// created / changed from the audit trail (rows written here and removed again)
 	const aid = 'e2efi' + Date.now().toString(36);
 	const ins = (n, at, act, login) => sql("INSERT INTO zzzzsys_nunext_audit (zzzzsys_nunext_audit_id, change_id, changed_at, login, action, table_name, record_id, column_name) VALUES ('" + aid + n + "', '" + aid + n + "', '" + at + "', '" + login + "', '" + act + "', 'sample_customer', '" + id + "', '')");
@@ -516,14 +513,23 @@ T.form_info = async (s) => {
 		await open(p, 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(id));
 		await fiOpen(p);
 		expect(await val('record_id') === id, 'record id: ' + await val('record_id'));
-		expect(await p.locator('#nuFormInfo .nuFiSec[data-group="record"] [data-key="record_id"]').count() === 1, 'record section');
+		sc = await secs();
+		expect(/^record:record_id,created,changed$/.test(sc[0]) && /^data:/.test(sc[1]) && /^form:/.test(sc[2]), 'record first: ' + sc);
 		expect(/02[./]01[./]2026 03:04:05 · e2e_maker/.test(await val('created')) && /03[./]02[./]2099 04:05:06 · e2e_changer/.test(await val('changed')), 'created / changed: ' + await val('created') + ' | ' + await val('changed'));
+		const rc = (await p.textContent('#nuFormInfo .nuFiCtx[data-ctx="record"]')).replace(/\s+/g, ' ');
+		expect(rc.includes(id) && /e2e_changer/.test(rc), 'record context: ' + rc);
 		const copied = await p.evaluate(() => { const b = document.querySelector('#nuFormInfo [data-key="record_id"] [data-nu-copy-text]'); return b && b.getAttribute('data-nu-copy-text'); });
 		const all = await p.getAttribute('#nuFormInfoCopyAll', 'data-nu-copy-text');
-		expect(copied === id && all.includes('Table: sample_customer') && all.includes(id), 'copy texts: ' + all);
+		expect(copied === id && all.includes('Table: sample_customer') && all.includes(id) && all.includes('Type: '), 'copy texts: ' + all);
+		const hist = p.locator('#nuFormInfo .nuFiFoot a[href*="audithistory"]');
+		if (await hist.count()) expect(/r=/.test(await hist.getAttribute('href')), 'history link');
+		// edited: "Unsaved changes" in the context line
+		await p.keyboard.press('Escape');
+		await p.evaluate(() => { const f = document.querySelector('#nuEditForm input[data-nu-field]:not([type=hidden]):not([readonly])'); $(f).val($(f).val() + ' ').change(); });
+		await fiOpen(p);
+		expect(await p.isVisible('#nuFormInfo .nuFiDirty'), 'edited: Unsaved changes shown');
+		await p.evaluate(() => nuHasNotBeenEdited());
 	} finally { sql("DELETE FROM zzzzsys_nunext_audit WHERE zzzzsys_nunext_audit_id LIKE '" + aid + "%'"); }
-	await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
-	expect(await p.locator('#nuFormInfo [data-key="created"]').count() === 0, 'new record: no created / changed');
 	// not for other users
 	sql("DELETE FROM zzzzsys_nunext_admin_user WHERE zzzzsys_nunext_admin_user_id = 'sample_ben'");
 	const u = await login('sample_ben', UPW);
@@ -1202,6 +1208,40 @@ T.field_access = async (s) => {
 			DELETE FROM ${T_} WHERE sample_customer_id = '${id}' OR cus_code IN ('E2EFA', 'NEWX');
 			UPDATE zzzzsys_browse SET sbr_json = ${oldJson === '' ? 'NULL' : `'${oldJson}'`} WHERE zzzzsys_browse_id = 'sample_customer_b3'`);
 		execSync('mysql ' + DB + ' < ' + keepObj); fs.unlinkSync(keepObj);
+	}
+};
+
+T.field_access_code_set = async (s) => {
+	// values Before Save sets on the server (nuSetNuDataValue) are saved although the user may not write the field from the browser (read only +
+	// Security "Protect fields" – the Ticket sample's requester); protected fields stay closed; a forged browser value is still dropped
+	const F = 'samplecustomer', T_ = 'sample_customer', id = 'e2ecs_rec1';
+	const oldSec = sql("SELECT COALESCE(MAX(setting_value), '') FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'");
+	const code = "$nudata = nuHash()['nuFORMdata']; if (nuGetNuDataValue($nudata, '', 'cus_name') === 'SetByCode') { nuSetNuDataValue($nudata, '', 'cus_email', 'code@example.com'); nuSetNuDataValue($nudata, '', 'cus_notes', 'code-note'); }";
+	sql(`DELETE FROM ${T_} WHERE sample_customer_id LIKE 'e2ecs%' OR cus_code LIKE 'E2ECS%'; INSERT INTO ${T_} (sample_customer_id, cus_code, cus_name, cus_email, cus_notes)
+		VALUES ('${id}', 'E2ECS', 'Code Set', 'old@example.com', 'old-note')`);
+	sql(`DELETE FROM zzzzsys_nunext_object_access WHERE noa_form_id = '${F}'; INSERT INTO zzzzsys_nunext_object_access (zzzzsys_nunext_object_access_id, noa_object_id, noa_form_id, noa_subject_type, noa_subject, noa_mode)
+		VALUES ('e2ecs_o3', 'sample_customer_o3', '${F}', 'access', 'sample_editor', 'ro'), ('e2ecs_o9', 'sample_customer_o9', '${F}', 'access', 'sample_editor', 'prot')`);
+	sql(`DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '${F}_BS'; INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_global, sph_system, sph_php)
+		VALUES ('${F}_BS', '${F}_BS', 'e2e', '', '0', '1', '${code.replace(/'/g, "''")}')`);
+	sql(`DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'; INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('security', '{"protect_fields":true}')`);
+	let ben;
+	try {
+		ben = await login('sample_ben', UPW);
+		await open(ben, `index.php?p=form&f=${F}&r=${id}`);
+		const save = (rid, values) => ben.evaluate(async ([rid, values, F]) => { const r = await fetch('index.php?p=formapi', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': nuNext.csrf },
+			body: JSON.stringify({ action: 'save', form_id: F, record_id: rid, values, edited: Object.keys(values) }) }); return r.json(); }, [rid, values, F]);
+		const row = (rid) => sql(`SELECT CONCAT_WS('|', cus_name, COALESCE(cus_email, '-'), COALESCE(cus_notes, '-')) FROM ${T_} WHERE sample_customer_id = '${rid}'`);
+		let r = await save(id, { cus_code: 'E2ECS', cus_name: 'Plain', cus_email: 'hack@x.ch' });
+		expect(r.ok && row(id) === 'Plain|old@example.com|old-note', 'browser value of a read-only field saved: ' + JSON.stringify(r) + ' ' + row(id));
+		r = await save(id, { cus_code: 'E2ECS', cus_name: 'SetByCode' });
+		expect(r.ok && row(id) === 'SetByCode|code@example.com|old-note', 'Before Save value of a read-only field not saved (or a protected one saved): ' + row(id));
+		r = await save('-1', { cus_code: 'E2ECS2', cus_name: 'SetByCode', cus_email: 'hack@x.ch' });
+		expect(r.ok && row(r.record_id) === 'SetByCode|code@example.com|-', 'new record: ' + JSON.stringify(r) + ' ' + row(r.record_id));
+	} finally {
+		if (ben) await ben.context().close();
+		sql(`DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '${F}_BS'; DELETE FROM zzzzsys_nunext_object_access WHERE noa_form_id = '${F}';
+			DELETE FROM ${T_} WHERE sample_customer_id LIKE 'e2ecs%' OR cus_code LIKE 'E2ECS%'; DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'`);
+		if (oldSec !== '') sql(`INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('security', '${oldSec.replace(/'/g, "''")}')`);
 	}
 };
 
@@ -2481,24 +2521,25 @@ T.form_left_early = async (s) => {
 };
 
 T.form_info_copy_left = async (s) => {
-	// 0.8.1575: copy / change in a fixed column before the label (the owner picked D), Copy all before the title
+	// 0.8.1638 (Option A): copy at the end of each row, shown on hover / focus only; pencil right after the value in the head; Copy all at the head's end
 	const p = s.ga, id = sql('SELECT sample_customer_id FROM sample_customer ORDER BY 1 LIMIT 1');
 	if (!id) { s.skip = 'no sample data'; return; }
 	await open(p, 'index.php?p=form&f=samplecustomer&r=' + id);
-	await fiOpen(p); await p.waitForTimeout(300);
+	await fiOpen(p); await p.mouse.move(5, 890); await p.waitForTimeout(300);
 	const g = await p.evaluate(() => {
-		const rows = [...document.querySelectorAll('#nuFormInfo .nuFormInfoRow:not(.nuFiLong)')];
-		const lefts = rows.map((r) => { const a = r.querySelector('.nuFiActs'); return a ? Math.round(a.getBoundingClientRect().left) : null; });
-		const first = rows.every((r) => r.firstElementChild && r.firstElementChild.classList.contains('nuFiActs'));
-		const code = rows.find((r) => r.dataset.key === 'code');
-		const cp = code.querySelector('.nuFormInfoCopy').getBoundingClientRect(), dt = code.querySelector('dt').getBoundingClientRect();
-		const pen = code.querySelector('.nuFiChange');
+		const rows = [...document.querySelectorAll('#nuFormInfo .nuFormInfoList .nuFormInfoRow:not(.nuFiLong)')];
+		const last = rows.every((r) => r.lastElementChild && r.lastElementChild.classList.contains('nuFiActs'));
+		const tbl = rows.find((r) => r.dataset.key === 'table');
+		const cp = tbl.querySelector('.nuFormInfoCopy').getBoundingClientRect(), dd = tbl.querySelector('dd').getBoundingClientRect();
+		const code = document.querySelector('#nuFormInfo .nuFiHead [data-key="code"]'), pen = code.querySelector('.nuFiChange');
 		const head = document.querySelector('#nuFormInfo .nuFiHead');
-		return {first, same: new Set(lefts.filter((x) => x !== null)).size === 1, copyBeforeLabel: cp.right <= dt.left,
-			copyFirst: !pen || !!(code.querySelector('.nuFormInfoCopy').compareDocumentPosition(pen) & Node.DOCUMENT_POSITION_FOLLOWING),
-			headFirst: head.firstElementChild.id === 'nuFormInfoCopyAll'};
+		return {last, afterValue: cp.left >= dd.right - 1, hidden: getComputedStyle(tbl.querySelector('.nuFormInfoCopy')).opacity === '0',
+			penFirst: !!pen && !!(pen.compareDocumentPosition(code.querySelector('.nuFormInfoCopy')) & Node.DOCUMENT_POSITION_FOLLOWING),
+			headIcon: head.firstElementChild.classList.contains('nuFiHeadIcon'), headLast: head.lastElementChild.id === 'nuFormInfoCopyAll'};
 	});
-	expect(g.first && g.same && g.copyBeforeLabel && g.copyFirst && g.headFirst, 'copy column before the label: ' + JSON.stringify(g));
+	expect(g.last && g.afterValue && g.hidden && g.penFirst && g.headIcon && g.headLast, 'copy at the row end: ' + JSON.stringify(g));
+	await p.hover('#nuFormInfo .nuFormInfoRow[data-key="table"]'); await p.waitForTimeout(150);
+	expect(await p.evaluate(() => getComputedStyle(document.querySelector('#nuFormInfo [data-key="table"] .nuFormInfoCopy')).opacity) === '1', 'copy shown on hover');
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
 
@@ -2905,4 +2946,48 @@ T.form_iframe_runtime = async (s) => {
 		await p.context().unroute('https://example.net/**');
 	}
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// a stored value whose option was removed from the drop-down later: a greyed, disabled entry "<value> (no longer in the list)" – the
+// value stays in the database when the record is saved without changing the field, cannot be picked again once another option is
+// chosen; form setting select_stale = 'empty': nothing chosen, as nuBuilder Forte (nuGetValue() '')
+T.select_stale = async (s) => {
+	const p = s.ga;
+	if (sql("SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleall'") !== '1') { s.skip = 'sample application missing'; return; }
+	const r = sql('SELECT sample_all_id FROM sample_all ORDER BY sample_all_id LIMIT 1');
+	const old = sql(`SELECT CONCAT(IFNULL(all_select, ''), CHAR(1), IFNULL(all_select2, ''), CHAR(1), IFNULL(all_select_multi, '')) FROM sample_all WHERE sample_all_id = '${r}'`).split('\x01');
+	const json0 = sql("SELECT IFNULL(sfo_json, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleall'");
+	const state = (id) => p.evaluate(i => { const el = document.getElementById(i); const o = el.options[el.selectedIndex];
+		return {val: nuGetValue(i), text: o ? o.text : '', dis: !!o && o.disabled, stale: el.classList.contains('nuSelHasStale'), n: el.querySelectorAll('option.nuSelStale').length}; }, id);
+	try {
+		sql(`UPDATE sample_all SET all_select = 'z', all_select2 = 'NOPE', all_select_multi = 'red,purple' WHERE sample_all_id = '${r}'`);
+		await open(p, 'index.php?p=form&f=sampleall&r=' + r); await p.waitForTimeout(800);
+		let a = await state('all_select');
+		expect(a.val === 'z' && a.dis && a.stale && /^z \(/.test(a.text), 'single select: ' + JSON.stringify(a));
+		const b = await state('all_select2');
+		expect(b.val === 'NOPE' && b.dis && await p.locator('.ts-wrapper.nuSelHasStale').count() >= 1, 'searchable select: ' + JSON.stringify(b));
+		const m = await p.evaluate(() => [...document.getElementById('all_select_multi').options].filter(o => o.selected).map(o => o.value + (o.disabled ? '!' : '')).join(','));
+		expect(m === 'purple!,red', 'multiple select: ' + m);
+		// saved without touching the fields: the values stay
+		await p.fill('#all_text', 'Stale test ' + Date.now());
+		await Promise.all([p.waitForLoadState('networkidle'), p.click('#nuSaveButton')]); await p.waitForTimeout(800);
+		expect(sql(`SELECT CONCAT(all_select, '|', all_select2, '|', all_select_multi) FROM sample_all WHERE sample_all_id = '${r}'`) === 'z|NOPE|red,purple', 'values kept on save');
+		// another option chosen: not greyed any more, the old entry cannot be picked, the new value is saved
+		await p.click('.nuTab:has-text("Choices")'); await p.waitForTimeout(400);
+		await p.selectOption('#all_select', 'a');
+		a = await state('all_select');
+		expect(a.val === 'a' && !a.stale && await p.evaluate(() => document.querySelector('#all_select option.nuSelStale').disabled), 'changed: ' + JSON.stringify(a));
+		await Promise.all([p.waitForLoadState('networkidle'), p.click('#nuSaveButton')]); await p.waitForTimeout(800);
+		expect(sql(`SELECT all_select FROM sample_all WHERE sample_all_id = '${r}'`) === 'a', 'new value saved');
+		// the form setting "empty, as nuBuilder Forte"
+		sql(`UPDATE sample_all SET all_select = 'z' WHERE sample_all_id = '${r}'`);
+		sql(`UPDATE zzzzsys_form SET sfo_json = JSON_MERGE_PATCH(IF(JSON_VALID(sfo_json), sfo_json, '{}'), '{"nunext":{"select_stale":"empty"}}') WHERE zzzzsys_form_id = 'sampleall'`);
+		await open(p, 'index.php?p=form&f=sampleall&r=' + r); await p.waitForTimeout(800);
+		a = await state('all_select');
+		expect(a.val === '' && a.n === 0 && !a.stale, 'setting empty: ' + JSON.stringify(a));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql(`UPDATE sample_all SET all_select = '${old[0]}', all_select2 = '${old[1]}', all_select_multi = '${old[2]}' WHERE sample_all_id = '${r}'`);
+		sql(`UPDATE zzzzsys_form SET sfo_json = ${json0 === '' ? 'NULL' : "'" + json0.replace(/\\/g, '\\\\').replace(/'/g, "''") + "'"} WHERE zzzzsys_form_id = 'sampleall'`);
+	}
 };

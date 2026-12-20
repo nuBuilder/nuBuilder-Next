@@ -3,6 +3,140 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1649 – Release gate
+- Release gate (0.8.1647 docs, 0.8.1648 outdated drop-down values; release notes record v0.8.1633 as published)
+
+## 0.8.1648 – drop-downs: outdated stored values as a greyed entry, setting for Forte's empty box
+- Drop-downs: a stored value whose option was removed later shows as a greyed, disabled entry "<value> (no longer in the list)"
+  instead of an empty box – it cannot be chosen again; saving without changing the field keeps the value; searchable selects too;
+  in a multiple select such entries are shown but are not part of the value. A refresh of the select keeps the entry.
+- Form setting (design mode → form settings → Data): "Outdated values in drop-downs" – Shown greyed (default) or "Empty, as
+  nuBuilder Forte" (nothing chosen, nuGetValue() gives '').
+- Docs: object types, form settings, differences to nuBuilder Forte; e2e test select_stale, Forte compatibility test updated.
+
+## 0.8.1647 – docs: setting helpers and missing Forte tables on the schema page
+- Docs: database schema page – the setting helpers nu_setting_json / nu_setting_json_save / nu_setting_put, and how missing nuBuilder
+  Forte tables are created (NuDDL::ensureTable with a column list). README unchanged (no new feature or requirement).
+
+## 0.8.1646 – code audit: shared helpers instead of repeated request, clipboard, download, table and access code; doc comments on the right functions
+- Code audit (no new features): copy-paste was already low (under 0.5 %); the redundancies were patterns, now shared helpers.
+- Scripts: requests through NuUtil.post / the new NuUtil.get and NuUtil.form instead of about 45 hand-built fetch calls with the token
+  (one path for the CSRF token and JSON answers); NuUtil.copy (clipboard – 8 copies), NuUtil.save and NuUtil.fileName (downloads –
+  9 copies). The copy buttons of the user page use data-nu-copy; a read-only field of such a button is selected on focus.
+- PHP: NuDDL::ensureTable with declarative columns for the 17 nuBuilder Forte tables that may be missing (identical DDL, checked on
+  MariaDB); NuAcl::grants / setGrants (procedures, reports); NuListView::userNamed* (saved searches, pivots, code searches);
+  NuAuth::ownerId / actor instead of 8 private copies; NuDDL::columnProposal (design mode live and draft); one read-only SQL runner for
+  the SQL builder preview and dashboards; one GitHub package download; nu_setting_put and nu_setting_json_save for setting writes.
+- Doc comments: 67 docblocks sat above the wrong function (a function had been put between a docblock and its function) – moved to
+  their functions; two stale types they carried corrected. A unit test now refuses a docblock directly above another one.
+- Files app (apps/nufiles): loads nuutil.js before the code editor tools.
+
+## 0.8.1645 – docs: form tile icons in start page help, glossary, README
+- Docs: form tile icons also in the globeadmin's start page (own tiles: an empty icon / colour on a form tile follows the
+  form) and in the glossary (Tile); README highlights mention form tile icons.
+
+## 0.8.1644 – forum: form tile icon and colour, used by every tile page
+- Forms bring their own tile icon and colour (forum request): design mode → form settings → More settings → Tile icon
+  (Bootstrap Icons name, e.g. bi-people) and Tile colour (#rrggbb). Every tile page uses them – the automatic page, saved
+  tile pages and the globeadmin's start page.
+- A tile with an icon or colour of its own (Customise → pencil on the tile) keeps it. In the tile dialog an empty icon now
+  means "the form's icon" (shown as placeholder and preview); new form tiles follow the form by default.
+- Fixed: the tile dialog refused form tiles without an icon of their own.
+- Docs: tile pages (Icons and colours of form tiles), design mode form settings, tutorial; e2e test form_tile_icon and a
+  unit test for the value checks.
+
+## 0.8.1643 – Notes
+- Notes: the library packs TinyMCE 8.12.0, TCPDF 7.0.34 and Adminer 6.3.3 are on the GitHub release "libraries" (index and checksums checked).
+
+## 0.8.1642 – Library packs: TinyMCE 8.12.0, TCPDF 7.0.34, Adminer 6.3.3
+- Library packs (GitHub release "libraries", installed from Update → Libraries): TinyMCE 8.12.0 (includes the security fixes of 8.11.1 – stored XSS through iframe data: URLs, sandbox bypasses, DOMPurify 3.5.0), TCPDF 7.0.34 (tc-lib-pdf 8.93.3), Adminer 6.3.3 (security advisory GHSA-g5w4-6gc3-67v9: sort only by functions Adminer offers).
+- dev/tcpdf_assemble.py: understands tilde version rules (TCPDF 7.0.34 requires tc-lib-pdf ~8.93.3).
+
+## 0.8.1641 – Start page: switch between home form and tile page
+- Start page (forum request): users of an access level that opens its Home form switch between the home form and the tile page. The user menu shows "Tile page" – and on the tile page the home form by its name ("… (home form)"); the tile page has a button back to the home form at the top. The same for the globeadmin with $nuConfigGlobeadminHome.
+- Access level → tab Start page: "Users may choose" (needs a Home form). Its users get the switch "Start with the tile page" in the user menu: sign-in, Home and the logo then open the tile page instead – stored per user (sus_json; the globeadmin in a setting, demo visitors for the session). Switched off, the level's choice applies again, also after a later change of it; without the tick a stored choice is ignored. Carried in project packages.
+- Levels that start on the tile page and do not let users choose show no switch (as before).
+- New texts in 11 languages; docs: After sign-in (switching), Access levels, tutorial lesson on access levels.
+- Test: e2e start_page_switch.
+
+## 0.8.1640 – Screenshot tour: 26 slides
+- Screenshot tour (dev/tour/, dev package) updated: 26 slides with screenshots of 0.8.1639 – new: totals and groups, pivot table, calendar view, view mode, all objects as a table, a list's design in a side pane, Forms with AI, AI assistant for procedures, recycle bin, projects, sample applications; texts of the other slides brought up to date (SQLite in the installer, design mode, notifications with approvals).
+- dev/tour/capture.js: the new shots; the Getting ready bar and the start page's notices are left out; the ticket sample's users sign in for the dashboard shot; notification times in the application's time zone.
+
+## 0.8.1639 – Before Save values pass read-only protection (Ticket sample)
+- Fixed (forum): in the Ticket sample a customer's new ticket was saved without requester, channel and status, and saving ended with "The record no longer exists" – on installations with the Security setting "Do not save read-only and hidden fields from the browser" on (the default of new installations).
+- Cause: that setting dropped not only what the browser sent for read-only / hidden fields, but also the values Before Save set on the server. Values set with nuSetNuDataValue() or nuNextSetSaveValue() (or changed in $nudata) are now saved into read-only, hidden, insert-only and update-only fields, main form and sub-form rows; protected, masked and withheld fields stay closed; a browser value for such a field is still dropped.
+- Ticket sample version 14: Before Save sets the status of a customer's new ticket as well (read only for customers) – the Samples page shows "version 13 installed – version 14 available"; installing it again brings the new code, or copy the three-line change into tktticket_BS by hand.
+- Docs: save flow, Security check (the rule), function reference of nuSetNuDataValue / nuNextSetSaveValue.
+- Test: e2e field_access_code_set.
+
+## 0.8.1638 – Form info: clean sheet, context first
+- Form info redesigned (Option A of the mockups, "clean sheet, context first"): the head names the form – description, code, type – with Copy all; a context line says what you are looking at; plain sections with small labels instead of tinted cards; values without chips.
+- Context line: on the list the records, page, search, sorted column and filters; on a record its ID and the last change, with "Unsaved changes" while it is edited; on a new record "Not saved yet".
+- Only what helps on the page: a record shows Record first, then Data and Form; the list no record; the stored browse SQL is gone from the panel (the list's side pane has it with "As run"); created / changed only when recorded; the breadcrumb title as users see it, the stored text with hash variables below.
+- Copy buttons at the end of each row, shown on hover / focus (always on touch screens); the pencil for description and code sits right after the value in the head. Copy all copies what is shown, on the list with a "List:" line.
+- Footer links: list – Browse SQL (side pane), Design the list; record – History (audited tables), Code, Design the form. Record info panels of the own record pages use the same look.
+- New texts fi_ctx_* / fi_foot_* / fi_name_template in 11 languages; help page Lists → Form info rewritten.
+- Tests: e2e form_info, form_info_size, form_info_copy_left updated.
+
+## 0.8.1637 – Design mode: dock the properties panel left or right
+- Design mode: the properties panel can be docked to the left or the right (Option A of the mockups). Docked left it sits between the icon bar and the form; fly-outs (Structure, Add …) open over it.
+- Ways to switch: two dock buttons in the panel's head, the ⋮ panel menu (Dock left, Dock right, Standard width), Ctrl/Cmd+Alt+←/→, and dragging the panel's head to the left or right edge (drop zones; Esc cancels).
+- The side is remembered in this browser like the width; the resize edge and its arrow keys work from either side. Phones and tablets keep the bottom sheet.
+- New texts ds_dock_* and ds_key_dock in 11 languages; keyboard list shows the new shortcut.
+- Docs: Builder work → "Panel on the left or right" (#design-dock), keyboard list; tutorial lesson "Design mode".
+- Test: e2e design_panel_dock.
+
+## 0.8.1636 – Test e-mails
+- Test e-mails: while testing, e-mails go to a test address instead of the real recipients.
+  - E-mail → Settings → Test e-mails: Off, On for the globeadmin and test users, or Every e-mail of the installation (for test copies –
+    also e-mails of users, the scheduler, webhooks and the API), plus the test address.
+  - Who: the globeadmin – also while acting as a user or testing an admin role – and users whose admin role has the new right
+    "Test e-mails" (they use their own e-mail address unless they set a test address).
+  - User menu → Test e-mails: the switch for the session and the own test address; while it is on, an envelope in the top bar shows it.
+  - Per form (design mode → Data → Test e-mails): as switched, always to the test address, or never (real recipients, e.g. newsletters).
+    E-mails of a procedure count for the form it was started from.
+  - The e-mail goes to the test address only, the subject starts with [Test] and a box at the top lists the real recipients; the e-mail
+    log shows the status "redirected" with the real recipients. Without a test address such an e-mail is not sent.
+  - Never redirected: two-factor codes, forgot-password and login-link e-mails.
+  - The App cloner starts a new copy with "Every e-mail of the installation" and this installation's test address.
+  - PHP: nuMailRedirect() gives the address an e-mail sent now would go to.
+
+## 0.8.1635 – Documentation and tutorial for 0.8.1634
+- Tutorial: the lessons Procedures, Log and debug results, Bringing a nuBuilder Forte application, Code functions and debugging, Custom
+  pages and – in the nuBuilder Forte track – Code: what stays, what changed and Integration now cover errors of procedures in Debug results,
+  nuAllowedActivities() and $_POST['nudata'], own scripts in nuBuilder Forte's folder and sign-in tickets.
+- Help: sign-in tickets in Sign-in methods, the configuration ($nuConfigSecretKey) and the Security check; a step for own PHP scripts in
+  Migrating from nuBuilder Forte 4.9.
+- Security check: the text for an empty $nuConfigSecretKey says that auto-login links and sign-in tickets are off without it.
+
+## 0.8.1634 – Forte compatibility: session, request, external scripts
+- nuBuilder Forte compatibility (from a forum report: a Forte 4.9 application with nuBuilder Next in a sub-folder):
+  - nuAllowedActivities() works as in nuBuilder Forte: an object with session (user id, access level id, login name, names, language,
+    global_access '1' / '0', user_permissions …), access_level_code, access_level_group and the lists forms ([id, add, print, save, clone,
+    delete]), reports and procedures. With the shared login of nuBuilder Forte it is Forte's own session record; otherwise it is built from the
+    user and the rows of the access levels (main and additional levels together). Before, procedures that used it stopped with "Call to
+    undefined function".
+  - $_POST['nudata'] (the same objects as $nudata) is set in Before Save and After Save, and $_POST['nuHash'] while any form code runs, as
+    nuBuilder Forte does – a plausibility check that read $_POST['nudata'] got nothing and the record was saved without the check. nuEval()
+    inside a save gets the posted rows as in Forte.
+  - Scripts and stylesheets that form code adds with an address relative to nuBuilder Forte's folder (<script src="myscripts/x.js">,
+    <link rel="stylesheet" href="…">) are loaded from Forte's folder when they are not in nuBuilder Next's folder, as pictures and frames
+    already were.
+  - Compatibility check: G12 lists PHP that reads other request variables of nuBuilder Forte ($_POST['nuSTATE'] …), G13 relative addresses in
+    form code that exist only in nuBuilder Forte's folder (links, window.open(), fetch(), files of procedures).
+- Errors of procedures and form code are no longer silent:
+  - The output window of nuRunPHP shows them above the output on its first view (it stayed empty – the error was shown on the form behind it).
+  - Every error that stops PHP code (an exception, a missing function) is written to the Debug results with the flag "php error", its line,
+    the form, the record and the user – a normal user sees only that the code failed, so the globeadmin finds the details there.
+- Sign-in tickets for scripts outside nuBuilder Next's folder (a download or preview page in nuBuilder Forte's folder does not get nuBuilder
+  Next's sign-in cookie): nuNextTicket() in PHP and JavaScript and nuNextTicketOpen() (opens the window at once and adds nuticket=…) give a
+  short-lived ticket of the signed-in user; the script checks it with nuexternal.php: NuNextUser::fromTicket() / currentOrTicket(). A ticket
+  is valid for 5 minutes by default (at most an hour), only while its session stays signed in, and can be tied to one script. Needs
+  $nuConfigSecretKey.
+- Help: "Scripts in another folder: sign-in tickets" and "Porting a nuBuilder Forte external script" (Custom pages), errors of procedures
+  and uploads (Procedures), Debug results, Compatibility check, Migrating from nuBuilder Forte 4.9.
+
 ## 0.8.1633 – Release gate
 - Release gate (security fixes of 0.8.1632)
 

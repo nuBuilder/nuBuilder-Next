@@ -17,24 +17,9 @@
 	var CFG_STORE = 'nunext-ai-config';
 
 	function fmt(s) { var a = Array.prototype.slice.call(arguments, 1), i = 0; return String(s).replace(/%[sd]/g, function () { return a[i++]; }); }
-	function form(data) {
-		var b = new URLSearchParams();
-		b.set('_csrf', D.csrf || '');
-		Object.keys(data).forEach(function (k) { b.set(k, data[k]); });
-		return b;
-	}
-	function post(url, data, signal) {
-		return fetch(url, {method: 'POST', body: form(data), credentials: 'same-origin', headers: {Accept: 'application/json'}, signal: signal})
-			.then(function (r) { return r.json().catch(function () { return {ok: false, error: 'HTTP ' + r.status}; }); });
-	}
+	function post(url, data, signal) { return NuUtil.post(url, NuUtil.form(data), {csrf: D.csrf, signal: signal}); }
 	function copy(text) {
-		var done = function () { NuUtil.toast(M.pai_copied); };
-		if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
-		function fallback() {
-			var ta = el('textarea', {'class': 'visually-hidden'}); ta.value = text; document.body.appendChild(ta); ta.select();
-			try { document.execCommand('copy'); done(); } catch (e) { /* the user copies by hand */ }
-			ta.remove();
-		}
+		NuUtil.copy(text).then(function () { NuUtil.toast(M.pai_copied); }, function () { /* the user copies by hand */ });
 	}
 
 	// ------------------------------------------------------------------ the pane

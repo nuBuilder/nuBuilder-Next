@@ -100,7 +100,7 @@ final class NuWebhook
 		$old = $id !== '' ? self::get($id) : null;
 		$secret = null;
 		$row = ['name' => mb_substr($name, 0, 100), 'active' => !empty($in['active']) ? '1' : '0', 'forms' => json_encode($forms), 'events' => json_encode($events),
-			'url' => $url, 'fields' => mb_substr($fields, 0, 2000), 'template' => $template, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => self::who()];
+			'url' => $url, 'fields' => mb_substr($fields, 0, 2000), 'template' => $template, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => NuAuth::actor('cron')];
 		if (!$old || !empty($in['new_secret'])) {
 			$secret = bin2hex(random_bytes(24));
 			$row['secret'] = self::seal($secret);
@@ -132,19 +132,12 @@ final class NuWebhook
 
 	public static function settings(): array
 	{
-		try {
-			$v = nu_setting_value(self::SETTING);
-			$j = is_string($v) ? json_decode($v, true) : null;
-		} catch (Throwable) { $j = null; }
-		return ['allow_private' => is_array($j) && !empty($j['allow_private'])];
+		return ['allow_private' => !empty(nu_setting_json(self::SETTING)['allow_private'])];
 	}
 
 	public static function setSettings(bool $allowPrivate): void
 	{
-		NuSchema::ensure();
-		$db = nu_db();
-		$row = ['setting_value' => json_encode(['allow_private' => $allowPrivate]), 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => self::who()];
-		nu_setting_save(self::SETTING, $row, $db);
+		nu_setting_json_save(self::SETTING, ['allow_private' => $allowPrivate]);
 		NuLog::write('webhook_settings', 'zzzzsys_nunext_setting', self::SETTING, ['allow_private' => $allowPrivate]);
 	}
 
@@ -165,7 +158,7 @@ final class NuWebhook
 			$payload = self::payload($d, $id, $event, $formId, $formCode, $table, $recordId, $row, $old, $source);
 			$db->insert(self::CALL, [self::CALL . '_id' => $id, 'webhook_id' => $d['id'], 'event' => $event, 'form_id' => $formId, 'record_id' => mb_substr($recordId, 0, 100),
 				'body' => self::body($d, $payload, $row), 'status' => 'pending', 'attempts' => 0, 'next_at' => date('Y-m-d H:i:s'), 'created_at' => date('Y-m-d H:i:s'),
-				'created_by' => self::who(), 'source' => $source]);
+				'created_by' => NuAuth::actor('cron'), 'source' => $source]);
 			self::$queued[] = $id;
 		}
 		self::atShutdown();
@@ -444,12 +437,6 @@ final class NuWebhook
 	{
 		$p = parse_url($url);
 		return is_array($p) && isset($p['host']) ? ($p['scheme'] ?? 'https') . '://' . $p['host'] . '/…' : '';
-	}
-
-	private static function who(): string
-	{
-		$u = NuAuth::user();
-		return $u ? (!empty($u['globeadmin']) ? 'globeadmin' : (string)($u['login'] ?? '')) : 'cron';
 	}
 
 	private static function seal(string $s): string

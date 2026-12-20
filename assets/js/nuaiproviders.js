@@ -23,11 +23,9 @@
 	syncAccess();
 	$('aipFetch').addEventListener('click', function () {
 		var b = this, msg = $('aipFetchMsg'), csrf = form.querySelector('input[name=_csrf]');
-		var body = new URLSearchParams();
-		body.set('_csrf', csrf ? csrf.value : ''); body.set('action', 'models'); body.set('kind', kind.value);
-		body.set('base_url', $('aipUrl').value); body.set('api_key', $('aipKey').value);
+		var body = new URLSearchParams({action: 'models', kind: kind.value, base_url: $('aipUrl').value, api_key: $('aipKey').value});
 		b.disabled = true; msg.textContent = '…'; msg.className = 'form-text';
-		fetch(b.getAttribute('data-url'), {method: 'POST', body: body, credentials: 'same-origin', headers: {Accept: 'application/json'}}).then(function (r) { return r.json(); }).then(function (d) {
+		NuUtil.post(b.getAttribute('data-url'), body, {csrf: csrf ? csrf.value : '', strict: true}).then(function (d) {
 			var dl = $('aipModels');
 			dl.textContent = '';
 			(d.models || []).forEach(function (m) { var o = document.createElement('option'); o.value = m; dl.appendChild(o); });

@@ -130,6 +130,7 @@ final class NuDesign
 			'formats_all' => NuFormat::choices(), 'format_designer' => nu_format_designer_data(),
 			'audit_cols' => $meta->auditColumns(),                      // audit columns the table has, for the switch of Data
 			'record_check' => (bool)NuSecurity::get('record_check'),     // the global switch, for the tip of "Any record can be opened"
+			'tile_icons'   => NuHome::ICONS,                              // suggestions for the form's tile icon
 			'details_candidates' => NuRowDetails::candidates($meta),      // row details: sub-forms and child tables to show
 			'form_tags' => NuFormMeta::tagValues(),                     // suggestions of Department / Team
 			'help_codes' => NuUserHelp::codeList(), 'help_admin' => NuUserHelp::canManage() ? nu_url('helppages') : '', 'help_edit' => NuUserHelp::canEdit(),   // user help pages

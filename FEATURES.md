@@ -35,6 +35,8 @@ page) for how to use it.
 - **Favourites in your order** – drag the chips of the row Favourites (or Alt+← / →); users also put the tiles of a group in their own order with Personalise.
 - **Edit the start page in place** – Customise → Content makes the page editable while the panel holds the tools (tiles to add, structure,
   profiles, Save / Cancel); leaving with unsaved changes asks first; users personalise the same way.
+- **Outdated drop-down values** – a stored value whose option was removed later shows as a greyed "(no longer in the list)" entry instead of an empty box; per form switchable back to nuBuilder Forte's empty box.
+- **Form tile icons** – a form brings its own tile icon and colour (design mode), used on every tile page; single tiles can still have their own.
 - **Recently used** – the start page row and the side bar, optionally without the pages that are already favourites.
 - **Secure sign-in** – two-step login (authenticator app or e-mail code), passkeys, single sign-on (OpenID Connect: Microsoft
   Entra ID, Google Workspace, Keycloak …) and *Forgot password* by e-mail.
@@ -72,7 +74,7 @@ page) for how to use it.
   *As run* shows the SQL the list really ran, hash variables filled in and unset ones marked; *▶ Run* (Ctrl+Enter) runs the SQL in the editor, also unsaved, and shows the rows with paging.
 - **A form's code beside the record** – every JavaScript, CSS and PHP event of a form in a side pane on the record (Ctrl+Shift+B), grouped in cards, saved in one go;
   a label in the pane's title says where Save goes (Live, Draft, Not published yet, Live – draft open, Draft needed).
-- **Form info** – the form's details in section cards (form, data, list, record), description and code changed right in the panel.
+- **Form info** – a calm panel: the form's name, code and type on top, a line for what you are looking at (the list: records, page, search, sort, filters; a record: its ID, last change, unsaved changes; a new record), then only what helps on that page (record first; no record or SQL on the list), copy on hover, links to Browse SQL, History, Code and Design. Description and code changed right in the panel.
 - **Forms grouped** by group, department and team – shown and filtered in the forms list; forms, procedures, reports and SQL queries sorted by *Last opened*.
 - **Drafts and history** – changes go into a draft that you publish when ready; every published version can be compared
   and restored. While drafts are previewed, the form's bar names the form, other previewed forms are one menu away, a small
@@ -114,6 +116,12 @@ page) for how to use it.
   versions.
 - **Sign-in for own PHP apps** – plain PHP apps in a sub-folder include `nuexternal.php` and get the signed-in user,
   permissions, teams and access levels of nuBuilder Next (no custom page needed).
+- **Properties panel left or right** – in design mode the panel docks to the right (as before) or to the left, between the icon bar and the form: buttons in the panel's head, the ⋮ panel menu (also standard width), Ctrl+Alt+←/→ or dragging the head to an edge; remembered per browser with the width. Phones keep the bottom sheet.
+- **Test e-mails** – while testing, e-mails go to a test address instead of the real recipients: a switch for the installation (off,
+  globeadmin and test users, every e-mail for test copies), a switch per session in the user menu, "always" / "never" per form; the
+  real recipients stand in the e-mail and in the log. A copy made with the App cloner starts with every e-mail redirected.
+- **Sign-in tickets for scripts in other folders** – form code adds a short-lived ticket to a link (`nuNextTicket()`,
+  `nuNextTicketOpen()`), and a download or preview script in nuBuilder Forte's folder checks it with `nuexternal.php`.
 - **Data import and export** – CSV and Excel / OpenDocument into any table with column mapping; saved exports of tables,
   views and queries to Excel or CSV, streamed for any size.
 - **Integration** – a REST API (OAuth 2.0 client credentials) with a playground, webhooks to n8n, Zapier, Teams or your own
@@ -158,7 +166,7 @@ page) for how to use it.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).
 - **Encrypted secrets** – stored secrets (2FA, OAuth mail, single sign-on, webhooks, AI keys, SMTP password copy) encrypted with the key of nuconfig.php; the SMTP password can be kept only encrypted; key rotation on the command line.
 - **Recycle bin** – forms can keep deleted records (with their sub-form rows) for n days: Undo right after the delete, a page to look at and restore them.
-- **Tile pages per access level** – users get their own tiles and can personalise them; or, per access level, the Home form opens
+- **Tile pages per access level** – users get their own tiles and can personalise them; or, per access level, the Home form opens Users switch between the home form and the tile page (user menu, a button on the tile page); with "Users may choose" each user picks what opens after sign-in.
   after sign-in as in nuBuilder Forte – set on the access level's tab *Start page*, with a preview of the tiles.
 - **Start pages at a glance** – the globeadmin lists every Home form and every tile page with their access levels from the button right of
   Customise on the start page (or a right-click / long press on Home): tabs Home forms / Tile pages, search, Open and Design on one line, User Home in the head; the access levels list shows each level's start page (tiles or Home form)
@@ -194,6 +202,11 @@ page) for how to use it.
 - **Code of older nuBuilder Forte versions keeps running** – lookups whose list lacks the key, the earlier names of the
   upload procedures, self-built Uppy uploads, `$phpid` and `nuSubformObject('')` in events, includes of Forte's core files,
   scripts that place lookup parts or select the tabs by id, `nuOnPropertySet`, records opened under an id the table does not have.
+- **Forte code that reads the session and the request** – `nuAllowedActivities()` as in Forte, `$_POST['nudata']` and
+  `$_POST['nuHash']` while form code runs; scripts and stylesheets of form code load from Forte's folder like pictures and frames;
+  the compatibility check lists `$_POST['nuSTATE']` and links to files that exist only in Forte's folder.
+- **Errors of procedures are never silent** – the output window of `nuRunPHP` shows them, and every error that stops PHP code
+  is written to the Debug results with line, form and user, also when a normal user hit it.
 - **jQuery 4 ready** – form pages run on jQuery 3.7 or 4.0, with jQuery Migrate to find upgrade issues.
 - **File manager for nuBuilder Forte** – the file manager is also available as a single file that replaces Tiny File
   Manager in a nuBuilder Forte installation, with its own light / dark switch.

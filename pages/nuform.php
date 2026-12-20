@@ -141,7 +141,7 @@ $bt = $bare && !$frameTrail ? ['child' => '', 'same' => ''] : ['child' => NuTrai
 // a form opens instead of the tile page (start page "Home form" of the access level / $nuConfigGlobeadminHome): the first
 // breadcrumb is that form, as in nuBuilder Forte – "Home" would only lead back to it. On the form itself (or below it) no extra crumb.
 if (!$bare && $u) {
-	$homeForm = !empty($u['globeadmin']) ? NuHome::globeadminForm() : NuHome::startForm($u);
+	$homeForm = NuHome::landing($u);
 	if ($homeForm !== null) {
 		$first = $breadcrumbs[1]['url'] ?? '';
 		parse_str((string)parse_url($first, PHP_URL_QUERY), $fq);
@@ -739,7 +739,7 @@ nu_layout_start($title, $meta->id === 'nunotes' || $meta->id === 'nunotescategro
 		<?php endif; ?>
 		<?php if (!$bare && empty($printMode) && !$design && $uHelp) echo NuUserHelp::button($uHelp);   // user help pages: ? of the form / tab ?>
 		<?php if ($u['globeadmin'] && !$bare): ?>
-			<?= str_replace('<div class="dropdown">', '<div class="dropdown nuFormInfoWrap">', NuFormInfo::html($meta, $mode, $r)) /* (i) form info for the globeadmin */ ?>
+			<?= str_replace('<div class="dropdown">', '<div class="dropdown nuFormInfoWrap">', NuFormInfo::html($meta, $mode, $r, NuFormPage::infoContext($meta, $mode, $r, $data ?? null, $state ?? null, (string)(end($breadcrumbs)['title'] ?? $title), (bool)$design))) /* (i) form info for the globeadmin */ ?>
 			<div class="btn-group nuSeg<?= !empty($layoutInMenu) ? ' d-none' : '' ?>" id="nuLayoutSeg" role="group" aria-label="<?= h(t('form_layout')) ?>">
 				<?php if ($mode === 'edit'): foreach (['absolute', 'auto', 'grid'] as $l): ?>
 					<a class="btn btn-outline-secondary<?= $layout === $l ? ' active' : '' ?>"

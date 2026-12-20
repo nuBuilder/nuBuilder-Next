@@ -265,24 +265,7 @@ final class NuDashboard
 
 	public static function runSql(string $sql, array $hash, int $limit): array
 	{
-		$sql = rtrim(trim($sql), "; \n\r\t");
-		if (!NuDemo::readOnlySql(NuHash::replace($sql, [], NuHash::RAW))) throw new RuntimeException(t('sqb_err_select_only'));
-		$sql = NuHash::replace($sql, $hash, NuHash::SQL);
-		if (!NuDemo::readOnlySql($sql)) throw new RuntimeException(t('sqb_err_select_only'));
-		if (NuDemo::active() && NuDemo::touchesHidden($sql)) throw new RuntimeException(t('demo_not_available'));
-		return nu_db()->readOnly(static function (NuDB $db) use ($sql, $limit): array {
-			$st = $db->run($sql);
-			$cols = [];
-			for ($i = 0; $i < $st->columnCount(); $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? $i);
-			$rows = [];
-			$more = false;
-			while (($r = $st->fetch(PDO::FETCH_NUM)) !== false) {
-				if (count($rows) >= $limit) { $more = true; break; }
-				$rows[] = array_map([self::class, 'value'], $r);
-			}
-			$st->closeCursor();
-			return ['columns' => $cols, 'rows' => $rows, 'more' => $more];
-		}, self::TIMEOUT);
+		return NuSqlSelect::readOnlyRows($sql, $hash, $limit, static fn(string $col, mixed $v) => self::value($v), self::TIMEOUT);
 	}
 
 	/** A procedure: its code runs read-only with the hash; nuDashboardData($rows) hands over the rows (list of arrays). */

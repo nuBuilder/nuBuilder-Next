@@ -47,21 +47,16 @@
 			var w = mode === 'window' ? window.open('', '_blank') : null;
 			if (w) w.document.write('<p>' + t('home_running') + '</p>');
 			var fd = new FormData();
-			fd.append('_csrf', D.csrf); fd.append('action', 'run'); fd.append('props', '{}');
+			fd.append('action', 'run'); fd.append('props', '{}');
 			b.disabled = true;
-			fetch(D.procUrl.replace('__ID__', encodeURIComponent(b.getAttribute('data-nu-proc'))), {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+			NuUtil.post(D.procUrl.replace('__ID__', encodeURIComponent(b.getAttribute('data-nu-proc'))), fd, {csrf: D.csrf, raw: true})
 				.then(function (r) {
 					// a procedure that sends a file: save it, no window
-					var cd = r.headers.get('Content-Disposition') || '';
-					if (r.ok && /attachment/i.test(cd)) {
-						var m = /filename\*=UTF-8''([^;]+)/i.exec(cd), m2 = /filename="?([^";]+)"?/i.exec(cd);
-						var name = m ? decodeURIComponent(m[1]) : (m2 ? m2[1] : 'download');
+					var name = r.ok ? NuUtil.fileName(r) : null;
+					if (name) {
 						return r.blob().then(function (bl) {
 							if (w) w.close();
-							var url = URL.createObjectURL(bl), a = document.createElement('a');
-							a.href = url; a.download = name; a.className = 'd-none';
-							document.body.appendChild(a); a.click(); a.remove();
-							setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+							NuUtil.save(bl, name);
 							return {ok: true, file: true};
 						});
 					}
@@ -715,7 +710,7 @@
 		var keys = Array.prototype.map.call(favRow.children, favKeyOf).filter(Boolean);
 		var fd = new FormData();
 		fd.append('_csrf', D.csrf); fd.append('action', 'fav_order'); fd.append('keys', JSON.stringify(keys));
-		fetch(D.favUrl, {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+		NuUtil.post(D.favUrl, fd, {strict: true}).then(function (j) {
 			if (!j || !j.ok) { toast((j && j.error) || t('sb_fav_not_possible'), false); setTimeout(function () { location.reload(); }, 1500); }
 		}, function () { location.reload(); });
 	}
@@ -1474,10 +1469,23 @@
 	var pfNote = null;                   // strip under the bar after loading a profile: {icon, text}
 	var keepOwn = true;                  // Start from: take own tiles along
 
+	// a form tile without an icon / colour of its own shows the form's (design mode → form → Tile icon; NuHome::formTileLook)
+	var FORM_DEFAULT_ICONS = ['', 'bi-table', 'bi-window'];
+	function formIcon(fid, fallback) { var f = (D.formLook || {})[fid]; return f && f.icon ? f.icon : (fallback || 'bi-table'); }
+	function tileLook(c) {
+		var ic = c.icon || '', co = c.color || '';
+		if (c.kind === 'form') {
+			if (FORM_DEFAULT_ICONS.indexOf(ic) >= 0) ic = formIcon(c.target, ic || 'bi-table');
+			if (!co) co = ((D.formLook || {})[c.target] || {}).color || '';
+		}
+		return {icon: ic || 'bi-star', color: co};
+	}
 	function info(key) {
 		if (D.catalog[key]) return {icon: D.catalog[key].icon, label: D.catalog[key].label, hint: D.catalog[key].hint || '', own: false, color: ''};
 		var c = L.custom[key];
-		return c ? {icon: c.icon || 'bi-star', label: c.label, hint: c.hint || '', own: true, color: c.color || ''} : null;
+		if (!c) return null;
+		var lk = tileLook(c);
+		return {icon: lk.icon, label: c.label, hint: c.hint || '', own: true, color: lk.color};
 	}
 	function newId(prefix) { return prefix + Math.random().toString(36).slice(2, 9); }
 	function removeKey(key) {
@@ -2539,9 +2547,19 @@
 		var label = inp('htLabel', c.label, {maxlength: '60', required: true});
 		var hint = inp('htHint', c.hint, {maxlength: '120'});
 		var dl = el('datalist', {id: 'htIcons'}, D.icons.map(function (i) { return el('option', {value: i}); }));
-		var ic = inp('htIcon', c.icon, {list: 'htIcons', spellcheck: 'false', autocomplete: 'off'});
+		// a form tile: an empty icon = the form's icon (shown as placeholder) – also for the plain table / window icon of older pages
+		var follows = c.kind === 'form' && FORM_DEFAULT_ICONS.indexOf(c.icon || '') >= 0;
+		var ic = inp('htIcon', follows || !key ? '' : c.icon, {list: 'htIcons', spellcheck: 'false', autocomplete: 'off'});
 		var preview = el('span', {'class': 'input-group-text'}, [icon(c.icon)]);
-		ic.addEventListener('input', function () { preview.firstChild.className = 'bi ' + ic.value.trim(); });
+		var icHint = el('div', {'class': 'form-text', id: 'htIconHint', text: t('home_tile_icon_form')});
+		var syncIcon = function () {
+			var isForm = kind ? kind.value === 'form' : c.kind === 'form';
+			var fid = form ? form.value : c.target;
+			ic.placeholder = isForm ? formIcon(fid) : 'bi-star';
+			icHint.hidden = !isForm;
+			preview.firstChild.className = 'bi ' + (ic.value.trim() || (isForm ? formIcon(fid) : 'bi-star'));
+		};
+		ic.addEventListener('input', syncIcon);
 		var color = inp('htColor', c.color || '#2563eb', {type: 'color'});
 		color.className = 'form-control form-control-color form-control-sm';
 		var noColor = el('input', {'class': 'form-check-input', type: 'checkbox', id: 'htNoColor'});
@@ -2576,7 +2594,7 @@
 		var own = el('div', {}, [
 			field('htLabel', t('home_tile_label') + ' *', label), field('htHint', t('home_tile_hint'), hint),
 			el('div', {'class': 'row g-2'}, [
-				el('div', {'class': 'col-8'}, [field('htIcon', t('home_tile_icon'), el('div', {'class': 'input-group input-group-sm'}, [preview, ic, dl]))]),
+				el('div', {'class': 'col-8'}, [field('htIcon', t('home_tile_icon'), el('div', {'class': 'input-group input-group-sm'}, [preview, ic, dl])), icHint]),
 				el('div', {'class': 'col-4'}, [field('htColor', t('home_tile_color'), el('div', {'class': 'd-flex gap-2 align-items-center'}, [color,
 					el('div', {'class': 'form-check mb-0'}, [noColor, el('label', {'class': 'form-check-label small', 'for': 'htNoColor', text: t('home_tile_no_color')})])]))])
 			])]);
@@ -2622,6 +2640,7 @@
 		modal = nuBs.modal(m);
 		[form, report, proc].forEach(function (x) { x.classList.add('nuListTomSelect'); });   // lists of forms / reports / procedures are searchable
 		if (window.nuListSelects) window.nuListSelects(m);
+		kind.addEventListener('change', syncIcon); form.addEventListener('change', syncIcon); syncIcon();
 		m.addEventListener('shown.bs.modal', function () { (kind.value === 'builtin' ? builtin : label).focus(); });
 		ok.addEventListener('click', function () {
 			var k = kind.value;
@@ -2632,14 +2651,14 @@
 				changed(); modal.hide(); render();
 				return;
 			}
-			var tile = {label: label.value.trim(), hint: hint.value.trim(), icon: ic.value.trim() || 'bi-star', color: noColor.checked ? '' : color.value,
+			var tile = {label: label.value.trim(), hint: hint.value.trim(), icon: ic.value.trim() || (kind.value === 'form' ? '' : 'bi-star'), color: noColor.checked ? '' : color.value,
 				kind: k, target: {form: form.value, report: report.value, page: page.value, procedure: proc.value, url: url.value.trim()}[k], record: k === 'form' ? record.value.trim() : '',
 				run: run.value, newtab: k !== 'procedure' && newtab.checked};
 			if (condBox) { var cv = condBox.value(); if (Object.keys(cv).length) tile.cond = cv; }
 			var problem = !tile.label ? t('home_tile_label') : (!tile.target ? ({form: t('home_tile_form'), report: t('home_tile_report'),
 				page: t('home_tile_page'), procedure: t('home_tile_procedure'), url: t('home_tile_url')}[k]) : '');
 			if (!problem && k === 'url' && !/^(https?:\/\/\S+|index\.php\?\S*)$/i.test(tile.target)) problem = t('home_tile_url_hint');
-			if (!/^bi-[a-z0-9-]{1,40}$/.test(tile.icon)) problem = t('home_tile_icon');
+			if (!(tile.icon === '' && k === 'form') && !/^bi-[a-z0-9-]{1,40}$/.test(tile.icon)) problem = t('home_tile_icon');
 			if (problem) { err.hidden = false; err.textContent = problem; return; }
 			var id = key || newId('c_');
 			L.custom[id] = tile;

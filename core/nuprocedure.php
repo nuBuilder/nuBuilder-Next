@@ -135,34 +135,15 @@ final class NuProcedure
 	/** Access levels with [id, code, description, granted]. */
 	public static function access(string $id): array
 	{
-		$db = nu_db();
-		$granted = $id !== '' ? array_flip(array_column($db->all('SELECT slp_zzzzsys_access_id FROM zzzzsys_access_php WHERE slp_zzzzsys_php_id = ?', [$id]), 'slp_zzzzsys_access_id')) : [];
-		$out = [];
-		foreach (NuAcl::levelsByGroup() as $a) {
-			$a = ['zzzzsys_access_id' => (string)$a['zzzzsys_access_id'], 'sal_code' => $a['sal_code'], 'sal_description' => $a['sal_description'], 'sal_group' => $a['sal_group'] ?? null];
-			$out[] = $a + ['granted' => isset($granted[$a['zzzzsys_access_id']])];
-		}
-		return $out;
+		return NuAcl::grants('zzzzsys_access_php', 'slp_zzzzsys_access_id', 'slp_zzzzsys_php_id', $id);
 	}
 
 	/** Sets the access levels that may run the procedure. @return array{added: string[], removed: string[]} access level codes */
 	public static function setAccess(string $id, array $accessIds): array
 	{
-		$db = nu_db();
-		$codes = NuAcl::levelCodes();
-		$want = array_values(array_intersect(array_map('strval', $accessIds), array_keys($codes)));
-		$have = array_column($db->all('SELECT slp_zzzzsys_access_id FROM zzzzsys_access_php WHERE slp_zzzzsys_php_id = ?', [$id]), 'slp_zzzzsys_access_id');
-		$add = array_diff($want, $have);
-		$del = array_diff($have, $want);
-		foreach ($add as $a) $db->insert('zzzzsys_access_php', ['zzzzsys_access_php_id' => nu_id(), 'slp_zzzzsys_access_id' => $a, 'slp_zzzzsys_php_id' => $id]);
-		foreach ($del as $a) $db->run('DELETE FROM zzzzsys_access_php WHERE slp_zzzzsys_php_id = ? AND slp_zzzzsys_access_id = ?', [$id, $a]);
-		return ['added' => array_map(static fn($a) => (string)($codes[$a] ?? $a), array_values($add)), 'removed' => array_map(static fn($a) => (string)($codes[$a] ?? $a), array_values($del))];
+		return NuAcl::setGrants('zzzzsys_access_php', 'slp_zzzzsys_access_id', 'slp_zzzzsys_php_id', $id, $accessIds);
 	}
 
-	/**
-	 * Where the procedure is used: run objects / select / display / lookup objects, and code that names it
-	 * (nuRunPHP('code') … in form JavaScript, events, other procedures). [['kind', 'form' => code, 'where' => …], …]
-	 */
 	/**
 	 * Where a procedure is used (NuProcUse): objects (run buttons, Select / display procedures, lookup PHP), reports, start page tiles
 	 * and calls in code. @return list<array{kind: string, form_id: string, form: string, where: string, url: string, report_id?: string}>

@@ -149,30 +149,39 @@ final class NuGitHub
 		if (!is_array($rel) || empty($rel['url'])) throw new RuntimeException(t('gh_err_none'));
 		if (!self::hostAllowed((string)$rel['url'])) throw new RuntimeException(t('gh_err_host', (string)parse_url((string)$rel['url'], PHP_URL_HOST)));
 		$name = 'nunext-' . preg_replace('/[^0-9.]/', '', (string)$rel['version']) . '.zip';
-		$dir = NuUpdate::folderDir();
-		$tmp = $dir . '/.download-' . bin2hex(random_bytes(6)) . '.part';
-		nu_time_limit(0);
-		try {
-			self::get((string)$rel['url'], self::MAX_DOWNLOAD, 300, $tmp);
-			if (!empty($rel['size']) && (int)filesize($tmp) !== (int)$rel['size']) throw new RuntimeException(t('gh_err_size'));
-			if (!@rename($tmp, $dir . '/' . $name)) throw new RuntimeException(t('gh_err_write'));
-		} finally {
-			if (is_file($tmp)) @unlink($tmp);
-		}
-		$p = array_values(array_filter(NuUpdate::folderPackages(), static fn($x) => $x['name'] === $name))[0] ?? null;
-		// the reason (before: always "no valid signature"); a package whose signature PHP cannot check (no sodium) is kept,
-		// as for an uploaded one – Check package shows the warning
-		$why = !class_exists('ZipArchive') ? 'gh_err_nozip' : (!$p || $p['version'] === '' ? 'gh_err_notpkg'
-			: ($p['signature'] === 'unchecked' ? '' : ($p['signature'] === 'unsigned' ? 'gh_err_unsigned' : ($p['ok'] ? '' : 'gh_err_signature'))));
-		if ($why !== '') {
-			@unlink($dir . '/' . $name);
-			throw new RuntimeException(t($why));
-		}
+		$p = self::fetchPackage((string)$rel['url'], $name, (int)($rel['size'] ?? 0));
 		NuLog::write('nunext_github_download', '', '', ['version' => $p['version'], 'file' => $name, 'url' => (string)$rel['url']]);
 		return $name;
 	}
 
 	public const BRANCH = 'main';
+
+	/**
+	 * Downloads a package into _update/ as $name ($size > 0: the size it must have) and keeps it only when it is a nuBuilder Next
+	 * package with a valid signature – the reason otherwise; one whose signature PHP cannot check (no sodium) is kept, as for an
+	 * uploaded one (Check package shows the warning). @return array the package as NuUpdate::folderPackages() lists it
+	 */
+	private static function fetchPackage(string $url, string $name, int $size): array
+	{
+		$dir = NuUpdate::folderDir();
+		$tmp = $dir . '/.download-' . bin2hex(random_bytes(6)) . '.part';
+		nu_time_limit(0);
+		try {
+			self::get($url, self::MAX_DOWNLOAD, 300, $tmp);
+			if ($size > 0 && (int)filesize($tmp) !== $size) throw new RuntimeException(t('gh_err_size'));
+			if (!@rename($tmp, $dir . '/' . $name)) throw new RuntimeException(t('gh_err_write'));
+		} finally {
+			if (is_file($tmp)) @unlink($tmp);
+		}
+		$p = array_values(array_filter(NuUpdate::folderPackages(), static fn($x) => $x['name'] === $name))[0] ?? null;
+		$why = !class_exists('ZipArchive') ? 'gh_err_nozip' : (!$p || $p['version'] === '' ? 'gh_err_notpkg'
+			: ($p['signature'] === 'unchecked' ? '' : ($p['signature'] === 'unsigned' ? 'gh_err_unsigned' : ($p['ok'] ? '' : 'gh_err_signature'))));
+		if ($why !== '' || !$p) {
+			@unlink($dir . '/' . $name);
+			throw new RuntimeException(t($why !== '' ? $why : 'gh_err_notpkg'));
+		}
+		return $p;
+	}
 
 	/** Address of the archive of a branch of the repository (GitHub's own zip of the files in git). */
 	public static function branchUrl(string $repo, string $branch = self::BRANCH): string
@@ -190,22 +199,7 @@ final class NuGitHub
 		$repo = (string)self::settings()['repo'];
 		$url = self::branchUrl($repo);
 		$name = 'nunext-' . self::BRANCH . '-' . date('Ymd-His') . '.zip';
-		$dir = NuUpdate::folderDir();
-		$tmp = $dir . '/.download-' . bin2hex(random_bytes(6)) . '.part';
-		nu_time_limit(0);
-		try {
-			self::get($url, self::MAX_DOWNLOAD, 300, $tmp);
-			if (!@rename($tmp, $dir . '/' . $name)) throw new RuntimeException(t('gh_err_write'));
-		} finally {
-			if (is_file($tmp)) @unlink($tmp);
-		}
-		$p = array_values(array_filter(NuUpdate::folderPackages(), static fn($x) => $x['name'] === $name))[0] ?? null;
-		$why = !class_exists('ZipArchive') ? 'gh_err_nozip' : (!$p || $p['version'] === '' ? 'gh_err_notpkg'
-			: ($p['signature'] === 'unchecked' ? '' : ($p['signature'] === 'unsigned' ? 'gh_err_unsigned' : ($p['ok'] ? '' : 'gh_err_signature'))));
-		if ($why !== '') {
-			@unlink($dir . '/' . $name);
-			throw new RuntimeException(t($why));
-		}
+		$p = self::fetchPackage($url, $name, 0);
 		NuLog::write('nunext_github_download', '', '', ['version' => $p['version'], 'file' => $name, 'url' => $url, 'branch' => self::BRANCH]);
 		return $name;
 	}

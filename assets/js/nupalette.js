@@ -25,8 +25,7 @@
 	function load() {
 		if (items) return Promise.resolve(items);
 		if (!loading) {
-			loading = fetch(URL, {credentials: 'same-origin', headers: {Accept: 'application/json'}})
-				.then(function (r) { return r.json(); })
+			loading = NuUtil.get(URL)
 				.then(function (j) {
 					items = (j.items || []).map(function (it) { it.hay = norm(it.label + ' ' + it.group + ' ' + (it.kw || '')); it.lab = norm(it.label); return it; });
 					return items;

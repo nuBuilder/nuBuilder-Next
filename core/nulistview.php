@@ -37,10 +37,37 @@ final class NuListView
 		return !empty($u['globeadmin']) || NuAdmin::can('listviews', 'change');
 	}
 
-	private static function me(): string
+	/**
+	 * Named entries of the signed-in user under a key (saved searches, pivots, code searches): id, name, definition – by name.
+	 * @return list<array{id: string, name: string, definition: string}>
+	 */
+	public static function userNamed(string $key): array
 	{
-		$u = NuAuth::user();
-		return !empty($u['globeadmin']) ? 'globeadmin' : (string)($u['id'] ?? '');
+		$db = nu_db();
+		if (!$db->tableExists(self::TABLE)) return [];
+		$out = [];
+		foreach ($db->all('SELECT zzzzsys_nunext_list_view_id AS id, name, definition FROM ' . self::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? ORDER BY name",
+			[$key, NuAuth::ownerId()]) as $r) $out[] = ['id' => (string)$r['id'], 'name' => (string)$r['name'], 'definition' => (string)$r['definition']];
+		return $out;
+	}
+
+	/** Saves a named entry of the signed-in user; an entry of the same name is replaced. */
+	public static function userNamedSave(string $key, string $name, string $definition): void
+	{
+		NuSchema::ensure();
+		$db = nu_db();
+		$me = NuAuth::ownerId();
+		$row = ['definition' => $definition, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => $me];
+		$id = $db->value('SELECT zzzzsys_nunext_list_view_id FROM ' . self::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? AND name = ?", [$key, $me, $name]);
+		if ($id) $db->update(self::TABLE, $row, 'zzzzsys_nunext_list_view_id', (string)$id);
+		else $db->insert(self::TABLE, ['zzzzsys_nunext_list_view_id' => nu_id(), 'list_key' => $key, 'scope' => 'user', 'owner' => $me, 'name' => $name,
+			'access_ids' => '[]', 'sort_order' => 0] + $row);
+	}
+
+	/** Deletes a named entry – only one of the signed-in user under this key. */
+	public static function userNamedDelete(string $key, string $id): void
+	{
+		nu_db()->run('DELETE FROM ' . self::TABLE . " WHERE zzzzsys_nunext_list_view_id = ? AND list_key = ? AND scope = 'user' AND owner = ?", [$id, $key, NuAuth::ownerId()]);
 	}
 
 	public static function def(string $list): array
@@ -106,7 +133,7 @@ final class NuListView
 			'def' => self::normalize($d, $L), 'editable' => false, 'group' => 'builtin'];
 		$db = nu_db();
 		if (!$db->tableExists(self::TABLE)) return $out;
-		$me = self::me();
+		$me = NuAuth::ownerId();
 		$manage = self::canManage();
 		$level = (string)(NuAuth::user()['access_id'] ?? '');
 		$rows = $db->all('SELECT * FROM ' . self::TABLE . ' WHERE list_key = ? ORDER BY sort_order, name', [$list]);
@@ -207,13 +234,13 @@ final class NuListView
 			foreach ((array)($in['levels'] ?? []) as $l) if (in_array((string)$l, $known, true)) $levels[] = (string)$l;
 		}
 		$def = self::normalize((array)($in['def'] ?? []), $L);
-		$row = ['list_key' => $L['key'], 'scope' => $shared ? 'shared' : 'user', 'owner' => $shared ? '' : self::me(), 'name' => $name,
+		$row = ['list_key' => $L['key'], 'scope' => $shared ? 'shared' : 'user', 'owner' => $shared ? '' : NuAuth::ownerId(), 'name' => $name,
 			'access_ids' => json_encode(array_values(array_unique($levels))), 'definition' => json_encode($def, JSON_UNESCAPED_UNICODE),
 			'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => mb_substr((string)(NuAuth::user()['login'] ?? ''), 0, 50)];
 		if ($id !== null && $id !== '') {
 			$old = self::stored($L, $id);
 			if (!$old) throw new RuntimeException(t('err_not_found'));
-			if ($old['scope'] === 'shared' ? !self::canManage() : (string)$old['owner'] !== self::me()) throw new RuntimeException(t('err_forbidden'));
+			if ($old['scope'] === 'shared' ? !self::canManage() : (string)$old['owner'] !== NuAuth::ownerId()) throw new RuntimeException(t('err_forbidden'));
 			if ($old['scope'] !== 'shared' && $shared) $row['owner'] = '';
 			$db->update(self::TABLE, $row, 'zzzzsys_nunext_list_view_id', $id);
 		} else {
@@ -235,7 +262,7 @@ final class NuListView
 	{
 		$old = self::stored($L, $id);
 		if (!$old) throw new RuntimeException(t('err_not_found'));
-		if ($old['scope'] === 'shared' ? !self::canManage() : (string)$old['owner'] !== self::me()) throw new RuntimeException(t('err_forbidden'));
+		if ($old['scope'] === 'shared' ? !self::canManage() : (string)$old['owner'] !== NuAuth::ownerId()) throw new RuntimeException(t('err_forbidden'));
 		nu_db()->run('DELETE FROM ' . self::TABLE . ' WHERE zzzzsys_nunext_list_view_id = ?', [$id]);
 		if (self::listDefault($L['key']) === $id) self::setListDefault($L, 'default');
 		if ($old['scope'] === 'shared') NuLog::write('list_view_deleted', self::TABLE, $id, ['list' => $L['key'], 'name' => $old['name']]);
@@ -594,7 +621,6 @@ final class NuListView
 		return compact('L', 'views', 'view', 'def', 'cols', 'sort', 'dir', 'per', 'pg', 'total', 'rows', 'keep', 'keepSort', 'vp');
 	}
 
-	/** The list card: title bar, filters, table (desktop), cards (phone) or grid, pager, editor data. */
 	/** Links of a cell as plain text (inside a card that is a link itself). */
 	private static function unlink(string $html): string
 	{
@@ -624,6 +650,7 @@ final class NuListView
 			. ($add ? '<a class="btn btn-primary" href="' . h((string)$add[0]) . '"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . h((string)$add[1]) . '</a>' : '') . '</div>';
 	}
 
+	/** The list card: title bar, filters, table (desktop), cards (phone) or grid, pager, editor data. */
 	public static function card(array $st, array $opt = []): string
 	{
 		['L' => $L, 'views' => $views, 'view' => $view, 'def' => $def, 'cols' => $cols, 'sort' => $sort, 'dir' => $dir, 'per' => $per, 'pg' => $pg,
@@ -813,7 +840,6 @@ final class NuListView
 		return $chips;
 	}
 
-	/** The "View" menu in the title bar. */
 	/**
 	 * $opt['more']: buttons that sit in the title bar from 576 px on and – with Print – in a ⋮ menu right of the Add button on
 	 * phones. Each entry: ['icon' => 'bi-…', 'label' => …, 'href' => …, 'title' => …, 'blank' => bool, 'id' => …].
@@ -880,6 +906,7 @@ final class NuListView
 			. '<ul class="dropdown-menu dropdown-menu-end shadow-sm nuLvSortMenu">' . $items . '</ul></div>';
 	}
 
+	/** The "View" menu in the title bar. */
 	private static function menu(array $L, array $views, array $view, array $keep): string
 	{
 		$vp = self::viewParam($L);

@@ -8,7 +8,8 @@ final class NuEmailPage
 	public static function state(?string $st): string
 	{
 		$st = (string)$st;
-		$cls = $st === 'sent' ? 'bg-success-subtle text-success-emphasis' : ($st === 'error' ? 'bg-danger-subtle text-danger-emphasis' : 'bg-secondary-subtle text-secondary-emphasis');
+		$cls = $st === 'sent' ? 'bg-success-subtle text-success-emphasis' : ($st === 'error' ? 'bg-danger-subtle text-danger-emphasis'
+			: ($st === 'redirected' ? 'bg-warning-subtle text-warning-emphasis' : 'bg-secondary-subtle text-secondary-emphasis'));
 		$l = t('mail_state_' . $st);
 		return '<span class="badge ' . $cls . '">' . h($l === 'mail_state_' . $st ? $st : $l) . '</span>';
 	}
@@ -31,6 +32,16 @@ final class NuEmailPage
 		$testResult = $nuIn['testResult'] ?? null;
 		if (nu_is_post()) {
 			$action = nu_post('action');
+
+			if ($action === 'redirect_save') {                                        // test e-mails: global switch and test address
+				NuAcl::require(NuAcl::FORM_SETUP, 'save');
+				$rErr = NuMailRedirect::save(nu_post('mail_redirect_mode'), nu_post('mail_redirect_to'));
+				if (!$rErr) {
+					nu_flash('success', t('mredir_saved'));
+					nu_redirect(nu_url('email', ['tab' => 'settings']) . '#nuMailRedirCard');
+				}
+				$errors = array_merge((array)$errors, $rErr);
+			}
 
 			if ($action === 'oauth_disconnect') {                                     // OAuth 2: forget the connected mailbox
 				NuAcl::require(NuAcl::FORM_SETUP, 'save');

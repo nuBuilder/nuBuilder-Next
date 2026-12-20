@@ -31,6 +31,9 @@ final class NuPhp
 	/** Variables a hook's code reads: nu_check_password_policy gets $newPassword …, its $check comes back here. */
 	public static array $vars         = [];
 
+	/** Cells of nuFORMdata that code set (nuSetNuDataValue / nuNextSetSaveValue): [form id => [row => [field => true]]] – NuRecord saves them past read-only / hidden. */
+	public static array $codeSet = [];
+
 	public static function reset(): void
 	{
 		self::$errors = self::$js = self::$formValues = self::$props = self::$globals = self::$deleted = self::$debug = [];
@@ -41,6 +44,7 @@ final class NuPhp
 		self::$result = null;
 		self::$error = '';
 		self::$vars = [];
+		self::$codeSet = [];
 	}
 
 	/** Loads $nuConfigIncludePHP files once (global helper functions of an installation). */
@@ -126,6 +130,13 @@ final class NuPhp
 			if (count(self::$warnings) < 50 && !in_array($msg, self::$warnings, true)) self::$warnings[] = $msg;
 			return true;                                   // warnings/notices are logged, not fatal (like nuBuilder)
 		});
+		// nuBuilder Forte's request variables that its code reads directly: $_POST['nuHash'] (the hash variables of the call) and, in
+		// Before / After Save, $_POST['nudata'] (nudata.php: the same objects as $nudata – a value changed there reaches the save).
+		// Put back afterwards, so nested code (nuEval, hooks) and nuBuilder Next's own request see what they had.
+		$postKeep = [];
+		foreach (['nuHash', 'nudata'] as $k) $postKeep[$k] = array_key_exists($k, $_POST) ? [$_POST[$k]] : null;
+		$_POST['nuHash'] = $hash;
+		if (array_key_exists('nudata', $vars)) $_POST['nudata'] = $vars['nudata'];
 		ob_start();
 		try {
 			nu_db()->native(static fn () => self::evaluate($code, $vars));   // code of the application: server-side prepares
@@ -133,6 +144,7 @@ final class NuPhp
 			self::$errors[] = ['message' => "$label: " . $e->getMessage(), 'field' => ''];
 		} catch (Throwable $e) {
 			error_log("nuBuilder Next PHP $label: " . $e->getMessage() . ' line ' . $e->getLine());
+			self::debugResult($label, $e, $hash);
 			$u = NuAuth::user();
 			self::$errors[] = [
 				'message' => ($u && $u['globeadmin']) || nu_debug() || PHP_SAPI === 'cli'   // cli: nucron.php run – the administrator's own terminal / error mail
@@ -143,6 +155,7 @@ final class NuPhp
 		} finally {
 			self::$output .= (string)ob_get_clean();
 			restore_error_handler();
+			foreach ($postKeep as $k => $v) { if ($v === null) unset($_POST[$k]); else $_POST[$k] = $v[0]; }
 		}
 		NuDebugLog::$context = $prevContext;
 		if (self::$debug) self::logDebug();
@@ -213,6 +226,30 @@ final class NuPhp
 			self::$error = is_string($error) ? $error : '';
 			if ($__vars) self::$vars = get_defined_vars();   // e.g. $check of nu_check_password_policy
 		}
+	}
+
+	/** Errors already written to Debug results in this request (the same code failing in every sub-form row: one result). */
+	private static array $debugged = [];
+
+	/**
+	 * An error of form code or a procedure (exception, "Call to undefined function", type error …) as a Debug result: a normal user only
+	 * sees "error in the code", so the globeadmin finds the details later (the red bug icon, Debug results) – the message, the line, the
+	 * user and the form / record it ran for. Flag "php error".
+	 */
+	private static function debugResult(string $label, Throwable $e, array $hash): void
+	{
+		$key = $label . '|' . $e->getMessage() . '|' . $e->getLine();
+		if (isset(self::$debugged[$key]) || count(self::$debugged) >= 20 || !class_exists('NuDebugLog')) return;
+		self::$debugged[$key] = true;
+		$where = [];
+		foreach (['FORM_ID' => 'form', 'RECORD_ID' => 'record', 'LOGIN_NAME' => 'user'] as $k => $n) {
+			$v = (string)($hash[$k] ?? '');
+			if ($v !== '') $where[] = $n . ' ' . $v;
+		}
+		$msg = $label . ': ' . $e->getMessage() . ' (line ' . $e->getLine() . ', ' . get_class($e) . ')' . ($where ? "\n" . implode(' · ', $where) : '');
+		$keep = [self::$hash, self::$result, self::$error, self::$vars, self::$errors, self::$output, self::$js];
+		try { NuDebugLog::write($msg, 'php error'); } catch (Throwable $ig) { nu_ignored($ig, 'debug result of a PHP error'); }
+		finally { [self::$hash, self::$result, self::$error, self::$vars, self::$errors, self::$output, self::$js] = $keep; }
 	}
 
 	private static function logDebug(): void

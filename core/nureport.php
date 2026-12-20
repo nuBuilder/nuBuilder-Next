@@ -28,26 +28,14 @@ final class NuReport
 	/** Creates nuBuilder's report and SQL builder tables when they are missing (a database without nuBuilder). */
 	public static function ensureTables(): void
 	{
-		$db = nu_db();
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$opt = $db->tableOptions();
-		$tables = [
-			'zzzzsys_report' => 'zzzzsys_report_id ' . $T('id') . ' NOT NULL PRIMARY KEY, sre_code ' . $T('text', '300') . ' NULL, sre_description ' . $T('text', '300') . ' NULL, '
-				. 'sre_group ' . $T('text', '100') . ' NULL, sre_zzzzsys_php_id ' . $T('text', '200') . ' NULL, sre_zzzzsys_form_id ' . $T('id') . ' NULL, '
-				. 'sre_layout ' . $T('longtext') . ' NULL, sre_json ' . $T('longtext') . ' NULL',
-			'zzzzsys_access_report' => 'zzzzsys_access_report_id ' . $T('id') . ' NOT NULL PRIMARY KEY, sre_zzzzsys_access_id ' . $T('id') . ' NULL, '
-				. 'sre_zzzzsys_report_id ' . $T('id') . ' NULL, srp_json ' . $T('longtext') . ' NULL',
-			'zzzzsys_select' => 'zzzzsys_select_id ' . $T('id') . ' NOT NULL PRIMARY KEY, sse_code ' . $T('text', '50') . ' NULL, sse_description ' . $T('text', '300') . ' NULL, '
-				. 'sse_json ' . $T('longtext') . ' NULL, sse_sql ' . $T('longtext') . ' NULL, sse_edit ' . $T('text', '1') . ' NULL, sse_system ' . $T('text', '1') . ' NULL',
-			'zzzzsys_select_clause' => 'zzzzsys_select_clause_id ' . $T('id') . ' NOT NULL PRIMARY KEY, ssc_zzzzsys_select_id ' . $T('id') . ' NULL, '
-				. 'ssc_type ' . $T('text', '300') . ' NULL, ssc_field ' . $T('text', '500') . ' NULL, ssc_clause ' . $T('text', '500') . ' NULL, '
-				. 'ssc_sort ' . $T('text', '10') . ' NULL, ssc_order ' . $T('text', '500') . ' NULL, ssc_json ' . $T('longtext') . ' NULL',
-		];
-		foreach ($tables as $name => $cols) {
-			if ($db->tableExists($name)) continue;
-			$db->run("CREATE TABLE $name ($cols)$opt");
-			NuDB::forgetColumns($name);
-		}
+		NuDDL::ensureTable('zzzzsys_report', ['zzzzsys_report_id' => 'id', 'sre_code' => 'text:300', 'sre_description' => 'text:300', 'sre_group' => 'text:100',
+			'sre_zzzzsys_php_id' => 'text:200', 'sre_zzzzsys_form_id' => 'id', 'sre_layout' => 'longtext', 'sre_json' => 'longtext']);
+		NuDDL::ensureTable('zzzzsys_access_report', ['zzzzsys_access_report_id' => 'id', 'sre_zzzzsys_access_id' => 'id', 'sre_zzzzsys_report_id' => 'id',
+			'srp_json' => 'longtext']);
+		NuDDL::ensureTable('zzzzsys_select', ['zzzzsys_select_id' => 'id', 'sse_code' => 'text:50', 'sse_description' => 'text:300', 'sse_json' => 'longtext',
+			'sse_sql' => 'longtext', 'sse_edit' => 'text:1', 'sse_system' => 'text:1']);
+		NuDDL::ensureTable('zzzzsys_select_clause', ['zzzzsys_select_clause_id' => 'id', 'ssc_zzzzsys_select_id' => 'id', 'ssc_type' => 'text:300',
+			'ssc_field' => 'text:500', 'ssc_clause' => 'text:500', 'ssc_sort' => 'text:10', 'ssc_order' => 'text:500', 'ssc_json' => 'longtext']);
 	}
 
 	public static function available(): bool
@@ -91,29 +79,13 @@ final class NuReport
 	/** Access levels with [zzzzsys_access_id, sal_code, sal_description, sal_group, granted]. */
 	public static function access(string $id): array
 	{
-		$db = nu_db();
-		$granted = $id !== '' && $db->tableExists(self::ACCESS)
-			? array_flip(array_column($db->all('SELECT sre_zzzzsys_access_id FROM zzzzsys_access_report WHERE sre_zzzzsys_report_id = ?', [$id]), 'sre_zzzzsys_access_id')) : [];
-		$out = [];
-		foreach (NuAcl::levelsByGroup() as $a) {
-			$a = ['zzzzsys_access_id' => (string)$a['zzzzsys_access_id'], 'sal_code' => $a['sal_code'], 'sal_description' => $a['sal_description'], 'sal_group' => $a['sal_group'] ?? null];
-			$out[] = $a + ['granted' => isset($granted[$a['zzzzsys_access_id']])];
-		}
-		return $out;
+		return NuAcl::grants(self::ACCESS, 'sre_zzzzsys_access_id', 'sre_zzzzsys_report_id', $id);
 	}
 
 	/** Sets the access levels that may run the report. @return array{added: string[], removed: string[]} access level codes */
 	public static function setAccess(string $id, array $accessIds): array
 	{
-		$db = nu_db();
-		$codes = NuAcl::levelCodes();
-		$want = array_values(array_intersect(array_map('strval', $accessIds), array_keys($codes)));
-		$have = array_column($db->all('SELECT sre_zzzzsys_access_id FROM zzzzsys_access_report WHERE sre_zzzzsys_report_id = ?', [$id]), 'sre_zzzzsys_access_id');
-		$add = array_diff($want, $have);
-		$del = array_diff($have, $want);
-		foreach ($add as $a) $db->insert(self::ACCESS, ['zzzzsys_access_report_id' => nu_id(), 'sre_zzzzsys_access_id' => $a, 'sre_zzzzsys_report_id' => $id]);
-		foreach ($del as $a) $db->run('DELETE FROM zzzzsys_access_report WHERE sre_zzzzsys_report_id = ? AND sre_zzzzsys_access_id = ?', [$id, $a]);
-		return ['added' => array_map(static fn($a) => (string)($codes[$a] ?? $a), array_values($add)), 'removed' => array_map(static fn($a) => (string)($codes[$a] ?? $a), array_values($del))];
+		return NuAcl::setGrants(self::ACCESS, 'sre_zzzzsys_access_id', 'sre_zzzzsys_report_id', $id, $accessIds);
 	}
 
 	/** Fields compared for the change history. */
@@ -701,11 +673,8 @@ final class NuReport
 		file_put_contents($path, $pdf);
 		$db = nu_db();
 		$id = nu_id();
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		if (!$db->tableExists('pdf_temp')) {
-			$db->run('CREATE TABLE pdf_temp (pdf_temp_id ' . $T('id') . ' NOT NULL PRIMARY KEY, pdf_added_by ' . $T('id') . ' NULL, pdf_code ' . $T('text', '100') . ' NULL, '
-				. 'pdf_tag ' . $T('text', '100') . ' NULL, pdf_file_name ' . $T('text', '255') . ' NULL, pdf_created ' . $T('datetime') . ' NULL)' . $db->tableOptions());
-		}
+		NuDDL::ensureTable('pdf_temp', ['pdf_temp_id' => 'id', 'pdf_added_by' => 'id', 'pdf_code' => 'text:100', 'pdf_tag' => 'text:100', 'pdf_file_name' => 'text:255',
+			'pdf_created' => 'datetime']);
 		$db->insert('pdf_temp', ['pdf_temp_id' => $id, 'pdf_added_by' => (string)(NuAuth::user()['id'] ?? ''), 'pdf_code' => mb_substr($code, 0, 100),
 			'pdf_tag' => mb_substr($tag, 0, 100), 'pdf_file_name' => $path, 'pdf_created' => $db->stamp()]);
 		return ['id' => $id, 'filename' => $path];

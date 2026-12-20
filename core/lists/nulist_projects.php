@@ -5,7 +5,6 @@ defined('NU_ROOT') || exit;
 /** The system list "projects" – part of NuListDefs (one file per list, code review L3; the format is described there). */
 trait NuListProjects
 {
-	/** User help pages (core/nuuserhelp.php): the pages themselves (lang ''), with their translations, access levels and where they are used. */
 	/** Projects (core/nuproject.php). */
 	private static function projects(): array
 	{

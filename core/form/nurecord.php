@@ -267,7 +267,10 @@ final class NuRecord
 				continue;
 			}
 			if (!array_key_exists($f, $values) || $f === $meta->primaryKey()) continue;
-			if (!NuFieldAccess::writable($o, $isNew)) { self::dropped($meta, $f); continue; }   // read only / hidden (protect_fields), field data access
+			if (!NuFieldAccess::writable($o, $isNew) && !(isset(self::$codeSet[''][$f]) && NuFieldAccess::writableByCode($o, $isNew))) {   // read only / hidden (protect_fields), field data access
+				self::dropped($meta, $f);                        // … unless Before Save set it on the server
+				continue;
+			}
 			$col = self::column($columns, $f);
 			if ($col === null) continue;
 			if (!$isNew && !isset($edited[$f])) continue;
@@ -342,8 +345,9 @@ final class NuRecord
 		$auditOn   = NuAudit::on() && NuAudit::audited($tName);
 		$old       = static fn(string $id) => $auditOn ? ($db->one("SELECT * FROM $table WHERE $pkCol = ? AND $fkCol = ?", [$id, $parentId]) ?? []) : [];
 
-		foreach (is_array($sf['rows'] ?? null) ? $sf['rows'] : [] as $r) {
+		foreach (is_array($sf['rows'] ?? null) ? $sf['rows'] : [] as $rk => $r) {
 			if (!is_array($r)) continue;
+			$byCode  = self::$codeSet[$sfId][$rk] ?? [];         // fields Before Save set in this row
 			$rowPk   = trim((string)($r['pk'] ?? ''));
 			$deleted = !empty($r['deleted']);
 			$vals    = is_array($r['values'] ?? null) ? $r['values'] : [];
@@ -364,7 +368,7 @@ final class NuRecord
 				if (!$display && !in_array($so['sob_all_type'], self::SAVED_TYPES, true) || ($so['sob_input_type'] ?? '') === 'button' || NuRender::isUppy($so)) continue;   // Uppy: files go to the server folder
 				if (!array_key_exists($f, $vals)) continue;
 				if ($display && !isset($ed[$f])) continue;
-				if (!NuFieldAccess::writable($so, $rowPk === '')) { self::dropped($sub, $f); continue; }   // field data access per row
+				if (!NuFieldAccess::writable($so, $rowPk === '') && !(isset($byCode[$f]) && NuFieldAccess::writableByCode($so, $rowPk === ''))) { self::dropped($sub, $f); continue; }   // field data access per row
 				$col = self::column($columns, $f);
 				if ($col === null || $col === $pkCol || $col === $fkCol || $col === $nl) continue;
 				if ($rowPk !== '' && !isset($ed[$f])) continue;
@@ -580,6 +584,8 @@ final class NuRecord
 	 * $accessHash: the hash of the form being drawn or saved (set by NuRender / save); one query per object and record.
 	 */
 	public static array $accessHash = [];
+	/** Fields Before Save set on the server: ['' => [field => true], sub-form id => [row key => [field => true]]] (applyFormData). */
+	private static array $codeSet = [];
 	private static array $accessCache = [];
 
 	public static function accessOf(array $o): string
@@ -669,7 +675,6 @@ final class NuRecord
 		return $l !== '' ? $l : (string)$o['sob_all_id'];
 	}
 
-	/** Posted subforms in nuBuilder's nuSubformObject() shape, for BS/AS hooks. */
 	/**
 	 * nuBuilder's nuFORMdata (nuform.js nuFORM.data()): the edit form ('nuBuilder4EditForm') and its sub-forms as objects with fields
 	 * (ID first, nuDelete last), rows, edited, deleted – for nuGetNuDataValue() / nuSetNuDataValue() in Before / After Save.
@@ -701,6 +706,7 @@ final class NuRecord
 	/** Values the code changed in nuFORMdata go into the save (only changed cells and cells it marked edited). */
 	private static function applyFormData(array $formData, array &$values, array &$edited, array &$posted): void
 	{
+		self::$codeSet = [];
 		foreach ($formData as $d) {
 			if (!$d instanceof stdClass || !is_array($d->fields ?? null) || !is_array($d->rows ?? null)) continue;
 			$fields = array_values($d->fields);
@@ -710,9 +716,11 @@ final class NuRecord
 				foreach ($fields as $i => $f) {
 					if ($i === 0 || $f === 'nuDelete' || !array_key_exists($i, $row) || !is_scalar($row[$i]) && $row[$i] !== null) continue;
 					$was = isset($values[$f]) && is_scalar($values[$f]) ? (string)$values[$f] : '';
-					if ((string)$row[$i] === $was && (empty($ed[$i]) || isset($edited[$f]))) continue;
+					$set = isset(NuPhp::$codeSet['nuBuilder4EditForm'][0][$f]);
+					if ((string)$row[$i] === $was && !$set && (empty($ed[$i]) || isset($edited[$f]))) continue;
 					$values[$f] = (string)$row[$i];
 					$edited[$f] = true;
+					self::$codeSet[''][$f] = true;                  // set on the server: saved past read only / hidden
 				}
 				continue;
 			}
@@ -725,7 +733,9 @@ final class NuRecord
 				foreach ($fields as $i => $f) {
 					if ($i === 0 || $f === 'nuDelete' || !array_key_exists($i, $row) || !is_scalar($row[$i]) && $row[$i] !== null) continue;
 					$was = isset($r['values'][$f]) && is_scalar($r['values'][$f]) ? (string)$r['values'][$f] : '';
-					if ((string)$row[$i] === $was && empty($ed[$i])) continue;
+					$set = isset(NuPhp::$codeSet[$sfId][$n][$f]);
+					if ((string)$row[$i] === $was && empty($ed[$i]) && !$set) continue;
+					if ((string)$row[$i] !== $was || $set) self::$codeSet[$sfId][$key][$f] = true;
 					$posted[$sfId]['rows'][$key]['values'][$f] = (string)$row[$i];
 					$list = (array)($posted[$sfId]['rows'][$key]['edited'] ?? []);
 					if (!in_array($f, $list, true)) $list[] = $f;
@@ -735,6 +745,7 @@ final class NuRecord
 		}
 	}
 
+	/** Posted subforms in nuBuilder's nuSubformObject() shape, for BS/AS hooks. */
 	private static function nuSubformObjects(NuFormMeta $meta, array $posted): array
 	{
 		$out = [];

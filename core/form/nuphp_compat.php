@@ -319,6 +319,64 @@ if (!function_exists('db_fetch_value')) {
 		];
 	}
 
+	/**
+	 * nuBuilder Forte: the signed-in user's access as Forte keeps it in zzzzsys_session.sss_access – an object with session
+	 * (zzzzsys_user_id, zzzzsys_access_id, sus_login_name, sus_name …, global_access '1' / '0', language, user_permissions …),
+	 * access_level_code, access_level_group and the lists forms ([id, add, print, save, clone, delete]), reports ([id, form id]) and
+	 * procedures ([id, form id]). A user signed in through nuBuilder Forte's shared login gets Forte's own row; otherwise the same
+	 * shape is built from nuBuilder Next's user and the rows of the user's access levels (main + active additional ones).
+	 */
+	function nuAllowedActivities(): object
+	{
+		static $memo = null;
+		if ($memo !== null) return $memo;
+		$u = NuAuth::user();
+		$db = nu_db();
+		if ($u && ($u['nb_session'] ?? '') !== '') {             // shared login: nuBuilder Forte's own row, as Forte reads it
+			$raw = $db->value('SELECT sss_access FROM zzzzsys_session WHERE zzzzsys_session_id = ?', [(string)$u['nb_session']]);
+			$forte = is_string($raw) ? json_decode($raw, false) : null;
+			if (is_object($forte)) return $memo = $forte;
+		}
+		$b = NuHash::base();
+		$ga = ($b['GLOBAL_ACCESS'] ?? '0') === '1';
+		$session = [
+			'zzzzsys_access_id' => $ga ? '' : (string)($b['ACCESS_LEVEL_ID'] ?? ''), 'zzzzsys_user_id' => (string)($b['USER_ID'] ?? ''),
+			'sus_login_name' => (string)($b['LOGIN_NAME'] ?? ''), 'sus_name' => (string)($b['USER_NAME'] ?? ''),
+			'sus_first_name' => (string)($b['USER_FIRST_NAME'] ?? ''), 'sus_last_name' => (string)($b['USER_LAST_NAME'] ?? ''),
+			'language' => (string)($b['LANGUAGE'] ?? ''), 'sus_position' => (string)($b['USER_POSITION'] ?? ''),
+			'sus_department' => (string)($b['USER_DEPARTMENT'] ?? ''), 'sus_team' => (string)($b['USER_TEAM'] ?? ''),
+			'sus_code' => (string)($b['USER_CODE'] ?? ''), 'sus_additional1' => (string)($b['USER_ADDITIONAL1'] ?? ''),
+			'sus_additional2' => (string)($b['USER_ADDITIONAL2'] ?? ''), 'sus_accessibility_features' => !empty($b['USER_A11Y']) ? '1' : '',
+			'dev_mode' => ($b['DEV_MODE'] ?? '0') === '1' ? '1' : '0', 'user_permissions' => (string)($b['USER_PERMISSIONS'] ?? ''),
+			'global_access' => $ga ? '1' : '0', 'ip_address' => nu_client_ip(), 'zzzzsys_form_id' => (string)($b['HOME_ID'] ?? ''),
+		];
+		$forms = $reports = $procs = [];
+		try {
+			if ($ga) {                                            // Forte: every form / report / procedure, forms without button flags
+				foreach ($db->all('SELECT zzzzsys_form_id AS id FROM zzzzsys_form') as $r) $forms[] = [(string)$r['id']];
+				foreach ($db->all('SELECT zzzzsys_report_id AS id, sre_zzzzsys_form_id AS form_id FROM zzzzsys_report') as $r) $reports[] = [(string)$r['id'], (string)$r['form_id']];
+				foreach ($db->all('SELECT zzzzsys_php_id AS id, sph_zzzzsys_form_id AS form_id FROM zzzzsys_php') as $r) $procs[] = [(string)$r['id'], (string)$r['form_id']];
+			} elseif ($u && ($lv = NuUserAccess::levels($u))) {
+				$in = implode(', ', array_fill(0, count($lv), '?'));
+				$seen = [];
+				foreach ($db->all("SELECT slf_zzzzsys_form_id AS id, slf_add_button AS a, slf_print_button AS p, slf_save_button AS s, slf_clone_button AS c, slf_delete_button AS d FROM zzzzsys_access_form WHERE slf_zzzzsys_access_id IN ($in)", $lv) as $r) {
+					$id = (string)$r['id'];
+					$row = [$id, (string)$r['a'], (string)$r['p'], (string)$r['s'], (string)$r['c'], (string)$r['d']];
+					if (!isset($seen[$id])) { $seen[$id] = count($forms); $forms[] = $row; continue; }
+					for ($i = 1; $i <= 5; $i++) if ($row[$i] === '1') $forms[$seen[$id]][$i] = '1';   // a right any level grants counts
+				}
+				foreach ($db->all("SELECT DISTINCT r.zzzzsys_report_id AS id, r.sre_zzzzsys_form_id AS form_id FROM zzzzsys_access_report a JOIN zzzzsys_report r ON r.zzzzsys_report_id = a.sre_zzzzsys_report_id WHERE a.sre_zzzzsys_access_id IN ($in)", $lv) as $r) $reports[] = [(string)$r['id'], (string)$r['form_id']];
+				if ($db->tableExists('zzzzsys_access_php')) {
+					$active = isset($db->columns('zzzzsys_php')['sph_status']) ? " AND COALESCE(p.sph_status, '1') = '1'" : '';
+					foreach ($db->all("SELECT DISTINCT p.zzzzsys_php_id AS id, p.sph_zzzzsys_form_id AS form_id FROM zzzzsys_access_php a JOIN zzzzsys_php p ON p.zzzzsys_php_id = a.slp_zzzzsys_php_id WHERE a.slp_zzzzsys_access_id IN ($in)$active", $lv) as $r) $procs[] = [(string)$r['id'], (string)$r['form_id']];
+				}
+			}
+		} catch (Throwable $e) { nu_ignored($e, 'nuAllowedActivities: lists left empty'); }
+		$all = ['session' => $session, 'forms' => $forms, 'reports' => $reports, 'procedures' => $procs,
+				'access_level_code' => $ga ? '' : (string)($b['ACCESS_LEVEL_CODE'] ?? ''), 'access_level_group' => $ga ? '' : (string)($b['ACCESS_LEVEL_GROUP'] ?? '')];
+		return $memo = json_decode((string)json_encode($all), false);   // objects and arrays as Forte's nuJsonDecode() gives them
+	}
+
 	/** Replaces a hash variable for the code that runs after this one in the same request (not system variables). */
 	function nuChangeHashVariable($h, $v): void
 	{
@@ -388,7 +446,7 @@ if (!function_exists('db_fetch_value')) {
 		$r = nu_db()->one('SELECT sph_code, sph_php FROM zzzzsys_php WHERE zzzzsys_php_id = ?', [(string)$phpid]);
 		if (!$r || trim((string)$r['sph_php']) === '') return '';
 		$before = strlen(NuPhp::$output);
-		$fd = NuPhp::$hash['nuFORMdata'] ?? '';
+		$fd = $_POST['nudata'] ?? (NuPhp::$hash['nuFORMdata'] ?? '');   // as Forte: inside a save the posted rows ($_POST['nudata'])
 		$hash = NuPhp::$hash;
 		NuPhp::run((string)$r['sph_php'], $hash, 'nuEval ' . ($r['sph_code'] !== null && $r['sph_code'] !== '' ? (string)$r['sph_code'] : (string)$phpid), ['nudata' => $fd]);
 		NuPhp::$hash = $hash;

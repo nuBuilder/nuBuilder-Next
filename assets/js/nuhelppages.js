@@ -28,12 +28,15 @@
 	// pictures are stored as files on the server: POST action upload_image → {location}
 	function upload(blob, name) {
 		var fd = new FormData();
-		fd.append('_csrf', (form.querySelector('input[name=_csrf]') || {}).value || '');
 		fd.append('action', 'upload_image');
 		fd.append('file', blob, name || 'image');
-		return fetch(form.getAttribute('data-ai-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) {
+		return aiPost(fd, true).then(function (r) {
 			return r.json().then(function (j) { if (!r.ok || !j.location) throw new Error(j.error || 'upload'); return j.location; });
 		});
+	}
+	/** POST to the page's AI / link actions (data-ai-url) with the form token; JSON answer – raw true: the response itself. */
+	function aiPost(fd, raw) {
+		return NuUtil.post(form.getAttribute('data-ai-url'), fd, {csrf: (form.querySelector('input[name=_csrf]') || {}).value || '', strict: true, raw: !!raw});
 	}
 	// the HTML source stays hidden (class nuTmceWait, set by the page) until TinyMCE is there or cannot come
 	function shown() { body.classList.remove('nuTmceWait'); }
@@ -247,10 +250,9 @@
 		relBox.classList.add('d-none');
 		if (!aiForm.value) return;
 		var fd = new FormData();
-		fd.append('_csrf', (form.querySelector('input[name=_csrf]') || {}).value || '');
 		fd.append('action', 'related');
 		fd.append('form', aiForm.value);
-		fetch(form.getAttribute('data-ai-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+		aiPost(fd).then(function (j) {
 			if (seq !== relSeq || !j.ok || !j.related.length) return;
 			j.related.forEach(function (r, i) {
 				var d = document.createElement('div'), c = document.createElement('input'), l = document.createElement('label'), k = document.createElement('span');
@@ -285,8 +287,7 @@
 	if (ai && copyBtn) {
 		var aiPrompt = function () {
 			var fd = new FormData();
-			fd.append('_csrf', (form.querySelector('input[name=_csrf]') || {}).value || '');
-			fd.append('action', 'ai_prompt');
+				fd.append('action', 'ai_prompt');
 			fd.append('mode', ai.getAttribute('data-mode'));
 			fd.append('code', ai.getAttribute('data-code'));
 			var lg = document.getElementById('uhAiLang');               // draft: the chosen language, translation: its own
@@ -295,7 +296,7 @@
 			if (f) fd.append('form', f.value);
 			document.querySelectorAll('#uhAiRel input:checked').forEach(function (c) { fd.append('related[]', c.value); });
 			if (n) fd.append('note', n.value);
-			return fetch(form.getAttribute('data-ai-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+			return aiPost(fd).then(function (j) {
 				if (!j.ok) return '';
 				promptBox.value = j.prompt;
 				promptBox.classList.remove('d-none');
@@ -332,10 +333,9 @@
 				// Markdown or plain text: kept as it is on a Markdown page, converted to HTML for the visual editor
 				if (fmtMd && fmtMd.checked) { put(a); return; }
 				var fd = new FormData();
-				fd.append('_csrf', (form.querySelector('input[name=_csrf]') || {}).value || '');
 				fd.append('action', 'md_html');
 				fd.append('text', a);
-				fetch(form.getAttribute('data-ai-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); })
+				aiPost(fd)
 					.then(function (j) { put(j.ok ? j.html : a); }, function () { put(a); });
 			};
 			if (getText().trim() && window.nuConfirmAsk) window.nuConfirmAsk(tx('replace'), go); else go();
@@ -346,9 +346,8 @@
 	var usage = document.getElementById('uhUsage'), linkDlg = document.getElementById('uhLinkDlg');
 	function linkPost(data) {
 		var fd = new FormData();
-		fd.append('_csrf', (form.querySelector('input[name=_csrf]') || {}).value || '');
 		Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
-		return fetch(form.getAttribute('data-ai-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); });
+		return aiPost(fd);
 	}
 	function drawUsage(list) {
 		if (!usage) return;

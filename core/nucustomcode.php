@@ -51,7 +51,6 @@ final class NuCustomCode
 		return substr(hash('sha256', $code), 0, 16);
 	}
 
-	/** Save JS, CSS and scope; returns the names of the changed parts. */
 	/**
 	 * Global CSS is served as a .css file, where <style> is not CSS (the browser skips the rule it runs into). CSS pasted from Form CSS
 	 * often comes wrapped: when the text starts with <style …> and ends with </style>, every <style …> / </style> tag is removed
@@ -64,6 +63,7 @@ final class NuCustomCode
 		return trim((string)preg_replace('#</?style\b[^>]*>#i', '', $t)) . "\n";
 	}
 
+	/** Save JS, CSS and scope; returns the names of the changed parts. */
 	public static function save(?string $js, ?string $css, ?array $scope): array
 	{
 		NuSchema::ensure();

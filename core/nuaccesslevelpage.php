@@ -38,6 +38,7 @@ final class NuAccessLevelPage
 				$db->delete('zzzzsys_access', 'zzzzsys_access_id', $id);
 			});
 			if (NuHome::startMode($id) === 'form') NuHome::setStartMode($id, 'tiles');
+			NuHome::setStartChoose($id, false);
 			NuLog::write('access_deleted', 'zzzzsys_access', $id, ['code' => $existing['sal_code']] + ($emptied ? ['users_without_level' => $emptied] : []));
 			nu_flash('success', t('access_deleted', $existing['sal_code']));
 			nu_redirect(nu_url('access'));
@@ -78,6 +79,7 @@ final class NuAccessLevelPage
 			$v['sal_zzzzsys_form_id'] = nu_post('sal_zzzzsys_form_id');
 			$v['sal_use_2fa']         = nu_check('sal_use_2fa');
 			$v['start_page']          = nu_post('start_page') === 'form' ? 'form' : 'tiles';
+			$v['start_choose']        = nu_post('start_choose') === '1';
 
 			if ($v['sal_code'] === '') {
 				$errors['sal_code'] = t('err_required');
@@ -186,6 +188,7 @@ final class NuAccessLevelPage
 				});
 
 				if (NuHome::startMode((string)$newId) !== $v['start_page']) NuHome::setStartMode((string)$newId, $v['start_page']);
+				NuHome::setStartChoose((string)$newId, $v['start_choose'] && $v['sal_zzzzsys_form_id'] !== '');   // users may choose: only with a Home form
 				NuLog::write($isNew ? 'access_created' : 'access_updated', 'zzzzsys_access', $newId,
 					['code' => $v['sal_code'], 'forms' => count(array_filter($rows, static fn($r) => empty($r['remove']))), 'start_page' => $v['start_page']]);
 				nu_flash('success', $isNew ? t('access_created', $v['sal_code']) : t('saved'));

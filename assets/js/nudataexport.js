@@ -33,10 +33,9 @@
 	// ------------------------------------------------------------------ server calls
 	function post(action, data) {
 		var fd = new FormData();
-		fd.append('_csrf', form.querySelector('[name=_csrf]').value);
 		fd.append('action', action);
 		Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
-		return fetch(D.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {Accept: 'application/json'}}).then(function (r) { return r.json(); });
+		return NuUtil.post(D.url, fd, {csrf: form.querySelector('[name=_csrf]').value, strict: true});
 	}
 	function tables() {
 		if (cache.tables) return Promise.resolve(cache);

@@ -18,12 +18,8 @@ final class NuDebugLog
 		static $done = false;
 		if ($done) return;
 		$done = true;
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$db->run('CREATE TABLE ' . self::TABLE . ' (zzzzsys_debug_id ' . $T('id') . ' NOT NULL PRIMARY KEY, deb_message ' . $T('longtext') . ' NULL, '
-			. 'deb_flag ' . $T('text', '50') . ' NULL, deb_added ' . $T('int') . ' NULL, deb_user_id ' . $T('id') . ' NULL, deb_json ' . $T('longtext') . ' NULL)'
-			. $db->tableOptions());
+		NuDDL::ensureTable(self::TABLE, ['zzzzsys_debug_id' => 'id', 'deb_message' => 'longtext', 'deb_flag' => 'text:50', 'deb_added' => 'int',
+			'deb_user_id' => 'id', 'deb_json' => 'longtext']);
 	}
 
 	/** nuBuilder's message: "<date> - <code> line <n>\n\n<br>\n" + "[i] : value" per argument. */

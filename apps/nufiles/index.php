@@ -226,6 +226,7 @@ $v = static function (string $c, string $fallback, string $file) use ($nu): stri
 <script src="<?= $v('NU_BS', 'vendor/bundled/bootstrap-5.3.9', 'js/bootstrap.bundle.min.js') ?>"></script>
 <script src="<?= $v('NU_CODEMIRROR', 'vendor/bundled/codemirror-6.44.2', 'codemirror-bundle.js') ?>"></script>
 <?php if (function_exists('nu_asset')): // nuBuilder Next's code editor toolbar (undo / redo, search, replace, comment, format, copy / paste) ?>
+<script src="<?= $nu->h(nu_asset('assets/js/nuutil.js')) ?>"></script>
 <script src="<?= $nu->h(nu_asset('assets/js/nu/nucodetools.js')) ?>"></script>
 <?php endif; ?>
 <?= $nu->sdk() ?>

@@ -335,7 +335,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 								<div class="input-group input-group-sm mt-2">
 									<span class="input-group-text"><?= h(t('pwr_link_title')) ?></span>
 									<input class="form-control font-monospace" id="pwrLinkUrl" readonly value="<?= h($pwrLink) ?>" aria-label="<?= h(t('pwr_link_title')) ?>">
-									<button class="btn btn-outline-secondary" type="button" id="pwrLinkCopy" title="<?= h(t('copy')) ?>" aria-label="<?= h(t('copy')) ?>"><i class="bi bi-clipboard"></i></button>
+									<button class="btn btn-outline-secondary" type="button" id="pwrLinkCopy" data-nu-copy="#pwrLinkUrl" title="<?= h(t('copy')) ?>" aria-label="<?= h(t('copy')) ?>"><i class="bi bi-clipboard"></i></button>
 								</div>
 								<div class="form-text"><?= h(t('pwr_shown_once', NuPwReset::HOURS)) ?></div>
 							<?php endif; ?>
@@ -352,7 +352,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 									<?php if ($ltNew !== ''): ?>
 										<div class="input-group input-group-sm mt-1">
 											<input class="form-control font-monospace" id="loginTokenUrl" readonly value="<?= h($ltNew) ?>" aria-label="<?= h(t('ltok_title')) ?>">
-											<button class="btn btn-outline-secondary" type="button" id="loginTokenCopy" title="<?= h(t('copy')) ?>" aria-label="<?= h(t('copy')) ?>"><i class="bi bi-clipboard"></i></button>
+											<button class="btn btn-outline-secondary" type="button" id="loginTokenCopy" data-nu-copy="#loginTokenUrl" title="<?= h(t('copy')) ?>" aria-label="<?= h(t('copy')) ?>"><i class="bi bi-clipboard"></i></button>
 										</div>
 										<div class="form-text"><?= h(t('ltok_shown_once')) ?></div>
 									<?php endif; ?>
@@ -383,7 +383,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 												data-link="<?= h($link) ?>"><?= h($d === 0 ? t('user_autologin_forever') : ($d === 1 ? t('user_autologin_day') : t('user_autologin_days', $d))) ?></option><?php endforeach; ?>
 										</select>
 										<input class="form-control font-monospace" id="autoLoginUrl" readonly value="<?= h($alLinks[7]) ?>" aria-label="<?= h(t('user_autologin')) ?>">
-										<button class="btn btn-outline-secondary" type="button" id="autoLoginCopy" title="<?= h(t('copy')) ?>" aria-label="<?= h(t('copy')) ?>"><i class="bi bi-clipboard"></i></button>
+										<button class="btn btn-outline-secondary" type="button" id="autoLoginCopy" data-nu-copy="#autoLoginUrl" title="<?= h(t('copy')) ?>" aria-label="<?= h(t('copy')) ?>"><i class="bi bi-clipboard"></i></button>
 										<button class="btn btn-outline-danger" type="submit" form="autoLoginRevokeForm"
 											title="<?= h(t('user_autologin_revoke_hint')) ?>"><i class="bi bi-x-octagon me-1"></i><?= h(t('user_autologin_revoke')) ?></button>
 									</div>

@@ -313,6 +313,12 @@ final class NuCompat
 		// G11: form code that waits for the page to load (DOMContentLoaded, window load, readystatechange) – never runs in
 		// nuBuilder Forte (form code runs after the page has loaded); nuBuilder Next drops such handlers too (nuNextLoadGuard). Places listed
 		'G11' => '0.8.983',
+		// G12: PHP that reads request variables of nuBuilder Forte's own (nuSTATE, nuProcedureEval …) – $_POST['nudata'] and
+		// $_POST['nuHash'] are set while form code runs, $_POST['nuRunPHPHiddenResult'] after nuEval / nuRunPHPHidden; the others not
+		'G12' => null,
+		// G13: relative addresses in form code that exist only in nuBuilder Forte's folder (links, window.open, fetch, files) – they
+		// resolve below nuBuilder Next's folder; images, frames, scripts and stylesheets fall back to Forte's folder in the browser
+		'G13' => null,
 		// FE: forms for everyone (NuFormEveryone) that access levels created in nuBuilder Forte do not have yet
 		'FE' => '0.8.784',
 		// BSQ: JavaScript of a form reads the list's SQL (browse_sql) while the form does not send it to the browser (design mode → Browse
@@ -328,6 +334,28 @@ final class NuCompat
 
 	/** G11: code that waits for the page to load – addEventListener('DOMContentLoaded' | 'readystatechange'), window load, onload =. */
 	public const LOAD_WAIT = '/addEventListener\\s*\\(\\s*([\'"`])(DOMContentLoaded|readystatechange)\\1|\\b(window|self)\\s*\\.\\s*addEventListener\\s*\\(\\s*([\'"`])load\\4|\\b(window|document)\\s*\\.\\s*on(load|readystatechange)\\s*=[^=]|\\$\\s*\\(\\s*window\\s*\\)\\s*\\.\\s*(on\\s*\\(\\s*([\'"`])load\\8|load\\s*\\()/';
+
+	/** G12: $_POST keys of nuBuilder Forte's requests that nuBuilder Next does not set (nudata, nuHash, nuRunPHPHiddenResult are set). */
+	public const FORTE_POST = '/\\$_POST\\s*\\[\\s*([\'"])(nu(?!(?:data|Hash|RunPHPHiddenResult)\\1)\\w+)\\1/';
+
+	/**
+	 * G13: relative addresses of files in the code that are missing in nuBuilder Next's folder but exist in nuBuilder Forte's – a link,
+	 * window.open(), fetch() / $.ajax() or a file a procedure prints resolves below nuBuilder Next's folder (404). Left out: tags whose
+	 * address the browser loads from Forte's folder by itself (img, iframe, script, link, .src =), include / require (NuPhp::forteIncludes),
+	 * core/ and third_party/ (nuBuilder Forte's own files). @return list<string> the addresses (without ? / #), each once
+	 */
+	public static function forteOnlyPaths(string $code, string $nub): array
+	{
+		if ($nub === '' || !preg_match_all('~([\'"`])(?:\\./)?((?![a-z][a-z0-9+.-]*:)[A-Za-z0-9_][A-Za-z0-9_.\\-/]*\\.(?:php|js|css|html?|json|png|jpe?g|gif|svg|webp|ico|pdf|txt|csv|xlsx?|docx?|zip))(?:[?#][^\'"`\\s]*)?\\1~i', $code, $m, PREG_OFFSET_CAPTURE)) return [];
+		$out = [];
+		foreach ($m[2] as $i => [$path, $at]) {
+			if (isset($out[$path]) || preg_match('~^(core|third_party)/|\\.\\.~i', $path)) continue;
+			$before = substr($code, max(0, $m[0][$i][1] - 160), min(160, $m[0][$i][1]));
+			if (preg_match('~<(?:img|iframe|script|link)\\b[^>]*$|\\.src\\s*=\\s*$|\\b(?:include|require)(?:_once)?\\s*\\(?\\s*(?:__DIR__\\s*\\.\\s*)?$~i', $before)) continue;
+			if (!is_file(NU_ROOT . '/' . $path) && is_file($nub . '/' . $path)) $out[$path] = true;
+		}
+		return array_keys($out);
+	}
 
 	/** nuBuilder's global hook procedures (by code) – G2. */
 	public const HOOKS = ['nu_before_save', 'nu_before_edit', 'nu_before_delete', 'nu_startup', 'nu_invalid_login', 'nu_check_password_policy',
@@ -460,6 +488,27 @@ final class NuCompat
 			if ($src['lang'] !== 'js' || str_starts_with($src['where'], 'Setup ·')) continue;
 			if (preg_match(self::LOAD_WAIT, self::stripComments($src['code']), $m)) $hit('G11', $src['where'], $src['form'], $m[0]);
 		}
+		// G12: request variables of nuBuilder Forte's own that PHP code reads ($_POST['nuSTATE'] …)
+		foreach (self::sources($withSystem) as $src) {
+			if ($src['lang'] === 'php' && preg_match(self::FORTE_POST, self::stripComments($src['code']), $m)) $hit('G12', $src['where'], $src['form'], "\$_POST['" . $m[2] . "']");
+		}
+		// G13: relative addresses that exist only in nuBuilder Forte's folder (nuBuilder Next in a sub-folder of Forte, or $nuConfigNuBuilderPath)
+		$nub = NuBuilderLib::path();
+		if ($nub !== '' && is_dir($nub) && realpath($nub) !== realpath(NU_ROOT)) {
+			$codes = [];
+			foreach (self::sources($withSystem) as $src) $codes[] = [$src['where'], (string)$src['form'], self::stripComments($src['code'])];
+			if (isset($db->columns('zzzzsys_object')['sob_html_code'])) {   // the markup of HTML objects (links), not only their scripts
+				foreach ($db->all("SELECT o.sob_all_id, o.sob_all_zzzzsys_form_id, o.sob_html_code, f.sfo_code FROM zzzzsys_object o LEFT JOIN zzzzsys_form f ON f.zzzzsys_form_id = o.sob_all_zzzzsys_form_id WHERE o.sob_all_type = 'html'") as $o) {
+					$fid = (string)$o['sob_all_zzzzsys_form_id'];
+					if (!$withSystem && str_starts_with($fid, 'nu')) continue;
+					$codes[] = [($o['sfo_code'] ?? '?') . ' · ' . $o['sob_all_id'] . ' · HTML', $fid, (string)$o['sob_html_code']];
+				}
+			}
+			$n = 0;
+			foreach ($codes as [$w, $fid, $code]) {
+				foreach (self::forteOnlyPaths($code, $nub) as $path) { $hit('G13', $w, $fid, $path); if (++$n >= 200) break 2; }
+			}
+		}
 		// G9: Global JS (Custom code → All pages) that defines nuBuilder's hook names
 		try { foreach (NuCustomCode::hookClashes() as $n) $hit('G9', 'Custom code · Global JS', '', $n); } catch (Throwable $ig) { nu_ignored($ig, 'no settings table'); }
 		// G10: users with additional access levels (NuUserAccess)
@@ -505,7 +554,6 @@ final class NuCompat
 		return $out;
 	}
 
-	/** Removes // and /* *\/ comments (roughly; strings containing // are rare in nu… calls). */
 	/**
 	 * MySQL-only SQL – shown on the Compatibility check while nuBuilder Next runs on SQL Server: browse SQL, select / display
 	 * SQL of objects, the SQL builder and SQL in the strings of procedures and PHP events. id => [what MySQL wrote, regex, what T-SQL uses].
@@ -613,6 +661,7 @@ final class NuCompat
 		return (string)preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/s", "''", $sql);
 	}
 
+	/** Removes // and /* *\/ comments (roughly; strings containing // are rare in nu… calls). */
 	private static function stripComments(string $code): string
 	{
 		$code = (string)preg_replace('#/\*.*?\*/#s', ' ', $code);

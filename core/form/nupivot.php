@@ -220,12 +220,6 @@ final class NuPivot
 
 	// ================================================================= saved pivots (per user)
 
-	private static function me(): string
-	{
-		$u = NuAuth::user();
-		return !empty($u['globeadmin']) ? 'globeadmin' : (string)($u['id'] ?? '');
-	}
-
 	/** @return list<array{id: string, name: string, spec: mixed, shared: bool}> */
 	public static function saved(string $formId): array
 	{
@@ -234,7 +228,7 @@ final class NuPivot
 		$out = [];
 		foreach ($db->all('SELECT zzzzsys_nunext_list_view_id AS id, name, definition, scope FROM ' . NuListView::TABLE
 			. " WHERE list_key = ? AND ((scope = 'user' AND owner = ?) OR scope = 'shared') ORDER BY name",
-			[self::KEY . $formId, self::me()]) as $r) $out[] = ['id' => (string)$r['id'], 'name' => (string)$r['name'], 'spec' => json_decode((string)$r['definition'], true),
+			[self::KEY . $formId, NuAuth::ownerId()]) as $r) $out[] = ['id' => (string)$r['id'], 'name' => (string)$r['name'], 'spec' => json_decode((string)$r['definition'], true),
 				'shared' => $r['scope'] === 'shared'];
 		return $out;
 	}
@@ -246,7 +240,7 @@ final class NuPivot
 		if (!$db->tableExists(NuListView::TABLE)) return [];
 		$out = [];
 		foreach ($db->all('SELECT v.zzzzsys_nunext_list_view_id AS id, v.list_key, v.name, v.scope FROM ' . NuListView::TABLE . " v WHERE v.list_key LIKE 'pivot:%'
-			AND ((v.scope = 'user' AND v.owner = ?) OR v.scope = 'shared') ORDER BY v.list_key, v.name", [self::me()]) as $r) {
+			AND ((v.scope = 'user' AND v.owner = ?) OR v.scope = 'shared') ORDER BY v.list_key, v.name", [NuAuth::ownerId()]) as $r) {
 			$f = substr((string)$r['list_key'], strlen(self::KEY));
 			$m = NuFormMeta::load($f);
 			if (!$m) continue;
@@ -259,19 +253,13 @@ final class NuPivot
 	{
 		$name = mb_substr(trim($name), 0, 100);
 		if ($name === '') return t('as_err_name');
-		NuSchema::ensure();
-		$db = nu_db();
-		$row = ['definition' => json_encode($spec, JSON_UNESCAPED_UNICODE), 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => self::me()];
-		$id = $db->value('SELECT zzzzsys_nunext_list_view_id FROM ' . NuListView::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? AND name = ?", [self::KEY . $formId, self::me(), $name]);
-		if ($id) $db->update(NuListView::TABLE, $row, 'zzzzsys_nunext_list_view_id', (string)$id);
-		else $db->insert(NuListView::TABLE, ['zzzzsys_nunext_list_view_id' => nu_id(), 'list_key' => self::KEY . $formId, 'scope' => 'user', 'owner' => self::me(), 'name' => $name,
-			'access_ids' => '[]', 'sort_order' => 0] + $row);
+		NuListView::userNamedSave(self::KEY . $formId, $name, (string)json_encode($spec, JSON_UNESCAPED_UNICODE));
 		return '';
 	}
 
 	public static function delete(string $formId, string $id): void
 	{
-		nu_db()->run('DELETE FROM ' . NuListView::TABLE . " WHERE zzzzsys_nunext_list_view_id = ? AND list_key = ? AND scope = 'user' AND owner = ?", [$id, self::KEY . $formId, self::me()]);
+		NuListView::userNamedDelete(self::KEY . $formId, $id);
 	}
 
 	/** Texts of the pivot dialogue (assets/js/nu/nupivot.js): every pv_ key plus a few shared ones. */

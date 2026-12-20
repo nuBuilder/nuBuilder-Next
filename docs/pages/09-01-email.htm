@@ -41,6 +41,21 @@
 </ol>
 <p><strong>If it fails</strong>: <em>Check connection</em> shows the provider's message at the login step (e.g. <code>invalid_client</code> = wrong ID or secret, <code>invalid_grant</code> = the permission was withdrawn or expired → connect again). <em>redirect_uri_mismatch</em> on the sign-in page means the redirect URI at the provider differs from the one shown – including http/https and the folder. Google sends a refresh token only on the first consent: if it says “no refresh token”, remove the app's access in the Google account (<em>Security → Third-party access</em>) and connect again.</p>
 </div>
+	<div class="doc-sub" data-doc="admin">
+<h3 id="mail-redirect">Test e-mails: to a test address instead of the real recipients</h3>
+<p>While you test, e-mails should not reach customers. <strong>Test e-mails</strong> send them to a test address instead – every e-mail sent in your session: from forms and procedures (<code>nuSendEmail()</code> and the other e-mail functions), reports by e-mail, notifications by e-mail, welcome e-mails and password links sent by an administrator.</p>
+<ul>
+<li><strong>Who</strong>: the globeadmin – also while acting as a user or testing an admin role – and users whose admin role has the right <em>Test e-mails</em> (also while they act as a user). Other users' e-mails are not changed (except in the mode <em>Every e-mail</em>).</li>
+<li><strong>E-mail → Settings → Test e-mails</strong>: <em>Off</em> (each of them can switch it on for the session), <em>On for the globeadmin and test users</em> (each can switch it off for the session) or <em>Every e-mail of the installation</em> – for test copies: e-mails of all users, the scheduler, webhooks and the API go to the test address. <em>Test address</em>: the globeadmin's and the one for <em>Every e-mail</em>; several addresses separated by commas.</li>
+<li><strong>User menu → Test e-mails</strong>: the switch for your session and your own test address. Without one, the globeadmin uses the test address of the settings and a user his own e-mail address. While it is on, an envelope <i class="bi bi-envelope-arrow-up"></i> <em>Test e-mails</em> shows in the top bar; it opens the same dialog. Signing out ends the session's choice.</li>
+<li><strong>Per form</strong> (design mode → <em>Data</em> → <em>Test e-mails</em>): <em>As switched</em> (default), <em>Always to the test address</em> (also when the switch is off) or <em>Never – real recipients</em>, e.g. a form that sends real newsletters. E-mails of a procedure count for the form it was started from. <em>Never</em> does not apply in the mode <em>Every e-mail</em>.</li>
+<li><strong>The e-mail</strong> goes to the test address only (no Cc / Bcc); the subject starts with <code>[Test]</code> and a yellow box at the top lists the real recipients. Attachments and Reply-To stay. The <a href="#email-log">E-mail log</a> shows it with the status <em>redirected</em>, the test address as recipient and the real recipients in its details.</li>
+<li>When an e-mail should be redirected but there is no test address, it is <strong>not sent</strong> (status <em>error</em>) – never to the real recipients by mistake.</li>
+<li><strong>Never redirected</strong>: the sign-in e-mails – two-factor code, forgot password, login link.</li>
+<li><strong>App cloner</strong>: a new copy starts with <em>Every e-mail of the installation</em> and this installation's test address – switch it off in the copy's E-mail settings when it becomes a live system. Not for an SQL file or the move to MySQL.</li>
+<li>In PHP, <code>nuMailRedirect()</code> returns the address an e-mail sent now would go to ('' = the real recipients) – for example to show "test mode" in a procedure's output.</li>
+</ul>
+</div>
 	<div class="doc-sub" data-acl="nuemaillog">
 <h3 id="email-log">E-mail log</h3>
 <p>All mails sent by nuBuilder Forte or nuBuilder Next, with status and error. Click a row for the details and the message. Filters: status, <em>Tag</em> (what sent it – welcome e-mail, 2FA code, password reset, templates …) and the date; a recipient address that belongs to exactly one user opens that user. A single entry is deleted with the <i class="bi bi-trash"></i> at the end of its row or with <em>Delete</em> in its detail (after a confirmation; the list keeps its page, search and filters); old entries all at once with <em>Delete entries older than … days</em>. Deleting needs the delete right of nuBuilder Forte's form <code>nuemaillog</code> and is logged. Login codes and password links are logged without the message text.</p>
@@ -51,5 +66,5 @@
 <p>Code, group, category, language, description and the recipients (To, Cc, Bcc) fold away with a click on <em>Template and recipients</em>: the line then shows code · description · To, so subject and body get the room. Your browser remembers whether it was folded; it opens again by itself when one of these fields has an error.</p>
 </div>
 	<p class="doc-see">See also: <a href="#notifications">Notifications</a></p>
-	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/numail.php</code></li><li><code>core/numailoauth.php</code></li><li><code>oauth.php</code></li></ul></details>
+	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/numail.php</code></li><li><code>core/numailoauth.php</code></li><li><code>core/numailredirect.php</code></li><li><code>pages/numailtest.php</code></li><li><code>oauth.php</code></li></ul></details>
 </section>

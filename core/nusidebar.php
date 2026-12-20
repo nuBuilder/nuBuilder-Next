@@ -56,7 +56,7 @@ final class NuSidebar
 		$u = NuAuth::user();
 		if (!$u) return;
 		if (!empty($u['demo'])) $_SESSION[NuSess::SIDEBAR] = $on ? '1' : '0';
-		elseif ($u['globeadmin']) self::setSetting(self::SETTING_GA, $on ? '1' : '0');
+		elseif ($u['globeadmin']) nu_setting_put(self::SETTING_GA, $on ? '1' : '0');
 		else NuUserJson::set((string)$u['id'], self::JSON, $on ? '1' : '0');
 		self::$on = $on;
 	}
@@ -85,7 +85,7 @@ final class NuSidebar
 		$u = NuAuth::user();
 		if (!$u) return;
 		if (!empty($u['demo'])) $_SESSION[NuSess::SIDEBAR_PIN] = $on ? '1' : '0';
-		elseif ($u['globeadmin']) self::setSetting(self::SETTING_PIN_GA, $on ? '1' : '0');
+		elseif ($u['globeadmin']) nu_setting_put(self::SETTING_PIN_GA, $on ? '1' : '0');
 		else NuUserJson::set((string)$u['id'], self::JSON_PIN, $on ? '1' : '0');
 		self::$pin = $on;
 	}
@@ -102,7 +102,7 @@ final class NuSidebar
 
 	public static function setDefault(bool $on): void
 	{
-		self::setSetting(self::SETTING_DEF, $on ? '1' : '0');
+		nu_setting_put(self::SETTING_DEF, $on ? '1' : '0');
 		NuLog::write('sidebar_default', 'zzzzsys_nunext_setting', self::SETTING_DEF, ['on' => $on]);
 		self::$on = null;
 	}
@@ -112,14 +112,6 @@ final class NuSidebar
 		NuSchema::ensure();
 		$v = nu_setting_value($id);
 		return $v === null ? null : (string)$v;
-	}
-
-	private static function setSetting(string $id, string $value): void
-	{
-		NuSchema::ensure();
-		$db = nu_db();
-		$row = ['setting_value' => $value, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => mb_substr((string)(NuAuth::user()['login'] ?? ''), 0, 50)];
-		nu_setting_save($id, $row, $db);
 	}
 
 	// ------------------------------------------------------------------ recently used

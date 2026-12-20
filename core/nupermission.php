@@ -14,17 +14,9 @@ final class NuPermission
 
 	public static function ensureTables(): void
 	{
-		$db = nu_db();
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$opt = $db->tableOptions();
-		if (!$db->tableExists(self::ITEM)) {
-			$db->run('CREATE TABLE ' . self::ITEM . ' (zzzzsys_permission_item_id ' . $T('id') . ' NOT NULL PRIMARY KEY, pme_description ' . $T('longtext') . ' NULL, '
-				. 'pme_group ' . $T('text', '50') . ' NULL, pme_ident ' . $T('text', '50') . ' NULL)' . $opt);
-		}
-		if (!$db->tableExists(self::USER)) {
-			$db->run('CREATE TABLE ' . self::USER . ' (zzzzsys_user_permission_id ' . $T('id') . ' NOT NULL PRIMARY KEY, upe_zzzzsys_user_id ' . $T('id') . ' NULL, '
-				. 'upe_ident ' . $T('text', '50') . ' NULL, upe_active ' . $T('text', '1') . ' NULL)' . $opt);
-			try { $db->run('CREATE INDEX upe_zzzzsys_user_id ON ' . self::USER . ' (upe_zzzzsys_user_id)'); } catch (Throwable) { /* expected when the index exists already – not logged */ }
+		NuDDL::ensureTable(self::ITEM, ['zzzzsys_permission_item_id' => 'id', 'pme_description' => 'longtext', 'pme_group' => 'text:50', 'pme_ident' => 'text:50']);
+		if (NuDDL::ensureTable(self::USER, ['zzzzsys_user_permission_id' => 'id', 'upe_zzzzsys_user_id' => 'id', 'upe_ident' => 'text:50', 'upe_active' => 'text:1'])) {
+			try { nu_db()->run('CREATE INDEX upe_zzzzsys_user_id ON ' . self::USER . ' (upe_zzzzsys_user_id)'); } catch (Throwable) { /* expected when the index exists already – nothing to do */ }
 		}
 	}
 

@@ -54,7 +54,6 @@ final class NuAcl
 
 	private static array $cache = [];
 
-	/** @return array{view:bool,add:bool,save:bool,delete:bool,clone:bool,new:bool,print:bool,create:bool} */
 	/**
 	 * Besides the buttons (RIGHTS), nuBuilder's access level gives per form (as 4.9's nuform.php / nudata.php):
 	 *   slf_form_type 0 = browse only (no edit screen, not even a new record), 1 = edit only (no browse list) → 'browse' / 'edit' false;
@@ -63,6 +62,7 @@ final class NuAcl
 	 */
 	private const FREE = ['browse' => true, 'edit' => true, 'no_edits' => false];
 
+	/** @return array{view: bool, add: bool, save: bool, delete: bool, clone: bool, new: bool, print: bool, create: bool, browse: bool, edit: bool, no_edits: bool} */
 	public static function rights(string $formId): array
 	{
 		$u = NuAuth::user();
@@ -170,6 +170,42 @@ final class NuAcl
 	public static function levelExists(string $id): bool
 	{
 		return self::level($id) !== null;
+	}
+
+	/**
+	 * Every access level (group order) with 'granted' for one item of a link table – procedures (zzzzsys_access_php),
+	 * reports (zzzzsys_access_report). $table, $accessCol, $itemCol are fixed names from the code, never input.
+	 * @return list<array{zzzzsys_access_id: string, sal_code: mixed, sal_description: mixed, sal_group: mixed, granted: bool}>
+	 */
+	public static function grants(string $table, string $accessCol, string $itemCol, string $id): array
+	{
+		$db = nu_db();
+		$granted = $id !== '' && $db->tableExists($table)
+			? array_flip(array_column($db->all("SELECT $accessCol FROM $table WHERE $itemCol = ?", [$id]), $accessCol)) : [];
+		$out = [];
+		foreach (self::levelsByGroup() as $a) {
+			$a = ['zzzzsys_access_id' => (string)$a['zzzzsys_access_id'], 'sal_code' => $a['sal_code'], 'sal_description' => $a['sal_description'], 'sal_group' => $a['sal_group'] ?? null];
+			$out[] = $a + ['granted' => isset($granted[$a['zzzzsys_access_id']])];
+		}
+		return $out;
+	}
+
+	/**
+	 * Sets the access levels of one item of a link table (see grants); unknown level ids are ignored.
+	 * @return array{added: string[], removed: string[]} access level codes
+	 */
+	public static function setGrants(string $table, string $accessCol, string $itemCol, string $id, array $accessIds): array
+	{
+		$db = nu_db();
+		$codes = self::levelCodes();
+		$want = array_values(array_intersect(array_map('strval', $accessIds), array_keys($codes)));
+		$have = array_column($db->all("SELECT $accessCol FROM $table WHERE $itemCol = ?", [$id]), $accessCol);
+		$add = array_diff($want, $have);
+		$del = array_diff($have, $want);
+		foreach ($add as $a) $db->insert($table, [$table . '_id' => nu_id(), $accessCol => $a, $itemCol => $id]);
+		foreach ($del as $a) $db->run("DELETE FROM $table WHERE $itemCol = ? AND $accessCol = ?", [$id, $a]);
+		$code = static fn($a) => (string)($codes[$a] ?? $a);
+		return ['added' => array_map($code, array_values($add)), 'removed' => array_map($code, array_values($del))];
 	}
 
 	/** id => code of every access level, ordered by code. @return array<string, string> */

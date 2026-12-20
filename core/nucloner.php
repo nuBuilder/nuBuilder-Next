@@ -55,7 +55,6 @@ final class NuCloner
 
 	// ================================================================== information for the page
 
-	/** Tabs (with object count), subform and iframe objects of a form. */
 	/**
 	 * Can this form be copied? null = yes, else the reason: it must be a row of zzzzsys_form (nu_forms() also lists the rights of
 	 * nuBuilder Next's own pages), and a built-in page form (File Manager, NuPage::BUILTIN) has its code inside nuBuilder Next – a copy
@@ -74,6 +73,7 @@ final class NuCloner
 		return null;
 	}
 
+	/** Tabs (with object count), subform and iframe objects of a form. */
 	public static function info(NuDB $db, string $formId): ?array
 	{
 		$f = $db->one('SELECT zzzzsys_form_id, sfo_code, sfo_description, sfo_type, sfo_table FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$formId]);

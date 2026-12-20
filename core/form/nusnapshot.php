@@ -57,11 +57,6 @@ final class NuFormSnapshot
 			'php' => $php, 'selects' => array_values(array_filter($selects)), 'clauses' => $clauses];
 	}
 
-	/**
-	 * Replaces the form's rows by the snapshot's – call inside a transaction. The form row is updated, the other rows of the current
-	 * state are deleted and the snapshot's inserted (only the columns the tables have today). A snapshot of an earlier version (no
-	 * "v") replaces only what it holds: tabs, objects, events, browse, the six builder hooks and the lookups' After Browse code.
-	 */
 	/** Deletes a whole form – objects with their events and object code, tabs, list columns, access rights, form hooks (inside a transaction of the caller). */
 	public static function remove(NuDB $db, string $formId): void
 	{
@@ -78,6 +73,11 @@ final class NuFormSnapshot
 		$db->delete('zzzzsys_form', 'zzzzsys_form_id', $formId);
 	}
 
+	/**
+	 * Replaces the form's rows by the snapshot's – call inside a transaction. The form row is updated, the other rows of the current
+	 * state are deleted and the snapshot's inserted (only the columns the tables have today). A snapshot of an earlier version (no
+	 * "v") replaces only what it holds: tabs, objects, events, browse, the six builder hooks and the lookups' After Browse code.
+	 */
 	public static function apply(NuDB $db, string $formId, array $snap): void
 	{
 		$cur = self::capture($formId) ?? throw new RuntimeException(t('form_err_not_found'));

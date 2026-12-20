@@ -111,11 +111,18 @@ final class NuHome
 	/** Personal view per layout: users in sus_json, the globeadmin in a setting row, demo visitors in the session. */
 	private const VIEW_JSON = 'NUNEXT_HOME_VIEW';
 	private const VIEW_GA = 'home_view_ga';
+	/** The user's own start (home form or tile page) where the access level lets users choose: user JSON key / setting of the globeadmin. */
+	private const START_JSON = 'NUNEXT_HOME_START';
+	private const START_GA = 'home_start_ga';
 	/** Most layouts with a personal view per person; size of one entry (JSON). */
 	public const VIEW_OVERLAYS_MAX = 20;
 	public const VIEW_OVERLAY_BYTES = 4096;
 	/** Version of the stored layout (2 since 0.8.316 – upgrade baseline 0.8.321: no conversion of older layouts). */
 	public const VERSION = 2;
+	/** Icons a form tile has without an icon of its own – it then shows the form's tile icon (formLook), if the form has one. */
+	public const FORM_TILE_DEFAULT_ICONS = ['', 'bi-table', 'bi-window'];
+	/** @var array<string, array{icon: string, color: string}>|null forms with a tile icon / colour (design mode → form → Tile icon) */
+	private static ?array $formLook = null;
 	/** Icons offered in the tile editor (any bi-… icon may be typed). */
 	public const ICONS = ['bi-star', 'bi-star-fill', 'bi-house', 'bi-people', 'bi-person', 'bi-person-badge', 'bi-building', 'bi-briefcase', 'bi-cart', 'bi-bag',
 		'bi-box-seam', 'bi-truck', 'bi-receipt', 'bi-cash-coin', 'bi-currency-euro', 'bi-graph-up', 'bi-bar-chart', 'bi-pie-chart', 'bi-calendar3', 'bi-clock',
@@ -674,10 +681,6 @@ final class NuHome
 		return $out;
 	}
 
-	/**
-	 * Own favourites and hidden tiles of a user start page – the view of the overlay stays. $fav null = the layout's
-	 * favourites again. @return bool false = too large
-	 */
 	/** The tiles of a group in the user's own order (Personalise): ordered keys first, the rest – also tiles added later – after them as before. */
 	public static function mineOrder(array $tiles, array $order): array
 	{
@@ -686,6 +689,10 @@ final class NuHome
 		return array_merge($in, array_values(array_diff($tiles, $in)));
 	}
 
+	/**
+	 * Own favourites and hidden tiles of a user start page – the view of the overlay stays. $fav null = the layout's
+	 * favourites again. @return bool false = too large
+	 */
 	public static function setMine(string $layoutId, ?array $fav, array $hide, ?array $order = null): bool
 	{
 		$cur = self::overlay($layoutId) ?? [];
@@ -747,7 +754,7 @@ final class NuHome
 	{
 		$tile = [
 			'label' => mb_substr(trim((string)($c['label'] ?? '')), 0, 60), 'hint' => mb_substr(trim((string)($c['hint'] ?? '')), 0, 120),
-			'icon' => preg_match('/^bi-[a-z0-9-]{1,40}$/', (string)($c['icon'] ?? '')) ? (string)$c['icon'] : 'bi-star',
+			'icon' => preg_match('/^bi-[a-z0-9-]{1,40}$/', (string)($c['icon'] ?? '')) ? (string)$c['icon'] : (($c['kind'] ?? '') === 'form' ? '' : 'bi-star'),   // form tile without one = the form's
 			'color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($c['color'] ?? '')) ? strtolower((string)$c['color']) : '',
 			'kind' => in_array($c['kind'] ?? '', self::KINDS, true) ? (string)$c['kind'] : 'url',
 			'target' => mb_substr(trim((string)($c['target'] ?? '')), 0, 500), 'record' => mb_substr(trim((string)($c['record'] ?? '')), 0, 25),
@@ -887,7 +894,6 @@ final class NuHome
 		return true;
 	}
 
-	/** Keys placed in a group (not hidden). */
 	/** A pinned menu page whose page has a tile of its own on this page (SAME_PAGE) – drawn once. */
 	public static function twinShown(string $key, array $layout, array $hide = []): bool
 	{
@@ -896,6 +902,7 @@ final class NuHome
 		return in_array($twin, self::placed($layout), true) && self::visible($twin, $layout);
 	}
 
+	/** Keys placed in a group (not hidden). */
 	public static function placed(array $layout): array
 	{
 		return array_merge([], ...array_map(static fn($g) => (array)$g['tiles'], (array)$layout['groups']));
@@ -951,12 +958,6 @@ final class NuHome
 		return NuAdmin::can('homelayout', 'change');
 	}
 
-	private static function me(): string
-	{
-		$u = NuAuth::user();
-		return !empty($u['globeadmin']) ? 'globeadmin' : (string)($u['id'] ?? '');
-	}
-
 	/** @return array<string, array{id: string, name: string, scope: string, roles: array, def: ?array, editable: bool, mine: bool}> */
 	public static function layouts(): array
 	{
@@ -971,7 +972,7 @@ final class NuHome
 			return $out;
 		}
 		$role = (string)(NuAdmin::role()['id'] ?? '');
-		$me = self::me();
+		$me = NuAuth::ownerId();
 		foreach ($rows as $r) {
 			$roles = json_decode((string)$r['access_ids'], true);
 			$roles = is_array($roles) ? array_values(array_filter($roles, 'is_string')) : [];
@@ -1005,7 +1006,7 @@ final class NuHome
 		$db = nu_db();
 		NuSchema::ensure();
 		$id = nu_id();
-		$db->insert(NuListView::TABLE, ['zzzzsys_nunext_list_view_id' => $id, 'list_key' => self::LIST, 'scope' => $scope, 'owner' => $scope === 'shared' ? '' : self::me(),
+		$db->insert(NuListView::TABLE, ['zzzzsys_nunext_list_view_id' => $id, 'list_key' => self::LIST, 'scope' => $scope, 'owner' => $scope === 'shared' ? '' : NuAuth::ownerId(),
 			'name' => mb_substr($name, 0, 100), 'access_ids' => json_encode(array_values($roles)), 'definition' => json_encode($def, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
 			'sort_order' => (int)$db->value('SELECT COUNT(*) FROM ' . NuListView::TABLE . ' WHERE list_key = ?', [self::LIST]) + 1,
 			'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => mb_substr((string)(NuAuth::user()['login'] ?? ''), 0, 50)]);
@@ -1054,7 +1055,7 @@ final class NuHome
 		if ($name === '') return t('lv_err_name');
 		$shared = $scope === 'shared';
 		if ($shared !== ($cur['scope'] === 'shared') && !self::canManage()) return t('err_forbidden');
-		nu_db()->update(NuListView::TABLE, ['name' => mb_substr($name, 0, 100), 'scope' => $shared ? 'shared' : 'user', 'owner' => $shared ? '' : self::me(),
+		nu_db()->update(NuListView::TABLE, ['name' => mb_substr($name, 0, 100), 'scope' => $shared ? 'shared' : 'user', 'owner' => $shared ? '' : NuAuth::ownerId(),
 			'access_ids' => json_encode($shared ? self::roleIds($roles) : []), 'updated_at' => date('Y-m-d H:i:s')], 'zzzzsys_nunext_list_view_id', $cur['id']);
 		if (!$shared && NuListView::listDefault(self::LIST) === $cur['id']) NuListView::storeListDefault(self::LIST, 'default');
 		self::$current = null;
@@ -1117,6 +1118,43 @@ final class NuHome
 		return $out;
 	}
 
+	/**
+	 * The tile icon / colour forms set for themselves (sfo_json nunext.tile_icon / tile_color): form id => [icon, color]. One query,
+	 * only the forms that have one.
+	 */
+	public static function formLook(): array
+	{
+		if (self::$formLook !== null) return self::$formLook;
+		self::$formLook = [];
+		try {
+			foreach (nu_db()->all("SELECT zzzzsys_form_id, sfo_json FROM zzzzsys_form WHERE sfo_json LIKE '%tile\\_icon%' OR sfo_json LIKE '%tile\\_color%'") as $r) {
+				$n = NuFormMeta::nunextJson((string)$r['sfo_json']);
+				$icon = preg_match('/^bi-[a-z0-9-]{1,40}$/', (string)($n['tile_icon'] ?? '')) ? (string)$n['tile_icon'] : '';
+				$color = preg_match('/^#[0-9a-f]{6}$/', (string)($n['tile_color'] ?? '')) ? (string)$n['tile_color'] : '';
+				if ($icon !== '' || $color !== '') self::$formLook[(string)$r['zzzzsys_form_id']] = ['icon' => $icon, 'color' => $color];
+			}
+		} catch (Throwable $e) {
+			nu_ignored($e, 'form tile look');
+		}
+		return self::$formLook;
+	}
+
+	/**
+	 * Icon and colour a form tile shows: its own when it has one; else the form's tile icon / colour (formLook), else the icon of its
+	 * type. A tile icon of FORM_TILE_DEFAULT_ICONS (also on pages saved before forms had an icon) counts as "none of its own".
+	 * @return array{0: string, 1: string} [icon, color]
+	 */
+	public static function formTileLook(string $formId, string $icon, string $color): array
+	{
+		$fl = self::formLook()[$formId] ?? null;
+		if (in_array($icon, self::FORM_TILE_DEFAULT_ICONS, true)) {
+			$f = nu_forms()[$formId] ?? null;
+			$icon = $fl && $fl['icon'] !== '' ? $fl['icon'] : ($icon !== '' ? $icon : ($f && in_array($f['type'], ['launch', 'page'], true) ? 'bi-window' : 'bi-table'));
+		}
+		if ($color === '' && $fl) $color = $fl['color'];
+		return [$icon, $color];
+	}
+
 	/** A tile ready to draw: [href | null, post app | null, icon, label, hint, color, newtab, procedure id | null, run mode]. */
 	public static function resolve(string $key, array $layout): ?array
 	{
@@ -1147,6 +1185,7 @@ final class NuHome
 			default => preg_match('~^(https?://|index\.php\?)~i', (string)$c['target']) ? (string)$c['target'] : null,
 		};
 		if ($href === null && $c['kind'] !== 'procedure') return null;
+		if ($c['kind'] === 'form') [$c['icon'], $c['color']] = self::formTileLook((string)$c['target'], (string)$c['icon'], (string)$c['color']);
 		return ['href' => $href, 'post' => null, 'icon' => $c['icon'], 'label' => $c['label'], 'hint' => $c['hint'], 'color' => $c['color'],
 			'newtab' => (bool)$c['newtab'] || ($c['kind'] === 'form' && NuPage::opensInTab((string)$c['target'])),
 				'proc' => $c['kind'] === 'procedure' ? (string)$c['target'] : null, 'run' => $c['run'], 'action' => null,
@@ -1600,9 +1639,35 @@ final class NuHome
 		self::startSave($lv, self::startForte());
 	}
 
-	private static function startSave(array $levels, bool $forte): void
+	private static function startSave(array $levels, bool $forte, ?array $choose = null): void
 	{
-		nu_setting_save(self::START_SETTING, ['setting_value' => json_encode(['levels' => (object)$levels] + ($forte ? ['forte' => true] : []))]);
+		$choose ??= self::startChooseLevels();
+		nu_setting_save(self::START_SETTING, ['setting_value' => json_encode(['levels' => (object)$levels] + ($choose ? ['choose' => (object)$choose] : [])
+			+ ($forte ? ['forte' => true] : []))]);
+	}
+
+	/** access id => true: the users of these levels may choose to start with the home form or the tile page (setting row start_page, "choose"). */
+	public static function startChooseLevels(): array
+	{
+		try { $v = nu_setting_value(self::START_SETTING); } catch (Throwable) { return []; }
+		$d = $v === null ? null : json_decode($v, true);
+		$c = is_array($d) && is_array($d['choose'] ?? null) ? $d['choose'] : [];
+		return array_filter($c, static fn($m, $k) => is_string($k) && $m === true, ARRAY_FILTER_USE_BOTH);
+	}
+
+	public static function startChoose(string $access): bool
+	{
+		return $access !== '' && isset(self::startChooseLevels()[$access]);
+	}
+
+	/** "Users may choose" of an access level (access level page, packages; removed with the level). */
+	public static function setStartChoose(string $access, bool $on): void
+	{
+		if ($access === '' || self::startChoose($access) === $on) return;
+		NuSchema::ensure();
+		$c = self::startChooseLevels();
+		if ($on) $c[$access] = true; else unset($c[$access]);
+		self::startSave(self::startLevels(), self::startForte(), $c);
 	}
 
 	/**
@@ -1664,19 +1729,83 @@ final class NuHome
 	}
 
 	/**
-	 * The form a signed-in user (not the globeadmin) opens instead of the tile page: the Home form of his main access level when its
-	 * start page is "Home form", the form exists (no sub-form, not nuhome) and the user may open it; null = the tile page.
+	 * The home form of a signed-in user, whatever opens at Home: the globeadmin's $nuConfigGlobeadminHome, else the Home form of the main
+	 * access level when it exists (no sub-form, not nuhome) and the user may open it; null = none (the tile page only).
 	 */
-	public static function startForm(?array $u): ?string
+	public static function homeForm(?array $u): ?string
 	{
-		if (!$u || !empty($u['globeadmin'])) return null;
+		if (!$u) return null;
+		if (!empty($u['globeadmin'])) return self::globeadminForm();
 		$acc = (string)($u['access_id'] ?? '');
-		if (self::startMode($acc) !== 'form') return null;
 		$fid = (string)(NuAcl::level($acc)['sal_zzzzsys_form_id'] ?? '');
 		if ($fid === '' || $fid === 'nuhome') return null;
 		$f = nu_forms()[$fid] ?? null;
 		if (!$f || $f['type'] === 'subform') return null;
 		return NuAcl::can($fid, 'view') ? $fid : null;
+	}
+
+	/**
+	 * The home form when the user switches between it and the tile page (user menu, the tile page's head): the access level starts on it
+	 * (or $nuConfigGlobeadminHome) or lets users choose; null = a level that starts on the tile page only knows the tiles.
+	 */
+	public static function switchForm(?array $u): ?string
+	{
+		$hf = self::homeForm($u);
+		return $hf !== null && (self::defaultStart($u) === 'form' || self::mayChooseStart($u)) ? $hf : null;
+	}
+
+	/** What opens at Home without the user's own choice: 'form' (the access level's start page "Home form", the globeadmin's launch form) or 'tiles'. */
+	public static function defaultStart(?array $u): string
+	{
+		if (!$u) return 'tiles';
+		if (!empty($u['globeadmin'])) return self::globeadminForm() !== null ? 'form' : 'tiles';
+		return self::startMode((string)($u['access_id'] ?? ''));
+	}
+
+	/** The user may choose what opens at Home: there is a home form and the access level allows it ("Users may choose"); the globeadmin always. */
+	public static function mayChooseStart(?array $u): bool
+	{
+		if (!$u || self::homeForm($u) === null) return false;
+		return !empty($u['globeadmin']) || self::startChoose((string)($u['access_id'] ?? ''));
+	}
+
+	/** The user's own choice: 'form', 'tiles' or '' (the access level's setting) – only where mayChooseStart(). */
+	public static function startPref(?array $u): string
+	{
+		if (!self::mayChooseStart($u)) return '';
+		try {
+			if (!empty($u['demo'])) $v = $_SESSION[NuSess::HOME_START] ?? '';
+			elseif (!empty($u['globeadmin'])) $v = nu_setting_value(self::START_GA);
+			else $v = NuUserJson::get((string)$u['id'], self::START_JSON);
+		} catch (Throwable) {
+			return '';
+		}
+		return in_array($v, ['form', 'tiles'], true) ? (string)$v : '';
+	}
+
+	/** Stores the user's choice; the same as the access level's setting stores nothing (a later change of the level then applies). */
+	public static function setStartPref(?array $u, string $mode): bool
+	{
+		if (!self::mayChooseStart($u) || !in_array($mode, ['form', 'tiles'], true)) return false;
+		$v = $mode === self::defaultStart($u) ? '' : $mode;
+		if (!empty($u['demo'])) { $_SESSION[NuSess::HOME_START] = $v; return true; }
+		if (!empty($u['globeadmin'])) { nu_setting_save(self::START_GA, ['setting_value' => $v]); return true; }
+		return NuUserJson::set((string)$u['id'], self::START_JSON, $v);
+	}
+
+	/** The form that opens at Home (after sign-in, Home, the logo): the home form when the start is "form" (the user's choice first); null = the tile page. */
+	public static function landing(?array $u): ?string
+	{
+		$hf = self::homeForm($u);
+		if ($hf === null) return null;
+		$mode = self::startPref($u);
+		return ($mode !== '' ? $mode : self::defaultStart($u)) === 'form' ? $hf : null;
+	}
+
+	/** @deprecated use landing() – the form a user (not the globeadmin) opens at Home; null = the tile page. */
+	public static function startForm(?array $u): ?string
+	{
+		return !$u || !empty($u['globeadmin']) ? null : self::landing($u);
 	}
 
 	/** Launch form for the globeadmin from $nuConfigGlobeadminHome (id or code); null = this start page ('' / nuhome / unknown form). */

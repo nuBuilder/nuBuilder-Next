@@ -187,7 +187,6 @@ final class NuUpdate
 
 	// ------------------------------------------------------------------ checks
 
-	/** Server requirements: [label, ok, detail]. */
 	/** php.ini size ("2M", "1G", "512K", "-1") in bytes; 0 = no limit. */
 	public static function iniBytes(string $key): int
 	{
@@ -197,7 +196,6 @@ final class NuUpdate
 		return match (strtoupper(substr($v, -1))) { 'G' => $n * 1073741824, 'M' => $n * 1048576, 'K' => $n * 1024, default => $n };
 	}
 
-	/** Largest file PHP accepts in an upload (the smaller of upload_max_filesize and post_max_size), 0 = no limit. */
 	/**
 	 * nuBuilder's setting $nuConfigEnableDatabaseUpdate (nuconfig.php, or zzzzsys_config with $nuConfigSettingsFromDB): set to
 	 * false, updates are not allowed – no upload / install of a package, no rollback, no "Apply" of the database structure
@@ -211,6 +209,7 @@ final class NuUpdate
 		return !in_array(strtolower(trim((string)$v)), ['false', '0', 'no', 'off'], true);
 	}
 
+	/** Largest file PHP accepts in an upload (the smaller of upload_max_filesize and post_max_size), 0 = no limit. */
 	public static function uploadLimit(): int
 	{
 		$l = array_filter([self::iniBytes('upload_max_filesize'), self::iniBytes('post_max_size')]);
@@ -240,6 +239,7 @@ final class NuUpdate
 		return t('upd_req_writable_help', $u, NU_ROOT);
 	}
 
+	/** Server requirements: [label, ok, detail]. */
 	public static function requirements(): array
 	{
 		$dirs = [NU_ROOT];
@@ -270,9 +270,6 @@ final class NuUpdate
 		return t('upd_req_space_of', $f, NuFile::size((int)$total), (int)round($free / $total * 100));
 	}
 
-	/**
-	 * Reads and checks a package. @return array{ok: bool, errors: string[], version: string, manifest: array, prefix: string}
-	 */
 	/**
 	 * Packages put into <nuBuilder Next>/_update/ by FTP: installed from there instead of an upload (big packages, upload
 	 * limits). The folder is never part of a package nor touched by an update (isProtected), the web is kept out (deny-all .htaccess).
@@ -343,6 +340,7 @@ final class NuUpdate
 		return $top !== null && preg_match('~^[A-Za-z0-9._-]{1,100}/$~', $top) && $z->locateName($top . self::MANIFEST) !== false ? $top : null;
 	}
 
+	/** Reads and checks a package. @return array{ok: bool, errors: string[], version: string, manifest: array, prefix: string} */
 	public static function inspect(string $zipFile): array
 	{
 		$out = ['ok' => false, 'errors' => [], 'version' => '', 'manifest' => [], 'prefix' => ''];
@@ -875,7 +873,6 @@ final class NuUpdate
 		@rmdir($dir);
 	}
 
-	/** The "what's new" entries of a manifest that are newer than $from. */
 	/** The whole change history of the installed version (nunext-manifest.json), newest first. */
 	public static function history(): array
 	{
@@ -897,6 +894,7 @@ final class NuUpdate
 		return (string)preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', str_replace('<div></div>', '<div class="mt-2"></div>', $html));
 	}
 
+	/** The "what's new" entries of a manifest that are newer than $from. */
 	public static function changesSince(array $changes, string $from): array
 	{
 		return array_values(array_filter($changes, static fn($c) => is_array($c) && version_compare((string)($c['version'] ?? '0'), $from, '>')));
@@ -1081,13 +1079,13 @@ final class NuMigrate
 		return $out;
 	}
 
-	/** Ids of the steps already applied in this database. @return string[] */
 	/** Ids of all database steps this version knows (integrity check: steps of a newer version in the database). @return list<string> */
 	public static function stepIds(): array
 	{
 		return array_map('strval', array_keys(self::steps()));
 	}
 
+	/** Ids of the steps already applied in this database. @return string[] */
 	public static function appliedIds(): array
 	{
 		self::ensureTable();
@@ -1096,11 +1094,7 @@ final class NuMigrate
 
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$db->run('CREATE TABLE ' . self::TABLE . ' (' . self::TABLE . '_id ' . $T('text', '50') . ' NOT NULL PRIMARY KEY, applied_at ' . $T('datetime') . ' NULL, '
-			. 'version ' . $T('text', '20') . ' NULL, description ' . $T('text', '255') . ' NULL)' . $db->tableOptions());
+		NuDDL::ensureTable(self::TABLE, [self::TABLE . '_id' => 'text:50', 'applied_at' => 'datetime', 'version' => 'text:20', 'description' => 'text:255']);
 	}
 
 	/** @return array<int, array{id: string, description: string, applied: ?string, version: ?string}> */

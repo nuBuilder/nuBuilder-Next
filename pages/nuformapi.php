@@ -163,6 +163,11 @@ try {
 			$hash = NuHash::forForm($meta, $record, $values, $props);
 			NuFormApiPage::out(['ok' => true, 'id' => NuReport::token($report, $hash), 'code' => (string)$report['sre_code']]);
 
+		case 'ticket':                                     // nuNextTicket() of form code: a sign-in ticket for a script outside nuBuilder Next's folder
+			$tk = NuTicket::create((int)($in['seconds'] ?? NuTicket::DEFAULT), (string)($in['scope'] ?? ''));
+			if ($tk === '') NuFormApiPage::error(t('ticket_err_off'), 400);
+			NuFormApiPage::out(['ok' => true, 'ticket' => $tk, 'param' => NuTicket::PARAM]);
+
 		case 'php':
 			$hash = NuHash::forForm($meta, $record, $values, $props);
 			// nuBuilder Forte sends the edit form's data with a procedure call: nuHash()['nuFORMdata'] = the form and its sub-forms
@@ -181,10 +186,10 @@ try {
 			// nuRunPHP (window): the output gets an address of its own, ?p=runphp&i=<token> (pages/nurunphp.php, as nuBuilder Forte's
 			// nurunphp.php?i=) – it shows this output first; a reload or a link with more parameters runs the procedure again
 			if ($t !== '' && strlen(NuPhp::$output) <= NuRunPhp::MAX_OUTPUT) {
-				NuRunPhp::keepOutput($t, NuPhp::$output);
+				NuRunPhp::keepOutput($t, NuPhp::$output, NuPhp::$errors);   // the window shows the errors too – it opens in front of the form
 				$out['url'] = NuRunPhp::url($t);
 			} else {
-				$out['output'] = NuPhp::$output;
+				$out['output'] = $t !== '' ? NuRunPhp::withErrors(NuPhp::$output, NuRunPhp::errorBox(NuRunPhp::messages(NuPhp::$errors))) : NuPhp::$output;
 			}
 			NuFormApiPage::out($out);
 	}

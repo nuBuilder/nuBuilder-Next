@@ -14,17 +14,11 @@ final class NuItem
 
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists('zzzzsys_item')) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$db->run('CREATE TABLE zzzzsys_item (zzzzsys_item_id ' . $T('id') . ' NOT NULL PRIMARY KEY, itm_value ' . $T('text', '1000') . ' NULL, '
-			. 'itm_description ' . $T('longtext') . ' NULL, itm_group ' . $T('text', '100') . ' NULL, itm_category ' . $T('text', '255') . ' NULL, '
-			. 'itm_object_id ' . $T('id') . ' NULL, itm_sort_order ' . $T('int') . ' NOT NULL DEFAULT 0, itm_tag ' . $T('text', '1000') . ' NULL, '
-			. 'itm_additional1 ' . $T('longtext') . ' NULL, itm_additional2 ' . $T('text', '2000') . ' NULL, itm_notes ' . $T('text', '2000') . ' NULL, '
-			. 'itm_css ' . $T('text', '100') . ' NULL, itm_icon ' . $T('text', '100') . ' NULL, itm_language ' . $T('text', '25') . ' NULL, '
-			. 'itm_parent_id ' . $T('id') . ' NULL, itm_active ' . $T('text', '1') . " NULL DEFAULT '1', itm_created_on " . $T('datetime') . ' NULL, '
-			. 'itm_updated_on ' . $T('datetime') . ' NULL, itm_access_level ' . $T('text', '2000') . ' NULL, itm_json ' . $T('longtext') . ' NULL)'
-			. $db->tableOptions());
+		NuDDL::ensureTable('zzzzsys_item', ['zzzzsys_item_id' => 'id', 'itm_value' => 'text:1000', 'itm_description' => 'longtext', 'itm_group' => 'text:100',
+			'itm_category' => 'text:255', 'itm_object_id' => 'id', 'itm_sort_order' => 'int NOT NULL DEFAULT 0', 'itm_tag' => 'text:1000',
+			'itm_additional1' => 'longtext', 'itm_additional2' => 'text:2000', 'itm_notes' => 'text:2000', 'itm_css' => 'text:100', 'itm_icon' => 'text:100',
+			'itm_language' => 'text:25', 'itm_parent_id' => 'id', 'itm_active' => "text:1 NULL DEFAULT '1'", 'itm_created_on' => 'datetime',
+			'itm_updated_on' => 'datetime', 'itm_access_level' => 'text:2000', 'itm_json' => 'longtext']);
 	}
 
 	/** @return array{0: ?string, 1: array} [id, errors] */

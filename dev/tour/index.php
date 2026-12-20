@@ -1,6 +1,6 @@
 <?php
 /*
- * nuBuilder Next – a screenshot tour (15 slides) to look at before installing.
+ * nuBuilder Next – a screenshot tour (26 slides) to look at before installing.
  * Stand-alone page: copy the folder dev/tour/ (index.php, tour.json, img/) to any PHP web server and open it.
  * dev/ itself is never served (deny-all), so it does not work inside an installation.
  * Screenshots: dev/tour/capture.js (run against a test site with the sample applications) – updated only when the owner asks.
@@ -15,21 +15,32 @@ $date = (string)($info['date'] ?? '');
 
 // [image(s), title, text, kind] – kind: '' desktop, 'phone' (two phone shots side by side), 'dark'
 $slides = [
-	[['01-installer'], 'Installation in seven steps', 'A wizard checks the server, connects to MySQL / MariaDB or Microsoft SQL Server, creates the administrator and writes nuconfig.php. Choose the language of the installation on the first page; libraries such as TCPDF and PHPMailer come as signed packs.', ''],
+	[['01-installer'], 'Installation in seven steps', 'A wizard checks the server, connects to MySQL / MariaDB, Microsoft SQL Server or an SQLite file (no database server needed), creates the administrator and writes nuconfig.php. It can also import a nuBuilder Forte SQL dump. Libraries such as TCPDF and PHPMailer come as signed packs.', ''],
 	[['02-home'], 'Start page', 'Tiles for everything the user may open, grouped and searchable (Ctrl+K). Favourites, recently used pages, several saved layouts and a separate start page per access level – each user can personalise it.', ''],
 	[['03-users'], 'Users with filters', 'Every system list has a search, filters, saved views, column choice, Excel / CSV export and paging. Users can also be imported from a spreadsheet, with a ready template.', ''],
 	[['04-user'], 'The user form', 'Person, login and access on one page: password rules, one-time login links, additional access levels with an end date, admin roles, permission items and custom user fields.', ''],
 	[['05-access'], 'Access levels of one form', 'Set from the form itself which access levels may open it and which buttons they get – or switch on “Everyone” so that every level, also new ones, receives the form.', ''],
 	[['06-browse'], 'Lists of your forms', 'Browse lists of nuBuilder Forte forms in a modern look: column filters, an advanced search with saved searches, badges for values, column widths by dragging, and export to Excel.', ''],
-	[['07-edit'], 'Editing a record', 'An order with its sub-form of items, a lookup for the customer and calculated totals – nuBuilder Forte’s forms, objects and events run as they are. Concurrent edits by two users are detected.', ''],
-	[['08-design'], 'Design mode', 'Forms are changed on the form itself: select an object, change its properties on the right, drag, arrange, add tabs and objects. Changes go into a draft that users do not see until it is published.', ''],
-	[['09-dashboard'], 'Dashboards', 'Numbers, charts and tables from your own SQL, on the start page of chosen access levels or inside a form – here the support desk of the ticket sample.', ''],
-	[['10-notifications'], 'Notifications', 'Messages to everyone or to chosen users, departments, teams or access levels – with read receipts, “must confirm” and an optional e-mail.', ''],
-	[['11-audit'], 'Audit trail', 'Every changed field with its old and new value, who changed it and when – as a list and as the history of one record, with restore of single values.', ''],
-	[['12-settings'], 'Settings in one place', 'All settings of the installation in sections with a search: languages, branding and themes, sign-in and security, e-mail, backups, updates, global code and nuBuilder Forte’s own settings.', ''],
-	[['13-security'], 'Security check', 'A list of what to look at on this server – HTTPS, secret key, passwords, two-factor login, IP access, PHP version and more – each with a link to the place to change it.', ''],
-	[['14-phone-a', '14-phone-b'], 'On phones and tablets', 'Every page adapts to the screen: the start page as a list, form lists as cards, forms in one column, menus that fit a thumb.', 'phone'],
-	[['15-dark'], 'Dark mode and themes', 'Light, dark or following the system – per user. Themes set colours, buttons and fields for the whole application or per access level.', 'dark'],
+	[['07-totals'], 'Totals and groups', 'Any list column can show a total – sum, average, count, minimum or maximum – and group the rows with a heading and a subtotal per group: here customers by country with their credit limit. Selected rows get a total of their own.', ''],
+	[['08-pivot'], 'Pivot table', 'Every form list turns into a pivot table: pick fields for rows, columns and values – here the order total per customer and status. Switch to a chart or a heat map, save your pivots and export them to Excel.', ''],
+	[['09-calendar'], 'Calendar view', 'A list with a date column opens as a calendar – month, week, day or list – coloured by a column such as the status: here the tickets of the ticket sample by due date. Where allowed, events are moved by dragging.', ''],
+	[['10-edit'], 'Editing a record', 'An order with its sub-form of items, a lookup for the customer and calculated totals – nuBuilder Forte’s forms, objects and events run as they are. Concurrent edits by two users are detected.', ''],
+	[['11-view'], 'View mode', 'A record as a clean, read-only data sheet with the key facts on top: ← / → steps through the list, Ctrl+P prints it, empty fields are left out. Per form, records can always open this way.', ''],
+	[['12-design'], 'Design mode', 'Forms are changed on the form itself: select an object and change its properties in the panel (docked left or right), drag, arrange, add tabs and objects – Undo and Redo name their step. Changes are saved as you go into a draft that users do not see until it is published.', ''],
+	[['13-objects'], 'All objects as a table', 'Every object of a form – and of its sub-forms – in one editable table: filter, sort, change cells or set one value for many rows at once. Saved into a draft, like design mode.', ''],
+	[['14-listpane'], 'A list’s design in a side pane', 'Ctrl+Shift+B opens the list’s browse SQL, PHP, JavaScript and columns next to the list. Saving reloads the list at once; “As run” shows the SQL with its hash variables filled in.', ''],
+	[['15-formai'], 'Forms with AI', 'Describe the form you need – by copy and paste with any AI assistant, or directly with a configured AI provider. The answer is checked against your database, and you see what will happen (new table, columns, objects) before a draft is created.', ''],
+	[['16-procai'], 'AI assistant for procedures', 'A pane next to the PHP editor explains, fixes or changes a procedure – all of it or only the selected lines – and shows what is sent with the request. Without an AI provider it works by copy and paste.', ''],
+	[['17-dashboard'], 'Dashboards', 'Numbers, charts and tables from your own SQL, on the start page of chosen access levels or inside a form – here the support desk of the ticket sample.', ''],
+	[['18-notifications'], 'Notifications and approvals', 'Messages to everyone or to chosen users, departments, teams or access levels – with read receipts, “must confirm” and an optional e-mail. Form code can ask for an approval with buttons such as Approve / Reject; the first answer counts.', ''],
+	[['19-audit'], 'Audit trail', 'Every changed field with its old and new value, who changed it and when – as a list and as the history of one record, with restore of single values.', ''],
+	[['20-recycle'], 'Recycle bin', 'Deleted records – with their sub-form rows – are kept for the number of days set per form and can be restored. Right after deleting, Undo brings a record back.', ''],
+	[['21-projects'], 'Projects', 'Forms, procedures, reports and tables that belong together, with notes and to-dos. A project moves to another installation as one package – development, test, production – or into a folder for git.', ''],
+	[['22-samples'], 'Sample applications', 'Two applications to explore and learn from – a sales sample with every object type and a ticket system with a customer portal – installed, refreshed and removed with one click.', ''],
+	[['23-settings'], 'Settings in one place', 'All settings of the installation in sections with a search: languages, branding and themes, sign-in and security, e-mail, backups, updates, global code and nuBuilder Forte’s own settings.', ''],
+	[['24-security'], 'Security check', 'A list of what to look at on this server – HTTPS, secret key, passwords, two-factor login, IP access, PHP version and more – each with a link to the place to change it.', ''],
+	[['25-phone-a', '25-phone-b'], 'On phones and tablets', 'Every page adapts to the screen: the start page as a list, form lists as cards, forms in one column, menus that fit a thumb.', 'phone'],
+	[['26-dark'], 'Dark mode and themes', 'Light, dark or following the system – per user. Themes set colours, buttons and fields for the whole application or per access level.', 'dark'],
 ];
 $img = static function (string $name): string {
 	$f = __DIR__ . '/img/' . $name . '.webp';

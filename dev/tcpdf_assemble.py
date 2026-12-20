@@ -46,12 +46,17 @@ def tags(pkg):
 
 
 def pick(pkg, rule):
-    """Highest tag for a caret rule (^8.84 / ^8.84.1) or the exact tag."""
+    """Highest tag for a caret rule (^8.84 / ^8.84.1), a tilde rule (~8.93.3 = 8.93.x from .3; ~8.93 = 8.x from .93) or the exact tag."""
     all_tags = tags(pkg)
     m = re.match(r'^\^(\d+)(?:\.(\d+))?(?:\.(\d+))?$', rule.strip())
+    t = re.match(r'^~(\d+)(?:\.(\d+))?(?:\.(\d+))?$', rule.strip())
     if m:
         low = (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0))
         ok = [t for t in all_tags if t[0] == low[0] and t >= low]
+    elif t:
+        low = (int(t.group(1)), int(t.group(2) or 0), int(t.group(3) or 0))
+        fixed = 2 if t.group(3) is not None else 1   # ~8.93.3 keeps 8.93, ~8.93 keeps 8
+        ok = [v for v in all_tags if v[:fixed] == low[:fixed] and v >= low]
     else:
         want = tuple(int(x) for x in rule.strip().lstrip('v').split('.'))
         ok = [t for t in all_tags if t == want]

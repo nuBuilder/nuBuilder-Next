@@ -54,7 +54,7 @@
 	}
 	dlg.addEventListener('show.bs.modal', function () {
 		var b = browser();
-		fetch(dlg.getAttribute('data-url'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}}).then(function (r) { return r.json(); }).then(function (d) {
+		NuUtil.get(dlg.getAttribute('data-url')).then(function (d) {
 			sections = (d && d.ok ? d.sections : []).concat([b]);
 			draw(sections);
 		}).catch(function () {

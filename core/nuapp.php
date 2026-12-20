@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1633');
+define('NU_VERSION', '0.8.1649');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -94,7 +94,7 @@ const NU_AUTOLOAD = [
 		'NuUploadPage' => 'core/nuuploadpage.php', 'NuUserPage' => 'core/nuuserpage.php', 'NuFormPage' => 'core/form/nuformpage.php',
 		'NuSample' => 'core/nusample.php', 'NuSampleSet' => 'core/nusampleset.php', 'NuListExport' => 'core/nulistexport.php',
 		'NuProcedure' => 'core/nuprocedure.php', 'NuProcUse' => 'core/nuprocuse.php',
-	'NuReport' => 'core/nureport.php', 'NuRunPhp' => 'core/nurunphp.php', 'NuReportSpec' => 'core/nureportspec.php', 'NuReportEngine' => 'core/nureportengine.php',
+	'NuReport' => 'core/nureport.php', 'NuRunPhp' => 'core/nurunphp.php', 'NuTicket' => 'core/nuticket.php', 'NuMailRedirect' => 'core/numailredirect.php', 'NuReportSpec' => 'core/nureportspec.php', 'NuReportEngine' => 'core/nureportengine.php',
 		'NuReportXlsx' => 'core/nureportxlsx.php', 'NuRecycle' => 'core/nurecycle.php', 'NuRecordView' => 'core/nurecordview.php', 'NuReportSection' => 'core/nureportengine.php',
 		'NuMarkdown' => 'core/numarkdown.php', 'NuPasskey' => 'core/nupasskey.php', 'NuCbor' => 'core/nupasskey.php',
 	'NuPwReset' => 'core/nupwreset.php', 'NuSqlSelect' => 'core/nusqlselect.php', 'NuPrompt' => 'core/nuprompt.php', 'NuImport' => 'core/nuimport.php',
@@ -265,11 +265,6 @@ function nu_cfg(string $key): mixed
 }
 
 /**
- * Error details on screen: $nuConfigDebug of nuconfig.php OR of nuBuilder Forte's settings table – with
- * $nuConfigSettingsFromDB the table wins in nu_cfg(), so a true in the file alone showed no details. Developer mode of the
- * globeadmin shows them as well.
- */
-/**
  * A failure the code goes on without on purpose (code review Q1): nothing for users, one line in the server's error log while
  * $nuConfigDevMode is set in nuconfig.php – so a catch block no longer hides a real error from the developer. Reads only the
  * config file (no database), so it is safe anywhere, also before a connection exists.
@@ -285,6 +280,11 @@ function nu_ignored(Throwable $e, string $where = ''): void
 		. str_replace(["\r", "\n"], ' ', mb_substr($e->getMessage(), 0, 300)) . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
 }
 
+/**
+ * Error details on screen: $nuConfigDebug of nuconfig.php OR of nuBuilder Forte's settings table – with
+ * $nuConfigSettingsFromDB the table wins in nu_cfg(), so a true in the file alone showed no details. Developer mode of the
+ * globeadmin shows them as well.
+ */
 function nu_debug(): bool
 {
 	try {
@@ -328,7 +328,6 @@ function nu_db(): NuDB
 	}
 }
 
-/** Session timeout in seconds: $nuConfigSessionTimeoutGlobeadmin for the globeadmin, $nuConfigSessionTimeout for everybody else (minutes in nuconfig.php). */
 /**
  * cURL option for a progress callback ($ch, $downloadTotal, $downloaded, …): CURLOPT_XFERINFOFUNCTION exists from PHP 8.2 on, PHP 8.1 has
  * CURLOPT_PROGRESSFUNCTION with the same arguments ("Undefined constant CURLOPT_XFERINFOFUNCTION" stopped GitHub on PHP 8.1).
@@ -397,6 +396,9 @@ function nu_session_write(callable $fn): bool
 	return true;
 }
 
+/**
+ * Session timeout in seconds: $nuConfigSessionTimeoutGlobeadmin for the globeadmin, $nuConfigSessionTimeout for everybody else (minutes in nuconfig.php).
+ */
 function nu_session_timeout(bool $globeadmin = false): int
 {
 	return max(1, (int)nu_cfg($globeadmin ? 'nuConfigSessionTimeoutGlobeadmin' : 'nuConfigSessionTimeout')) * 60;
@@ -633,6 +635,13 @@ function &nu_setting_rows(NuDB $db): array
 	return $cache[$key]['v'];
 }
 
+/** Stores the value of a setting row with when and by whom (creates nuBuilder Next's tables first when they are missing). */
+function nu_setting_put(string $id, string $value): void
+{
+	NuSchema::ensure();
+	nu_setting_save($id, ['setting_value' => $value, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => mb_substr(NuAuth::actor(), 0, 50)]);
+}
+
 /** Writes one settings row (update or insert): the pattern of NuHome::save() / NuUpdate::setKeepSql(), once. */
 function nu_setting_save(string $id, array $row, ?NuDB $db = null): void
 {
@@ -642,12 +651,12 @@ function nu_setting_save(string $id, array $row, ?NuDB $db = null): void
 	nu_setting_forget();
 }
 
-/** Stores an array as a JSON setting (own tables made first) with the time and who changed it – the counterpart of nu_setting_json(). */
-function nu_setting_json_save(string $id, array $data, string $by, ?NuDB $db = null): void
+/** Stores an array as a JSON setting (own tables made first) with the time and who changed it ($by '' = NuAuth::actor()) – the counterpart of nu_setting_json(). */
+function nu_setting_json_save(string $id, array $data, string $by = '', ?NuDB $db = null): void
 {
 	NuSchema::ensure();
 	nu_setting_save($id, ['setting_value' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-		'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => $by], $db);
+		'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => $by !== '' ? $by : mb_substr(NuAuth::actor(), 0, 50)], $db);
 }
 
 function nu_setting_forget(): void
@@ -672,10 +681,6 @@ function nu_id(): string
 }
 
 /**
- * UUID version 7 (RFC 9562): 48 bits Unix time in milliseconds, then random – 36 characters (8-4-4-4-12), sorted by time,
- * so new rows go to the end of an index. For primary keys of application tables that are exchanged with other systems.
- */
-/**
  * PDO's MySQL attribute "buffered query": PHP 8.4 added Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, PHP 8.5 deprecates
  * PDO::MYSQL_ATTR_USE_BUFFERED_QUERY – use this instead of either constant.
  */
@@ -690,6 +695,10 @@ function nu_pdo_mysql_attr(string $name): int
 	return defined('Pdo\\Mysql::ATTR_' . $name) ? (int)constant('Pdo\\Mysql::ATTR_' . $name) : (int)constant('PDO::MYSQL_ATTR_' . $name);
 }
 
+/**
+ * UUID version 7 (RFC 9562): 48 bits Unix time in milliseconds, then random – 36 characters (8-4-4-4-12), sorted by time,
+ * so new rows go to the end of an index. For primary keys of application tables that are exchanged with other systems.
+ */
 function nu_uuid(): string
 {
 	$ms = (int)floor(microtime(true) * 1000);

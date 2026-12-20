@@ -181,8 +181,7 @@
 			fd.append('_csrf', cdlg.getAttribute('data-csrf') || '');
 			fd.append('action', 'perm_of');
 			fd.append('from', from);
-			fetch(cdlg.getAttribute('data-url'), {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-				.then(function (r) { return r.json(); })
+			NuUtil.post(cdlg.getAttribute('data-url'), fd, {strict: true})
 				.then(function (j) {
 					if (csel.value !== from) return;                      // another user was chosen meanwhile
 					if (!j || !j.ok || !Array.isArray(j.items)) throw new Error('x');
@@ -375,13 +374,7 @@
 		var on = sets.filter(function (c) { return c.checked; });
 		sets.forEach(function (c) { c.disabled = on.length === 1 && c.checked; });
 	}
-	function copy(text) {
-		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
-		out.select();
-		var ok = false;
-		try { ok = document.execCommand('copy'); } catch (x) {}
-		return Promise.resolve(ok);
-	}
+	function copy(text) { return NuUtil.copy(text).then(function () { return true; }, function () { out.select(); return false; }); }
 
 	range.addEventListener('input', function () { num.value = range.value; generate(); });
 	// typed length: new password right away when it is valid; on leaving the field only if the length really changed
@@ -422,33 +415,13 @@
 	});
 })();
 
-/* Auto-login link (globeadmin, $nuConfigAutoLogin): copy button. */
+/* Auto-login link (globeadmin, $nuConfigAutoLogin): the validity picks the link (copy buttons: data-nu-copy, nuapp.js). */
 (function () {
 	'use strict';
-	var b = document.getElementById('autoLoginCopy'), f = document.getElementById('autoLoginUrl'), days = document.getElementById('autoLoginDays');
-	if (!b || !f) return;
-	if (days) days.addEventListener('change', function () {                     // validity: each option carries its own signed link
+	var f = document.getElementById('autoLoginUrl'), days = document.getElementById('autoLoginDays');
+	if (f && days) days.addEventListener('change', function () {               // validity: each option carries its own signed link
 		var o = days.options[days.selectedIndex];
 		if (o && o.getAttribute('data-link')) f.value = o.getAttribute('data-link');
-	});
-	f.addEventListener('focus', function () { f.select(); });
-	b.addEventListener('click', function () {
-		var done = function () { var i = b.querySelector('i'); i.className = 'bi bi-check2'; setTimeout(function () { i.className = 'bi bi-clipboard'; }, 1500); };
-		if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(f.value).then(done, function () { f.select(); });
-		else { f.select(); try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ } }
-	});
-})();
-
-/* One-time login link (nuBuilder's LOGIN_TOKEN): copy button. */
-(function () {
-	'use strict';
-	var b = document.getElementById('loginTokenCopy'), f = document.getElementById('loginTokenUrl');
-	if (!b || !f) return;
-	f.addEventListener('focus', function () { f.select(); });
-	b.addEventListener('click', function () {
-		var done = function () { var i = b.querySelector('i'); i.className = 'bi bi-check2'; setTimeout(function () { i.className = 'bi bi-clipboard'; }, 1500); };
-		if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(f.value).then(done, function () { f.select(); });
-		else { f.select(); try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ } }
 	});
 })();
 
@@ -640,8 +613,7 @@
 		});
 		data = null;
 		$('xaEffBusy').classList.remove('d-none');
-		fetch(dlg.getAttribute('data-url'), {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(dlg.getAttribute('data-url'), fd, {strict: true})
 			.then(function (j) {
 				$('xaEffBusy').classList.add('d-none');
 				if (!j || !j.ok) throw new Error('x');
@@ -720,8 +692,7 @@
 		var fd = new FormData(form);
 		fd.set('welcome_check', '1');
 		fd.set('welcome_choice', choice || 'auto');
-		return fetch(form.getAttribute('action') || window.location.href, {method: 'POST', body: fd, credentials: 'same-origin', headers: {Accept: 'application/json'}})
-			.then(function (r) { return r.json(); });
+		return NuUtil.post(form.getAttribute('action') || window.location.href, fd, {strict: true});
 	}
 	function fill(d) {
 		state.choice = d.choice; state.link = !!d.link; state.edited = false; state.source = d.source;
@@ -804,8 +775,7 @@
 		if (cur.hasAttribute('data-unique')) fd.append('unique', uBox.checked ? '1' : '0');
 		fd.append('back', dlg.getAttribute('data-back') || '');
 		save.disabled = true;
-		fetch(window.location.pathname + window.location.search, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(window.location.pathname + window.location.search, fd, {strict: true})
 			.then(function (j) {
 				save.disabled = false;
 				if (j && j.reauth) { window.location.href = j.reauth; return; }
@@ -842,14 +812,6 @@
 	mailOpts();
 	if (lang && pv) lang.addEventListener('change', function () {
 		pv.href = pv.getAttribute('data-base') + (lang.value ? '&lang=' + encodeURIComponent(lang.value) : '');
-	});
-	var b = document.getElementById('pwrLinkCopy'), f = document.getElementById('pwrLinkUrl');
-	if (!b || !f) return;
-	f.addEventListener('focus', function () { f.select(); });
-	b.addEventListener('click', function () {
-		var done = function () { var i = b.querySelector('i'); i.className = 'bi bi-check2'; setTimeout(function () { i.className = 'bi bi-clipboard'; }, 1500); };
-		if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(f.value).then(done, function () { f.select(); });
-		else { f.select(); try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ } }
 	});
 })();
 

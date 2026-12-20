@@ -17,11 +17,10 @@
 
 	function post(data, file) {
 		var fd = new FormData();
-		fd.append('_csrf', csrf); fd.append('list', D.list);
+		fd.append('list', D.list);
 		Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
 		if (file) fd.append('file', file);
-		return fetch(D.post, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); })
+		return NuUtil.post(D.post, fd, {csrf: csrf, strict: true})
 			.then(function (j) { if (!j.ok) throw new Error(j.error || 'Error'); return j; });
 	}
 	function sel(options, value, cls) {

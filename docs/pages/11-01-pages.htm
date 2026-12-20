@@ -92,6 +92,45 @@ echo htmlspecialchars($me['first_name'] . ' ' . $me['last_name']);</code></pre>
 <li data-level="detail">The file only reads: it never starts or changes a session and defines nothing but the class <code>NuNextUser</code>, so it does not clash with the app's own functions. Opened in the browser, it answers 404. Not applied: IP access rules and nuBuilder Next's field and form rights – the app checks what it needs. The class only gets new methods, existing ones stay as they are (<code>NuNextUser::VERSION</code>).</li>
 </ul>
 <p>A <a href="#pages-create">custom page</a> does more for you (menu entry, rights per access level, CSRF, drafts) – use <code>nuexternal.php</code> when an existing app should keep running as it is.</p>
+
+<h3 id="pages-external-ticket">Scripts in another folder: sign-in tickets</h3>
+<p>A script outside nuBuilder Next's folder – for example a download or preview page in nuBuilder Forte's folder – never gets nuBuilder Next's sign-in cookie, so <code>current()</code> is always <code>null</code> there. For such scripts the form code adds a short-lived <strong>ticket</strong> to the link, and the script checks it:</p>
+<pre><code>// form code (JavaScript): opens ../myscripts/getfile.php?id=…&amp;nuticket=… in a new tab
+nuNextTicketOpen('myscripts/getfile.php?id=' + nuRecordId(), 'getfile');
+
+// myscripts/getfile.php in nuBuilder Forte's folder
+require __DIR__ . '/../nunext/nuexternal.php';
+$me = NuNextUser::currentOrTicket('getfile') ?? NuNextUser::deny();
+if (!NuNextUser::canOpenForm('customer')) NuNextUser::deny();</code></pre>
+<ul>
+<li><code>nuNextTicket(scope, seconds)</code> (PHP returns the ticket; JavaScript resolves to it) and <code>nuNextTicketOpen(url, scope)</code> (JavaScript: opens the window at once and adds <code>nuticket=…</code>; a relative address is taken from nuBuilder Forte's folder). See the function reference.</li>
+<li><code>NuNextUser::fromTicket($ticket, $scope)</code> – the user of a ticket (default: the parameter <code>nuticket</code> of the request), or <code>null</code>. <code>currentOrTicket($scope)</code> takes the cookie first. Afterwards the checks (<code>hasPermission()</code>, <code>canOpenForm()</code> …) work as with the cookie.</li>
+<li>A ticket is valid for 5 minutes by default (at most an hour) and only while the session it was made in stays signed in: signing out, <em>Sign out</em> in Logged-in users and the session timeout end it. The scope ties it to one script – <code>fromTicket()</code> must be given the same one.</li>
+<li>Tickets need <code>$nuConfigSecretKey</code> (16 characters or more, Settings → Security check). Without it <code>nuNextTicket()</code> gives <code>''</code>.</li>
+<li data-level="detail">A ticket is a link that signs its holder in as the user until it expires: keep the time short, give it a scope, and use it for reading pages (downloads, previews), not to change data. It is signed (HMAC-SHA256 with a key derived from the secret key) and holds the user, the session and the expiry – nothing secret.</li>
+</ul>
+
+<h3 id="pages-external-forte">Porting a nuBuilder Forte external script</h3>
+<p>Own PHP scripts next to a nuBuilder Forte application often check Forte's sign-in themselves (<code>core/nusession.php</code>, <code>$_SESSION['nubuilder_session_data']</code>, a lookup in <code>zzzzsys_session</code>). nuBuilder Next does not write Forte's session, so for a user signed in to nuBuilder Next only they answer 403. Two ways:</p>
+<ol>
+<li><strong>Move the script into a sub-folder of nuBuilder Next</strong> (e.g. <code>nunext/tools/myscripts/</code>) and use <code>NuNextUser::require()</code> as above. Links in form code then point there.</li>
+<li><strong>Leave it in Forte's folder</strong> and open it with a ticket (<code>nuNextTicketOpen()</code>). During a side-by-side period the script can accept both sign-ins:</li>
+</ol>
+<pre><code>&lt;?php
+// myscripts/getfile.php – works for nuBuilder Forte and nuBuilder Next users
+require __DIR__ . '/../nunext/nuexternal.php';
+$userId = null;
+$me = NuNextUser::currentOrTicket('getfile');          // nuBuilder Next: cookie or ticket
+if ($me) $userId = $me['id'];
+else {                                                 // nuBuilder Forte: its own session, as before
+    require_once __DIR__ . '/../core/nusession.php';
+    $userId = $_SESSION['nubuilder_session_data']['USER_ID'] ?? null;   // or the check the script had
+}
+if ($userId === null) { http_response_code(403); exit; }</code></pre>
+<ul>
+<li>Relative addresses in form code (<code>myscripts/getfile.php</code>) are resolved below nuBuilder Next's folder. Pictures, frames, scripts and stylesheets that are not there are loaded from nuBuilder Forte's folder automatically; links, <code>window.open()</code>, <code>fetch()</code> and <code>$.ajax()</code> are not. <a href="#compat">Compatibility check</a> → <em>nuBuilder Forte 4.9 features</em> lists such addresses that exist only in Forte's folder.</li>
+<li data-level="detail">Forte's <code>core/nusession.php</code> starts Forte's own session: include it only in the Forte branch, after the nuBuilder Next check.</li>
+</ul>
 </div>
 	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nupage.php</code></li><li><code>nuexternal.php</code></li><li><code>core/nupageversion.php</code></li><li><code>pages/nupage.php</code></li><li><code>custom/PAGE_GUIDE.md</code></li><li><code>custom/pages/_template/</code></li></ul></details>
 </section>

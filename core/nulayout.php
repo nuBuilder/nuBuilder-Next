@@ -53,7 +53,6 @@ function nu_head(string $title, string $extraHead = ''): void
 <?php
 }
 
-/** Query string of the current request, used to come back after switching language. */
 /** The nuBuilder Next logo (icon + name): a light and a dark version, CSS shows the one of the current theme. $size: '' (top bar) | 'lg' (sign-in pages). */
 function nu_brand_logo(string $size = ''): string
 {
@@ -65,6 +64,7 @@ function nu_brand_logo(string $size = ''): string
 		. ($size === '' ? NuBranding::titleOnly() : '');
 }
 
+/** Query string of the current request, used to come back after switching language. */
 function nu_return_query(): string
 {
 	return (string)($_SERVER['QUERY_STRING'] ?? '');
@@ -269,6 +269,7 @@ function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $side
 							data-t="<?= h(json_encode($palT, JSON_UNESCAPED_UNICODE)) ?>"><i class="bi bi-search"></i></button>
 				<?php endif; ?>
 				<?= !empty($_SESSION[NuSess::FORM_PREVIEW]) ? NuFormDraft::pill() : '' /* form drafts previewed elsewhere: "Preview · n ▾" */ ?>
+				<?= NuMailRedirect::badge() /* e-mails go to a test address (core/numailredirect.php) */ ?>
 				<?php nu_debug_bell(); ?>
 				<?php nu_bell(); ?>
 				<?php // compact bar on phones: theme and language move into the user menu (nu_menu_prefs) – the bar fits also with an environment label ?>
@@ -303,12 +304,28 @@ function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $side
 						<?php elseif (!NuAdmin::any()): // admins reach Security through the start page tile ?>
 						<li><a class="dropdown-item" href="<?= h(nu_url('security')) ?>"><i class="bi bi-shield-lock me-2"></i><?= h(t('sec_title')) ?></a></li>
 						<?php endif; ?>
+						<?= NuMailRedirect::menuItem() /* test e-mails: dialog with the switch for this session and the own address */ ?>
 						<?php if (!$hf && NuUserHome::available() && NuAcl::can(NuUserHome::FORM)): // nuBuilder Forte's User Home; not with the Start pages panel – it has User Home in its head; window icon as its tile ?>
 							<li><a class="dropdown-item" href="<?= h(nu_url('form', ['f' => NuUserHome::FORM])) ?>" id="nuMenuUserHome"><i class="bi bi-window me-2"></i><?= h(t('home_userhome')) ?></a></li>
 						<?php endif; ?>
-						<?php if ($u['globeadmin'] ? NuHome::globeadminForm() !== null : NuHome::startForm($u) !== null): // a form opens instead of the tile page ($nuConfigGlobeadminHome, start page "Home form" of the access level) – the tile page stays reachable here ?>
-							<li><a class="dropdown-item" id="nuMenuTiles" href="<?= h(nu_url('home', ['tiles' => '1'])) ?>"><i class="bi bi-grid me-2"></i><?= h(t('home_tiles_link')) ?></a></li>
-						<?php endif; ?>
+						<?php // a home form ($nuConfigGlobeadminHome, Home form of the access level): the menu switches between it and the tile page –
+						// on the tile page the home form (by name), elsewhere the tile page; "Start with the tile page" where the level lets users choose
+						$homeF = NuHome::switchForm($u);
+						if ($homeF !== null):
+							$homeMeta = nu_forms()[$homeF] ?? [];
+							$homeName = (string)($homeMeta['description'] ?? '') !== '' ? (string)$homeMeta['description'] : (string)($homeMeta['code'] ?? $homeF);
+							if ($active === 'home' && !isset($_GET['for'])): ?>
+								<li><a class="dropdown-item" id="nuMenuHomeForm" href="<?= h(nu_url('form', ['f' => $homeF])) ?>"><i class="bi bi-house me-2"></i><?= h(t('home_form_link', $homeName)) ?></a></li>
+							<?php else: ?>
+								<li><a class="dropdown-item" id="nuMenuTiles" href="<?= h(nu_url('home', ['tiles' => '1'])) ?>"><i class="bi bi-grid me-2"></i><?= h(t('home_tiles_link')) ?></a></li>
+							<?php endif;
+							if (NuHome::mayChooseStart($u)): $tilesFirst = NuHome::landing($u) === null; ?>
+								<li><form method="post" action="<?= h(nu_url('home')) ?>" class="m-0"><?= nu_csrf_field() ?><input type="hidden" name="action" value="start_pref">
+									<input type="hidden" name="mode" value="<?= $tilesFirst ? 'form' : 'tiles' ?>">
+									<button type="submit" class="dropdown-item" id="nuMenuStartPref" role="menuitemcheckbox" aria-checked="<?= $tilesFirst ? 'true' : 'false' ?>"
+										title="<?= h(t('home_start_pref_tip', $homeName)) ?>"><i class="bi <?= $tilesFirst ? 'bi-toggle-on text-primary' : 'bi-toggle-off' ?> me-2" aria-hidden="true"></i><?= h(t('home_start_pref')) ?></button></form></li>
+							<?php endif;
+						endif; ?>
 						<?php // side bar on / off: start page → Customise → Appearance; "for everyone": Settings → Look
 						ob_start();   // the user's own items (password, import, account): a divider only when there are any ?>
 						<?php if (!$u['globeadmin'] && $u['via'] !== 'nubuilder' && !NuImpersonate::active()): ?>
@@ -378,6 +395,7 @@ function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $side
 		<?php if (!$compact): ?></div><?php endif; ?>
 	</div>
 </nav>
+<?= NuMailRedirect::dialog() /* the dialog of the user menu entry and the badge – outside the bar (sticky) */ ?>
 <?php
 }
 
@@ -719,10 +737,6 @@ function nu_page_minimal(string $title, string $detail = '', bool $withHome = fa
 
 // ----------------------------------------------------------------- small UI helpers
 
-/**
- * Footer of a list: total · first / previous / page x of y / next / last · rows per page. Always shown (also with one page)
- * and sticky at the bottom of the window while the list is longer than the screen. $class: extra classes (card-footer in a card).
- */
 /** Page sizes of the footer's menu; a list reads the choice with nu_per_param(). */
 const NU_PER_MENU = [10, 25, 50, 100, 250, 500];
 
@@ -735,7 +749,11 @@ function nu_per_param(bool $any = false): int
 	return in_array($v, NU_PER_MENU, true) ? $v : 0;
 }
 
-/** $perMenu: the page size is a menu (the list reads ?per= through nu_per_param() and keeps it in $params). */
+/**
+ * Footer of a list: total · first / previous / page x of y / next / last · rows per page. Always shown (also with one page)
+ * and sticky at the bottom of the window while the list is longer than the screen. $class: extra classes (card-footer in a card).
+ * $perMenu: the page size is a menu (the list reads ?per= through nu_per_param() and keeps it in $params).
+ */
 function nu_list_footer(int $total, int $page, int $per, string $route, array $params, string $class = 'card-footer', string $param = 'pg',
 	string $anchor = '', bool $perMenu = false, string $id = ''): void
 {
@@ -792,8 +810,8 @@ function nu_list_footer(int $total, int $page, int $per, string $route, array $p
  * button (funnel) right of it that shows / hides the element #$filterId (a Bootstrap .collapse holding the filters).
  * $filtered = a filter is set: the filters start open and the button is blue.
  * $resetUrl: a search or filter is set – the × (reset) button right of the funnel (or of the search field), same size.
+ * $inGroup: HTML after the search button inside the input group (the ▾ of the advanced search).
  */
-/** $inGroup: HTML after the search button inside the input group (the ▾ of the advanced search). */
 function nu_list_search(string $value, string $hint = '', string $filterId = '', bool $filtered = false, ?string $resetUrl = null, string $inGroup = ''): string
 {
 	$out = '<div class="d-flex gap-2 nuListSearch"><div class="input-group">'
@@ -812,10 +830,6 @@ function nu_list_search(string $value, string $hint = '', string $filterId = '',
 	return $out . '</div>';
 }
 
-/**
- * Back button of nuBuilder Next's own pages: one step up – the parent page of the breadcrumb, otherwise the start page.
- * $route: the page (default ?p=); $url: an own target (e.g. a list with its search).
- */
 /** "Or install it as a library pack: Update → Libraries" – a link for users with the update right, plain text otherwise. */
 function nu_lp_hint(string $key = 'lp_get_hint'): string
 {
@@ -865,6 +879,10 @@ function nu_ai_context_menu(string $id, string $tipKey = 'fai_ctx_tip'): string
 		. nu_info_tip($tip, '');
 }
 
+/**
+ * Back button of nuBuilder Next's own pages: one step up – the parent page of the breadcrumb, otherwise the start page.
+ * $route: the page (default ?p=); $url: an own target (e.g. a list with its search).
+ */
 function nu_back_button(?string $route = null, ?string $url = null, string $class = ''): string
 {
 	static $parent = [
@@ -878,17 +896,6 @@ function nu_back_button(?string $route = null, ?string $url = null, string $clas
 	return '<a class="btn nuBtnAct nuBackBtn' . ($class !== '' ? ' ' . $class : '') . '" href="' . h($url) . '"><i class="bi bi-arrow-left me-1"></i>' . h(t('back')) . '</a>';
 }
 
-/**
- * The header of an own page (review E1) – one pattern for every page that is not a list card: breadcrumb · icon + h1
- * (+ (i) tip) · subtitle · the buttons row (Back first). Options: icon (bi-…), sub (text), sub_html, tip (text of an (i) icon),
- * buttons (HTML after Back), back (null = nu_back_button(), false = none, string = its URL), crumbs ([[label, url], …] between
- * Home and the page – default: Settings / section inside the settings centre, else the Back target's title), id (of the bar),
- * h1_id, class (more classes of the bar). List pages keep NuListView's card with the title bar inside.
- */
-/**
- * (i) tooltip next to a label or title – the one markup of the info icon (UI pattern, code review R3). Outside the <label>, so a
- * click does not toggle a switch. $cls: classes of the span (ms-1 by default); $wide: the wide tooltip; $trigger: e.g. 'hover focus click'.
- */
 /**
  * The CREATE VIEW statements of views an import left out (the database user may not create views) – folded, read-only, with a copy
  * button: someone with the right runs them later (phpMyAdmin, Adminer). $id: prefix of the element ids. @param array<string, string> $sql
@@ -905,7 +912,9 @@ function nu_skipped_views_box(array $sql, string $id): string
 }
 
 /**
- * (i) with a tooltip. $doc = id of a section of the documentation (docs/pages): a long tap on a touch screen opens it (assets/js/nuapp.js);
+ * (i) tooltip next to a label or title – the one markup of the info icon (UI pattern, code review R3). Outside the <label>, so a
+ * click does not toggle a switch. $cls: classes of the span (ms-1 by default); $wide: the wide tooltip; $trigger: e.g. 'hover focus click';
+ * $doc = id of a section of the documentation (docs/pages): a long tap on a touch screen opens it (assets/js/nuapp.js);
  * without one the long tap opens the page's own documentation (F1, <body data-nu-help>).
  */
 function nu_info_tip(string $text, string $cls = 'ms-1', bool $wide = true, string $trigger = '', string $doc = ''): string
@@ -916,6 +925,13 @@ function nu_info_tip(string $text, string $cls = 'ms-1', bool $wide = true, stri
 		. ' aria-label="' . h($text) . '" title="' . h($text) . '"><i class="bi bi-info-circle"></i></span>';
 }
 
+/**
+ * The header of an own page (review E1) – one pattern for every page that is not a list card: breadcrumb · icon + h1
+ * (+ (i) tip) · subtitle · the buttons row (Back first). Options: icon (bi-…), sub (text), sub_html, tip (text of an (i) icon),
+ * buttons (HTML after Back), back (null = nu_back_button(), false = none, string = its URL), crumbs ([[label, url], …] between
+ * Home and the page – default: Settings / section inside the settings centre, else the Back target's title), id (of the bar),
+ * h1_id, class (more classes of the bar). List pages keep NuListView's card with the title bar inside.
+ */
 function nu_page_header(string $title, array $o = []): string
 {
 	static $label = ['forms' => 'nav_forms', 'users' => 'nav_users', 'reports' => 'rpt_title_list', 'apiclients' => 'api_title', 'dashboards' => 'dash_title',
@@ -963,8 +979,7 @@ function nu_empty_state(string $icon, string $text, ?string $addUrl = null): str
 		. ($addUrl !== null ? '<a class="btn btn-primary" href="' . h($addUrl) . '"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . h(t('lv_empty_first')) . '</a>' : '') . '</div>';
 }
 
-/** $attrs: more attributes of the th, already escaped (e.g. ' data-nu-col="name"' for the column widths of NuListView) */
-/** Sortable column header link. */
+/** Sortable column header link. $attrs: more attributes of the th, already escaped (e.g. ' data-nu-col="name"' for the column widths of NuListView). */
 function nu_sort_th(string $label, string $col, string $sort, string $dir, string $route, array $params, string $class = '', string $attrs = ''): string
 {
 	$isCur = $sort === $col;

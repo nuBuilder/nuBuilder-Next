@@ -8,6 +8,13 @@
 			this.selectedIndex = -1;
 		});
 	}
+	/** An outdated stored value (option.nuSelStale, core/form/nurender.php) is shown greyed while it is the chosen one. */
+	$(document).on('change', 'select.form-select', function () {
+		var o = this.options[this.selectedIndex];
+		var on = !this.multiple && !!o && o.classList.contains('nuSelStale');
+		this.classList.toggle('nuSelHasStale', on);
+		if (this.tomselect && this.tomselect.wrapper) this.tomselect.wrapper.classList.toggle('nuSelHasStale', on);   // searchable (Select2)
+	});
 	function initSelects(root) {
 		noBlank(root);
 		if (!window.TomSelect) return;

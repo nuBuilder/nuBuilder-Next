@@ -5,6 +5,7 @@ defined('NU_ROOT') || exit;
 /** The system list "helppages" – part of NuListDefs (one file per list, code review L3; the format is described there). */
 trait NuListHelpPages
 {
+	/** User help pages (core/nuuserhelp.php): the pages themselves (lang ''), with their translations, access levels and where they are used. */
 	private static function helpPages(): array
 	{
 		$T = NuUserHelp::T;

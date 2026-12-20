@@ -338,6 +338,32 @@ nu_layout_start(t('nav_email'), 'email', ['head' => NuListView::head(), 'setting
 					<?php endif; ?>
 				</ul>
 			</div>
+			<?php // test e-mails (core/numailredirect.php): global switch and the shared test address
+			$rMode = nu_is_post() && nu_post('action') === 'redirect_save' ? nu_post('mail_redirect_mode') : NuMailRedirect::mode();
+			$rTo = nu_is_post() && nu_post('action') === 'redirect_save' ? nu_post('mail_redirect_to') : NuMailRedirect::globalTo(); ?>
+			<form method="post" class="card shadow-sm mt-3" id="nuMailRedirCard" novalidate>
+				<?= nu_csrf_field() ?><input type="hidden" name="action" value="redirect_save">
+				<div class="card-header fw-semibold d-flex align-items-center"><i class="bi bi-envelope-arrow-up me-2"></i><span class="me-auto"><?= h(t('mredir_title')) ?></span>
+					<?php if ($rMode !== ''): ?><span class="badge text-bg-warning"><?= h(t('mredir_on')) ?></span><?php endif; ?></div>
+				<div class="card-body">
+					<p class="small text-body-secondary"><?= h(t('mredir_card_intro')) ?></p>
+					<fieldset class="mb-3"<?= $canSave ? '' : ' disabled' ?>>
+						<legend class="form-label small mb-1"><?= h(t('mredir_global')) ?></legend>
+						<?php foreach (['' => 'mredir_mode_off', 'admins' => 'mredir_mode_admins', 'all' => 'mredir_mode_all'] as $mv => $mk): ?>
+							<div class="form-check">
+								<input class="form-check-input" type="radio" name="mail_redirect_mode" id="mredir_m_<?= $mv === '' ? 'off' : $mv ?>" value="<?= h($mv) ?>"<?= $rMode === $mv ? ' checked' : '' ?>>
+								<label class="form-check-label small" for="mredir_m_<?= $mv === '' ? 'off' : $mv ?>"><?= h(t($mk)) ?><span class="d-block text-body-secondary"><?= h(t($mk . '_hint')) ?></span></label>
+							</div>
+						<?php endforeach; ?>
+					</fieldset>
+					<label class="form-label small" for="mredir_to"><?= h(t('mredir_to')) ?></label>
+					<input type="text" class="form-control form-control-sm<?= isset($errors['mail_redirect_to']) ? ' is-invalid' : '' ?>" id="mredir_to" name="mail_redirect_to" maxlength="500"
+						value="<?= h($rTo) ?>" placeholder="test@example.com"<?= $canSave ? '' : ' readonly' ?>>
+					<div class="invalid-feedback"><?= h($errors['mail_redirect_to'] ?? '') ?></div>
+					<div class="form-text"><?= h(t('mredir_to_hint')) ?></div>
+				</div>
+				<?php if ($canSave): ?><div class="card-footer text-end"><button type="submit" class="btn btn-sm btn-primary" id="nuMailRedirSave"><?= h(t('save')) ?></button></div><?php endif; ?>
+			</form>
 		</div>
 	</div>
 

@@ -208,8 +208,10 @@ final class NuFormDraft
 		});
 	}
 
-	/** A column added for the draft (DDL runs at once – additive and nullable); listed in the publish summary. */
-	/** $change: a changed column, e.g. "varchar(25) → varchar(50)" ('' = a column added). */
+	/**
+	 * A column added for the draft (DDL runs at once – additive and nullable); listed in the publish summary.
+	 * $change: a changed column, e.g. "varchar(25) → varchar(50)" ('' = a column added).
+	 */
 	public static function addDdl(string $id, string $table, string $column, string $type, string $length, string $change = ''): void
 	{
 		$d = self::get($id);

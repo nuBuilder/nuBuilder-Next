@@ -29,8 +29,7 @@
 		btn.disabled = true;
 		var fd = new FormData(f);
 		fd.set('action', 'precheck');
-		fetch(f.getAttribute('action'), {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(f.getAttribute('action'), fd, {strict: true})
 			.then(function (j) {
 				btn.disabled = false;
 				if (!j.ok) { showError(j.error, j.line); return; }

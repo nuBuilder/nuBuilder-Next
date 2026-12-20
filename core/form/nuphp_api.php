@@ -161,6 +161,7 @@ if (!function_exists('nuRunQuery')) {
 			$ed = (array)($sf->edited ?? []);
 			$ed[0][$key] = 1;
 			$sf->edited = $ed;
+			NuPhp::$codeSet[$formId][0][$field] = true;
 			return true;
 		}
 		return false;
@@ -196,6 +197,7 @@ if (!function_exists('nuRunQuery')) {
 			$ed = (array)($sf->edited ?? []);
 			$ed[$row][$key] = 1;
 			$sf->edited = $ed;
+			NuPhp::$codeSet[$subform === '' ? 'nuBuilder4EditForm' : $subform][$row][$field] = true;
 			return true;
 		}
 		return false;
@@ -455,6 +457,27 @@ if (!function_exists('nuRunQuery')) {
 	function nuNextAccessLevels(?string $userId = null): array
 	{
 		return NuUserAccess::listOf($userId);
+	}
+
+	/**
+	 * A short-lived sign-in ticket of the signed-in user for a script outside nuBuilder Next's folder (nuBuilder Forte's folder) –
+	 * add it to the link as nuticket=…; the script checks it with nuexternal.php: NuNextUser::fromTicket($scope) /
+	 * currentOrTicket($scope). Valid $seconds (10 to 3600, default 300) and only while this session stays signed in. $scope binds
+	 * it to one script. '' without $nuConfigSecretKey (16 characters or more).
+	 */
+	function nuNextTicket(string $scope = '', int $seconds = 300): string
+	{
+		return NuTicket::create($seconds, $scope);
+	}
+
+	/**
+	 * Test e-mails: the address an e-mail sent now from this code goes to instead of its recipients ('' = to the real recipients).
+	 * Follows the global switch, the switch of the session and the form's setting (core/numailredirect.php). A redirect that is due
+	 * without an address gives '' too – such an e-mail is not sent.
+	 */
+	function nuMailRedirect(): string
+	{
+		return (string)(NuMailRedirect::target() ?? '');
 	}
 
 	/** Custom user field: the value of $code for the signed-in user or $userId; null when there is no such field. */

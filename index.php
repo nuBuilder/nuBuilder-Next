@@ -161,6 +161,7 @@ $routes = [
 	'permissions' => [],
 	'impersonate' => [],
 	'draftpreview' => [],                // form drafts: stop the preview of one form / all (pages/nudraftpreview.php)
+	'mailtest'    => [],                 // test e-mails on / off for this session, own test address (pages/numailtest.php)
 	'sidebar'     => [],                 // side bar on / off, default, recently used, ☆ (pages/nusidebar.php)
 	'files'       => [],
 	'file'        => [],

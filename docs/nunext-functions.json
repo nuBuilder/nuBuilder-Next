@@ -819,7 +819,7 @@
     "g": "form",
     "n": "nuSetNuDataValue",
     "s": "nuSetNuDataValue(array &$nudata, string $formId, string $field, mixed $value): bool",
-    "d": "Changes a value of nuFORMdata and marks it as edited. In Before Save the new value is what gets saved (edit form, or the first row of a sub-form).",
+    "d": "Changes a value of nuFORMdata and marks it as edited. In Before Save the new value is what gets saved (edit form, or the first row of a sub-form). Saved also into fields the user cannot write from the browser (read only, hidden, Security \"Protect fields\"); protected, masked and withheld fields stay closed.",
     "p": {
      "$nudata": "the hook's $nudata (or nuHash()['nuFORMdata']) – the save reads the change from it",
      "$formId": "'' for the edit form or the id of a sub-form object",
@@ -854,7 +854,7 @@
     "g": "form",
     "n": "nuNextSetSaveValue",
     "s": "nuNextSetSaveValue(string $field, mixed $value, string $subform = '', int $row = 0): bool",
-    "d": "nuBuilder Next: changes a value of the record being saved – in Before Save the new value is what gets saved (edit form or a sub-form row). The simple form of nuSetNuDataValue(): no $nudata, no form id. false when the field or row does not exist.",
+    "d": "nuBuilder Next: changes a value of the record being saved – in Before Save the new value is what gets saved (edit form or a sub-form row). The simple form of nuSetNuDataValue(): no $nudata, no form id. false when the field or row does not exist. Saved also into fields the user cannot write from the browser (read only, hidden, Security \"Protect fields\"); protected, masked and withheld fields stay closed.",
     "p": {
      "$field": "field id",
      "$value": "new value",
@@ -1322,6 +1322,22 @@
    },
    {
     "g": "user",
+    "n": "nuAllowedActivities",
+    "s": "nuAllowedActivities(): object",
+    "d": "The user's access in nuBuilder Forte's form (its session record): session (zzzzsys_user_id, zzzzsys_access_id, sus_login_name, sus_name, global_access '1' / '0', language, user_permissions …), access_level_code, access_level_group and the lists forms ([id, add, print, save, clone, delete]), reports and procedures ([id, form id]). With the shared login of nuBuilder Forte it is Forte's own record. New code: nuGlobalAccess(), nuAccessLevelCode(), nuGetUserAccess().",
+    "r": "object",
+    "o": "nb",
+    "v": "0.8.1634",
+    "a": [
+     "nuGetUserAccess",
+     "nuGlobalAccess",
+     "nuAccessLevelCode"
+    ],
+    "e": "$a = nuAllowedActivities();\nif ($a->session->global_access != '1' && $a->access_level_code !== 'SALES') nuDisplayError('Sales only.');",
+    "x": "{session: {global_access: '0', zzzzsys_user_id: '16a2…', …}, access_level_code: 'SALES', forms: [['sample_cus', '1', '1', '1', '0', '0'], …], …}"
+   },
+   {
+    "g": "user",
     "n": "nuGlobalAccess",
     "s": "nuGlobalAccess(): bool",
     "d": "True for the globeadmin.",
@@ -1380,6 +1396,40 @@
     "a": [
      "nuNextUserField",
      "nuGetUserAccess"
+    ]
+   },
+   {
+    "g": "user",
+    "n": "nuNextTicket",
+    "s": "nuNextTicket(string $scope = '', int $seconds = 300): string",
+    "d": "A short-lived sign-in ticket of the signed-in user for a script outside nuBuilder Next's folder – a download or preview page in nuBuilder Forte's folder does not get nuBuilder Next's sign-in cookie. Add it to the link as nuticket=…; the script checks it with nuexternal.php: NuNextUser::fromTicket($scope) or currentOrTicket($scope). Valid for $seconds (10 to 3600) and only while this session stays signed in; $scope ties it to one script. Empty without $nuConfigSecretKey (16 characters or more).",
+    "r": "string",
+    "o": "next",
+    "h": "pages-external-ticket",
+    "v": "0.8.1634",
+    "e": "$t = nuNextTicket('getfile');\nnuAddJavascript(\"$('#download').attr('href', '../myscripts/getfile.php?id=#RECORD_ID#&nuticket=\" . rawurlencode($t) . \"');\");",
+    "x": "'eyJ2IjoxLCJ1IjoiNWYyYS…'",
+    "a": [
+     "nuNextTicketOpen"
+    ],
+    "p": {
+     "$scope": "name of the script the ticket is for ('' = no scope); fromTicket() must be given the same",
+     "$seconds": "how long it is valid, 10 to 3600 (default 300)"
+    }
+   },
+   {
+    "g": "user",
+    "n": "nuMailRedirect",
+    "s": "nuMailRedirect(): string",
+    "d": "Test e-mails: the address an e-mail sent now from this code goes to instead of its recipients, or '' when it goes to the real recipients. Follows the setting of the installation (E-mail → Settings), the switch of the session in the user menu and the form's setting (design mode → Data → Test e-mails). An e-mail that should be redirected while no test address is set is not sent – the function then gives '' as well.",
+    "r": "string",
+    "o": "next",
+    "h": "mail-redirect",
+    "v": "0.8.1636",
+    "e": "$to = nuMailRedirect();\nif ($to !== '') echo '<p class=\"text-warning\">Test mode: e-mails go to ' . htmlspecialchars($to) . '</p>';",
+    "x": "'test@example.com'",
+    "a": [
+     "nuSendEmail"
     ]
    },
    {
@@ -7577,6 +7627,44 @@
      "nuAccessLevelId",
      "nuAccessLevelCode"
     ]
+   },
+   {
+    "g": "user",
+    "n": "nuNextTicket",
+    "s": "nuNextTicket(scope = '', seconds = 300)",
+    "d": "Asks the server for a short-lived sign-in ticket of the signed-in user, for a script outside nuBuilder Next's folder (it does not get the sign-in cookie). Resolves to the ticket – add it as nuticket=… – or to '' when there is none (no $nuConfigSecretKey; the message shows). The script checks it with NuNextUser::fromTicket(scope). For a window or tab use nuNextTicketOpen(): a window opened after an answer is blocked as a pop-up.",
+    "r": "Promise<string>",
+    "o": "next",
+    "h": "pages-external-ticket",
+    "v": "0.8.1634",
+    "e": "nuNextTicket('preview').then(t => { if (t) $('#preview').attr('src', '../myscripts/preview.php?id=' + nuRecordId() + '&nuticket=' + encodeURIComponent(t)); });",
+    "x": "'eyJ2IjoxLCJ1IjoiNWYyYS…'",
+    "a": [
+     "nuNextTicketOpen"
+    ],
+    "p": {
+     "scope": "name of the script the ticket is for ('' = no scope)",
+     "seconds": "how long it is valid, 10 to 3600 (default 300)"
+    }
+   },
+   {
+    "g": "user",
+    "n": "nuNextTicketOpen",
+    "s": "nuNextTicketOpen(url, scope = '', target = '_blank')",
+    "d": "Opens url with a sign-in ticket added (nuticket=…): the window opens at once, the address follows when the ticket is there. A relative address is taken from nuBuilder Forte's folder, where such scripts usually are. target '_self' opens it in this page. Resolves to the window, or null when there is no ticket.",
+    "r": "Promise<Window|null>",
+    "o": "next",
+    "h": "pages-external-ticket",
+    "v": "0.8.1634",
+    "e": "nuNextTicketOpen('myscripts/getfile.php?id=' + nuRecordId(), 'getfile');",
+    "a": [
+     "nuNextTicket"
+    ],
+    "p": {
+     "url": "address of the script (relative = in nuBuilder Forte's folder)",
+     "scope": "name of the script the ticket is for",
+     "target": "window name, '_blank' (default) or '_self'"
+    }
    },
    {
     "g": "user",

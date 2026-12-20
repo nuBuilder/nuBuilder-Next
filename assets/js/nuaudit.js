@@ -26,8 +26,7 @@
 		fd.set('action', 'audit_count');
 		countBox.textContent = '…';
 		go.disabled = true;
-		fetch(form.getAttribute('action'), {method: 'POST', body: fd, headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(form.getAttribute('action'), fd, {strict: true})
 			.then(function (j) {
 				if (my !== seq) return;
 				state = {rows: j.ok ? j.rows : 0, all: !!j.all};

@@ -123,8 +123,7 @@
 		bodyEl.textContent = T.loading;
 		bodyEl.setAttribute('aria-busy', 'true');
 		var sep = base.indexOf('?') >= 0 ? '&' : '?';
-		fetch(base + sep + 'c=' + encodeURIComponent(code) + '&frag=1', {credentials: 'same-origin', headers: {Accept: 'application/json'}})
-			.then(function (r) { return r.json(); }).then(function (j) {
+		NuUtil.get(base + sep + 'c=' + encodeURIComponent(code) + '&frag=1').then(function (j) {
 				bodyEl.removeAttribute('aria-busy');
 				if (!j || !j.ok) { titleEl.textContent = ''; bodyEl.textContent = (j && j.error) || T.error; return; }
 				titleEl.textContent = j.title;

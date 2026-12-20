@@ -396,10 +396,9 @@
 	if (pbtn) pbtn.addEventListener('click', function () {
 		var fd = new FormData();
 		fd.append('action', 'preview');
-		fd.append('_csrf', D.csrf);
 		fd.append('sql', sqlInput.value);
 		result.innerHTML = '<div class="small text-body-secondary"><span class="spinner-border spinner-border-sm me-1"></span>…</div>';
-		fetch(D.url, {method: 'POST', credentials: 'same-origin', body: fd, headers: {'Accept': 'application/json'}}).then(function (r) { return r.json(); }).then(function (r) {
+		NuUtil.post(D.url, fd, {csrf: D.csrf, strict: true}).then(function (r) {
 			result.innerHTML = '';
 			if (!r.ok) { result.appendChild(el('div', {'class': 'alert alert-danger small', text: M.run_failed + ' ' + (r.message || '')})); return; }
 			var t = el('table', {'class': 'table table-sm table-striped table-bordered mb-0 small'});

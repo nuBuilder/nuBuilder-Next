@@ -152,6 +152,17 @@ final class NuFieldAccess
 		};
 	}
 
+	/**
+	 * A value the form's own code set on the server (Before Save: nuSetNuDataValue, nuNextSetSaveValue) – saved although the user may not
+	 * write the field from the browser (read only, hidden, insert / update only, Security "Protect fields"); protected, masked and withheld
+	 * fields stay closed (the code may hold the masked text).
+	 */
+	public static function writableByCode(array $o, bool $isNew): bool
+	{
+		[$m, $rule] = self::resolve($o);
+		return $rule === null || !in_array($m, ['prot', 'mask', 'wh'], true);
+	}
+
 	/** Mask pattern of the deciding rule (or the default row). */
 	public static function maskOf(array $o): string
 	{

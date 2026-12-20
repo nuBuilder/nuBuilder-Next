@@ -146,8 +146,10 @@ final class NuImpersonate
 			. '</div></div>';
 	}
 
-	/** "Act as user" dropdown (user form, sessions page). */
-	/** $iconOnly: just the icon (user page, in front of the user name), the label as tooltip. */
+	/**
+	 * "Act as user" dropdown (user form, sessions page).
+	 * $iconOnly: just the icon (user page, in front of the user name), the label as tooltip.
+	 */
 	public static function button(string $userId, string $login, string $back, bool $small = false, bool $iconOnly = false): string
 	{
 		$u = NuAuth::user();

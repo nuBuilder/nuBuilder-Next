@@ -49,11 +49,11 @@
 	}
 	function call(action, data, file) {
 		var fd = new FormData();
-		fd.append('_csrf', csrf); fd.append('action', action);
+		fd.append('action', action);
 		Object.keys(data || {}).forEach(function (k) { fd.append(k, typeof data[k] === 'object' ? JSON.stringify(data[k]) : data[k]); });
 		if (file) fd.append('file', file);
-		return fetch('index.php?p=import', {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); }, function () { throw new Error(tx('imp_err_network')); })
+		return NuUtil.post('index.php?p=import', fd, {csrf: csrf, strict: true})
+			.catch(function () { throw new Error(tx('imp_err_network')); })
 			.then(function (j) { if (!j.ok) throw new Error(j.error || tx('imp_err_network')); return j; });
 	}
 	function step(n) {
@@ -363,13 +363,7 @@
 			if (S.headers.length) applyReadConfig();
 		}).catch(function () { msg(tx('imp_config_bad'), 'danger'); }).finally(function () { input.value = ''; });
 	});
-	function download(name, text, type) {
-		var a = document.createElement('a');
-		a.href = URL.createObjectURL(new Blob([text], {type: type}));
-		a.download = name;
-		document.body.appendChild(a); a.click(); a.remove();
-		setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-	}
+	function download(name, text, type) { NuUtil.save(text, name, type); }
 
 	// ------------------------------------------------------------------ step 3: check and import
 	function card(label, value, cls) {

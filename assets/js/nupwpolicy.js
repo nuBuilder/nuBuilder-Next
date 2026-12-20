@@ -11,7 +11,7 @@
 		fd.append('pw', document.getElementById('pwpTestPw').value);
 		fd.append('login', document.getElementById('pwpTestLogin').value);
 		out.textContent = '…';
-		fetch(f.getAttribute('data-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+		NuUtil.post(f.getAttribute('data-url'), fd, {strict: true}).then(function (j) {
 			out.className = 'mt-3 small ' + (j.ok ? 'text-success-emphasis' : 'text-danger-emphasis');
 			out.textContent = j.message;
 			out.setAttribute('data-ok', j.ok ? '1' : '0');

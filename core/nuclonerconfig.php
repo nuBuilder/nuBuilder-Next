@@ -25,17 +25,12 @@ final class NuClonerConfig
 	/** Creates the table with nuBuilder's structure when it is missing (installer, update step 0004, first use). */
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$flag = $db->type === 'mysql' ? 'TINYINT(1)' : ($db->type === 'sqlsrv' ? 'TINYINT' : 'INTEGER');
-		$db->run('CREATE TABLE ' . self::TABLE . ' (zzzzsys_cloner_id ' . $T('id') . ' NOT NULL PRIMARY KEY, clo_form_source ' . $T('id') . ' NULL, '
-			. 'clo_form_dest ' . $T('id') . ' NULL, clo_tabs ' . $T('text', '1000') . " NULL, clo_dump $flag NULL, clo_objects $flag NULL, "
-			. "clo_subforms_include $flag NULL, clo_subforms " . $T('text', '1000') . " NULL, clo_iframe_forms_include $flag NULL, "
-			. 'clo_iframe_forms ' . $T('longtext') . ' NULL, clo_tables_include ' . $T('longtext') . ' NULL, clo_tables_exclude ' . $T('longtext') . ' NULL, '
-			. "clo_new_pks $flag NULL, clo_notes " . $T('longtext') . ' NULL, clo_json ' . $T('longtext') . ' NULL)'
-			. $db->tableOptions());
-		NuDB::forgetColumns(self::TABLE);
+		$type = nu_db()->type;
+		$flag = '=' . ($type === 'mysql' ? 'TINYINT(1)' : ($type === 'sqlsrv' ? 'TINYINT' : 'INTEGER'));
+		NuDDL::ensureTable(self::TABLE, ['zzzzsys_cloner_id' => 'id', 'clo_form_source' => 'id', 'clo_form_dest' => 'id', 'clo_tabs' => 'text:1000',
+			'clo_dump' => $flag, 'clo_objects' => $flag, 'clo_subforms_include' => $flag, 'clo_subforms' => 'text:1000', 'clo_iframe_forms_include' => $flag,
+			'clo_iframe_forms' => 'longtext', 'clo_tables_include' => 'longtext', 'clo_tables_exclude' => 'longtext', 'clo_new_pks' => $flag,
+			'clo_notes' => 'longtext', 'clo_json' => 'longtext']);
 	}
 
 	/** @return array<int, array<string, mixed>> rows with the codes of both forms */

@@ -279,12 +279,8 @@ final class NuFormat
 	/** Creates zzzzsys_format when it is missing (nuBuilder Next without nuBuilder). */
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists('zzzzsys_format')) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$db->run('CREATE TABLE zzzzsys_format (zzzzsys_format_id ' . $T('id') . ' NOT NULL PRIMARY KEY, srm_type ' . $T('text', '10') . ' NULL, '
-			. 'srm_default ' . $T('text', '1') . ' NULL, srm_format ' . $T('text', '300') . ' NULL, srm_currency ' . $T('text', '25') . ' NULL, srm_json ' . $T('longtext') . ' NULL)'
-			. $db->tableOptions());
+		NuDDL::ensureTable('zzzzsys_format', ['zzzzsys_format_id' => 'id', 'srm_type' => 'text:10', 'srm_default' => 'text:1', 'srm_format' => 'text:300',
+			'srm_currency' => 'text:25', 'srm_json' => 'longtext']);
 	}
 
 	/**

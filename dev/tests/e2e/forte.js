@@ -1128,16 +1128,25 @@ T.forte_db2_compat = async (s) => {
 			sql("DELETE FROM zzzzsys_debug WHERE deb_message LIKE '%e2e977%'");
 			sql(`UPDATE zzzzsys_object SET sob_select_multiple = ${msel[0] === 'NULL' ? 'NULL' : "'" + msel[0] + "'"}, sob_select_2 = ${msel[1] === 'NULL' ? 'NULL' : "'" + msel[1] + "'"} WHERE sob_all_zzzzsys_form_id = 'samplecustomer' AND sob_all_id = 'cus_country'`);
 		}
-		// (22) 0.8.978: a stored select value that is not an option shows nothing chosen (no extra option), as Forte; data-nu-form = ''
-		// on the main form and the sub-form's id in its rows (also new rows from the template)
+		// (22) a stored select value that is not an option: since 0.8.1648 a greyed, disabled entry; with the form setting select_stale
+		// 'empty' nothing is chosen (no extra option), as Forte (0.8.978); data-nu-form = '' on the main form and the sub-form's id in its
+		// rows (also new rows from the template)
 		const ctry = sql(`SELECT IFNULL(cus_country, 'NULL') FROM sample_customer WHERE sample_customer_id = '${id}'`);
+		const cJson = sql("SELECT IFNULL(sfo_json, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+		const selState = () => p.evaluate(() => { const x = document.querySelector('#cus_country option[value="Q9"]');
+			return {v: nuGetValue('cus_country'), extra: !!x, dis: !!x && x.disabled, nf: document.getElementById('cus_name').getAttribute('data-nu-form')}; });
 		try {
 			sql(`UPDATE sample_customer SET cus_country = 'Q9' WHERE sample_customer_id = '${id}'`);
 			await open(p, 'index.php?p=form&f=samplecustomer&r=' + id); await p.waitForSelector('#cus_country', {state: 'attached'});
-			const sv = await p.evaluate(() => ({v: nuGetValue('cus_country'), extra: !!document.querySelector('#cus_country option[value="Q9"]'), nf: document.getElementById('cus_name').getAttribute('data-nu-form')}));
-			expect(sv.v === '' && !sv.extra && sv.nf === '', 'select value not among the options / data-nu-form main: ' + JSON.stringify(sv));
+			let sv = await selState();
+			expect(sv.v === 'Q9' && sv.extra && sv.dis && sv.nf === '', 'select value not among the options – greyed entry / data-nu-form main: ' + JSON.stringify(sv));
+			sql(`UPDATE zzzzsys_form SET sfo_json = JSON_MERGE_PATCH(IF(JSON_VALID(sfo_json), sfo_json, '{}'), '{"nunext":{"select_stale":"empty"}}') WHERE zzzzsys_form_id = 'samplecustomer'`);
+			await open(p, 'index.php?p=form&f=samplecustomer&r=' + id); await p.waitForSelector('#cus_country', {state: 'attached'});
+			sv = await selState();
+			expect(sv.v === '' && !sv.extra, 'select value not among the options – setting "empty", as Forte: ' + JSON.stringify(sv));
 		} finally {
 			sql(`UPDATE sample_customer SET cus_country = ${ctry === 'NULL' ? 'NULL' : "'" + ctry + "'"} WHERE sample_customer_id = '${id}'`);
+			sql(`UPDATE zzzzsys_form SET sfo_json = ${cJson === '' ? 'NULL' : "'" + cJson.replace(/\\/g, '\\\\').replace(/'/g, "''") + "'"} WHERE zzzzsys_form_id = 'samplecustomer'`);
 		}
 		await open(p, 'index.php?p=form&f=sampleorder&r=' + ord976[0]); await p.waitForSelector('#sample_items', {state: 'attached'});
 		const nf = await p.evaluate(() => [...document.querySelectorAll('#sample_items [data-nu-field][data-nu-prefix]')].map(e => e.getAttribute('data-nu-form')).filter((v, i, a) => a.indexOf(v) === i));
@@ -2048,4 +2057,173 @@ T.browse_title_phone = async (s) => {
 			expect(/E2E title/.test(m.title) && m.prop === 'E2E title', w + ' px: ' + JSON.stringify(m));
 		}
 	} finally { await ctx.close(); }
+};
+
+// ---------------------------------------------------------------- forum report 0.8.1634: Forte code that ran into gaps
+const e2eProc = (id, code) => {
+	sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '" + id + "'");
+	execSync('mysql ' + DB, {input: "INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_global, sph_system, sph_php) VALUES ('" + id + "', '" + id + "', 'e2e', 'hide', '1', '0', " + JSON.stringify(code) + ")"});
+};
+
+T.allowed_activities = async (s) => {
+	// 0.8.1634: nuAllowedActivities() in nuBuilder Forte's shape – globeadmin (global_access '1', forms [[id]]) and a user (global_access '0',
+	// access level code, forms [id, add, print, save, clone, delete] of the level, reports / procedures [id, form id])
+	const cus = sql("SELECT sample_customer_id FROM sample_customer ORDER BY cus_name LIMIT 1");
+	if (!cus) { s.skip = 'no sample data'; return; }
+	e2eProc('e2e_aa', "$a = nuAllowedActivities();\nnuAddJavascript('window.e2eAa = ' . json_encode(['ga' => $a->session->global_access, 'uid' => $a->session->zzzzsys_user_id, "
+		+ "'login' => $a->session->sus_login_name, 'code' => $a->access_level_code, 'grp' => property_exists($a, 'access_level_group'), 'nf' => count($a->forms), "
+		+ "'cus' => array_values(array_filter($a->forms, fn($f) => $f[0] === 'samplecustomer'))[0] ?? null, 'f0' => $a->forms[0] ?? null, 'rep' => is_array($a->reports), 'proc' => is_array($a->procedures)]) . ';');");
+	const run = async (p) => {
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus); await p.waitForSelector('#nuEditForm');
+		await p.evaluate(() => { window.e2eAa = null; nuRunPHPHidden('e2e_aa'); });
+		await p.waitForFunction(() => window.e2eAa !== null, null, {timeout: 8000});
+		return p.evaluate(() => window.e2eAa);
+	};
+	let u;
+	try {
+		const g = await run(s.ga);
+		expect(g.ga === '1' && g.uid === 'globeadmin' && g.code === '' && g.grp && g.nf > 5 && Array.isArray(g.f0) && g.f0.length === 1 && g.rep && g.proc, 'globeadmin as Forte: ' + JSON.stringify(g));
+		u = await login('sample_anna', UPW);
+		const a = await run(u);
+		const lvl = sql("SELECT a.sal_code FROM zzzzsys_user u JOIN zzzzsys_access a ON a.zzzzsys_access_id = u.sus_zzzzsys_access_id WHERE u.sus_login_name = 'sample_anna'");
+		expect(a.ga === '0' && a.login === 'sample_anna' && a.code === lvl && Array.isArray(a.cus) && a.cus.length === 6 && a.cus.slice(1).every(x => x === '0' || x === '1') && a.rep && a.proc,
+			'user as Forte: ' + JSON.stringify(a) + ' level ' + lvl);
+		expect(u.errors.length === 0, u.errors.slice(0, 2).join(' | '));
+	} finally {
+		if (u) await u.close();
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_aa'");
+	}
+};
+
+T.php_error_visible = async (s) => {
+	// 0.8.1634: an error that stops PHP (here a missing function) – a Debug result with the flag "php error" (line, form, user),
+	// the nuRunPHP window shows it above the output on its first view, a user sees only the general message
+	const p = s.ga;
+	const cus = sql("SELECT sample_customer_id FROM sample_customer ORDER BY cus_name LIMIT 1");
+	if (!cus) { s.skip = 'no sample data'; return; }
+	e2eProc('e2e_pe', "echo '<p id=\"e2eOut\">before</p>';\ne2e_no_such_function_xy();");
+	sql("DELETE FROM zzzzsys_debug WHERE deb_message LIKE '%e2e_no_such_function_xy%'");
+	let u;
+	try {
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus); await p.waitForSelector('#nuSaveButton');
+		const [win] = await Promise.all([p.context().waitForEvent('page'), p.evaluate(() => nuRunPHP('e2e_pe'))]);
+		await win.waitForURL(/p=runphp/, {timeout: 8000}); await win.waitForLoadState('load'); await win.waitForTimeout(300);
+		const w = await win.evaluate(() => ({box: (document.querySelector('.nuRunPhpErr') || {}).textContent || '', out: !!document.getElementById('e2eOut'), url: location.href}));
+		await win.close();
+		expect(/e2e_no_such_function_xy/.test(w.box) && w.out && /p=runphp/.test(w.url), 'nuRunPHP window shows the error and the output: ' + JSON.stringify(w));
+		const d = sql("SELECT CONCAT(IFNULL(deb_flag, ''), '|', deb_message) FROM zzzzsys_debug WHERE deb_message LIKE '%e2e_no_such_function_xy%' ORDER BY deb_added DESC LIMIT 1");
+		expect(/^php error\|/.test(d) && /line 2/.test(d) && /form samplecustomer/.test(d) && /user globeadmin/.test(d), 'Debug result: ' + d.slice(0, 200));
+		u = await login('sample_anna', UPW);
+		await open(u, 'index.php?p=form&f=samplecustomer&r=' + cus); await u.waitForSelector('#nuEditForm');
+		await u.evaluate(() => nuRunPHPHidden('e2e_pe')); await u.waitForTimeout(1200);
+		const m = await msgText(u);
+		expect(m !== '' && !/e2e_no_such_function_xy/.test(m), 'user: general message only – ' + m.slice(0, 120));
+		expect(/user sample_anna/.test(sql("SELECT GROUP_CONCAT(deb_message) FROM zzzzsys_debug WHERE deb_message LIKE '%e2e_no_such_function_xy%'")), 'Debug result of the user\'s error');
+		u.errors.length = 0;
+	} finally {
+		if (u) await u.close();
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_pe'; DELETE FROM zzzzsys_debug WHERE deb_message LIKE '%e2e_no_such_function_xy%'");
+	}
+};
+
+T.post_nudata = async (s) => {
+	// 0.8.1634: $_POST['nudata'] (same objects as $nudata) and $_POST['nuHash'] in Before Save, as nuBuilder Forte's nudata.php sets them –
+	// a plausibility check that reads $_POST['nudata'] stops the save; afterwards $_POST is as before (After Save gets them again)
+	const p = s.ga;
+	const cus = sql("SELECT sample_customer_id FROM sample_customer ORDER BY cus_name LIMIT 1");
+	if (!cus) { s.skip = 'no sample data'; return; }
+	const name = sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = '" + cus + "'");
+	const code = "$v = nuGetNuDataValue($_POST['nudata'], '', 'cus_name');\nif ($v === 'e2e block' && ($_POST['nuHash']['FORM_ID'] ?? '') === 'samplecustomer') nuDisplayError('e2e nudata seen');";
+	sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_BS'");
+	execSync('mysql ' + DB, {input: "INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_global, sph_system, sph_php) VALUES ('samplecustomer_BS', 'samplecustomer_BS', 'e2e', 'hide', '0', '1', " + JSON.stringify(code) + ")"});
+	try {
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus); await p.waitForSelector('#nuSaveButton');
+		await vrType(p, 'cus_name', 'e2e block');
+		await p.click('#nuSaveButton'); await p.waitForTimeout(1500);
+		const m = await msgText(p);
+		expect(/e2e nudata seen/.test(m), 'Before Save read $_POST[nudata] / nuHash: ' + m.slice(0, 120));
+		expect(sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = '" + cus + "'") === name, 'record not saved');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_BS'");
+	}
+};
+
+T.next_ticket = async (s) => {
+	// 0.8.1634: nuNextTicket() / nuNextTicketOpen() and NuNextUser::fromTicket() for a script in nuBuilder Forte's folder (no cookie there):
+	// right scope → the user, other scope / changed ticket → null; the ticket ends with the session (sign-out)
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const forte = path.dirname(path.resolve(SITE));
+	const script = path.join(forte, 'e2e_ticket.php');
+	fs.writeFileSync(script, "<?php\nrequire " + JSON.stringify(path.join(path.resolve(SITE), 'nuexternal.php')) + ";\nheader('Content-Type: application/json');\n"
+		+ "$u = NuNextUser::currentOrTicket((string)($_GET['scope'] ?? 'e2e'));\necho json_encode($u ? [$u['id'], $u['login'], NuNextUser::isGlobeadmin()] : null);\n");
+	const cus = sql("SELECT sample_customer_id FROM sample_customer ORDER BY cus_name LIMIT 1");
+	let u;
+	try {
+		const p = s.ga;
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus); await p.waitForSelector('#nuSaveButton');
+		const r = await p.evaluate(async () => {
+			const t = await nuNextTicket('e2e');
+			const get = (q) => fetch(new URL('../e2e_ticket.php', location.href).href + q, {credentials: 'omit'}).then(x => x.json());
+			return {t, ok: await get('?nuticket=' + encodeURIComponent(t)), scope: await get('?scope=other&nuticket=' + encodeURIComponent(t)),
+				bad: await get('?nuticket=' + encodeURIComponent(t.slice(0, -2) + (t.slice(-2) === 'AA' ? 'BB' : 'AA'))), none: await get('')};
+		});
+		expect(r.t.split('.').length === 2 && Array.isArray(r.ok) && r.ok[0] === 'globeadmin' && r.ok[2] === true && r.scope === null && r.bad === null && r.none === null,
+			'ticket checked in Forte\'s folder: ' + JSON.stringify(r).slice(0, 300));
+		const [win] = await Promise.all([p.context().waitForEvent('page'), p.evaluate(() => nuNextTicketOpen('e2e_ticket.php', 'e2e'))]);
+		await win.waitForURL(/e2e_ticket\.php/, {timeout: 8000}); await win.waitForLoadState('load');   // opens as about:blank first
+		const wu = win.url(); const wt = await win.evaluate(() => document.body.innerText);
+		await win.close();
+		expect(/\/e2e_ticket\.php\?nuticket=/.test(wu) && !/\/nunext[^/]*\/e2e_ticket/.test(wu) && /globeadmin/.test(wt), 'nuNextTicketOpen: ' + wu + ' → ' + wt.slice(0, 80));
+		// a user's ticket stops working once the user signs out
+		u = await login('sample_anna', UPW);
+		await open(u, 'index.php?p=form&f=samplecustomer&r=' + cus); await u.waitForSelector('#nuEditForm');
+		const t = await u.evaluate(() => nuNextTicket('e2e'));
+		const chk = () => s.ga.evaluate((tk) => fetch(new URL('../e2e_ticket.php', location.href).href + '?nuticket=' + encodeURIComponent(tk), {credentials: 'omit'}).then(x => x.json()), t);
+		const before = await chk();
+		await open(u, 'index.php?p=home');
+		await Promise.all([u.waitForURL(/p=login/), u.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = 'index.php?p=logout';
+			const i = document.createElement('input'); i.name = '_csrf'; i.value = document.querySelector('input[name=_csrf]').value; f.appendChild(i); document.body.appendChild(f); f.submit(); })]);
+		const after = await chk();
+		expect(Array.isArray(before) && before[1] === 'sample_anna' && before[2] === false && after === null, 'user ticket until sign-out: ' + JSON.stringify([before, after]));
+	} finally {
+		if (u) await u.close().catch(() => {});
+		try { fs.unlinkSync(script); } catch (x) { /* already gone */ }
+	}
+};
+
+T.forte_folder_assets = async (s) => {
+	// 0.8.1634: <script src> / <link rel=stylesheet> that form code adds with an address relative to nuBuilder Forte's folder load from there
+	// (like pictures and frames); Compatibility check G13 lists a link to a file only in Forte's folder, G12 PHP reading $_POST['nuSTATE']
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const forte = path.dirname(path.resolve(SITE));
+	const files = {js: path.join(forte, 'e2e_fb.js'), css: path.join(forte, 'e2e_fb.css'), php: path.join(forte, 'e2e_g13.php')};
+	fs.writeFileSync(files.js, 'window.e2eFb = (window.e2eFb || 0) + 1;');
+	fs.writeFileSync(files.css, '#nuSaveButton { outline: 3px solid rgb(1, 2, 3); }');
+	fs.writeFileSync(files.php, '<?php echo 1;');
+	const cus = sql("SELECT sample_customer_id FROM sample_customer ORDER BY cus_name LIMIT 1");
+	const old = sql("SELECT IFNULL(REPLACE(TO_BASE64(sfo_javascript), '\\n', ''), 'NULL') FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+	execSync('mysql ' + DB, {input: "UPDATE zzzzsys_form SET sfo_javascript = " + JSON.stringify("function e2eG13() { window.open('e2e_g13.php?id=1'); }") + " WHERE zzzzsys_form_id = 'samplecustomer'"});
+	e2eProc('e2e_g12', "$r = $_POST['nuSTATE']['record_id'] ?? '';");
+	try {
+		const p = s.ga;
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus); await p.waitForSelector('#nuSaveButton');
+		await p.evaluate(() => {
+			const sc = document.createElement('script'); sc.src = 'e2e_fb.js'; document.body.appendChild(sc);
+			const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'e2e_fb.css'; document.head.appendChild(l);
+		});
+		await p.waitForFunction(() => window.e2eFb === 1, null, {timeout: 6000}).catch(() => {});
+		await p.waitForTimeout(500);
+		const r = await p.evaluate(() => ({fb: window.e2eFb, outline: getComputedStyle(document.getElementById('nuSaveButton')).outlineColor, scripts: document.querySelectorAll('script[src$="e2e_fb.js"]').length}));
+		expect(r.fb === 1 && r.outline === 'rgb(1, 2, 3)' && r.scripts === 2, 'script and stylesheet from Forte\'s folder: ' + JSON.stringify(r));
+		p.errors.length = 0;   // the first 404 of each file is the browser's own console line
+		await open(p, 'index.php?p=compat');
+		const g = await p.evaluate(() => ['G12', 'G13'].map(id => { const tr = document.querySelector('tr[data-finding="' + id + '"]'); return tr ? tr.textContent.replace(/\s+/g, ' ') : ''; }));
+		expect(/nuSTATE/.test(g[0]) && /e2e_g12/.test(g[0]), 'Compatibility check G12: ' + g[0].slice(0, 200));
+		expect(/e2e_g13\.php/.test(g[1]) && !/e2e_fb/.test(g[1]), 'Compatibility check G13: ' + g[1].slice(0, 200));
+	} finally {
+		execSync('mysql ' + DB, {input: "UPDATE zzzzsys_form SET sfo_javascript = " + (old === 'NULL' ? 'NULL' : "FROM_BASE64('" + old + "')") + " WHERE zzzzsys_form_id = 'samplecustomer'"});
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_g12'");
+		for (const f of Object.values(files)) { try { fs.unlinkSync(f); } catch (x) { /* already gone */ } }
+	}
 };

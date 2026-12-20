@@ -127,12 +127,9 @@ final class NuPrompt
 
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$cols = ['zzzzsys_prompt_generator_id ' . $T('id') . ' NOT NULL PRIMARY KEY'];
-		foreach (self::LEN as $k => $len) $cols[] = $k . ' ' . ($len === 0 ? $T('longtext') : $T('text', (string)$len)) . ' NULL';
-		$db->run('CREATE TABLE ' . self::TABLE . ' (' . implode(', ', $cols) . ')' . $db->tableOptions());
+		$cols = ['zzzzsys_prompt_generator_id' => 'id'];
+		foreach (self::LEN as $k => $len) $cols[$k] = $len === 0 ? 'longtext' : 'text:' . $len;
+		NuDDL::ensureTable(self::TABLE, $cols);
 	}
 
 	/** JSON array (nuBuilder) or comma list → unique non-empty strings. */
@@ -230,12 +227,6 @@ final class NuPrompt
 	}
 
 	/**
-	 * What the column line does not say: keys over several columns, unique keys, indexes, foreign keys (both directions),
-	 * CHECK constraints, generated columns, triggers, the view's SELECT, table comment, approximate rows – and the relations
-	 * nuBuilder itself knows (forms on the table, lookups, sub-forms), since nuBuilder applications rarely declare foreign keys.
-	 * @return string[] Markdown lines "label: text" – only what exists.
-	 */
-	/**
 	 * Checks and generated columns of an SQLite table, read from its CREATE TABLE statement (SQLite keeps no catalogue of them).
 	 * @return array{0: list<array{n: string, x: string}>, 1: list<array{n: string, x: string}>}
 	 */
@@ -280,6 +271,12 @@ final class NuPrompt
 		return [$checks, $gen];
 	}
 
+	/**
+	 * What the column line does not say: keys over several columns, unique keys, indexes, foreign keys (both directions),
+	 * CHECK constraints, generated columns, triggers, the view's SELECT, table comment, approximate rows – and the relations
+	 * nuBuilder itself knows (forms on the table, lookups, sub-forms), since nuBuilder applications rarely declare foreign keys.
+	 * @return string[] Markdown lines "label: text" – only what exists.
+	 */
 	public static function details(string $table): array
 	{
 		$db = nu_db();

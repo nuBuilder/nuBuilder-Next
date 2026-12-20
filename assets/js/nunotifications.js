@@ -99,8 +99,7 @@
 		var fd = new FormData(form);
 		fd.set('action', 'count');
 		var my = ++seq;
-		fetch(countBox.getAttribute('data-url'), {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(countBox.getAttribute('data-url'), fd, {strict: true})
 			.then(function (j) {
 				if (my !== seq || !j.ok) return;
 				countBox.textContent = j.text;

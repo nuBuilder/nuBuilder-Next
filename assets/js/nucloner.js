@@ -81,11 +81,7 @@
 			else { sql.select(); try { document.execCommand('copy'); done(); } catch (e) { /* ignore */ } }
 		});
 		$('#clDownloadSql').addEventListener('click', function () {
-			var a = document.createElement('a');
-			a.href = URL.createObjectURL(new Blob([sql.value], {type: 'application/sql'}));
-			a.download = this.getAttribute('data-name') || 'clone.sql';
-			document.body.appendChild(a); a.click(); a.remove();
-			setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+			NuUtil.save(sql.value, this.getAttribute('data-name') || 'clone.sql', 'application/sql');
 		});
 		document.getElementById('clDumpCard').scrollIntoView({block: 'start'});
 	}

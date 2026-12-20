@@ -316,7 +316,7 @@ final class NuTheme
 		$out = ['default' => isset($known[(string)($s['default'] ?? '')]) ? (string)$s['default'] : 'b:next', 'levels' => [], 'user_choice' => !empty($s['user_choice']),
 			'allowed' => array_values(array_intersect(array_map('strval', (array)($s['allowed'] ?? [])), array_keys($known))), 'rev' => substr(md5(uniqid('', true)), 0, 8)];
 		foreach ((array)($s['levels'] ?? []) as $a => $t) if (is_string($t) && isset($known[$t])) $out['levels'][(string)$a] = $t;
-		self::putSetting(self::SETTING, json_encode($out));
+		nu_setting_put(self::SETTING, json_encode($out));
 		self::$settings = null;
 	}
 
@@ -325,14 +325,6 @@ final class NuTheme
 	{
 		$s = self::settings();
 		self::saveSettings($s);
-	}
-
-	private static function putSetting(string $id, string $value): void
-	{
-		NuSchema::ensure();
-		$db = nu_db();
-		$row = ['setting_value' => $value, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => mb_substr((string)(NuAuth::user()['login'] ?? ''), 0, 50)];
-		nu_setting_save($id, $row, $db);
 	}
 
 	/** Themes a user may pick (user_choice on): the allowed ones; none ticked = all. Globeadmin: always all. */
@@ -368,7 +360,7 @@ final class NuTheme
 		if (!$u) return;
 		if ($id !== '' && !isset(self::choices()[$id])) throw new RuntimeException(t('err_not_found'));
 		if (!empty($u['demo'])) $_SESSION[NuSess::THEME] = $id;
-		elseif ($u['globeadmin']) self::putSetting(self::SETTING_GA, $id);
+		elseif ($u['globeadmin']) nu_setting_put(self::SETTING_GA, $id);
 		else NuUserJson::set((string)$u['id'], self::JSON, $id);
 		self::$current = null;
 	}

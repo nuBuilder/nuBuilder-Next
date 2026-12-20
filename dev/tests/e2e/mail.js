@@ -753,3 +753,113 @@ T.notify_actions = async (s) => {
 			+ " DELETE FROM zzzzsys_nunext_notification WHERE title LIKE 'E2E approve%' OR title = 'x';" });
 	}
 };
+
+T.mail_redirect = async (s) => {
+	// 0.8.1636: test e-mails – E-mail → Settings (mode, address), the session switch in the user menu / badge, the form setting
+	// (always / never), no address = not sent, admin role right "Test e-mails" (own address = e-mail of the user), the e-mail log,
+	// sign-in e-mails never redirected, mode "every e-mail" for users too, NuMailRedirect::markCopy() (App cloner)
+	const p = s.ga, port = 2600 + Math.floor(Math.random() * 300), slog = path.join(os.tmpdir(), 'e2e-mr-' + Date.now() + '.log'), sdata = slog + '.eml';
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-mr.sql');
+	const cus = sql("SELECT sample_customer_id FROM sample_customer ORDER BY cus_name LIMIT 1");
+	if (!cus) { s.skip = 'no sample data'; return; }
+	execSync('mysqldump ' + DB + ' zzzzsys_setup zzzzsys_email_log zzzzsys_nunext_setting zzzzsys_form zzzzsys_php zzzzsys_nunext_admin_role zzzzsys_nunext_admin_user > ' + keep);
+	const srv = require('child_process').spawn('python3', [path.join(__dirname, 'fakesmtp.py'), slog, String(port), sdata], { stdio: 'ignore' });
+	const mails = () => (fs.existsSync(sdata) ? fs.readFileSync(sdata, 'utf8').split('=====END=====').filter(x => x.trim()).map(x => x.replace(/=\r?\n/g, '')) : []);
+	const hdr = (m, h) => ((m.split(/\r?\n\r?\n/)[0].match(new RegExp('^' + h + ':\\s*(.*)$', 'mi')) || [])[1] || '').trim();   // the header block only
+	let u;
+	try {
+		sql("UPDATE zzzzsys_setup SET set_smtp_host = '127.0.0.1', set_smtp_port = " + port + ", set_smtp_use_ssl = '0', set_smtp_use_authentication = '0', set_smtp_from_address = 'noreply@example.com'");
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id IN ('mail_redirect_mode', 'mail_redirect_to', 'mail_redirect_users')");
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_mr'");
+		execSync('mysql ' + DB, { input: "INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_global, sph_system, sph_php) VALUES ('e2e_mr', 'e2e_mr', 'e2e', 'hide', '1', '0', "
+			+ JSON.stringify("$r = nuSendEmail(['to' => 'cust@example.com', 'cc' => 'cc@example.com', 'bcc' => 'bcc@example.com', 'subject' => 'Hello e2e', 'body' => '<p>Body e2e</p>', 'html' => true], true);\n"
+			+ "nuAddJavascript('window.e2eMr = ' . json_encode(['ok' => (bool)$r[0], 'msg' => $r[1] . ' ' . ($r[2] ?? ''), 'to' => nuMailRedirect()]) . ';');") + ")" });
+		await p.waitForTimeout(500);
+		const send = async (pg) => {
+			await open(pg, 'index.php?p=form&f=samplecustomer&r=' + cus); await pg.waitForSelector('#nuEditForm');
+			await pg.evaluate(() => { window.e2eMr = null; nuRunPHPHidden('e2e_mr'); });
+			await pg.waitForFunction(() => window.e2eMr !== null, null, { timeout: 10000 });
+			return pg.evaluate(() => window.e2eMr);
+		};
+		const lastLog = () => sql("SELECT CONCAT(eml_state, '|', eml_to, '|', IFNULL(eml_cc, ''), '|', eml_subject, '|', IFNULL(eml_json, '')) FROM zzzzsys_email_log WHERE eml_subject LIKE '%Hello e2e' ORDER BY eml_created_at DESC, zzzzsys_email_log_id DESC LIMIT 1");
+		// 1. off: real recipients, no badge, menu entry for the globeadmin
+		let r = await send(p);
+		let m = mails();
+		expect(r.ok && r.to === '' && m.length === 1 && /cust@example\.com/.test(hdr(m[0], 'To')) && /cc@example\.com/.test(hdr(m[0], 'Cc')) && hdr(m[0], 'Subject') === 'Hello e2e', 'off: real recipients ' + JSON.stringify(r) + ' ' + hdr(m[0] || '', 'To'));
+		expect(await p.locator('#nuMailRedirBadge').count() === 0 && await p.locator('#nuMenuMailRedir').count() === 1, 'no badge, a menu entry');
+		// 2. E-mail → Settings: "every e-mail" needs an address; "on for the globeadmin" with an address
+		await open(p, 'index.php?p=email&tab=settings'); await p.waitForSelector('#nuMailRedirCard');
+		await p.check('#mredir_m_all'); await p.fill('#mredir_to', '');
+		await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#nuMailRedirSave')]);
+		expect(await p.locator('#mredir_to.is-invalid').count() === 1 && sql("SELECT COUNT(*) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'mail_redirect_mode'") === '0', '"every e-mail" without an address is refused');
+		await p.check('#mredir_m_admins'); await p.fill('#mredir_to', 'qa@example.com');
+		await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#nuMailRedirSave')]);
+		expect(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'mail_redirect_mode'") === 'admins', 'mode saved');
+		r = await send(p); m = mails();
+		const last = m[m.length - 1];
+		expect(r.ok && r.to === 'qa@example.com' && m.length === 2 && /qa@example\.com/.test(hdr(last, 'To')) && hdr(last, 'Cc') === '' && hdr(last, 'Subject') === '[Test] Hello e2e', 'redirected: ' + hdr(last, 'To') + ' / ' + hdr(last, 'Subject') + ' / cc=' + hdr(last, 'Cc') + ' n=' + m.length + ' ' + JSON.stringify(r));
+		expect(/cust@example\.com/.test(last) && /bcc@example\.com/.test(last) && /Body e2e/.test(last), 'box with the real recipients, body kept');
+		let lg = lastLog();
+		expect(/^redirected\|qa@example\.com\|\|\[Test\] Hello e2e\|/.test(lg) && /"redirect":\{"to":\["cust@example\.com"\],"cc":\["cc@example\.com"\],"bcc":\["bcc@example\.com"\]\}/.test(lg), 'e-mail log: ' + lg);
+		expect(await p.locator('#nuMailRedirBadge').count() === 1, 'badge in the top bar');
+		// 3. the session switch (dialog from the badge) off → real recipients
+		await p.click('#nuMailRedirBadge'); await p.waitForSelector('#nuMailRedirDlg.show');
+		await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#nuMailRedirToggle')]);
+		r = await send(p); m = mails();
+		expect(r.to === '' && /cust@example\.com/.test(hdr(m[m.length - 1], 'To')) && await p.locator('#nuMailRedirBadge').count() === 0, 'switched off for the session: real recipients');
+		// 4. the form: "always" while switched off → redirected; "never" while switched on → real
+		const setForm = (v) => sql("UPDATE zzzzsys_form SET sfo_json = " + (v ? "'{\"nunext\":{\"mail_redirect\":\"" + v + "\"}}'" : 'NULL') + " WHERE zzzzsys_form_id = 'samplecustomer'");
+		const oldJson = sql("SELECT IFNULL(sfo_json, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+		if (oldJson === '') {
+			setForm('always'); r = await send(p); m = mails();
+			expect(r.to === 'qa@example.com' && /qa@example\.com/.test(hdr(m[m.length - 1], 'To')), 'form "always" while the switch is off');
+		}
+		// the dialog's switch (switched off above) on again – also when the form part is skipped: step 5 needs it on
+		await open(p, 'index.php?p=home');
+		await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.evaluate(() => document.getElementById('nuMailRedirToggle').closest('form').submit())]);
+		expect(await p.locator('#nuMailRedirBadge').count() === 1, 'switched on again');
+		if (oldJson === '') {
+			setForm('never'); r = await send(p); m = mails();
+			expect(r.to === '' && /cust@example\.com/.test(hdr(m[m.length - 1], 'To')), 'form "never" while the switch is on: ' + JSON.stringify(r));
+			setForm(null);
+		}
+		// 5. no address: not sent
+		sql("UPDATE zzzzsys_nunext_setting SET setting_value = '' WHERE zzzzsys_nunext_setting_id = 'mail_redirect_to'");
+		const before = mails().length;
+		r = await send(p);
+		expect(!r.ok && /No test address/.test(r.msg) && mails().length === before && /^error\|cust@example\.com/.test(lastLog()), 'no address: not sent ' + JSON.stringify(r) + ' ' + lastLog().slice(0, 80));
+		sql("UPDATE zzzzsys_nunext_setting SET setting_value = 'qa@example.com' WHERE zzzzsys_nunext_setting_id = 'mail_redirect_to'");
+		// 6. a user: without the right real recipients and no entry; with the right "Test e-mails" his own e-mail address
+		const uid = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
+		u = await login('sample_anna', UPW);
+		r = await send(u); m = mails();
+		expect(r.to === '' && /cust@example\.com/.test(hdr(m[m.length - 1], 'To')) && await u.locator('#nuMenuMailRedir').count() === 0, 'user without the right: real recipients');
+		sql("INSERT INTO zzzzsys_nunext_admin_role (zzzzsys_nunext_admin_role_id, code, name, rights, sort_order) VALUES ('e2e_mrrole', 'e2emr', 'E2E test mails', '{\"mailtest\":\"change\"}', 99)");
+		sql("INSERT INTO zzzzsys_nunext_admin_user (zzzzsys_nunext_admin_user_id, role_id) VALUES ('" + uid + "', 'e2e_mrrole')");
+		r = await send(u); m = mails();
+		expect(r.to === 'anna@example.com' && /anna@example\.com/.test(hdr(m[m.length - 1], 'To')) && await u.locator('#nuMenuMailRedir').count() === 1, 'user with the right: own e-mail address ' + JSON.stringify(r));
+		expect(u.errors.length === 0, u.errors.slice(0, 2).join(' | '));
+		// 7. sign-in e-mails never, "every e-mail" also without a user (command line); markCopy writes the mode into another database
+		const cliFile = path.join(os.tmpdir(), 'e2e-mr-' + Date.now() + '.php');
+		fs.writeFileSync(cliFile, '<?php\nrequire ' + JSON.stringify(path.join(path.resolve(SITE || '.'), 'core/nuapp.php')) + ';\n'
+			+ 'nu_setting_save("mail_redirect_mode", ["setting_value" => "all"]);\n$a = NuMailRedirect::target();\nNuMailRedirect::$tag = "nunext_2fa";\n$b = NuMailRedirect::target();\nNuMailRedirect::$tag = "";\n'
+			+ '$db = new NuDB(["type" => "sqlite", "name" => ":memory:"]);\n$db->exec("CREATE TABLE zzzzsys_nunext_setting (zzzzsys_nunext_setting_id TEXT PRIMARY KEY, setting_value TEXT, updated_at TEXT, updated_by TEXT)");\n'
+			+ 'NuMailRedirect::markCopy($db);\n$v = fn($k) => $db->value("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = ?", [$k]);\n'
+			+ 'echo json_encode([$a, $b, $v("mail_redirect_mode"), $v("mail_redirect_to")]);\n');
+		let cli = '';
+		try { cli = execSync('php ' + JSON.stringify(cliFile), { cwd: SITE || '.', encoding: 'utf8' }); } finally { try { fs.unlinkSync(cliFile); } catch (e) { /* gone */ } }
+		expect(cli.trim() === '["qa@example.com",null,"all","qa@example.com"]', 'command line / sign-in tag / markCopy: ' + cli);
+		r = await send(u); m = mails();
+		expect(r.to === 'anna@example.com' && /anna@example\.com/.test(hdr(m[m.length - 1], 'To')), '"every e-mail": the test user his own address');
+		sql("DELETE FROM zzzzsys_nunext_admin_user WHERE zzzzsys_nunext_admin_user_id = '" + uid + "'");
+		r = await send(u); m = mails();
+		expect(r.to === 'qa@example.com' && /qa@example\.com/.test(hdr(m[m.length - 1], 'To')) && await u.locator('#nuMailRedirBadge').count() === 1 && await u.locator('#nuMenuMailRedir').count() === 0,
+			'"every e-mail": a user without the right → the test address, a badge without the menu entry');
+	} finally {
+		if (u) await u.close().catch(() => {});
+		srv.kill();
+		for (const f of [slog, sdata]) try { fs.unlinkSync(f); } catch (e) { /* not written */ }
+		execSync('mysql ' + DB + ' < ' + keep);
+		sql("DELETE FROM zzzzsys_nunext_log WHERE event LIKE 'mail_redirect%'");
+	}
+};

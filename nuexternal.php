@@ -15,9 +15,15 @@ declare(strict_types=1);
  *   globeadmin, access_id, access_code, access_levels (main + active additional ones: [{id, code, description}]), permissions].
  * Checks: hasPermission(), inTeam(), inDepartment(), hasPosition(), hasAccessLevel(), canOpenForm(), isGlobeadmin().
  *
+ * Scripts outside nuBuilder Next's folder (e.g. in nuBuilder Forte's folder) do not get its cookie: form code adds a sign-in ticket
+ * to the link (nuNextTicket('getfile') in PHP / JavaScript → parameter nuticket), the script checks it:
+ *
+ *     require __DIR__ . '/../nunext/nuexternal.php';
+ *     $me = NuNextUser::currentOrTicket('getfile') ?? NuNextUser::deny();   // cookie inside nuBuilder Next's folder, else the ticket
+ *
  * Rules:
- * - The app's files must be in a sub-folder of nuBuilder Next's folder (not custom/): the browser sends nuBuilder Next's
- *   sign-in cookie only for that folder.
+ * - With the cookie (current(), require()) the app's files must be in a sub-folder of nuBuilder Next's folder (not custom/): the
+ *   browser sends nuBuilder Next's sign-in cookie only for that folder. A ticket (fromTicket()) works from any folder.
  * - This file only reads. It never starts, changes or ends a session (the app keeps its own session_start() if it has one),
  *   defines nothing but the class NuNextUser, and sends headers only in require() and deny().
  * - Signed in = the session row of nuBuilder Next exists (sign-out, "Log out" of the globeadmin and the housekeeping remove it)
@@ -34,7 +40,7 @@ if (class_exists('NuNextUser', false)) return;
 
 final class NuNextUser
 {
-	public const VERSION = 1;
+	public const VERSION = 2;   // 2: fromTicket(), currentOrTicket()
 	/** Folders of nuBuilder Next itself – an app is never one of them. */
 	private const OWN_DIRS = ['core', 'pages', 'lang', 'assets', 'vendor', 'install', 'docs', 'custom', 'dev', 'apps', 'temp', '_backup', '_update', '_install', '_libsrc'];
 
@@ -80,6 +86,46 @@ final class NuNextUser
 				. htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</p><p><a href="' . htmlspecialchars(self::homeUrl(), ENT_QUOTES, 'UTF-8') . '">nuBuilder Next</a></p></body></html>';
 		}
 		exit;
+	}
+
+	/**
+	 * The user of a sign-in ticket (nuNextTicket() of nuBuilder Next's form code), for scripts that do not get nuBuilder Next's cookie –
+	 * e.g. a download page in nuBuilder Forte's folder: <a href="myscripts/getfile.php?id=7&nuticket=…">. Default ticket: the parameter
+	 * nuticket of the request. $scope must match the scope the ticket was made for ('' = any ticket of no scope). null when it is missing,
+	 * forged, expired, of another scope, or its session has ended. Works from any folder; needs $nuConfigSecretKey (16+ characters).
+	 * Also sets current() for this request, so the checks (hasPermission(), canOpenForm() …) work as with the cookie.
+	 */
+	public static function fromTicket(?string $ticket = null, string $scope = ''): ?array
+	{
+		$ticket ??= (string)($_GET['nuticket'] ?? ($_POST['nuticket'] ?? ''));
+		$u = self::checkTicket($ticket, $scope);
+		if ($u !== null) self::$user = $u;
+		return $u;
+	}
+
+	/** current() when nuBuilder Next's cookie reaches the script, else the ticket of the request (fromTicket()). */
+	public static function currentOrTicket(string $scope = ''): ?array
+	{
+		return self::current() ?? self::fromTicket(null, $scope);
+	}
+
+	private static function checkTicket(string $ticket, string $scope): ?array
+	{
+		if (strlen($ticket) > 1024 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $ticket, $m)) return null;
+		try {
+			$secret = trim((string)self::setting('nuConfigSecretKey'));
+			if (strlen($secret) < 16) return null;
+			$key = hash_hmac('sha256', 'nunext-ticket', $secret, true);   // the same derived key as NuTicket::key()
+			$sig = base64_decode(strtr($m[2], '-_', '+/'), true);
+			if ($sig === false || !hash_equals(hash_hmac('sha256', $m[1], $key, true), $sig)) return null;
+			$t = json_decode((string)base64_decode(strtr($m[1], '-_', '+/'), true), true);
+			if (!is_array($t) || (int)($t['v'] ?? 0) !== 1 || (int)($t['e'] ?? 0) < time()) return null;
+			if ((string)($t['c'] ?? '') !== $scope || !is_string($t['s'] ?? null) || !is_string($t['u'] ?? null)) return null;
+			return self::fromSession($t['s'], $t['u']);
+		} catch (Throwable $e) {
+			error_log('nuBuilder Next nuexternal.php ticket: ' . $e->getMessage());
+			return null;
+		}
 	}
 
 	public static function isGlobeadmin(): bool
@@ -182,9 +228,15 @@ final class NuNextUser
 	{
 		$sid = $_COOKIE['nunext'] ?? '';
 		if (!is_string($sid) || !preg_match('/^[A-Za-z0-9,-]{16,128}$/', $sid)) return null;
+		return self::fromSession(hash('sha256', $sid));
+	}
+
+	/** The user of a session row (key = sha256 of the session id), null when it is gone, idle too long or its user may not sign in. */
+	private static function fromSession(string $key, ?string $userId = null): ?array
+	{
 		try {
-			$row = self::row('SELECT user_id, login, seen_ts FROM zzzzsys_nunext_session WHERE zzzzsys_nunext_session_id = ?', [hash('sha256', $sid)]);
-			if (!$row) return null;
+			$row = self::row('SELECT user_id, login, seen_ts FROM zzzzsys_nunext_session WHERE zzzzsys_nunext_session_id = ?', [$key]);
+			if (!$row || ($userId !== null && (string)$row['user_id'] !== $userId)) return null;
 			$ga = (string)$row['user_id'] === 'globeadmin';
 			$limit = max(1, (int)self::setting($ga ? 'nuConfigSessionTimeoutGlobeadmin' : 'nuConfigSessionTimeout')) * 60;
 			$seen = (int)($row['seen_ts'] ?? 0);

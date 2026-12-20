@@ -465,13 +465,14 @@
 
 	// ---------------------------------------------------------------- copy button: data-nu-copy="#field" puts the field's value on the clipboard
 	$$('[data-nu-copy]').forEach(function (b) {
+		var field = $(b.getAttribute('data-nu-copy'));
+		if (field && field.readOnly) field.addEventListener('focus', function () { field.select(); });   // a read-only link: one click selects it
 		b.addEventListener('click', function () {
 			var f = $(b.getAttribute('data-nu-copy'));
 			if (!f) return;
 			var icon = b.querySelector('.bi');
 			var ok = function () { if (icon) { icon.className = 'bi bi-clipboard-check'; setTimeout(function () { icon.className = 'bi bi-clipboard'; }, 1500); } };
-			if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(f.value).then(ok, function () { f.select(); });
-			else { f.select(); try { if (document.execCommand('copy')) ok(); } catch (e) { /* selected – Ctrl+C */ } }
+			NuUtil.copy(f.value).then(ok, function () { f.select(); });   // refused: the text selected – Ctrl+C
 		});
 	});
 
@@ -488,24 +489,11 @@
 	}, true);
 
 	// ---------------------------------------------------------------- copy a text: data-nu-copy-text="…" (form info)
-	function nuCopyText(text) {
-		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
-		return Promise.resolve(fallback());
-		function fallback() {   // http without TLS: a hidden text area and execCommand
-			var ta = document.createElement('textarea');
-			ta.value = text; ta.setAttribute('readonly', ''); ta.className = 'nuCopyBuffer';
-			document.body.appendChild(ta); ta.select();
-			var ok = false;
-			try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-			ta.remove();
-			return ok;
-		}
-	}
 	document.addEventListener('click', function (e) {
 		var b = e.target.closest && e.target.closest('[data-nu-copy-text]');
 		if (!b) return;
 		e.preventDefault();
-		nuCopyText(b.getAttribute('data-nu-copy-text') || '').then(function (ok) {
+		NuUtil.copy(b.getAttribute('data-nu-copy-text') || '').then(function () { return true; }, function () { return false; }).then(function (ok) {
 			var icon = b.querySelector('.bi');
 			if (!icon) return;
 			var was = icon.className.replace(/\bbi-clipboard(-check|-x)?\b/, '').trim();
@@ -1958,8 +1946,7 @@ window.nuPageNoGo = function (value) {
 		var w = window.open('', '_blank');
 		var fd = new FormData(f);
 		fd.set('open', 'link');
-		fetch(f.getAttribute('action'), {method: 'POST', body: fd, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(f.getAttribute('action'), fd, {strict: true})
 			.then(function (j) {
 				if (!j || !j.url) throw new Error('no url');
 				if (w && !w.closed) w.location.href = j.url; else window.location.href = j.url;
@@ -2423,6 +2410,28 @@ window.nuPageNoGo = function (value) {
 		menu.style.maxHeight = room + 'px';
 		menu.querySelectorAll('.nuFormInfoSql').forEach(function (b) { b.classList.toggle('nuFiCut', b.scrollHeight > b.clientHeight + 2); });   // fade only what is cut
 	}
+	// before it shows: footer buttons only where the page has the button they click; "Unsaved changes" while the record is edited
+	function prep(menu) {
+		if (!menu) return;
+		menu.querySelectorAll('[data-nu-fi-click]').forEach(function (b) { b.hidden = !document.getElementById(b.getAttribute('data-nu-fi-click')); });
+		var d = menu.querySelector('.nuFiDirty');
+		if (d) d.hidden = typeof window.nuIsSaved !== 'function' || window.nuIsSaved();
+	}
+	window.nuFormInfoPrep = prep;   // the phone version (a message) copies the panel after this
+	document.addEventListener('show.bs.dropdown', function (e) {
+		var wrap = e.target && e.target.closest ? e.target.closest('.dropdown') : null;
+		prep(wrap ? wrap.querySelector(':scope > .dropdown-menu.nuFormInfo') : null);
+	});
+	// a footer button: closes the panel (or the phone's message) and clicks the page's button (Design ▾ → Browse SQL / Code)
+	document.addEventListener('click', function (e) {
+		var b = e.target.closest && e.target.closest('[data-nu-fi-click]');
+		if (!b) return;
+		var to = document.getElementById(b.getAttribute('data-nu-fi-click'));
+		var m = b.closest('.dropdown-menu.nuFormInfo'), t = m && m.parentNode.querySelector('[data-bs-toggle="dropdown"]');
+		if (t && window.nuBs) nuBs.dropdown(t).hide();
+		if (b.closest('#nuMessageDiv') && typeof window.nuMessageRemove === 'function') window.nuMessageRemove();
+		if (to) to.click();
+	});
 	document.addEventListener('shown.bs.dropdown', function (e) {
 		var btn = e.target, wrap = btn && btn.closest ? btn.closest('.dropdown') : null;
 		var menu = wrap ? wrap.querySelector(':scope > .dropdown-menu.nuFormInfo') : null;

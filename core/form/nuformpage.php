@@ -152,7 +152,6 @@ final class NuFormPage
 		return $out;
 	}
 
-	/** nuBuilder's user details for nuUserCode(), nuUserTeam() … (blank for the globeadmin, like nuBuilder). */
 	/** Address of nuBuilder Forte's folder relative to nuBuilder Next's index.php ('../' when Next sits inside it), else $nuConfigNuBuilderURL, else ''. */
 	public static function forteBase(): string
 	{
@@ -163,6 +162,7 @@ final class NuFormPage
 	}
 
 
+	/** nuBuilder's user details for nuUserCode(), nuUserTeam() … (blank for the globeadmin, like nuBuilder). */
 	public static function userDetails(array $u): array
 	{
 		$map = ['name' => 'sus_name', 'code' => 'sus_code', 'position' => 'sus_position', 'department' => 'sus_department', 'team' => 'sus_team', 'first_name' => 'sus_first_name',
@@ -195,6 +195,30 @@ final class NuFormPage
 		return (object)$out;
 	}
 
+
+	/**
+	 * What the form info panel (NuFormInfo::html) needs from the page: the breadcrumb title as shown, the list's state (rows, page,
+	 * search, sorted column, number of filters), the record's audit history and design mode.
+	 * @param array<string, mixed>|null $data the list's data (NuBrowse::query) @param array<string, mixed>|null $state the list's state
+	 * @return array<string, mixed>
+	 */
+	public static function infoContext(NuFormMeta $meta, string $mode, ?string $r, ?array $data, ?array $state, string $title, bool $design): array
+	{
+		$ctx = ['title' => $mode === 'edit' ? $title : '', 'design' => !$design && NuDesign::allowed($meta)
+			? nu_url('form', ['f' => $meta->id, 'r' => $mode === 'edit' ? $r : null, 'design' => '1']) : ''];
+		if ($mode === 'browse' && $data !== null && $state !== null) {
+			$cols = (array)($data['columns'] ?? []);
+			$sort = $state['sort'] ?? null;
+			$sortTitle = $sort !== null && isset($cols[$sort]) ? trim(strip_tags((string)$cols[$sort]['title'])) : '';
+			$ctx['list'] = ['total' => (int)($data['total'] ?? 0), 'page' => (int)($data['page'] ?? 1), 'pages' => (int)($data['pages'] ?? 1),
+				'search' => (string)($state['q'] ?? ''),
+				'sort' => $sortTitle !== '' ? $sortTitle . (($state['dir'] ?? 'asc') === 'desc' ? ' ↓' : ' ↑') : '',
+				'filters' => count((array)($state['flt'] ?? [])) + count(NuAdvSearch::valid($cols, $state['adv'] ?? [])) ];
+		}
+		if ($mode === 'edit' && $r !== null && $r !== '' && $r !== '-1' && NuAudit::on() && NuAudit::audited($meta->table()))
+			$ctx['history'] = nu_url('audithistory', ['f' => $meta->id, 'r' => $r]);
+		return $ctx;
+	}
 
 	/** All objects as a table (?p=objectgrid): own forms and User Home, not custom pages; view right on the forms form. */
 	public static function objectGridOk(NuFormMeta $meta): bool

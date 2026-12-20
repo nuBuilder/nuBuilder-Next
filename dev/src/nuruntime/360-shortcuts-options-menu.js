@@ -19,6 +19,7 @@
 	// (its hidden toggle sits in the ⋮ wrapper, the ⋮ button is the reference), on phones as a message
 	function infoPhone() {
 		var src = g('nuFormInfo'), btn = g('nuFormInfoBtn'), box = $('<div class="nuFormInfo nuFormInfoPhone"></div>');
+		if (src && typeof window.nuFormInfoPrep === 'function') window.nuFormInfoPrep(src);   // footer buttons, "Unsaved changes" (nuapp.js)
 		if (src) box.append($(src).children().clone());
 		box.find('.nuFiTitle').remove();                     // the message has the title; Copy all stays in the head
 		box.find('[id]').removeAttr('id');

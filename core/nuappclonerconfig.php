@@ -36,19 +36,15 @@ final class NuAppClonerConfig
 	/** Creates the table with nuBuilder's structure when it is missing (installer, update step 0004, first use). */
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$c = ['zzzzsys_app_cloner_id ' . $T('id') . ' NOT NULL PRIMARY KEY'];
+		$c = ['zzzzsys_app_cloner_id' => 'id'];
 		foreach (['cla_code' => 100, 'cla_description' => 100, 'cla_log_file' => 150, 'cla_copy_files' => 1, 'cla_copy_files_mode' => 10, 'cla_source_path' => 400,
-			'cla_target_host' => 50, 'cla_target_db' => 40, 'cla_target_username' => 50, 'cla_target_password' => 50] as $k => $n) $c[] = "$k " . $T('text', (string)$n) . ' NULL';
-		$c[] = 'cla_target_port ' . ($db->type === 'mysql' ? 'SMALLINT' : $T('int')) . ' NULL';
+			'cla_target_host' => 50, 'cla_target_db' => 40, 'cla_target_username' => 50, 'cla_target_password' => 50] as $k => $n) $c[$k] = 'text:' . $n;
+		$c['cla_target_port'] = nu_db()->type === 'mysql' ? '=SMALLINT' : 'int';
 		foreach (['cla_target_db_collation' => 30, 'cla_target_charset' => 20, 'cla_target_path' => 400, 'cla_excluded_dirs' => 2000, 'cla_excluded_files' => 2000,
-			'cla_insert_type' => 15, 'cla_target_db_mode' => 10, 'cla_dry_run' => 1, 'cla_opt_1' => 1, 'cla_opt_2' => 1] as $k => $n) $c[] = "$k " . $T('text', (string)$n) . ' NULL';
-		$c[] = 'cla_opt_2_include ' . $T('longtext') . ' NULL';
-		foreach (['cla_opt_3', 'cla_opt_4', 'cla_opt_5', 'cla_opt_6', 'cla_opt_7', 'cla_opt_8', 'cla_opt_9', 'cla_show_progress', 'cla_transaction_mode'] as $k) $c[] = "$k " . $T('text', '1') . ' NULL';
-		$db->run('CREATE TABLE ' . self::TABLE . ' (' . implode(', ', $c) . ')' . $db->tableOptions());
-		NuDB::forgetColumns(self::TABLE);
+			'cla_insert_type' => 15, 'cla_target_db_mode' => 10, 'cla_dry_run' => 1, 'cla_opt_1' => 1, 'cla_opt_2' => 1] as $k => $n) $c[$k] = 'text:' . $n;
+		$c['cla_opt_2_include'] = 'longtext';
+		foreach (['cla_opt_3', 'cla_opt_4', 'cla_opt_5', 'cla_opt_6', 'cla_opt_7', 'cla_opt_8', 'cla_opt_9', 'cla_show_progress', 'cla_transaction_mode'] as $k) $c[$k] = 'text:1';
+		NuDDL::ensureTable(self::TABLE, $c);
 	}
 
 	/** @return array<int, array<string, mixed>> */

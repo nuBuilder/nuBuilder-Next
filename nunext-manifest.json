@@ -1,7 +1,7 @@
 {
  "product": "nuNext",
- "version": "0.8.1633",
- "built": "2026-12-18 03:59",
+ "version": "0.8.1649",
+ "built": "2026-12-20 07:10",
  "requires": {
   "php": "8.1"
  },
@@ -11,16 +11,16 @@
    "size": 1311
   },
   "CHANGELOG.md": {
-   "sha256": "87d9d115ccbe747005cc53713cdca372840ac44c387e679321d403a21b6417d8",
-   "size": 962550
+   "sha256": "911c59b5ccedcdefdb1511c87c31554b1971b4352f3f32c2c682c892701d2044",
+   "size": 977613
   },
   "LICENSE": {
    "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
    "size": 35149
   },
   "README.md": {
-   "sha256": "789dd8a1ec5999ee65cc8fc010dcb1d5243f88e25af43df5b53bd632508ea261",
-   "size": 4118
+   "sha256": "9c0b019345dc116f8952cdc67f7318443dff6ae96569ef7b6ebc419f0971ae36",
+   "size": 4158
   },
   "api.php": {
    "sha256": "7b21c37e26bd799f78e988fd62f0e277cfd52690d87ff3bfd715f967ba83627d",
@@ -47,8 +47,8 @@
    "size": 453
   },
   "apps/nufiles/index.php": {
-   "sha256": "7e78cddbc210ac738cccec34f0a1d40f2f4515799af6234ba3acc8ac8b60a760",
-   "size": 15777
+   "sha256": "ba1b1090c082ee1934f0ab45f79e9e33680265419efdfe1baecf189c28cdcf83",
+   "size": 15848
   },
   "apps/nufiles/lib/api.php": {
    "sha256": "7fe797e873fc742ec9c7c9d6743a5d4819f31067510e22ccc5dd18ef3eddc93e",
@@ -83,12 +83,12 @@
    "size": 1371
   },
   "assets/css/nuapp.css": {
-   "sha256": "51c7ed4e7b310fa9c81ac289005397f55198f54ace85c90702945db7688d2ea6",
-   "size": 297820
+   "sha256": "363decce47e1332177d1edbc60083c57f5d1c37a2011ea44d2fb5b2ac7e6e976",
+   "size": 300551
   },
   "assets/css/nuapp.min.css": {
-   "sha256": "3c6c897daa1751a77d7fbac0d2c73ec2ba4b91d86106d1c0ef499774066b8598",
-   "size": 218469
+   "sha256": "1f736c15a45aaa47b37648c4aee6781ebdc4f7d1c52671e2e6b9b4993a6afbfb",
+   "size": 220826
   },
   "assets/css/nubuilder.css": {
    "sha256": "d6001e6ebc9d7201c180f642ffaf9702b4047b0612bb187d294eacebbbaa4330",
@@ -99,12 +99,12 @@
    "size": 2273
   },
   "assets/css/nudesign.css": {
-   "sha256": "36b56e82eee6d33b1218335738f9761ee79ad2f6793dbd9d9444125d24aa52c0",
-   "size": 37864
+   "sha256": "6ffdd42403ddd514cf914f769ea2db077098af25091808b166865b3f178c428f",
+   "size": 41210
   },
   "assets/css/nudesign.min.css": {
-   "sha256": "8c31c5c2cc97de4d7cb58d0a794651e8c9b0fcbcc3ec6f525df458fc5ebf3808",
-   "size": 29962
+   "sha256": "89b9bef55b3fb03b0ab62b0450be9cf4869db8778481d0406f6b72779a3f26af",
+   "size": 32525
   },
   "assets/css/nuform.css": {
    "sha256": "4119aa43e0e7e8cd530e5b4f6a8223c4e739f996dfc0b6fccfa37a820d6f4ae5",
@@ -223,12 +223,12 @@
    "size": 9195
   },
   "assets/js/nu/nucodetools.js": {
-   "sha256": "058ef3420f75a771ba26ab16bd2fd8d7a2258c80114e51ca2ba9db4dc18db26c",
-   "size": 89622
+   "sha256": "816a2ee08eb92936b39229c81551d76d66b6e5a47519c921a53f13d4fd7d2fd7",
+   "size": 88519
   },
   "assets/js/nu/nucodetools.min.js": {
-   "sha256": "b95dd871dc023104d5f11ceecb1793472c1b63df25b973304f1e64edcef94fd0",
-   "size": 61708
+   "sha256": "a9768ef5e0da74ae9600fc62cfc94a76a3d830fd9d100043ef27149052b958a9",
+   "size": 60749
   },
   "assets/js/nu/nucompat.js": {
    "sha256": "6adf77aea25277839c942fb50c3e5882b1cc7885595dfa6b99b0844593d2f619",
@@ -239,12 +239,12 @@
    "size": 45079
   },
   "assets/js/nu/nudesign.js": {
-   "sha256": "028cd482059157016f678492b59fb3c5b2bb8d4602112b3babc671971024bbdb",
-   "size": 322062
+   "sha256": "5714b8e84268f10aebd6424cbc86864c7c6846bb348cc50e542dc5d2c17a0b4a",
+   "size": 329917
   },
   "assets/js/nu/nudesign.min.js": {
-   "sha256": "e5ff3febd4488df546cbdc6d76b7cf31173543c9924327be54976c283cb14ddf",
-   "size": 222481
+   "sha256": "14f6be01222590c5f0895fc3447569fa3a232b0bad4184187e685cfc7957bbe8",
+   "size": 227323
   },
   "assets/js/nu/nudesigner.js": {
    "sha256": "78b0eb2068ffee80a452d399b8cd3a2a8d80c57722391bd2c7103b058d547f9c",
@@ -255,12 +255,12 @@
    "size": 20229
   },
   "assets/js/nu/nuformaccess.js": {
-   "sha256": "fef8437d005d4cf83aa1a09d2cccd9c9e337545e6f26c1469c2d19eb9f174f83",
-   "size": 19512
+   "sha256": "1772898b0c72098a0d7d40996ed50c16b2000426793d3074e800ffe925ce4094",
+   "size": 19404
   },
   "assets/js/nu/nuformaccess.min.js": {
-   "sha256": "9c29b4dfe0b982470f974f40797e36bbd81c7085333ec980fc3cae1addeac084",
-   "size": 13234
+   "sha256": "0ead506e186d7c802acc5f8ff472f467608bcf7acda4f10e2862389fec07ebe9",
+   "size": 13138
   },
   "assets/js/nu/nuformat.js": {
    "sha256": "30cfa9c322092013d32956ec9fd9f53ab7e64fa0f790aca0cf26cbc94cce6548",
@@ -319,20 +319,20 @@
    "size": 5311
   },
   "assets/js/nu/nuruntime.js": {
-   "sha256": "cb76109a8127d9248f19f43d34ebd7b0c6bbfc80c53bebe1c60da0ac84340820",
-   "size": 445556
+   "sha256": "03ea3cfb9e6d179634a95e8be013a097a046304669d13bb604a9dfba57a53690",
+   "size": 448994
   },
   "assets/js/nu/nuruntime.min.js": {
-   "sha256": "d8afa70853c75f9a6128384af34156680e1c17386676e2409e581acf2049f5aa",
-   "size": 271038
+   "sha256": "60813d6ec08e0204c86b45f13dd73fa96a8d47721aed3c99f8ffc373d7221a96",
+   "size": 272790
   },
   "assets/js/nu/nusuggest.js": {
-   "sha256": "ff883b9419229da849f9b62361ff4f36793880671865955b9c7eb9e482d73cff",
-   "size": 16478
+   "sha256": "00136cb44ce0bef002e33c72c6baebba6034da6dfba66392581728a4aba0acc5",
+   "size": 16367
   },
   "assets/js/nu/nusuggest.min.js": {
-   "sha256": "dbda1d820624a54474d8b239d61d1b85efe8d6146eb7e73af3ea42a0e4ef1b25",
-   "size": 10345
+   "sha256": "e36d66ed4ca5bf431fbea4766b8eb4403f718d09c2731f2448116ae4af5da032",
+   "size": 10249
   },
   "assets/js/nu/nutooltip.js": {
    "sha256": "3021901ff7ba42a045664e786f8b0ffe61ad1cb74a77125adfc13883296ef86d",
@@ -359,20 +359,20 @@
    "size": 4228
   },
   "assets/js/nuaiask.js": {
-   "sha256": "54ea9ddd21d5c74b651bf7c40989427d7e7a2849529d4a8ab4ab9c48fb4610d0",
-   "size": 6581
+   "sha256": "13195cef786beda78505f26a5714a656057e74d3b3d0265f37446e0fc365b417",
+   "size": 6276
   },
   "assets/js/nuaiask.min.js": {
-   "sha256": "044f20a2f2cef561e732ad92bdc641753cddd53172786f477ad5c3a40e691c4c",
-   "size": 4203
+   "sha256": "abca87eb5424c5e74df8af307e96e4e6cf03b843f7ae541604191257599acc13",
+   "size": 3952
   },
   "assets/js/nuaiproviders.js": {
-   "sha256": "42236702e058114981c1fc13a3ec24b9cce61b09a7a92e7f32ff09033f46a0cb",
-   "size": 2349
+   "sha256": "02e28fc4bbbabeb4347c2d5bb14d5a161d5a59e5fe9656010756a785f9a6b7f7",
+   "size": 2175
   },
   "assets/js/nuaiproviders.min.js": {
-   "sha256": "8e81495a383c9652c2131504e9e54fa2cdd1f5989558bd0db44915ba18312d3a",
-   "size": 1749
+   "sha256": "886fa5881642de20f6569266b550f36d9878d270e9b8e30c60175d85d344332b",
+   "size": 1604
   },
   "assets/js/nuapiclients.js": {
    "sha256": "ae1494fc86688adbb5317f6f975b32a3544a3b2ec092a52b8f6d5ec7801939f7",
@@ -391,12 +391,12 @@
    "size": 14572
   },
   "assets/js/nuapp.js": {
-   "sha256": "3e6cd77e51e491239fb93c60aa77225a938481e1e540f596d4650cf238535ed4",
-   "size": 161701
+   "sha256": "7c6eccdc91e6064652942395207692dd19e354483eb13d0b3711f809962412ff",
+   "size": 162491
   },
   "assets/js/nuapp.min.js": {
-   "sha256": "9ceec9d539c9a3880608e4000ed6b731da898942ea7e65e4ea804967969328ed",
-   "size": 93506
+   "sha256": "bef5b65f77dee9f6078fe23f0459fd0fb2879589275390874540cc3adb015650",
+   "size": 93949
   },
   "assets/js/nuappcloner.js": {
    "sha256": "187722b91f79688e9b56f8492cfc3d009c72a099f81ae5c031a860b323c0c04f",
@@ -415,12 +415,12 @@
    "size": 8239
   },
   "assets/js/nuaudit.js": {
-   "sha256": "1bf2b60b3b489f93703d9026f00bf191ee63e62c043b2de18d73487aab4b2570",
-   "size": 2025
+   "sha256": "aed1d40b6ed9f80374d4cb4997b126effb55fea3a6abf8a6a56e5ca7f217accd",
+   "size": 1910
   },
   "assets/js/nuaudit.min.js": {
-   "sha256": "c66fa76145b2f3c62a6e17f63effbce518ffe936601eda7be6bf9ddec27a93ee",
-   "size": 1264
+   "sha256": "3153b22798fca28cafd1f2fcad648f26592fbd051ad87a8701d5d461ad77f258",
+   "size": 1162
   },
   "assets/js/nubackups.js": {
    "sha256": "4f1d88547f0848c826f64cfa44c311e19372849f155993962824d6183f887763",
@@ -455,20 +455,20 @@
    "size": 19717
   },
   "assets/js/nubuilderpage.js": {
-   "sha256": "b51c8d7f28cea9098c13dbedf501ddbc89e99875caeee63f2bce2681711d585d",
-   "size": 6377
+   "sha256": "96813e09d3e91b37c0f2bc5c6bdd191a3e7d26d11717b6b174192e934c53800e",
+   "size": 5794
   },
   "assets/js/nubuilderpage.min.js": {
-   "sha256": "a0561536b8e4fef081823155f48873706e8faee1c207160e15af145ed4804dd4",
-   "size": 4090
+   "sha256": "dc61ce50938c7cc0f2125f90235629fa5977b5d89f11b16a08c77e3f460b8d3d",
+   "size": 3638
   },
   "assets/js/nucloner.js": {
-   "sha256": "57ddf7eb8b1c1503da553f72a4560d950db718ebcde6d4d3b9157a396f985b10",
-   "size": 5454
+   "sha256": "ee293715c5843158b7d6add9e230a2d0033457ea2a4da8d38c236849c5bbafc0",
+   "size": 5238
   },
   "assets/js/nucloner.min.js": {
-   "sha256": "23730ba7e3afac46f3dada382bff2fb479f747544a5487b76e68744be1abbc8a",
-   "size": 3876
+   "sha256": "165da3201f7c687745b3a6f0dc6fa73b5c8ca55577cd8bbc115ab090bfde9aa3",
+   "size": 3689
   },
   "assets/js/nucodesearch.js": {
    "sha256": "61e73f7e71d60fe682cf4b868d95d33bc400987a34a9719f1047c45ca1118abf",
@@ -479,12 +479,12 @@
    "size": 4656
   },
   "assets/js/nuconfigfile.js": {
-   "sha256": "6cd52b5fcd3d01e75f5329a6b9586435e8d35b515872389ea2272c4a8bcc9823",
-   "size": 12314
+   "sha256": "242b48d4d6a1b31907b8b68a5cab8c1089be407b11dd04e3d72121fbe7caac02",
+   "size": 12199
   },
   "assets/js/nuconfigfile.min.js": {
-   "sha256": "d44bfb0738652af2b1a1262819ea155b215d3a8a13e8ea75e752957fc874f24d",
-   "size": 7347
+   "sha256": "3511e5874cdd53581f92e80390c21fee9cbc79a8aa0b545a52348ebd3b7a6548",
+   "size": 7245
   },
   "assets/js/nudashboard.js": {
    "sha256": "e8d36bf773c31ed1b6b8dda3fb5bf8d5b5489027671a56825bc510b839f96340",
@@ -511,12 +511,12 @@
    "size": 1379
   },
   "assets/js/nudataexport.js": {
-   "sha256": "e8e70b9fb59f92b95bb5d73c03be7e6d5cac79ed8e1d2c97f068c7522f34f0e3",
-   "size": 28875
+   "sha256": "4ab1ed18c2becbbcb6609e401a50220ce3968e3779e92e2ae2ce41f900b6b623",
+   "size": 28750
   },
   "assets/js/nudataexport.min.js": {
-   "sha256": "99386381938aa9cad4ae5ae0600cee3a11e7478ea03e0a34a9a252f89046903f",
-   "size": 20621
+   "sha256": "e1c13450139c71d0f9d9e2f9a46c14696672710d40bb091ab42db3ac97f6caa7",
+   "size": 20506
   },
   "assets/js/nudbreset.js": {
    "sha256": "2478c3b355ae2428fe71ab402b78b2d558e8deb00a7f3ff0d557f229440f019c",
@@ -535,20 +535,20 @@
    "size": 3557
   },
   "assets/js/nudebugbell.js": {
-   "sha256": "a7416179a4f88dc41420a592075579303b164797e2af15f95f844a35ee7570c6",
-   "size": 3987
+   "sha256": "cf230e90da446d7dc08eadf19de7bf34232bd05db48d46f2c24cfdb5ce747005",
+   "size": 3877
   },
   "assets/js/nudebugbell.min.js": {
-   "sha256": "9f374797bfd5f885c0bbef54104a58d584617ec0b38e90eee92c694f67837bfc",
-   "size": 2610
+   "sha256": "2c1de492ae14426b4d5573d65333411fd10ac7f711312ed56a65fe2192a9550c",
+   "size": 2514
   },
   "assets/js/nuemail.js": {
-   "sha256": "ddd3b80adf30d608deaa05ad4fa751fc1b3f85e55e15b0a8644aa3640b958f5c",
-   "size": 7685
+   "sha256": "c31397e28b315944f9e72361aa374166d30c2ae8a892200f326ca60a2ab056c8",
+   "size": 7471
   },
   "assets/js/nuemail.min.js": {
-   "sha256": "13e12a10c5edacaf490a689d32bf6e64d54417e68be95e966699397ce22e9903",
-   "size": 4928
+   "sha256": "cb11e50f149fae45acc3c55c438102e1a58559c5ccdaf4447c5eac7e6f0f96ce",
+   "size": 4745
   },
   "assets/js/nuemailtemplates.js": {
    "sha256": "bddcbf09007a6068b240b0bee8b40153b0229d9d58912cb5bb7578f62c368e48",
@@ -567,12 +567,12 @@
    "size": 2575
   },
   "assets/js/nuformai.js": {
-   "sha256": "4d2583511cf404d2a9fb34ba76c15ee8d63a125b9f834e50f3d045fb35411a9c",
-   "size": 15053
+   "sha256": "5fa8fb6328cc97a34900fa6169a76308fb7e2167b7917444d8a8679b3e748994",
+   "size": 13954
   },
   "assets/js/nuformai.min.js": {
-   "sha256": "f2c785076cccf5a9120932ceeead1643f0cacfa3e11f0bb62f5f3af7f34412bf",
-   "size": 11190
+   "sha256": "89eba6c11b700c49d4785ddc6735bea17a55eed7c9be591d4fce0eff89e37874",
+   "size": 10332
   },
   "assets/js/nuformatdesigner.js": {
    "sha256": "53765202215162903d3fc6581fe940d2f94981912e44ac985214028fc5c245b2",
@@ -631,36 +631,36 @@
    "size": 15542
   },
   "assets/js/nuhelppages.js": {
-   "sha256": "dd18b739f3155d10771e131f83a77264070244206eed49817f171e50cbd575ab",
-   "size": 25282
+   "sha256": "f66400d6613027161159f892e323849a9fa9b1ee6485755bbe04b96bcfdc0ebe",
+   "size": 24599
   },
   "assets/js/nuhelppages.min.js": {
-   "sha256": "795f78c2b6386155827e09698bcc140888d0e7c374f805e299cff4b4aeb0ebd6",
-   "size": 16938
+   "sha256": "ae35a3c8be64cb73bc9508e69f72df142f4f8a12fe5fba37a86b9b02ad967488",
+   "size": 16179
   },
   "assets/js/nuhome.js": {
-   "sha256": "94350d77e3585e9a714ca07a2af0f82f56a4554ae68e09d6ad214aa159b73995",
-   "size": 166816
+   "sha256": "e0322304485e7f7f47e454236882458d49d5be55e3b9e04b97383da6e42883d5",
+   "size": 167634
   },
   "assets/js/nuhome.min.js": {
-   "sha256": "4f2383c8a731859a81bed96e50e736c2711851dddf41aa93e7b4673e01ffb4d1",
-   "size": 108919
+   "sha256": "a952440c3fef39bb63eaf3aa26faf5f6f69cc1074b48b88556676300ca8df427",
+   "size": 109095
   },
   "assets/js/nuhomeforms.js": {
-   "sha256": "4d4edb2056e71ed76af9a78194cd6faacf8091d2c660634f0fd77623928f4971",
-   "size": 11100
+   "sha256": "564e5af3fab7b6fe71d83ef988a3ee53380b5a5af4c262e2a547ea0588b65e76",
+   "size": 10992
   },
   "assets/js/nuhomeforms.min.js": {
-   "sha256": "ebdf444356a49f0997397ab9c91d3c317aa5bbe0b6bcf419745b90adfc67029d",
-   "size": 7320
+   "sha256": "e7be906b5afa000ad4cb92c18a664c6fa5ee2c225a69a8cdb5da732ea51b6b7e",
+   "size": 7224
   },
   "assets/js/nuimport.js": {
-   "sha256": "f336df1622e9a3d40491d6af21354484dfc9b6254ca6596929d4c72df8d8ec53",
-   "size": 30500
+   "sha256": "3f8069f1b54e1c1983218f4c1c2599d9aa3f96a95583748aef2912a49a51a644",
+   "size": 30166
   },
   "assets/js/nuimport.min.js": {
-   "sha256": "b77820f2f6e5c1144d5212a4d719b3bad4bde72dcf395f99f56d77b19653000d",
-   "size": 21783
+   "sha256": "3b639918f09b967d053d7ccb200e0188eb054753e5c7e0e9075212d0fd591d43",
+   "size": 21488
   },
   "assets/js/nuinspect.js": {
    "sha256": "e7890085299898e333a2e4c42f4f96aa9d86904f2fb977440b7ca25efff6a306",
@@ -719,12 +719,12 @@
    "size": 4686
   },
   "assets/js/nulistview.js": {
-   "sha256": "1d26dee7fdd3a4bb4927fc12299a1f9923f8a428689ddc67036bda3d1fc7aa07",
-   "size": 20323
+   "sha256": "c85200cf62e092355cbceafcaaf4e00f0f5ec6cc44eae0a7068f1ca6b55858a4",
+   "size": 20194
   },
   "assets/js/nulistview.min.js": {
-   "sha256": "24dc9ca8844d1f9ed7039666cecab2936e980c9fae0f9989839006e831211b90",
-   "size": 15477
+   "sha256": "b83079f75a1271741a8e1bf711caf1aa79d2d9d636756166d87bfd0b471d25c5",
+   "size": 15362
   },
   "assets/js/nulogincustom.js": {
    "sha256": "7ce6a46366e394bc177275c2037c324cb875c8f3f5d75015071918134164653b",
@@ -743,12 +743,12 @@
    "size": 1982
   },
   "assets/js/nunotifications.js": {
-   "sha256": "6adc45718a1cd1508fde20b526e8f8fe9a91034c6ea0f5f68213cd2221c37b9b",
-   "size": 15085
+   "sha256": "cf52bc942b1e31125e35b6673e1f504e609836080f84f6c11bc2832a8a83ed50",
+   "size": 14970
   },
   "assets/js/nunotifications.min.js": {
-   "sha256": "8e3b7af8d4a2ca4c98cf2e3098fe2e79eca88c48a056997bd57c9d22ae51e07a",
-   "size": 9602
+   "sha256": "cc55376e5f6b9b2339e3afe4ac75ba16d17916e5a0f0dbc48bcd9ce02fa9d371",
+   "size": 9500
   },
   "assets/js/nunotify.js": {
    "sha256": "fe865d1e88892d2426818f74c54d9f9e6cfc9065659219234ca8417b9ad7fff6",
@@ -783,12 +783,12 @@
    "size": 2802
   },
   "assets/js/nupalette.js": {
-   "sha256": "14302903d485d28fd56aa68e960190b1edaba567b7ea140b548acd3443b546c2",
-   "size": 8442
+   "sha256": "cd9f54efb848eb4597fbf39e66cda2009ed7e0644707720c7092d5cc6bed3000",
+   "size": 8333
   },
   "assets/js/nupalette.min.js": {
-   "sha256": "780a34689be1c3d10bd1787deb7eaeca4060c2f94b4a1afdeabb777d52e39082",
-   "size": 5396
+   "sha256": "12a621b1284949f1e13cc7f1161268d8f1cd6488d2e8355d0d153e4c1fa6acb9",
+   "size": 5300
   },
   "assets/js/nupasskey.js": {
    "sha256": "91c7927c29cd88655b765faf536eb08d8d118019532c0bd9bd4733d5e54ace35",
@@ -815,20 +815,20 @@
    "size": 4498
   },
   "assets/js/nuprocai.js": {
-   "sha256": "88728bd6f83fd0b6e8d3255516cbae1a1c9df1dc01b58ec748a9b9bb3ec2f00b",
-   "size": 23163
+   "sha256": "e6332bdf0b31e2879110ec489473ea426a4fda8c198271fb1d93f2e6ddec9923",
+   "size": 22484
   },
   "assets/js/nuprocai.min.js": {
-   "sha256": "8c6337700b07b8730def5fe52ee8f4c1d15af99efd80f551829f00029b6c8519",
-   "size": 16030
+   "sha256": "7005ae01d8f42832451d666bb9c0824c3af1b549d9f60443aa7932f32bae15a4",
+   "size": 15519
   },
   "assets/js/nuprocedures.js": {
-   "sha256": "14c37924a136649682e4093a46ab2c5db6164909f655f3af554ff634673f5331",
-   "size": 13179
+   "sha256": "c36b675555566df98b546c779509f4c086b1ab1206a2a698ae4fd3e801afb5ec",
+   "size": 12654
   },
   "assets/js/nuprocedures.min.js": {
-   "sha256": "ee0b7cde4ffa499d3c2d0813c657c5bc2c5a52189f6787c307348dca4b9b95ad",
-   "size": 8385
+   "sha256": "60953a32ddb4d88c2bb01da5ab5f35170630f8f9fc6a426d8962950338fdd36b",
+   "size": 7942
   },
   "assets/js/nuprojects.js": {
    "sha256": "75635fbef10792746d690ba6e3c036a934791d911374401212f3933a0f9dd3ce",
@@ -839,12 +839,12 @@
    "size": 5326
   },
   "assets/js/nuprompts.js": {
-   "sha256": "2ca57e09cee2d53fee652e236de8a1af6d3942e10fa53a2132607dd5fc4636dd",
-   "size": 10747
+   "sha256": "90a2f2e9f1692c2f849576f2373167992bb90c6f48d7c989d7c5e95d9f0805d2",
+   "size": 10207
   },
   "assets/js/nuprompts.min.js": {
-   "sha256": "8eaeb52fbe55955387ecc2130514aac831c074087aee82a3ad614697d37ffe33",
-   "size": 6694
+   "sha256": "5389d12216244ca909519da8f85a510139f8c5f924b89341a076389dea9452df",
+   "size": 6267
   },
   "assets/js/nupwa.js": {
    "sha256": "085ac1215e3bb1a4a752cd1cdbb5b600d5f2bb3cae016dc3a3e7bdee425070ab",
@@ -855,12 +855,12 @@
    "size": 1526
   },
   "assets/js/nupwpolicy.js": {
-   "sha256": "9c10f2fc58442d24abfd6a17cc985830201a946c8c53aa9299781b5ee0071a22",
-   "size": 1010
+   "sha256": "2d0becadd36194b4135e3ece58804eee55bed4dc7117028dac52a625ae7af705",
+   "size": 940
   },
   "assets/js/nupwpolicy.min.js": {
-   "sha256": "baea50c965f26617777f191ff9a178cbe67dd24a6b235c99afa30cb248a93508",
-   "size": 730
+   "sha256": "61266abd9c9241b7b8ee7ae7e142f400a7f33d11fc448c4666feb8206f5e4ed0",
+   "size": 664
   },
   "assets/js/nupwrules.js": {
    "sha256": "05d048fb03a5cf06f0d13997fa8b6538ca540e3471bff9fefb6140ce9cb8a8dd",
@@ -887,20 +887,20 @@
    "size": 337
   },
   "assets/js/nureportai.js": {
-   "sha256": "960ba9188ed7e4c63964ea3dd0861f7d1650f477217ba31980fb6078d8b6306c",
-   "size": 9665
+   "sha256": "1d3c8c3cf87df9bc4609fc2128492563e2ea26648b53522c45a6a639071e129a",
+   "size": 8677
   },
   "assets/js/nureportai.min.js": {
-   "sha256": "8cf9e34698fc9beb4faf92f76f1ccf92db3746ab1d40062a66c7bf92ed8e8107",
-   "size": 7158
+   "sha256": "1b8d55e3c7ea653d6f58db96c87c9355f459d6273b0fb5800d8d287d8e417aca",
+   "size": 6369
   },
   "assets/js/nureportdesigner.js": {
-   "sha256": "17b1ff9e8138968396d96bb06058320effc7de03f22ae19b25af254630897f11",
-   "size": 53505
+   "sha256": "37707bc04ecdc88df1057ac2b62f79bb750eb91fe8cf369fe488227963b8b42e",
+   "size": 53373
   },
   "assets/js/nureportdesigner.min.js": {
-   "sha256": "fc65e2b896b001d29d94c8d9e0588753397caa765c3f614f465755d519d82432",
-   "size": 36190
+   "sha256": "687b708071f8184bf4d195a03c0611c853b5e67150255018a3af051792dce235",
+   "size": 36076
   },
   "assets/js/nureports.js": {
    "sha256": "67b62c8285ccc1a43bd0e917fb39e1a243fd8eb2f6965bacc05454545901b7e5",
@@ -967,12 +967,12 @@
    "size": 5155
   },
   "assets/js/nusqlbuilder.js": {
-   "sha256": "00f8861c4b510c164e119a1b0c7a97fc7bb4d355d2c6c0f30c28602d19b7d838",
-   "size": 24497
+   "sha256": "e1e7442e61b81d4e102d39ae9f5dd7e1f32722a9030bb5dc9de61b23ba348d30",
+   "size": 24370
   },
   "assets/js/nusqlbuilder.min.js": {
-   "sha256": "e72f3d991a1276981782de9cd424253f7891d8599e6e676e40dcb2ed364ad4ac",
-   "size": 16575
+   "sha256": "9d69bd436bbb4f2ccc871f703648785992b7e7f8e0f0ec18d5a44cd4f1947540",
+   "size": 16460
   },
   "assets/js/nusso.js": {
    "sha256": "e6c1f75837bf2362e962d3ccff84064e9e56f87f9da316e69a5329b9c1827294",
@@ -983,12 +983,12 @@
    "size": 1315
   },
   "assets/js/nusysinfo.js": {
-   "sha256": "e9b455411fc4f9748dcdcbe5e590c9a0f9f966b066885cdf5d5d52e9444e399a",
-   "size": 4029
+   "sha256": "2aaeb5b6ea54ce2542d10d94a5ab28784fcf1f6255a54dddf90e213a4f8423a5",
+   "size": 3923
   },
   "assets/js/nusysinfo.min.js": {
-   "sha256": "b0867e7c299f91d50992ef022967bd6833ad418581da608f413928ee4b119788",
-   "size": 2781
+   "sha256": "8c0e8d740bf6d774b23ea4ea8052db27f9f17d90989a191d0d4ea783524961a6",
+   "size": 2685
   },
   "assets/js/nutheme.js": {
    "sha256": "aa2cbf9455100d39da337204c40c21fa1ed5831d1c80c6085fc30c01f0775bef",
@@ -1015,12 +1015,12 @@
    "size": 1248
   },
   "assets/js/nutranslations.js": {
-   "sha256": "b8b6ae4f74a25c15479aa58773dc64bae3c52b49ec12e0eee41e08fb864c5da5",
-   "size": 3285
+   "sha256": "be58c92cedae38d710a9f9514e76f9d0b8cfd83fdde774bd5ec6861839e4df24",
+   "size": 3056
   },
   "assets/js/nutranslations.min.js": {
-   "sha256": "aeaed378cdf88d9f56332dc46f1a50c1305dcda1dbe9d83978e8d30dce8e9c1e",
-   "size": 2211
+   "sha256": "6732817305fb7fc8b0505983eae7d86e34f038ede12c320d61f40abd77b9d9ee",
+   "size": 2007
   },
   "assets/js/nututorial.js": {
    "sha256": "c0cb0613bf8da0843bd1a3d496b889610acab56eb2676c797a41727341eaccfa",
@@ -1039,36 +1039,36 @@
    "size": 1542
   },
   "assets/js/nuuser.js": {
-   "sha256": "a3e8558d4547aa976a71ac3ca10cb00834aaad756eba20680c41f51a93f7c3e1",
-   "size": 48594
+   "sha256": "efc911b81ea7bdbbb65461e916129f75277ce3c37e74be3d1321a447c418be48",
+   "size": 46098
   },
   "assets/js/nuuser.min.js": {
-   "sha256": "f34b21e00b1fadc11528ed15d07b67db98fc1fdc3b60cacab70420e482710d6e",
-   "size": 31043
+   "sha256": "c85199c2d3e96d52b128451216294cc60845c1d045a47ee336100b0b281b4b5c",
+   "size": 28967
   },
   "assets/js/nuuserfields.js": {
-   "sha256": "c4c6a4a1a13d101636edf09b18a281267562481afaad9f3d9b410d60043d83cf",
-   "size": 3095
+   "sha256": "3fba5aa499ed7f2b9fd2f71bf1be2991212fc7679671ae68b2c065625766c150",
+   "size": 3021
   },
   "assets/js/nuuserfields.min.js": {
-   "sha256": "4505a30f8422ee76515c85a948c2aec216904806293640ae13f41916590cbc99",
-   "size": 2154
+   "sha256": "cb52f434e6ad00d3446e542eac0ba8d1a0b3393476ccf35242a286edc886f4ae",
+   "size": 2088
   },
   "assets/js/nuuserhelp.js": {
-   "sha256": "6d7d9d43e0b092dc1a3c034febf14758ec19751c55e3ecd847b72529f591c079",
-   "size": 9663
+   "sha256": "db91e6e1759f343d8c79e4fb8e5e87ba5ce4a6c4eca6dd3fd6708a4aed8c9921",
+   "size": 9555
   },
   "assets/js/nuuserhelp.min.js": {
-   "sha256": "914639304f1872bf523d97a7f9811113295598d076a10becdd2eeb368f8717a2",
-   "size": 6501
+   "sha256": "52a5a00aed0e391d1e6c8b7fa70b2cad8ac6c84460a0b9d5db8a7f9d6b37af6a",
+   "size": 6405
   },
   "assets/js/nuutil.js": {
-   "sha256": "0bf3fee093fbb4f84c4e2ac835d7020d9336a98d9f8f8ca448576e3045799f8a",
-   "size": 5606
+   "sha256": "db46586046c215dcf76e7de7f2160c352df4c64299bf1d120e817fb48129fdbe",
+   "size": 8320
   },
   "assets/js/nuutil.min.js": {
-   "sha256": "5d676b36ce76bcdae498e6b4ffe9dacdcd41274712469925f305121d6482d52d",
-   "size": 2876
+   "sha256": "22120e5f55280a5e8a0b09e8319edd7cc04ed2799e883d564e564c29517c69e7",
+   "size": 4190
   },
   "assets/js/nuview.js": {
    "sha256": "5d5e0d021bc0709c3d3240b25bb81c5668599340fae1d7b6c605b457b354f64b",
@@ -1087,23 +1087,23 @@
    "size": 441
   },
   "assets/min.json": {
-   "sha256": "bc5ec8eeb0cb59d1653e6261e1a7c1e29028a9fac55e2a85ef5daa1f6ca0c048",
-   "size": 3982
+   "sha256": "9e36bf6171dfd2f6d2e7a205cfeac75ed08bd7b9d79792d304671ec1e228735e",
+   "size": 3981
   },
   "core/.htaccess": {
    "sha256": "347ca3cb9d998f25fd504d1fe305ebaccaedb319c895ab87b5909b6fc169d6c9",
    "size": 177
   },
   "core/form/nuadvsearch.php": {
-   "sha256": "176bcd12dfa2127d19b78c5e9edd20a8e4a5c3323a03879dd6c749dda5564f9a",
-   "size": 12756
+   "sha256": "7cd01d52e9cf2653828bbdbe05bd019054e295983dc6e6c2ceb6babd8169b5a9",
+   "size": 11616
   },
   "core/form/nuaicontext.php": {
    "sha256": "bfcb2ff4a884ec6a75bea1b5eb2554d7fb59da55bb3a9a51f44af85bd0e32476",
    "size": 17318
   },
   "core/form/nubrowse.php": {
-   "sha256": "2197d9e427142f717d144db23f4632d5046d11e581efeb19a38f01a55ac3544d",
+   "sha256": "52581e00aee6de10d415af171393b6bb3b605d9d936f26f2f0982ac6db76eb76",
    "size": 42134
   },
   "core/form/nubuilder_gen.php": {
@@ -1111,8 +1111,8 @@
    "size": 20659
   },
   "core/form/nubuilderapi.php": {
-   "sha256": "f7590988a60a0f8dbf7d0d726df0be310373c9da7d6ebaf248fa0a0058eb027c",
-   "size": 30764
+   "sha256": "41fc21c5ec78c3bae314cce2632587ea9c7fb1ac036f431066d07d9aed0d44a1",
+   "size": 30589
   },
   "core/form/nucalendar.php": {
    "sha256": "9d28bf1355ad7b83ed008cf15568e8cb87e1da61263beae8377939eb5d278bf5",
@@ -1131,40 +1131,40 @@
    "size": 4800
   },
   "core/form/nuddl.php": {
-   "sha256": "be3a2a1a193d0baa2da07fdab606a9169f1a795c407328d2b5d69591210c449e",
-   "size": 7987
+   "sha256": "99dded35024825d874f51344a0da90d3320d3ae35cccda969dc6c5e401765ec6",
+   "size": 10003
   },
   "core/form/nudesign.php": {
-   "sha256": "f711e9d998757ac607ff6e8ca48159351635f8638ef18affefef57a82202481e",
-   "size": 11790
+   "sha256": "b132d8f08468589d67142e583b98d572b06d9ce2e70652a051fc1c1afd433fd3",
+   "size": 11895
   },
   "core/form/nuformapipage.php": {
    "sha256": "397ca39d1b596279125e74b5a67991128a0bc6e33b490efa2e553323789d7c99",
    "size": 2673
   },
   "core/form/nuformat.php": {
-   "sha256": "ef417ec0350217c2666b80eadad19f6b0518a68bdfaf8059bba78da30081ecea",
-   "size": 18871
+   "sha256": "b2409b9c9898c4994cca3192d16e40258e1e25c9804d102be3d7b66f2e6ab5cd",
+   "size": 18601
   },
   "core/form/nuformdraft.php": {
-   "sha256": "f06aca4d9d02d36046e2de42f25cf86f74e92d515e336cc374b3b7583abd7ecb",
-   "size": 38378
+   "sha256": "882ee864a2ea47e4e484009d5cf5b8d565250fbe87a4507e2dce72aecd673745",
+   "size": 38380
   },
   "core/form/nuforminfo.php": {
-   "sha256": "7b3204e10035cbe23d68cbaf3d4465d619f747160282b7a81b05a195259d6714",
-   "size": 15674
+   "sha256": "49df0b2932ac7840fd6e1c5650971f677ac4d7c4736d3880c690ce17e18e7619",
+   "size": 20504
   },
   "core/form/nuformpage.php": {
-   "sha256": "bb2169912c822e5534410a13cdfb0cc95a06f1b9349272a56da458d6ff472329",
-   "size": 15634
+   "sha256": "791199b6589c256ba65e9f6d54b494329381e5ce32125fcd543cc32cea03ddee",
+   "size": 17256
   },
   "core/form/nuformspec.php": {
-   "sha256": "20724995de879966001044f7aa36f5af4dd2d51419998aed71447406458e75d2",
-   "size": 62208
+   "sha256": "c374faceb1428ffce69b95370712d43902dfe4910564cefe60a490a4c293a200",
+   "size": 62210
   },
   "core/form/nuformstore.php": {
-   "sha256": "26a165f3ebddbde7580b6887152be87a6e6bd12fec054d3e7fc8fb0e196a8fff",
-   "size": 16779
+   "sha256": "95aedffb7142eda48a086317f569192e04d2e3899ea539d4641c32b074f419e6",
+   "size": 16468
   },
   "core/form/nuhash.php": {
    "sha256": "6e164d016842768496520f461a463e275ab33c002391b31404ac88f339a1f4dc",
@@ -1183,28 +1183,28 @@
    "size": 9979
   },
   "core/form/numeta.php": {
-   "sha256": "5b551760d954d163e17baeebda4f7a56f6d449173622481bfd6a8b59ee1927d9",
-   "size": 30861
+   "sha256": "a03fd17cf42a4e6b9e31e8d0b9bf5cf285321cc609ef6a24a9261b7eb584540c",
+   "size": 32555
   },
   "core/form/nuonprocess.php": {
    "sha256": "be82e9323be1cae0fbfd0110993a4e6c4fc32dca70dac6d72e6c4142b1131c07",
    "size": 4085
   },
   "core/form/nuphp.php": {
-   "sha256": "50248b3018dd025989633ed2f1cb0c0225645ce01fc1dad9e0cc1414eb16f570",
-   "size": 18144
+   "sha256": "7e72998784487ceab6a734a7ceefb9d46f03228aecd0352604354c98837c01dc",
+   "size": 20608
   },
   "core/form/nuphp_api.php": {
-   "sha256": "f978c03d20fadb19d407bdbf838c32764d91ddc9ecf5eecb87c10411bfa4bf45",
-   "size": 24502
+   "sha256": "4e8dbcf5c3311516f03f487af950633f926e955b23a83d8704a45261c9e8f3a9",
+   "size": 25655
   },
   "core/form/nuphp_compat.php": {
-   "sha256": "f9feb57d027d3943ef6a61a00bff69445624907371dad48e329c644f9ced6d38",
-   "size": 35572
+   "sha256": "9e35ed4609e43e73974cfa9ff8b78cb85a75d7ff00b45b0a964b107080b54755",
+   "size": 40534
   },
   "core/form/nupivot.php": {
-   "sha256": "747b1d068f8c02c3d33b3d8ec3043fa1be263ebc5633db24f3f99321bc473146",
-   "size": 16001
+   "sha256": "3699890a6bf69abdfa5e8eeba9b906295edb1db2b619db46a56706642fe29acc",
+   "size": 15159
   },
   "core/form/nuprintview.php": {
    "sha256": "c6d1ff2e0d413a21836492c23693f07336b383b1934f46889f60e8861beccac0",
@@ -1215,12 +1215,12 @@
    "size": 7670
   },
   "core/form/nurecord.php": {
-   "sha256": "39f81ce948c6a1a6d5834ee449491a99b74f95ba2917957d3450315a2523cfc4",
-   "size": 45161
+   "sha256": "988cae4ebae906010c64b791e03e6bf89e08da6bac21267392aa4ac4430e6cea",
+   "size": 46017
   },
   "core/form/nurender.php": {
-   "sha256": "d531e84c05ccf1b5eb974d1747dfbd22c2a9d2b5db9627b13d0a8a28788539da",
-   "size": 93587
+   "sha256": "dfb6ab5cf17969c32f4d4637ba1d3bb0a35215e292f85c133ce27dd2abcb7366",
+   "size": 94536
   },
   "core/form/nuresponsive.php": {
    "sha256": "62c76c8f1b3b720cf4af25815dfca2c2128370e20019aacda3dceb399fa0ad34",
@@ -1239,7 +1239,7 @@
    "size": 6140
   },
   "core/form/nusnapshot.php": {
-   "sha256": "be5cfd908c427aafc230bb3af9a523ab2e3b94256fe1fbfa047fb483088cba5f",
+   "sha256": "1e07a41445e1a3bce188f674b1f0324d561555dd62419fa044933b1cd9b87ef5",
    "size": 15166
   },
   "core/form/nusuggest.php": {
@@ -1295,8 +1295,8 @@
    "size": 13163
   },
   "core/lists/nulist_helppages.php": {
-   "sha256": "d542c6a568687efb2e3656e8f53f7ea55c4162e77ea23585ed939e59ee046762",
-   "size": 5136
+   "sha256": "40de9c1f51ff62772b525f9fe38a347b6cdba4e193ca45dd3f6c146093156730",
+   "size": 5279
   },
   "core/lists/nulist_items.php": {
    "sha256": "ce37f7eb5d619ed7e18cc1af47ba1478c88286fbc9d9e33cd2489da059062fd7",
@@ -1319,8 +1319,8 @@
    "size": 9947
   },
   "core/lists/nulist_projects.php": {
-   "sha256": "74d46c8107c5cefbdd3bb77b5e235041035e95ea24d19744e17bb9da207c9ba3",
-   "size": 3891
+   "sha256": "bb7da7601b9ff49bdb96681c7bda3088d9538bf66e1a60bf2f49a91a223875d8",
+   "size": 3748
   },
   "core/lists/nulist_prompts.php": {
    "sha256": "6a938ed81cf75920e235dc2de815882f8985fa236bd164b7911e9921c5efdb97",
@@ -1363,35 +1363,35 @@
    "size": 5615
   },
   "core/nuaccesslevelpage.php": {
-   "sha256": "43cd63df983d65182a9af00e932801d2097b2b7557c5fc8a59c5f906b3bc5ae0",
-   "size": 11313
+   "sha256": "9bb19ea5fe96c48848c6b1d136a342fa4decfa845e72421dfee6469785833769",
+   "size": 11561
   },
   "core/nuaccountpage.php": {
    "sha256": "ce34f77231a0ca3713278ebb4ee2a8682933f7a26363619d3164828ce0a23711",
    "size": 1296
   },
   "core/nuacl.php": {
-   "sha256": "ecdc07c5ca4729553a42ec05710c232c482867e5047a4a0a5b5c31dc8fa78dde",
-   "size": 13297
+   "sha256": "70a813f748d36e5a37a4f1ef5cc74be23a0ea4e787d5ab0e0df467d7d72cf652",
+   "size": 15346
   },
   "core/nuadmin.php": {
-   "sha256": "a33a87a1c3167e171bd3bb8d86e8ee05f3fc46c83eecd021ece8be22b366aeb9",
-   "size": 19714
+   "sha256": "877d3d1ba7bafa0c43ac810b3ebbf22540b17fcd2c980e7ff06c3f9723d1605d",
+   "size": 19854
   },
   "core/nuadminrolespage.php": {
    "sha256": "c67ca36e08fc0f1f69768419954f3aa16a7a967a57394635e916fa9621153634",
    "size": 1608
   },
   "core/nuaiprovider.php": {
-   "sha256": "07f7d895fd9a44e724dc92acd3ee32902cf2c5e6e9be706e9b0a9930afe1dbe0",
-   "size": 33849
+   "sha256": "09b9bb65d51035574858968460c0a59ee3192996e45155dc49ac4e2f48f58df1",
+   "size": 33482
   },
   "core/nuaiproviderspage.php": {
    "sha256": "a56af3d0abe8dcb06be9d788bbcd1b743915524ccd93b762b532ea7a84bca3f0",
    "size": 3348
   },
   "core/nuapi.php": {
-   "sha256": "32abad2e8ebc3a28080df829edbc6f3aff78e5bc83cebd6ffcab347e7613dd2d",
+   "sha256": "8dc941396ec2688dfaf19f6603303d89c1655d661e1db8e4454051c3d66f762c",
    "size": 57380
   },
   "core/nuapiclient.php": {
@@ -1415,16 +1415,16 @@
    "size": 33902
   },
   "core/nuapp.php": {
-   "sha256": "ed57e455afdef05462c1380543d0ee0601f6007f28c7836477966a693f45c08a",
-   "size": 63332
+   "sha256": "e5df0ec31fb8954b029de9e485d66492470271a5dc573a12c79334338a118501",
+   "size": 63848
   },
   "core/nuappcloner.php": {
-   "sha256": "0d6229eea2093d7f3707305719702cd0f928498d2d46725db2c96b179eb3f04d",
-   "size": 70415
+   "sha256": "1dba4422f79295ed2f739d37f22f47bbdf2152946d8c731b57f70a4525f729cf",
+   "size": 71699
   },
   "core/nuappclonerconfig.php": {
-   "sha256": "39c01073547685d07411298b302c7069308b018d5d27e14c05f16cc46f07fa98",
-   "size": 9984
+   "sha256": "3cba012cbe191f58ed3369d51b57dee2dcea56c1901ea07296d6356cdaca4701",
+   "size": 9618
   },
   "core/nuappclonerpage.php": {
    "sha256": "8f23d4213a372b877baee94f7c1171bf27a525cd2b3133c83a21bad4a8fe7f17",
@@ -1447,8 +1447,8 @@
    "size": 2373
   },
   "core/nuauth.php": {
-   "sha256": "b02fb67307f2f5d11b7dd69f6526faf1da531639e74d7737cbd630cf32bd7e15",
-   "size": 58488
+   "sha256": "fadec31125344a4c261db28065bdbc507042380a5c1ff84ba24ad9570637f21b",
+   "size": 58961
   },
   "core/nuautoupdate.php": {
    "sha256": "95754756318a47cb5194bdff116ab8257ef5ea73cfc5c4e9d1fd381537821501",
@@ -1475,20 +1475,20 @@
    "size": 3773
   },
   "core/nucloner.php": {
-   "sha256": "b8f1ce0ad89012a2a743dc7c699cdcb1267edb78ebeb65e1508c8ee84a1c4c9b",
+   "sha256": "b3b56e66ee0d2a6b76490311f519b9934765e00c32b92d3de87eddc0479a1bcd",
    "size": 20153
   },
   "core/nuclonerconfig.php": {
-   "sha256": "454ec16c2413a80faab4a8cbac6ec95e101d6f64543fc611cc71f2a9b4c41f8b",
-   "size": 7995
+   "sha256": "60970c9fbb6c7a2ea3d78490cfa7c971effec62e8bcc7deb7a14000724d847c9",
+   "size": 7649
   },
   "core/nuclonerpage.php": {
    "sha256": "5ee4e707f72eac7c0305f96f5b610ebf11160da75e86e03ee08bcd997011ea5c",
    "size": 1520
   },
   "core/nucodesearch.php": {
-   "sha256": "c7a4cdaa92074f3d6de427bc982a1d2b6984414ca68965593cc540a897ce72d6",
-   "size": 51299
+   "sha256": "4b90efc1aad2030cdabc3e489186dab2bbe9f2fe8b8ed4110040db83f6d74f68",
+   "size": 50169
   },
   "core/nucodesearchpage.php": {
    "sha256": "9a7932fbee7d29c6b24e3e269b7f3d6396aca2a163478a64192ae1a3d8234c2f",
@@ -1499,8 +1499,8 @@
    "size": 12133
   },
   "core/nucompat.php": {
-   "sha256": "6c63eb8016fd67cdeb6e17b01c385bbb1ae516c19415e93f7449dfac710dd51d",
-   "size": 41970
+   "sha256": "80659727896e7974ece6954c2b3209cae01fe952f2cb95cc1b7e28ebab222d56",
+   "size": 45671
   },
   "core/nuconfigfile.php": {
    "sha256": "12f23b5007ca4512bb65eb5647a0d1d6ef09a73975918fd778dd2f030aee0599",
@@ -1515,12 +1515,12 @@
    "size": 7129
   },
   "core/nucustomcode.php": {
-   "sha256": "de8c5b4ccef826ed85bd7bac59c60ba2357eccf2fd4dabcc6c3290709e487efe",
+   "sha256": "8dc23445367926dba8631545186471b5627e554ec7ddb1ccefd1764f1bdb8bc7",
    "size": 8713
   },
   "core/nudashboard.php": {
-   "sha256": "277c8ad8dfaffbbe714cf76aea3f228fa11f3fa4deb878a8a8acda70e48b5a30",
-   "size": 26149
+   "sha256": "bec733f58c72774d697e9d9605d39dde4473feecab29d4a2d32567b590a8bef5",
+   "size": 25322
   },
   "core/nudashboardapipage.php": {
    "sha256": "248a4ac778cc14266b7cdafb5d285ff892f66e399a76d0d0fa52a4b4789b2528",
@@ -1543,7 +1543,7 @@
    "size": 2591
   },
   "core/nudb.php": {
-   "sha256": "ce3e5aa5ce1a4d8c37a44fa2f1e5fd3e8a3d2053e44b72a0eef096923410a355",
+   "sha256": "2657eda3248aaa4d8aa51caed5d8654878855511b6b27e7c4abf07e1ef6239ed",
    "size": 35620
   },
   "core/nudbchanges.php": {
@@ -1567,12 +1567,12 @@
    "size": 6153
   },
   "core/nudebug.php": {
-   "sha256": "b51c6411d6cfc37dadf00d4ee1cfb4153dbbfa951714e2d2757d997150676c81",
-   "size": 4616
+   "sha256": "6ddbe2c8ba3862da7efdd737b496f63e735e1d7aab572830da27fe711a3431a6",
+   "size": 4350
   },
   "core/nudebugbell.php": {
-   "sha256": "e6b99ca62bf437c46748497054c5ef76aa59261cf3f7fbc79ca0c1886088d636",
-   "size": 3450
+   "sha256": "57f93df8e07a36da72bd86f3a52bbd32b7afaad73cd458b74964d001b74b8de7",
+   "size": 3316
   },
   "core/nudebugpage.php": {
    "sha256": "cb0fbc78fa4455c8e4c25f7b06e2d707c48f53281ba6c60c071649d061574169",
@@ -1587,16 +1587,16 @@
    "size": 6637
   },
   "core/nuemailpage.php": {
-   "sha256": "87e52ea29d2cfbe0370a0c1f6b82857da5ce84813362feae0b37ef8d4daaa7b9",
-   "size": 8063
+   "sha256": "ff8c1622fd0d03d4163de6114482fe3457c9ce61524a71c19769c9ea2fb08b5b",
+   "size": 8605
   },
   "core/nuemailtemplatespage.php": {
    "sha256": "a9b5de28c8843e1bbd5a48b016cd3715e5c8ffd8da134812d8f5aaba312faad1",
    "size": 4889
   },
   "core/nufieldaccess.php": {
-   "sha256": "e787864fa9a5ec1501950fcf588333255bed19d82ce1ab0ff26bb480d201c5a6",
-   "size": 12494
+   "sha256": "3fee0e14ee800fb02f33b5e1a73ff2be703a53207cb6f047c8ba2f2b899922bd",
+   "size": 13022
   },
   "core/nufilemanager.php": {
    "sha256": "cd681794c0c7fae1a92a8565f4a8c78648e4e5224868188109a522c513f4cd1d",
@@ -1607,8 +1607,8 @@
    "size": 924
   },
   "core/nufiles.php": {
-   "sha256": "14a46008aacefd1d2a3456912263b4d434113d33709cb52e6fae007ac4c8ce5f",
-   "size": 8378
+   "sha256": "1c08e8c556441bd074429c10665b67a7bf7218e90c20d07b024be10dad2f54c5",
+   "size": 8105
   },
   "core/nufilespage.php": {
    "sha256": "ee427917d1e75883610447af50fa674b1ef4efc789705c8b0600a47f77ece372",
@@ -1651,8 +1651,8 @@
    "size": 1245
   },
   "core/nugithub.php": {
-   "sha256": "b96823d0990eea601e2e0c49e36f5e117c4a63fb722a449bed5155e9653f9913",
-   "size": 15977
+   "sha256": "974f4a7ea9a7be5496a3740da168e33745ef142f241c3ddb0100125a6cf0d5c8",
+   "size": 15629
   },
   "core/nuglobalcodepage.php": {
    "sha256": "8637d1b95a4087d31c781a8dbaee9d65490cba6489fa6f31992bc479a319a7b1",
@@ -1679,20 +1679,20 @@
    "size": 6571
   },
   "core/nuhome.php": {
-   "sha256": "136c7b453c869542d9f289fa5d9a31e07e80c558224534b8d8d2be2dcdaaa4b1",
-   "size": 98642
+   "sha256": "c229548a53405c4c6f938da4acfe4251c77cd3980f320cf33a38e43fd1753b31",
+   "size": 105284
   },
   "core/nuhomeforms.php": {
-   "sha256": "449c467a361239eef0d3f3a84a56b1aae32e1cd1cd7b570def4e7c29054f7f8f",
-   "size": 7647
+   "sha256": "ddf8a333c99719b48d8396783c74c5bb7bc7d5e273e753fa164f34054c85b27b",
+   "size": 7585
   },
   "core/nuhomehook.php": {
    "sha256": "573369dd8352b590792e1a42998c35f783bf2aa29b7206bead64a9537c0044b3",
    "size": 15411
   },
   "core/nuhomepage.php": {
-   "sha256": "52ad1c93e298a26439393090718c53d2b68d6604bafea72123930ed60eb7e105",
-   "size": 7101
+   "sha256": "b9f599affde6744ddf1b94ec8938ea3f37dd16bc19f87f90d4fe781b022bc8a2",
+   "size": 7660
   },
   "core/nuhousekeeping.php": {
    "sha256": "18ba5516e153c06957ff62743c7b025b381011244b0186933acf97822f5468ee",
@@ -1703,8 +1703,8 @@
    "size": 14652
   },
   "core/nuimpersonate.php": {
-   "sha256": "55dd8c9654195c2e20f0b7344e7d61f15e969dde53af17daaff998ae84cece44",
-   "size": 10270
+   "sha256": "3d974e137794a089a9d72d06cba7308608f0c57ae4e88a5197c439dec24f20b3",
+   "size": 10272
   },
   "core/nuimport.php": {
    "sha256": "3cfcb110e74738f02c5058948994c16184995dc07309eccdb7a3c7ee47dfc66d",
@@ -1747,16 +1747,16 @@
    "size": 2883
   },
   "core/nuitems.php": {
-   "sha256": "731baadbf8412978edee6d5c5896fb6d8f14b694678eeead118472f7b2519832",
-   "size": 3542
+   "sha256": "678543bd4fc5febde406dc6b6e73f932530d40962a19fb42b47df9e61bf38bdf",
+   "size": 3064
   },
   "core/nuitemspage.php": {
    "sha256": "52f3bf84e462ce57817b3f71db2abd8f49db525db4b6ebfda486d5c8fee329cb",
    "size": 1911
   },
   "core/nujquery.php": {
-   "sha256": "27699226c2aad0ad6f563da126439f43437b2fa4e6685646fd1dac1eb2a7b087",
-   "size": 9427
+   "sha256": "f3b5960670b7a55b8966caa520c09d04f0af36bea55d459bb19fa7dea6da80d9",
+   "size": 8926
   },
   "core/nujquerypage.php": {
    "sha256": "213399835341cecf41ed1d6477f74474cfa2e7504aeecc720b3f4fcd41b67837",
@@ -1767,8 +1767,8 @@
    "size": 7269
   },
   "core/nulayout.php": {
-   "sha256": "2c91b932d54a94057a73faf92ae3d0f4c59cdb8413bff3cd81a8ee0cccbd7a79",
-   "size": 75555
+   "sha256": "80c2c44f705f37bd8ced54ac9db7a03c5b307f4ace2fb28773a4aa89907f7c4b",
+   "size": 77126
   },
   "core/nulibpackpage.php": {
    "sha256": "283626eee3dc47ea34deebc9d3fe6dd5dfdadfdd7c8bcc0c6f7098d1cc387de8",
@@ -1779,11 +1779,11 @@
    "size": 4348
   },
   "core/nulibs.php": {
-   "sha256": "934031db996ae1087da4e97f72276bda11f27777e7bb9f40a32d9bf89b406bde",
+   "sha256": "2cd1d2b4d13910ad7b540918eae318e638456792dc44b321294d2062e6eaf845",
    "size": 62732
   },
   "core/nulistdefs.php": {
-   "sha256": "c1321c591f2219e8fecbc927c1c0040b3da7da03ea300d3ac877e807d35f6117",
+   "sha256": "01d01854e62ee59919947fda4cf85c3c0d223e41d202468d657a10de30a9d2e6",
    "size": 18720
   },
   "core/nulistexport.php": {
@@ -1791,8 +1791,8 @@
    "size": 15953
   },
   "core/nulistview.php": {
-   "sha256": "8ef342659dfde75eef1e520db1aa142efa739eb0e4829c2828d10d58979faa89",
-   "size": 59683
+   "sha256": "94d2fd2df575ff37c7b31ec7fe491b092979665b9b0a9d4e535720d8e3dcfadb",
+   "size": 61384
   },
   "core/nuloginpage.php": {
    "sha256": "df06ce28813d6d2497cb24d84e49fef4db989aa61e3a7117f87c0166dc9675d5",
@@ -1807,8 +1807,8 @@
    "size": 561
   },
   "core/numail.php": {
-   "sha256": "b1d2c30e3039a372b212e1a97109945b190053a6727b24a39d2da22e92d33aaf",
-   "size": 71578
+   "sha256": "91d7a0570140de7a751991e14008886bd14a4e2c2aa68fafa23fc02c8f048671",
+   "size": 71463
   },
   "core/numailoauth.php": {
    "sha256": "b7ccf36fa5b0f982aeeb30804f8dbc89f5b2a3e2681cf90b6d1ae99bcd2f06bf",
@@ -1817,6 +1817,10 @@
   "core/numailoauthtoken.php": {
    "sha256": "5e0bd0951a0925f5d5fb623a545d806a2b3f0c4b2aab8a0c30b92fa3961f0a04",
    "size": 932
+  },
+  "core/numailredirect.php": {
+   "sha256": "13e05bfc3ab3ddc1033d43c8512b1d781b13d7728cb6e29ce256c07c423a4fa8",
+   "size": 16011
   },
   "core/numarkdown.php": {
    "sha256": "a38f93b07834cf4933dfd209951777aed57e7f8a27ded64c03f4ad4edae30c67",
@@ -1839,8 +1843,8 @@
    "size": 3546
   },
   "core/nupackageparts.php": {
-   "sha256": "e2065a4b3cdd82ef3fb99a6f50e5dfa19bc3a24142fb99e061ba82694507970c",
-   "size": 13816
+   "sha256": "7d8bb9d159b2f4287ffe76a6da94564420ccd3fb2ddecb91a3041ca3f1211740",
+   "size": 14040
   },
   "core/nupage.php": {
    "sha256": "62993c51370f15c1b3b520ca670833ec08538a7e57d47fe305cb294be1e7b9c2",
@@ -1871,8 +1875,8 @@
    "size": 1353
   },
   "core/nupermission.php": {
-   "sha256": "46d5fecfd358c61fd49ccd87e2ec1bcdad4ce406e1f85bc2a3c174ed618c26b8",
-   "size": 10074
+   "sha256": "a7054cd9dccb7e558a16db0949925e37000beb32c862acf85fce02162180be3b",
+   "size": 9689
   },
   "core/nupermissionspage.php": {
    "sha256": "1b4b2410454406630b1dd0c750d730cc3ac79d6fdacc4d8fcad013f94930cc0e",
@@ -1899,8 +1903,8 @@
    "size": 11359
   },
   "core/nuprocedure.php": {
-   "sha256": "6ad02ee48cad33f8975f16cb75f7be7f344d014108c7eeee467de20196819254",
-   "size": 11159
+   "sha256": "26ee839bada51a57be5b433c923800c9849850d390f6542419648ba9db7a34a8",
+   "size": 9760
   },
   "core/nuprocedurespage.php": {
    "sha256": "a0208a2f3c7519236e66cd217075f6e7a81483d6a2aee75a14511b235c3116fa",
@@ -1915,16 +1919,16 @@
    "size": 32409
   },
   "core/nuprojectpackage.php": {
-   "sha256": "58b25d6aee91b68ac027ab707818550ceed626a65cbdc5ab6b8519612f7aefe7",
-   "size": 50123
+   "sha256": "0f5bbc796c8bd433da52a3e28222930771065a081184152db3eb3c93271bd606",
+   "size": 50164
   },
   "core/nuprojectspage.php": {
    "sha256": "a20c2558fda83b13a38add654e6a5db4d3471e4f04c87cd166c2f3c28f550cec",
    "size": 6652
   },
   "core/nuprompt.php": {
-   "sha256": "09e33d769e82390653637d44d3d7b65f5f6f4968a458763f4b19d70de833e964",
-   "size": 38646
+   "sha256": "da5de0a452be79fc8a3b566a35f673a6a5e2766e9107f56ac9765837f69ef867",
+   "size": 38389
   },
   "core/nupromptspage.php": {
    "sha256": "fe608bf7bbd1cefced545cf8850b22f3831149701b17171122b7a1c3f486c1ca",
@@ -1935,8 +1939,8 @@
    "size": 9881
   },
   "core/nupwpolicy.php": {
-   "sha256": "9818fbe95542cef018d4bd33221e2df75e12656614554cd28b0fd454af0c866f",
-   "size": 16294
+   "sha256": "4adc3cbd5c72321c298f46056fb361c2773cbcaf86620534ff82f58ce0e18f6e",
+   "size": 15561
   },
   "core/nupwpolicypage.php": {
    "sha256": "9d428e2859fb8b19f1d07c7e055a7cc0791905f0099bd74aa7bc094b42575f7d",
@@ -1967,8 +1971,8 @@
    "size": 1605
   },
   "core/nureport.php": {
-   "sha256": "ddfc813bd6c0aaa94188de0503300d27e5a1c4e81ad99689a389cd8c9b739454",
-   "size": 40531
+   "sha256": "0e14d737468cdbecb3e666c235224591b42fa3c74dddb23a5d9515d4dcedc276",
+   "size": 38361
   },
   "core/nureportapi.php": {
    "sha256": "0f5a9deeb9046ba74b09b7d410265c9bc99ae374eb87ce3c3e30d9325934b59d",
@@ -1987,8 +1991,8 @@
    "size": 3194
   },
   "core/nureportspec.php": {
-   "sha256": "d588dbbfc822429e5290b1cab01e522bc4046cbdf64adadce583d798527c0551",
-   "size": 44406
+   "sha256": "a38b14e5116504359276f30ac406635c453e5de76df649d5d44f6728f79f3ede",
+   "size": 44400
   },
   "core/nureportxlsx.php": {
    "sha256": "d373cc01d1f837fc33fa0ecd52c0b981d45bbd6786f6a543ad020eca6a3b5370",
@@ -1999,8 +2003,8 @@
    "size": 1914
   },
   "core/nurunphp.php": {
-   "sha256": "d33c1ab9694fb94aac4b0ee04aa676c6e8fa4e4db7b062b01eea3a8e7a5d31f3",
-   "size": 2916
+   "sha256": "54a031d81677284449ba204c86442f8685bede5f2ba946a0764db62e125168e9",
+   "size": 4569
   },
   "core/nusample.php": {
    "sha256": "18a33dc96a1cdf02fa7f8a13fe9ea8ce98223cbbbcf7a9f25c4e6b8f7a649bd7",
@@ -2023,7 +2027,7 @@
    "size": 11745
   },
   "core/nusecurity.php": {
-   "sha256": "1afe1a7b757a86e89d0c3aae6348503f91a9d64ebb8a86be9da05cee8d7f0e92",
+   "sha256": "19a0567612dca6a91d22864f50006fcb763431a8f1df865ec32c6da2d1ee9beb",
    "size": 39935
   },
   "core/nusecuritycheckpage.php": {
@@ -2043,8 +2047,8 @@
    "size": 1058
   },
   "core/nusess.php": {
-   "sha256": "a50d6656c2028f2c46704f3526b52166861747078c96fbc62370ea9db1ed13f2",
-   "size": 11672
+   "sha256": "08888bb19ecac836d9b15d1b0bde0de73dbd0800e2f38d1cfb4cd50c1aaf7bc7",
+   "size": 11941
   },
   "core/nusessions.php": {
    "sha256": "0d8d1f8da0c93872b909c09f03eaebb4d3f1aa3683154c127abdef04a2476731",
@@ -2055,7 +2059,7 @@
    "size": 441
   },
   "core/nusettings.php": {
-   "sha256": "cdd9e0cd700842130840054ba8f55cc7ba4cdff3de80922c4c59d00f6455d3dd",
+   "sha256": "bb96f305de58d6bfe31eb9a56e54e1c982b8704ffa5a4d4bda8fbe76231d16e1",
    "size": 19287
   },
   "core/nusettingsfortepage.php": {
@@ -2079,8 +2083,8 @@
    "size": 2781
   },
   "core/nusidebar.php": {
-   "sha256": "e5316d320edab9f6a095953965ce55ed59a6c7ee34889799af0fc254cd444a89",
-   "size": 20481
+   "sha256": "f6b5fc4d4d9188d97b6bb93a34e79ca537b65a0a97cf2147e198da13e6451cd9",
+   "size": 20175
   },
   "core/nusnippets.php": {
    "sha256": "4246bc1a63c0612ce1d7919c90b27d7af8127a2768c0d574dd45883a4848b8f5",
@@ -2103,11 +2107,11 @@
    "size": 5492
   },
   "core/nusqldump.php": {
-   "sha256": "f44d07d3833ae9f7b0ae418f1b666db65885a6e8defb0c9095969ca8e200f074",
-   "size": 25518
+   "sha256": "be3c562e82e7e7ac548911e11220cdfbcc45608dc2ca80b4a781667aef6328d8",
+   "size": 25655
   },
   "core/nusqlimport.php": {
-   "sha256": "d6849a46b153e0e5d90e546ff5f0f0f9bd013979da13c05df552d288b0fe5f03",
+   "sha256": "1c62e1cf201232a019362dc1b4556677492754ab41b2e136afc4bdc68f452c13",
    "size": 17713
   },
   "core/nusqlite.php": {
@@ -2115,8 +2119,8 @@
    "size": 102997
   },
   "core/nusqlselect.php": {
-   "sha256": "1c5210d586ccedbe03f3d600935f47ec57b792e22e89d62b0cf80b0942f1d9ca",
-   "size": 9225
+   "sha256": "f31f04218eacde19576d76ff66ecee32c1adb62d7d79493b25dd910b4b84b7ba",
+   "size": 9775
   },
   "core/nusso.php": {
    "sha256": "48fb81ea6ed40c447f618bdf0093d50c63bfd5759780537c550f7668ea0c0009",
@@ -2139,16 +2143,20 @@
    "size": 402
   },
   "core/nutheme.php": {
-   "sha256": "b95fda401eab280b889a9460d15226075779deca7b2039dfbdf803d5e497f888",
-   "size": 35712
+   "sha256": "87243bc2fe3361d44a21a494b5d36796cb60785dacceea6568933b5c8b5f4171",
+   "size": 35408
   },
   "core/nuthemespage.php": {
    "sha256": "d2a04587911c09b3e5549edc5ffe282a68fd0080cbad7911a5f120ec30203108",
    "size": 715
   },
+  "core/nuticket.php": {
+   "sha256": "078a4318f65bc787109e32cdaf59e6be50201fae2b29966dfa2450a27f8a4fa9",
+   "size": 2180
+  },
   "core/nutranslate.php": {
-   "sha256": "5cc0c23f4a7df9bead6c30a653a1b76d0217f3e2145844f5aef97e935121a727",
-   "size": 24090
+   "sha256": "883d2e26cac2b8b942254e6c655160b8a11e641e3c689df9a97a38ce391aa42f",
+   "size": 23832
   },
   "core/nutranslationspage.php": {
    "sha256": "5880ea6b7c6a402130d192bd97b161cfda2c099f8d713ae72a2c45079ad2bb9e",
@@ -2171,8 +2179,8 @@
    "size": 3116
   },
   "core/nuupdate.php": {
-   "sha256": "6936db51db71317e101abeef8ca561fe1cdfbf56dc5521ee0b1468591e2a5fc3",
-   "size": 67786
+   "sha256": "33f77226997151a3abad7d3de906a18394f092cfe297dae526501bcf51a07de7",
+   "size": 67527
   },
   "core/nuupdatepage.php": {
    "sha256": "9fdd42e3d3e946687ae114b15cc5bfa942644597f81aee5e387cc27295ea15d1",
@@ -2227,8 +2235,8 @@
    "size": 4478
   },
   "core/nuwebhook.php": {
-   "sha256": "26312cd53d238aee71065d2101f17a11ae1bcec1ee0a866f57c78578a723fa43",
-   "size": 23877
+   "sha256": "c5d638242a52b26cb9877fadef7e745f91d0b07a500f1ae8e70be841af3724dc",
+   "size": 23450
   },
   "core/nuwebhookspage.php": {
    "sha256": "eb4be1a26724cc7e406c44221418c9e7019b3881cf548aa9775c06604c338bb8",
@@ -2271,12 +2279,12 @@
    "size": 177
   },
   "docs/nunext-functions.json": {
-   "sha256": "aec2d5b0aeb13c331cbb0645c1e90a3996404ad4a6ebd73098cde518dea0f81b",
-   "size": 272237
+   "sha256": "bf9f340d5cbf4b540db5cde1c8cd9c0d87702ad576b7ede96d27df983ffa49fd",
+   "size": 277550
   },
   "docs/nunext-tutorial.htm": {
-   "sha256": "6557e667113ec9112d98c8c65386a1df84dc6fe97d0c02ca45d1cd735668497c",
-   "size": 121333
+   "sha256": "c910fb9a23fa0301fbcc8e5dad1352257131873dd186b6c6a39cf663ccf7cc51",
+   "size": 126157
   },
   "docs/pages/01-00-overview.htm": {
    "sha256": "076a27ad6554df31895a14b2309933a79d1c4de3b3513e536c3c961617e14ee8",
@@ -2323,8 +2331,8 @@
    "size": 18835
   },
   "docs/pages/02-03-lists.htm": {
-   "sha256": "b8b70d35f0d4dcc7e8b06d3b125a718f34e1e085ae9c27fb2315eae6ac591db3",
-   "size": 20046
+   "sha256": "aec23ca8698c219d4b67c02c20255f485e1c02acbc2e35f596f1fdb784e1bd5c",
+   "size": 20413
   },
   "docs/pages/02-04-forms-use.htm": {
    "sha256": "ceed3c1bdfacef08c78fe698959a417a0529e7348a4787144be3c5040f97d7e7",
@@ -2363,8 +2371,8 @@
    "size": 7377
   },
   "docs/pages/03-04-db-schema.htm": {
-   "sha256": "a3fa892bcc508dde959f9996bdc6da52f5c70609fe84b028a3cd7c07ce34c37a",
-   "size": 8640
+   "sha256": "9eef2c8f413dc7c61bac32d5c9abc61bcbd70db6c8f31aac17618421bedfc145",
+   "size": 9321
   },
   "docs/pages/03-05-form-rendering.htm": {
    "sha256": "2d8c5e45adeeecca99ebf45760d7920c00ae38a89e55692c9926203814dac465",
@@ -2383,16 +2391,16 @@
    "size": 12984
   },
   "docs/pages/04-03-builder-work.htm": {
-   "sha256": "19e4452ac36a580d6574733b297bf5035f82969491ac41440fd7e23a309146dc",
-   "size": 53387
+   "sha256": "f5b7d25d8f9e6b903ba2d284eb452b3849bdd869bf2028363c7f226679acdd19",
+   "size": 54733
   },
   "docs/pages/04-04-form-drafts.htm": {
    "sha256": "e1757a129482c816d8e139cedf5bcce28c2ca216ca0a382bb7027e3fc26274e2",
    "size": 9072
   },
   "docs/pages/04-05-object-types.htm": {
-   "sha256": "4cc7473a9c2b8f402e7e92cb9563ee004127c61678c6253f3f609e69185024e8",
-   "size": 29381
+   "sha256": "89f0ddbc11d583cf3a624e92c11c43b3ebc0c185ae16753a7c7ab6dcae84ab6f",
+   "size": 29821
   },
   "docs/pages/04-06-data-access.htm": {
    "sha256": "f1496d2c241fc39e6c6eee042203d9b10ba39b95ab360f599a4e7ecce2a8199f",
@@ -2423,16 +2431,16 @@
    "size": 1457
   },
   "docs/pages/05-01-save-flow.htm": {
-   "sha256": "0f954dd9779311dcb43051b8d0318c6996828a3598a36005d6fc26ccb1830d14",
-   "size": 9075
+   "sha256": "5f3fc2d2e921b659d681ea42938ce836ccfdff508b9a13a2c08d58eef6d4a1d1",
+   "size": 9358
   },
   "docs/pages/05-02-validation.htm": {
    "sha256": "c88047d242932ca1bad39d8c7c4d5fc71dedd27bc6c3a95c96c37daa320e1227",
    "size": 9197
   },
   "docs/pages/05-03-procedures.htm": {
-   "sha256": "c1029a0494add0a08049b9912824355c849f6b1f95a7c7113a67c32d25b97716",
-   "size": 14829
+   "sha256": "1c99290d222f4efaa11be159848070d83853d2a6d524d7b822ce2a74b8ac3916",
+   "size": 15463
   },
   "docs/pages/05-04-log.htm": {
    "sha256": "cabbcb41abc9d3679a68b67e2c8608cb40fa3fb9ff4529696468f0933eebbc65",
@@ -2463,20 +2471,20 @@
    "size": 4818
   },
   "docs/pages/07-01-signin-methods.htm": {
-   "sha256": "f1ccbf22e7380d7d310f5e75050ac1d92a83b591be27ebc45d55b82c4621baf8",
-   "size": 12415
+   "sha256": "176a95f3d0bcaa7333d175c7a485d4ed728785efa94acd6593b15522dbe7803c",
+   "size": 12969
   },
   "docs/pages/07-02-access.htm": {
-   "sha256": "f026d2c55e2eb2a3abd68e43e9884f60794429dc6459d621fdb959e62d22d662",
-   "size": 16697
+   "sha256": "411a045db31d6949b35b1f0f76890c91568b9add6897fde928982b6b7bcd2187",
+   "size": 16821
   },
   "docs/pages/07-03-permissions.htm": {
    "sha256": "e7de0895b847a7f2268b73d51994ac839c712264928bd0960a6e90c56521a0b0",
    "size": 4953
   },
   "docs/pages/07-04-admin-roles.htm": {
-   "sha256": "69f38aed144357579219c74d99cfff810316212935454c61618ec9dad08d12a9",
-   "size": 6844
+   "sha256": "bbfd402aa55b98c78ee918a3a0452c9f3964bd90ecdc4dd13e8a6c92ad9dadf0",
+   "size": 7098
   },
   "docs/pages/07-05-impersonate.htm": {
    "sha256": "7e6081a5c5a62e2567998614fb7f4228770bca627c5fbe5ee2c123d1bb31cc30",
@@ -2487,8 +2495,8 @@
    "size": 3018
   },
   "docs/pages/07-07-security-check.htm": {
-   "sha256": "34cb480df1e12f91b30e72700500624d1b17f700bd70c50fd9b090d98d83959b",
-   "size": 19805
+   "sha256": "bfda31f02bf6bd4e9a305cd66f013f6562adbd5d970e21c8771e60e23e1919cd",
+   "size": 20133
   },
   "docs/pages/07-08-ip-access.htm": {
    "sha256": "4fbaa4ee6e88cc2d6fac7eb8812812157c4aa3595a0023c02c6e09f4c5af8283",
@@ -2511,8 +2519,8 @@
    "size": 23951
   },
   "docs/pages/08-02-config.htm": {
-   "sha256": "0577896f12a3563c114b038d53fe2afa5d6cda300049dd01d990dd1cdc835a41",
-   "size": 25383
+   "sha256": "bf0b530b2a581148c172f4650c612006a635a63461aa4a7973e302a4619efcda",
+   "size": 25462
   },
   "docs/pages/08-03-configfile.htm": {
    "sha256": "1b3db96d73b8e3d0669373c28184b9d67e67827eb2864779f3a10b4c6596247a",
@@ -2527,16 +2535,16 @@
    "size": 10648
   },
   "docs/pages/08-06-after-sign-in.htm": {
-   "sha256": "9152e2e4a3c2ff5060033fc76aeb4cef9a36109f652817c0b17dd97e4598c377",
-   "size": 6440
+   "sha256": "4e4746f4360e98edaa4f85814c0db7c90050b72434999282e75cd5c767922194",
+   "size": 7174
   },
   "docs/pages/08-06-home-page.htm": {
-   "sha256": "330e91ce01612346f0a15981f4e6dad37f963693bf2c0af04a8bfd999c6736a7",
-   "size": 15884
+   "sha256": "28f6c9a70d67f57fb5101fdaa74c4ddf5a2cb602f75ef9a21935230f0771f46c",
+   "size": 16062
   },
   "docs/pages/08-07-home-users.htm": {
-   "sha256": "29af90432818ca56bfcadd68645d5c1fa9c0f2e3d7ba62b3544daf4b2202ba5f",
-   "size": 10077
+   "sha256": "ad241de2c0de1a258630a68f79fe0f35c01d5f5e4d48b9adf84f3b278bdbed64",
+   "size": 10826
   },
   "docs/pages/08-08-admin-tools.htm": {
    "sha256": "cd80daea6b061b182d0a00c539ba0a0f04ae5244c0a1aee00d77bc4e2a55acf4",
@@ -2583,8 +2591,8 @@
    "size": 553
   },
   "docs/pages/09-01-email.htm": {
-   "sha256": "bbb604df83b8e6124a945a463d09c66aafe4237b512f637f6fa21754786bbdeb",
-   "size": 12938
+   "sha256": "5bf89b4e0f6463e9ce3f3dbc6fac9c0c1e0c2f163104b097494da701835c35f9",
+   "size": 16185
   },
   "docs/pages/09-02-notifications.htm": {
    "sha256": "f0cc3ba70bd19b93fa035207166c9321a7c11fa46ac44855c6785a27c9a7b651",
@@ -2607,8 +2615,8 @@
    "size": 3426
   },
   "docs/pages/09-07-appcloner.htm": {
-   "sha256": "41d33379e494a4cbfc43275a5812185a625fce3a1bb449422e5dc687eee7e1df",
-   "size": 8573
+   "sha256": "4851255cce41948c80313896a84a06e5465a52bbe098465b001cd3549eba4579",
+   "size": 8994
   },
   "docs/pages/09-08-branding.htm": {
    "sha256": "c3f7fdefc5501e168efdd975dd1e9cd2bea14a6eb70107219bf1634eed833400",
@@ -2659,16 +2667,16 @@
    "size": 7768
   },
   "docs/pages/10-07-debugging.htm": {
-   "sha256": "10b88b8fc0adc4a378896a8444422794257f0685563698504de5da81e6369258",
-   "size": 2242
+   "sha256": "04ff74855736db2ebb8fcf5d0b1331c15603b88484e9926e74492c185f38f645",
+   "size": 2555
   },
   "docs/pages/11-00-customization.htm": {
    "sha256": "d392d1d8180c3f5b16299cc998001fbe81a87385c8426b902307d4ed52885723",
    "size": 1079
   },
   "docs/pages/11-01-pages.htm": {
-   "sha256": "904ec7607873fc1f2623e4026b270d0dafb49a1ad4135ead0cade90583cacd13",
-   "size": 16825
+   "sha256": "f7c35882b5a1c5f2c8d0bf39e53c94be0349e8f639b161a5bc00c880c43964dc",
+   "size": 21241
   },
   "docs/pages/11-02-home-hooks.htm": {
    "sha256": "4b081e4f72478372d61acbd03552a142c43ac94824d439edf580e65e4aeea0b2",
@@ -2687,16 +2695,16 @@
    "size": 12173
   },
   "docs/pages/12-00-migration.htm": {
-   "sha256": "ac557d2bbf2d758249beea32175b9c8eb8f63d5ab37d7f13091d2c8320f2f174",
-   "size": 2887
+   "sha256": "40c66462591ba210abcd828864089852acf3fe74151650ac1f499b0a06747177",
+   "size": 3262
   },
   "docs/pages/12-01-compat.htm": {
-   "sha256": "f63c29a43cdeb695630346a57177090554cd142110bb43411ca77386cdb3ff29",
-   "size": 9230
+   "sha256": "a78a19eb8f39bfb609d7aaf5ec7a7c1761590f232344bc2d40b2e359b47ecff8",
+   "size": 9918
   },
   "docs/pages/12-02-porting.htm": {
-   "sha256": "c197703a542a4d6a262a4aeb3adb71442796b4a3e30692859ba935e0533a63b0",
-   "size": 55689
+   "sha256": "1214c08304aac3e90f38d19bb83232fa03022ae7777cb08f09fbe7021feb627e",
+   "size": 56855
   },
   "docs/pages/13-00-devflow.htm": {
    "sha256": "11257df6c0a941e96777ae8ca026f558d9bb33cf42e8c63cfb7be7a938cfe7ee",
@@ -2707,8 +2715,8 @@
    "size": 434
   },
   "docs/pages/14-01-glossary.htm": {
-   "sha256": "24578337f0c5807352ac7860be2588d9512982faee7d24102c7d71ce6544f89b",
-   "size": 8079
+   "sha256": "89caf86010739b4c34b38aaa4b0f7433ddcae2e4ee80d9eb6cf373057ffc0a7c",
+   "size": 8212
   },
   "docs/pages/14-02-trouble.htm": {
    "sha256": "4ca8d79ab46c4738b254072957a28c9fe0b590f7ea155e61745dd9cca3fdd9d2",
@@ -2723,8 +2731,8 @@
    "size": 14344
   },
   "index.php": {
-   "sha256": "861dd4cd307e8f33f512e265c515af82270fedc4e3fe7a2d6157f7e2b6f0cfab",
-   "size": 18390
+   "sha256": "ede86e8642a633c7e8cae662c9a85cdcc7a6c378f1b6c93cf53ba6685c4e3437",
+   "size": 18511
   },
   "install/.htaccess": {
    "sha256": "347ca3cb9d998f25fd504d1fe305ebaccaedb319c895ab87b5909b6fc169d6c9",
@@ -2743,7 +2751,7 @@
    "size": 73026
   },
   "install/db_changes.json": {
-   "sha256": "4d5ad78a7f1e18825b82715e7ed5036549926dd8d01287727e5b9b644b434f58",
+   "sha256": "1ddbe3da5182b13d2b7da8def6f8557c81e1a372a015ffc9091132dda06ddb7b",
    "size": 78155
   },
   "install/libraries-required.json": {
@@ -2763,8 +2771,8 @@
    "size": 2114
   },
   "install/samples/ticket.json": {
-   "sha256": "72b64cef18bda25b3ac588f4f034fe900f0a85090e8dfae66ceb4b90655eb74f",
-   "size": 435948
+   "sha256": "8f525c8a07598f6d5dbdbfca0c4d6e96eeb8c9bd5d4b1def68e782e81852f68e",
+   "size": 436297
   },
   "install/schema_expected.json": {
    "sha256": "d58df1008e6b47cafc6932b81db03fe5b65c7953c0e08a4b5df90465abaf928d",
@@ -2791,60 +2799,60 @@
    "size": 177
   },
   "lang/ar.php": {
-   "sha256": "eb80a9060f49088ad1ac079be7a2fdf8d6f1f79f841861b69e1027de28f2dee2",
-   "size": 738892
+   "sha256": "67ca84ecf84628087c7e10447111f337432e935a59a9669d9b0d6d61087396e6",
+   "size": 749851
   },
   "lang/de-CH.php": {
-   "sha256": "248ec2b11357674c2cb6db8799e9060d3596aae5bea0e78641720e680e84f63d",
-   "size": 60659
+   "sha256": "64286c5880e44cc75866f1809da951b1f04f63c308c6c3ef50acb65bf8bbce3a",
+   "size": 61953
   },
   "lang/de.php": {
-   "sha256": "1b57c5f56396dec8c7facd04df2f88347ec73b138d14feea31e7445ae8ebbb46",
-   "size": 607846
+   "sha256": "a0a27c1e94c7c09803e185e8cb4ad1ff98c71e9756b654004fe52e711ae31462",
+   "size": 615870
   },
   "lang/en-AU.php": {
    "sha256": "ada75936000a02c38cf523214ed6484c63de2b097d58d52c7306e0c4c1dc66b5",
    "size": 285
   },
   "lang/en-US.php": {
-   "sha256": "805926462f7ca3fede93680ff87cb6e6d4bc5ad99707b3339f77c008835bfa4b",
-   "size": 13503
+   "sha256": "b4a5421c2f9ca558d1a5a8ab2af34bd9064fe22c1f4bd91768a1495faf2be156",
+   "size": 14270
   },
   "lang/en.php": {
-   "sha256": "ac91819225892e4e2509d39617a004068392965b0bad7582980facd2d1338105",
-   "size": 548140
+   "sha256": "131365e9cb39ec68fb02be870675e4ba4b5f1426205cfa47725769f14841b163",
+   "size": 555643
   },
   "lang/es.php": {
-   "sha256": "4ee255346d900256e777d47ed9fe067fbe60e4e33aecf40d1718a564995b8736",
-   "size": 609207
+   "sha256": "115e5438ad2a09514779ed2f4d2c589498206cfd60642b551b13eea390f087ff",
+   "size": 617895
   },
   "lang/fr.php": {
-   "sha256": "c544674dd1aafdd2fb1584e8b9b6f4b947da95514443820d5b3b2ef7eb91b657",
-   "size": 637530
+   "sha256": "328e64d393c0a669afa2e0c794f1c796475793c3fc0c3216e8dd619d7b3dcb8d",
+   "size": 646366
   },
   "lang/it.php": {
-   "sha256": "cc4767d415397d0cb4e4980b9064bc438023bded5d172c8f785215a53aa4019f",
-   "size": 596889
+   "sha256": "91b027fab6ee733484ac4edba5d3fea4bb97d5b5982a878039662acca456d8ea",
+   "size": 605299
   },
   "lang/nl.php": {
-   "sha256": "2f435fb0dea9e625d173ec222de97f9f29b78fae4723224e1e90377d7b688a47",
-   "size": 595536
+   "sha256": "6dc7edac9befd89c6b7eae7be6a511b009caadea0b334e1cd0c64e685a8eecc9",
+   "size": 603564
   },
   "lang/pl.php": {
-   "sha256": "7a334ea4664294ef9969670386938d38b223cae7a73f2f5d6d89fb1b91223c85",
-   "size": 591303
+   "sha256": "a1a42a5be1561df7e1b789c040eb2a306e4dbe411b035d5631ccf8101f12b4ae",
+   "size": 599450
   },
   "lang/pt.php": {
-   "sha256": "c97e04445501d9d7883c8d1e405baab7336d8986bb42b5e19f4bfaded466bfd7",
-   "size": 612300
+   "sha256": "76b051254e6305a3222cf16b621165492395ec5bdc3fa4875a77f8e47d25c417",
+   "size": 620993
   },
   "lang/ru.php": {
-   "sha256": "1358aa768e437c512d8bc8a55b434fb2a3ab3afeeadf55bda1541d4d520e8b6c",
-   "size": 832244
+   "sha256": "3098ae3b6cf051069c08f9117463c956963078eb19a83b131386ad40201ac713",
+   "size": 844122
   },
   "lang/zh.php": {
-   "sha256": "02e55c7511dcae2db2ef9bfaa989b17395788a3b5e787d3ff45fe3ede8543386",
-   "size": 544826
+   "sha256": "b6926763044adf891f2a59de2e0cff833568d68ad7abe36e6193a97f47598ac3",
+   "size": 552302
   },
   "nuconfig-sample.php": {
    "sha256": "84538e342529294446acb71bcd5d22c0ef6c49003a168abe8f876d76b61d6822",
@@ -2859,8 +2867,8 @@
    "size": 16742
   },
   "nuexternal.php": {
-   "sha256": "2e13850dcb8d0886186548f95943959c8bea3cbe14824b8928d1e0d07dbdfdc4",
-   "size": 14705
+   "sha256": "d4e070f9a915ea33cd9b6996d049391322443d8217435d941b8860504bd71ec4",
+   "size": 17798
   },
   "oauth.php": {
    "sha256": "3b2057cd0a171eb1814af25025b8aed2a2d2b674d405964690aaaeb04562176b",
@@ -2875,8 +2883,8 @@
    "size": 572
   },
   "pages/nuaccesslevel.php": {
-   "sha256": "dc7e3b63eec35c29f740892d1bf6cb66ae53c549a786ec24bd4fb77511895f9c",
-   "size": 42704
+   "sha256": "e81eada05287f7a8685d5079b92c069a7b3db0908403e14c526367828f70e392",
+   "size": 43293
   },
   "pages/nuaccount.php": {
    "sha256": "16faf3204a1f53be5aedaccdce263872f43a7e7c6ed8e7837e69cfb0508d3fce",
@@ -3011,8 +3019,8 @@
    "size": 366
   },
   "pages/nuemail.php": {
-   "sha256": "cee5d907fa6efe7419fc5f26147dcafecf19f215406037352ba20a3d1042f4a9",
-   "size": 36596
+   "sha256": "a756846ed3b0a6148c18fc3779fdbcc2e1bbe2fc2ade0a969f69e3ba83c0cd90",
+   "size": 38964
   },
   "pages/nuemailtemplates.php": {
    "sha256": "15bd0a17f53d950e90309e8a2434a9f975404521f8d32fdfd196c3e2cbaaeeda",
@@ -3043,8 +3051,8 @@
    "size": 1566
   },
   "pages/nuform.php": {
-   "sha256": "39a99ec7daca1b653de09005e0ccbf4336697a08bda2b5a19f7a4745057c6b08",
-   "size": 96525
+   "sha256": "520963b2adcef9b3c1aa874f536bc9e1fd92b8cce94c383116e9686a263c763c",
+   "size": 96606
   },
   "pages/nuformaccess.php": {
    "sha256": "d52c2a28ee918e6749e07d3d85e2e1575cc96e0d4de12db83413e0e0ae575ae4",
@@ -3055,8 +3063,8 @@
    "size": 10698
   },
   "pages/nuformapi.php": {
-   "sha256": "c16748ec997ebfcf41b340aa4abcd28886f06708f49c130fc9958dde9fa7c57b",
-   "size": 12686
+   "sha256": "6dd68e69bb46d9b9e33a9f0d9cb7e586a232245ec5bfe05b2f5e3017b17a21a0",
+   "size": 13280
   },
   "pages/nuformatapi.php": {
    "sha256": "b58045a73fd3e55600f1d5f2e62cf1b91a8a3f40d492a42067e5af1701d1545b",
@@ -3103,8 +3111,8 @@
    "size": 26822
   },
   "pages/nuhome.php": {
-   "sha256": "780f981f7a32bc0a286499492dee8535050b20190100f5aef7b6afefea3f3887",
-   "size": 52724
+   "sha256": "0035decc92c4ddfeeb5deb924ff924a5d4faaab701e655bd0a6d92b18405fa74",
+   "size": 53386
   },
   "pages/nuhomeforms.php": {
    "sha256": "6102510e5ef81c552055065a814eac411ef189b2359861feea2e3c58d01f0718",
@@ -3177,6 +3185,10 @@
   "pages/numailoauth.php": {
    "sha256": "1de2086acef6833185ae4fd3ff68127e9ae9e52e05d2f6ba44af3cef64251a05",
    "size": 3251
+  },
+  "pages/numailtest.php": {
+   "sha256": "2b3807d2626762caffbd7dee5314674c73fbcfe7191ad8fe01b2e5c3667e7910",
+   "size": 1481
   },
   "pages/nunotifications.php": {
    "sha256": "c10cef0e83200c2ea9e61a364fd108b9d40e1c25c26ce12d0ec3ab674b67f8d2",
@@ -3295,8 +3307,8 @@
    "size": 2753
   },
   "pages/nurunphp.php": {
-   "sha256": "000aa4b5f2902cd546e5e25cba9a9fe69e68b055536559377e5ab072457a42e5",
-   "size": 2968
+   "sha256": "24f7ab9c8e2e5d188f946218bbecefdfc4b1721fb30070fed50346867931a0f7",
+   "size": 2606
   },
   "pages/nusample.php": {
    "sha256": "7a49dbac5efcc7abea0ce4de601c2ce36b8a12e5b06e856d813d3d8ee3844b93",
@@ -3379,8 +3391,8 @@
    "size": 3995
   },
   "pages/nuuser.php": {
-   "sha256": "5467c22c7804fb9b14f003a7a8f707d2e73a0a5282a0c845e32718061ef3c17f",
-   "size": 75488
+   "sha256": "eaaf39628147b65308cd7deb9aa73623bf03c59a8c5382c16c4aa45928211f09",
+   "size": 75574
   },
   "pages/nuuserfields.php": {
    "sha256": "f90279bf8c4f0dbe4a871d8bbd0ce4ce4d6b56b470d2023e7c15fb9f91ecfc01",
@@ -3853,6 +3865,86 @@
    "version": "0.7",
    "title": "",
    "text": "### Documentation – user menu → Documentation (index.php?p=help)\nEnglish documentation in docs/nunext-docs.htm, filtered on the server: every user sees only the chapters that apply to him\n(data-doc=\"admin\" = globeadmin, data-acl=\"<form id>\" = view right on that form). Index on the left, full-text search with highlighting\n(/ focuses it, &q= in the URL), #chapter links. The globeadmin can switch to \"As user\" (&doc=user).\ndocs/.htaccess blocks direct access to the file.\n\n### E-mail templates, items, debug results\n- E-mail templates (zzzzsys_email_template, rights on nuemailtemplate): E-mail → Templates. Choose a form and insert its objects as\n  #obj_id# placeholders; preview and test with a record; clone; code + group + language unique.\n- Items (zzzzsys_item, rights on nuitem): Forms → Items, Main and Additional tab like nuBuilder.\n- Debug results (zzzzsys_debug, rights on nudebug): Log → Debug. nuDebug() in PHP writes there (nuBuilder format, deb_added = Unix time).\n\n### Files (zzzzsys_file, rights on nuBuilder's form nufile) – Forms → Files\nSmall images and documents in the database, stored in nuBuilder's format (sfi_json = {\"file\": base64(data URL), \"name\", \"size\", \"type\"};\nthe MIME type is taken from the content). Grid with thumbnails, search and group filter; upload, drag & drop or paste an image; preview,\ndownload (?p=files&raw=<id>, served with nosniff and a sandbox CSP), clone; code unique; files used by image objects cannot be deleted;\nnuBuilder's system files only for the globeadmin. Maximum size $nuConfigFileMaxKB (default 300).\n\n### Logged-in users (globeadmin) – Log → Logged-in users\nAll nuBuilder Next sessions with IP, browser, login time and last activity (table zzzzsys_nunext_session, activity written at most every 30 s);\nEnd session logs the user out with his next request. nuBuilder's sessions (zzzzsys_session) are listed for information.\n\n### phpMyAdmin and Tiny File Manager (globeadmin) – not part of the package\n\nCopy the folders with nuBuilder's config files: they include ../../nuconfig.php (= nuBuilder Next's) and accept the cookie nu_PMA / nu_TFM.\nUser menu → Database (phpMyAdmin) / File Manager writes a zzzzsys_session row with global_access = 1 for the current nuBuilder Next session,\nsets the cookie and opens the tool in a new tab – like nuBuilder's core/nuvendorlogin.php. The row is removed at logout, when the session\nis ended by the globeadmin or after the session timeout. nuVendorLogin('PMA' | 'TFM', table) works in form code.\nindex.php?p=vendor shows the status. Other locations: $nuConfigPMAURL / $nuConfigTFMURL. MySQL / MariaDB only.\n\n### Database\n- nuBuilder Next's own tables are renamed from nunext_ to zzzzsys_nunext_ (primary key <table>_id, like nuBuilder's tables, so nuBuilder's\n  app cloner and backup handle them). Existing tables are renamed automatically on the first request after the update – data is kept.\n- Every table nuBuilder Next creates is InnoDB ($nuConfigDBEngine is ignored for that). Admin tools → Storage engine lists tables that are not\n  InnoDB and converts them (ALTER TABLE … ENGINE=InnoDB, backup first). Keep $nuConfigDBEngine = \"InnoDB\" for nuBuilder's update.\n- The user form's switch \"Accessibility features\" is hidden until its function is defined (the stored value is kept).\n\n### Forms\n- The Save button turns red while there are unsaved changes (forms and builder).\n- A toast confirms save, delete and clone (nuToast(message, type) for your own code).\n- A record being cloned shows a yellow badge and a dashed frame until it is saved; the blank \"new\" sub-form row is no longer copied as edited."
+  },
+  {
+   "version": "0.8.1649",
+   "title": "Release gate",
+   "text": "- Release gate (0.8.1647 docs, 0.8.1648 outdated drop-down values; release notes record v0.8.1633 as published)"
+  },
+  {
+   "version": "0.8.1648",
+   "title": "drop-downs: outdated stored values as a greyed entry, setting for Forte's empty box",
+   "text": "- Drop-downs: a stored value whose option was removed later shows as a greyed, disabled entry \"<value> (no longer in the list)\"\n  instead of an empty box – it cannot be chosen again; saving without changing the field keeps the value; searchable selects too;\n  in a multiple select such entries are shown but are not part of the value. A refresh of the select keeps the entry.\n- Form setting (design mode → form settings → Data): \"Outdated values in drop-downs\" – Shown greyed (default) or \"Empty, as\n  nuBuilder Forte\" (nothing chosen, nuGetValue() gives '').\n- Docs: object types, form settings, differences to nuBuilder Forte; e2e test select_stale, Forte compatibility test updated."
+  },
+  {
+   "version": "0.8.1647",
+   "title": "docs: setting helpers and missing Forte tables on the schema page",
+   "text": "- Docs: database schema page – the setting helpers nu_setting_json / nu_setting_json_save / nu_setting_put, and how missing nuBuilder\n  Forte tables are created (NuDDL::ensureTable with a column list). README unchanged (no new feature or requirement)."
+  },
+  {
+   "version": "0.8.1646",
+   "title": "code audit: shared helpers instead of repeated request, clipboard, download, table and access code; doc comments on the right functions",
+   "text": "- Code audit (no new features): copy-paste was already low (under 0.5 %); the redundancies were patterns, now shared helpers.\n- Scripts: requests through NuUtil.post / the new NuUtil.get and NuUtil.form instead of about 45 hand-built fetch calls with the token\n  (one path for the CSRF token and JSON answers); NuUtil.copy (clipboard – 8 copies), NuUtil.save and NuUtil.fileName (downloads –\n  9 copies). The copy buttons of the user page use data-nu-copy; a read-only field of such a button is selected on focus.\n- PHP: NuDDL::ensureTable with declarative columns for the 17 nuBuilder Forte tables that may be missing (identical DDL, checked on\n  MariaDB); NuAcl::grants / setGrants (procedures, reports); NuListView::userNamed* (saved searches, pivots, code searches);\n  NuAuth::ownerId / actor instead of 8 private copies; NuDDL::columnProposal (design mode live and draft); one read-only SQL runner for\n  the SQL builder preview and dashboards; one GitHub package download; nu_setting_put and nu_setting_json_save for setting writes.\n- Doc comments: 67 docblocks sat above the wrong function (a function had been put between a docblock and its function) – moved to\n  their functions; two stale types they carried corrected. A unit test now refuses a docblock directly above another one.\n- Files app (apps/nufiles): loads nuutil.js before the code editor tools."
+  },
+  {
+   "version": "0.8.1645",
+   "title": "docs: form tile icons in start page help, glossary, README",
+   "text": "- Docs: form tile icons also in the globeadmin's start page (own tiles: an empty icon / colour on a form tile follows the\n  form) and in the glossary (Tile); README highlights mention form tile icons."
+  },
+  {
+   "version": "0.8.1644",
+   "title": "forum: form tile icon and colour, used by every tile page",
+   "text": "- Forms bring their own tile icon and colour (forum request): design mode → form settings → More settings → Tile icon\n  (Bootstrap Icons name, e.g. bi-people) and Tile colour (#rrggbb). Every tile page uses them – the automatic page, saved\n  tile pages and the globeadmin's start page.\n- A tile with an icon or colour of its own (Customise → pencil on the tile) keeps it. In the tile dialog an empty icon now\n  means \"the form's icon\" (shown as placeholder and preview); new form tiles follow the form by default.\n- Fixed: the tile dialog refused form tiles without an icon of their own.\n- Docs: tile pages (Icons and colours of form tiles), design mode form settings, tutorial; e2e test form_tile_icon and a\n  unit test for the value checks."
+  },
+  {
+   "version": "0.8.1643",
+   "title": "Notes",
+   "text": "- Notes: the library packs TinyMCE 8.12.0, TCPDF 7.0.34 and Adminer 6.3.3 are on the GitHub release \"libraries\" (index and checksums checked)."
+  },
+  {
+   "version": "0.8.1642",
+   "title": "Library packs: TinyMCE 8.12.0, TCPDF 7.0.34, Adminer 6.3.3",
+   "text": "- Library packs (GitHub release \"libraries\", installed from Update → Libraries): TinyMCE 8.12.0 (includes the security fixes of 8.11.1 – stored XSS through iframe data: URLs, sandbox bypasses, DOMPurify 3.5.0), TCPDF 7.0.34 (tc-lib-pdf 8.93.3), Adminer 6.3.3 (security advisory GHSA-g5w4-6gc3-67v9: sort only by functions Adminer offers).\n- dev/tcpdf_assemble.py: understands tilde version rules (TCPDF 7.0.34 requires tc-lib-pdf ~8.93.3)."
+  },
+  {
+   "version": "0.8.1641",
+   "title": "Start page: switch between home form and tile page",
+   "text": "- Start page (forum request): users of an access level that opens its Home form switch between the home form and the tile page. The user menu shows \"Tile page\" – and on the tile page the home form by its name (\"… (home form)\"); the tile page has a button back to the home form at the top. The same for the globeadmin with $nuConfigGlobeadminHome.\n- Access level → tab Start page: \"Users may choose\" (needs a Home form). Its users get the switch \"Start with the tile page\" in the user menu: sign-in, Home and the logo then open the tile page instead – stored per user (sus_json; the globeadmin in a setting, demo visitors for the session). Switched off, the level's choice applies again, also after a later change of it; without the tick a stored choice is ignored. Carried in project packages.\n- Levels that start on the tile page and do not let users choose show no switch (as before).\n- New texts in 11 languages; docs: After sign-in (switching), Access levels, tutorial lesson on access levels.\n- Test: e2e start_page_switch."
+  },
+  {
+   "version": "0.8.1640",
+   "title": "Screenshot tour: 26 slides",
+   "text": "- Screenshot tour (dev/tour/, dev package) updated: 26 slides with screenshots of 0.8.1639 – new: totals and groups, pivot table, calendar view, view mode, all objects as a table, a list's design in a side pane, Forms with AI, AI assistant for procedures, recycle bin, projects, sample applications; texts of the other slides brought up to date (SQLite in the installer, design mode, notifications with approvals).\n- dev/tour/capture.js: the new shots; the Getting ready bar and the start page's notices are left out; the ticket sample's users sign in for the dashboard shot; notification times in the application's time zone."
+  },
+  {
+   "version": "0.8.1639",
+   "title": "Before Save values pass read-only protection (Ticket sample)",
+   "text": "- Fixed (forum): in the Ticket sample a customer's new ticket was saved without requester, channel and status, and saving ended with \"The record no longer exists\" – on installations with the Security setting \"Do not save read-only and hidden fields from the browser\" on (the default of new installations).\n- Cause: that setting dropped not only what the browser sent for read-only / hidden fields, but also the values Before Save set on the server. Values set with nuSetNuDataValue() or nuNextSetSaveValue() (or changed in $nudata) are now saved into read-only, hidden, insert-only and update-only fields, main form and sub-form rows; protected, masked and withheld fields stay closed; a browser value for such a field is still dropped.\n- Ticket sample version 14: Before Save sets the status of a customer's new ticket as well (read only for customers) – the Samples page shows \"version 13 installed – version 14 available\"; installing it again brings the new code, or copy the three-line change into tktticket_BS by hand.\n- Docs: save flow, Security check (the rule), function reference of nuSetNuDataValue / nuNextSetSaveValue.\n- Test: e2e field_access_code_set."
+  },
+  {
+   "version": "0.8.1638",
+   "title": "Form info: clean sheet, context first",
+   "text": "- Form info redesigned (Option A of the mockups, \"clean sheet, context first\"): the head names the form – description, code, type – with Copy all; a context line says what you are looking at; plain sections with small labels instead of tinted cards; values without chips.\n- Context line: on the list the records, page, search, sorted column and filters; on a record its ID and the last change, with \"Unsaved changes\" while it is edited; on a new record \"Not saved yet\".\n- Only what helps on the page: a record shows Record first, then Data and Form; the list no record; the stored browse SQL is gone from the panel (the list's side pane has it with \"As run\"); created / changed only when recorded; the breadcrumb title as users see it, the stored text with hash variables below.\n- Copy buttons at the end of each row, shown on hover / focus (always on touch screens); the pencil for description and code sits right after the value in the head. Copy all copies what is shown, on the list with a \"List:\" line.\n- Footer links: list – Browse SQL (side pane), Design the list; record – History (audited tables), Code, Design the form. Record info panels of the own record pages use the same look.\n- New texts fi_ctx_* / fi_foot_* / fi_name_template in 11 languages; help page Lists → Form info rewritten.\n- Tests: e2e form_info, form_info_size, form_info_copy_left updated."
+  },
+  {
+   "version": "0.8.1637",
+   "title": "Design mode: dock the properties panel left or right",
+   "text": "- Design mode: the properties panel can be docked to the left or the right (Option A of the mockups). Docked left it sits between the icon bar and the form; fly-outs (Structure, Add …) open over it.\n- Ways to switch: two dock buttons in the panel's head, the ⋮ panel menu (Dock left, Dock right, Standard width), Ctrl/Cmd+Alt+←/→, and dragging the panel's head to the left or right edge (drop zones; Esc cancels).\n- The side is remembered in this browser like the width; the resize edge and its arrow keys work from either side. Phones and tablets keep the bottom sheet.\n- New texts ds_dock_* and ds_key_dock in 11 languages; keyboard list shows the new shortcut.\n- Docs: Builder work → \"Panel on the left or right\" (#design-dock), keyboard list; tutorial lesson \"Design mode\".\n- Test: e2e design_panel_dock."
+  },
+  {
+   "version": "0.8.1636",
+   "title": "Test e-mails",
+   "text": "- Test e-mails: while testing, e-mails go to a test address instead of the real recipients.\n  - E-mail → Settings → Test e-mails: Off, On for the globeadmin and test users, or Every e-mail of the installation (for test copies –\n    also e-mails of users, the scheduler, webhooks and the API), plus the test address.\n  - Who: the globeadmin – also while acting as a user or testing an admin role – and users whose admin role has the new right\n    \"Test e-mails\" (they use their own e-mail address unless they set a test address).\n  - User menu → Test e-mails: the switch for the session and the own test address; while it is on, an envelope in the top bar shows it.\n  - Per form (design mode → Data → Test e-mails): as switched, always to the test address, or never (real recipients, e.g. newsletters).\n    E-mails of a procedure count for the form it was started from.\n  - The e-mail goes to the test address only, the subject starts with [Test] and a box at the top lists the real recipients; the e-mail\n    log shows the status \"redirected\" with the real recipients. Without a test address such an e-mail is not sent.\n  - Never redirected: two-factor codes, forgot-password and login-link e-mails.\n  - The App cloner starts a new copy with \"Every e-mail of the installation\" and this installation's test address.\n  - PHP: nuMailRedirect() gives the address an e-mail sent now would go to."
+  },
+  {
+   "version": "0.8.1635",
+   "title": "Documentation and tutorial for 0.8.1634",
+   "text": "- Tutorial: the lessons Procedures, Log and debug results, Bringing a nuBuilder Forte application, Code functions and debugging, Custom\n  pages and – in the nuBuilder Forte track – Code: what stays, what changed and Integration now cover errors of procedures in Debug results,\n  nuAllowedActivities() and $_POST['nudata'], own scripts in nuBuilder Forte's folder and sign-in tickets.\n- Help: sign-in tickets in Sign-in methods, the configuration ($nuConfigSecretKey) and the Security check; a step for own PHP scripts in\n  Migrating from nuBuilder Forte 4.9.\n- Security check: the text for an empty $nuConfigSecretKey says that auto-login links and sign-in tickets are off without it."
+  },
+  {
+   "version": "0.8.1634",
+   "title": "Forte compatibility: session, request, external scripts",
+   "text": "- nuBuilder Forte compatibility (from a forum report: a Forte 4.9 application with nuBuilder Next in a sub-folder):\n  - nuAllowedActivities() works as in nuBuilder Forte: an object with session (user id, access level id, login name, names, language,\n    global_access '1' / '0', user_permissions …), access_level_code, access_level_group and the lists forms ([id, add, print, save, clone,\n    delete]), reports and procedures. With the shared login of nuBuilder Forte it is Forte's own session record; otherwise it is built from the\n    user and the rows of the access levels (main and additional levels together). Before, procedures that used it stopped with \"Call to\n    undefined function\".\n  - $_POST['nudata'] (the same objects as $nudata) is set in Before Save and After Save, and $_POST['nuHash'] while any form code runs, as\n    nuBuilder Forte does – a plausibility check that read $_POST['nudata'] got nothing and the record was saved without the check. nuEval()\n    inside a save gets the posted rows as in Forte.\n  - Scripts and stylesheets that form code adds with an address relative to nuBuilder Forte's folder (<script src=\"myscripts/x.js\">,\n    <link rel=\"stylesheet\" href=\"…\">) are loaded from Forte's folder when they are not in nuBuilder Next's folder, as pictures and frames\n    already were.\n  - Compatibility check: G12 lists PHP that reads other request variables of nuBuilder Forte ($_POST['nuSTATE'] …), G13 relative addresses in\n    form code that exist only in nuBuilder Forte's folder (links, window.open(), fetch(), files of procedures).\n- Errors of procedures and form code are no longer silent:\n  - The output window of nuRunPHP shows them above the output on its first view (it stayed empty – the error was shown on the form behind it).\n  - Every error that stops PHP code (an exception, a missing function) is written to the Debug results with the flag \"php error\", its line,\n    the form, the record and the user – a normal user sees only that the code failed, so the globeadmin finds the details there.\n- Sign-in tickets for scripts outside nuBuilder Next's folder (a download or preview page in nuBuilder Forte's folder does not get nuBuilder\n  Next's sign-in cookie): nuNextTicket() in PHP and JavaScript and nuNextTicketOpen() (opens the window at once and adds nuticket=…) give a\n  short-lived ticket of the signed-in user; the script checks it with nuexternal.php: NuNextUser::fromTicket() / currentOrTicket(). A ticket\n  is valid for 5 minutes by default (at most an hour), only while its session stays signed in, and can be tied to one script. Needs\n  $nuConfigSecretKey.\n- Help: \"Scripts in another folder: sign-in tickets\" and \"Porting a nuBuilder Forte external script\" (Custom pages), errors of procedures\n  and uploads (Procedures), Debug results, Compatibility check, Migrating from nuBuilder Forte 4.9."
   },
   {
    "version": "0.8.1633",
@@ -12237,7 +12329,7 @@
   ],
   "js_deprecated": []
  },
- "last_gate": "0.8.1633",
+ "last_gate": "0.8.1649",
  "gated": true,
  "requires_libs": {
   "tcpdf": {
@@ -12268,5 +12360,5 @@
   ],
   "deprecated": []
  },
- "signature": "kkjsW60wthXX4Zr44flZtWttsd3XRD1vWK532oTuCw4s1xDLc69fznuJBdPLLnSp0zAMG4qY1JJP0NDJZItiCQ=="
+ "signature": "HJUBDq/hmlegrw40mpqJfmsaOehLVxjrGppxr/wrJFwHiSNeZRhQbpCNJdPw/oSUGfVPgOE0kFHvSoREG2c5DA=="
 }

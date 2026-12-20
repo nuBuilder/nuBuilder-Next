@@ -1517,6 +1517,29 @@ check('form tags merged, other nunext keys kept', ($td['x'] ?? null) === 1 && ($
 $td2 = json_decode((string)NuFormMeta::mergeNunextJson($tj, NuFormMeta::tagsIn(['team' => ''])), true);
 check('form tag emptied = key removed', !array_key_exists('team', $td2['nunext']) && ($td2['nunext']['department'] ?? '') === 'Sales' && NuFormMeta::tagsOf($tj) === ['department' => 'Sales', 'team' => 'North'] && NuFormMeta::tagsOf(null) === ['department' => '', 'team' => '']);
 
+$ti = NuFormMeta::tileIn(['tile_icon' => ' bi-people ', 'tile_color' => '#2563EB', 'x' => 1]);
+check('form tile look validated', $ti === ['tile_icon' => 'bi-people', 'tile_color' => '#2563eb']
+	&& NuFormMeta::tileIn(['tile_icon' => 'fa-user"><script>', 'tile_color' => 'red']) === ['tile_icon' => null, 'tile_color' => null]
+	&& NuFormMeta::tileIn(null) === [], json_encode($ti));
+
+// NuDDL::createSql: the declarative column list of the system tables (first column = primary key, "type:length", "=SQL", extra after a space)
+$ddl = NuDDL::createSql('t_x', ['t_x_id' => '=VARCHAR(25)', 'b' => '=INT NOT NULL DEFAULT 0', 'c' => '=SMALLINT']);   // "=" types: no database needed
+check('NuDDL::createSql', $ddl === 'CREATE TABLE t_x (t_x_id VARCHAR(25) NOT NULL PRIMARY KEY, b INT NOT NULL DEFAULT 0, c SMALLINT NULL)', $ddl);
+
+// doc comments (code audit): a docblock directly above another one documents nothing – a function was put between a docblock and
+// its function. File headers in the first lines are fine.
+$stacked = [];
+foreach (array_merge(glob(NU_ROOT . '/core/*.php'), glob(NU_ROOT . '/core/*/*.php'), glob(NU_ROOT . '/pages/*.php')) as $f) {
+	$src = (string)file_get_contents($f);
+	if (preg_match_all('~/\*\*(?:(?!\*/).)*\*/\n\t*(?=/\*\*)~s', $src, $mm, PREG_OFFSET_CAPTURE)) {
+		foreach ($mm[0] as $m) { $ln = substr_count(substr($src, 0, $m[1]), "\n") + 1; if ($ln > 8) $stacked[] = basename($f) . ':' . $ln; }
+	}
+}
+check('no docblock above another docblock', !$stacked, implode(', ', array_slice($stacked, 0, 5)));
+
+check('form setting select_stale', NuFormMeta::selectStaleIn(['select_stale' => 'empty']) === ['select_stale' => 'empty']
+	&& NuFormMeta::selectStaleIn(['select_stale' => '']) === ['select_stale' => null] && NuFormMeta::selectStaleIn(['x' => 1]) === []);
+
 // CI workflow (0.8.1016): every static call Nu…::method() in .github/workflows/ci.yml exists (a removed method failed both jobs)
 if (is_file(NU_ROOT . '/.github/workflows/ci.yml')) {
 	preg_match_all('~\\b(Nu[A-Za-z0-9]+)::([a-zA-Z_][a-zA-Z0-9_]*)\\(~', (string)file_get_contents(NU_ROOT . '/.github/workflows/ci.yml'), $ciM, PREG_SET_ORDER);

@@ -924,10 +924,9 @@
 	function post(action, data) {
 		var fd = new FormData();
 		fd.append('action', action);
-		fd.append('_csrf', D.csrf);
 		Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
-		return fetch(D.url, {method: 'POST', credentials: 'same-origin', body: fd, headers: {'Accept': 'application/json'}})
-			.then(function (r) { return r.json().catch(function () { return {ok: false, message: 'HTTP ' + r.status}; }); })
+		return NuUtil.post(D.url, fd, {csrf: D.csrf})
+			.then(function (j) { if (j.error && !j.message) j.message = j.error; return j; })
 			.catch(function (e) { return {ok: false, message: String(e && e.message || e)}; });
 	}
 	function toast(msg, type) { if (window.nuToast) window.nuToast(msg, type); else if (type === 'danger') alert(msg); }

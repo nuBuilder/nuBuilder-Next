@@ -625,7 +625,6 @@ final class NuApi
 
 	// ================================================================= reports (core/nureportapi.php)
 
-	/** GET /v1/reports – reports the service user may run, with the hash variables they use (params). */
 	/**
 	 * POST /v1/notifications {"title", "body", "format" ("text" | "html": cleaned allowlist HTML), "level", "link", "audience": {"all", "users" (ids or logins), "departments", "teams", "positions",
 	 * "access_levels", "exclude"}, "mode": "live"|"fixed", "publish_at", "expires_at", "pinned", "must_confirm", "email", "draft": false}
@@ -709,6 +708,7 @@ final class NuApi
 			['Content-Type' => $r['mime'], 'Content-Disposition' => 'attachment; filename="' . $ascii . '"', 'X-Export-Rows' => (string)array_sum(array_column($r['datasets'], 'rows'))]];
 	}
 
+	/** GET /v1/reports – reports the service user may run, with the hash variables they use (params). */
 	private static function reportsList(): array
 	{
 		if (!NuReport::available()) throw new NuApiError(404, 'There are no report tables.');

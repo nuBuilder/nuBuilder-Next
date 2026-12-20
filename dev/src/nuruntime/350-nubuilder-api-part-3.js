@@ -38,6 +38,11 @@
 					var frag = document.createDocumentFragment();
 					var nb = el.hasAttribute('data-nu-noblank'), any = false;   // no blank item: validation No Blanks / No Duplicates
 					if (removeBlank !== true && !el.multiple && !nb) frag.appendChild(new Option('', ''));
+					// a greyed "no longer in the list" entry (an outdated stored value) stays while its value is still not an option
+					var fresh = (res.options || []).map(function (o) { return String(o[0]); });
+					Array.prototype.forEach.call(el.querySelectorAll('option.nuSelStale'), function (o) {
+						if (o.selected && fresh.indexOf(o.value) < 0) { frag.appendChild(o.cloneNode(true)); any = true; }
+					});
 					(res.options || []).forEach(function (o) {
 						var opt = new Option(o[1], o[0]);
 						if (keep.indexOf(String(o[0])) >= 0) { opt.selected = true; any = true; }
@@ -46,6 +51,7 @@
 					el.innerHTML = '';
 					el.appendChild(frag);
 					if (nb && !any) el.selectedIndex = -1;
+					el.classList.toggle('nuSelHasStale', !el.multiple && !!el.querySelector('option.nuSelStale:checked'));
 					count = (res.options || []).length;
 					if (wasSaved) nuHasNotBeenEdited();
 				}

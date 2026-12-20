@@ -14,12 +14,8 @@ final class NuFile
 
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$db->run('CREATE TABLE zzzzsys_file (zzzzsys_file_id ' . $T('id') . ' NOT NULL PRIMARY KEY, sfi_code ' . $T('text', '300') . ' NULL, '
-			. 'sfi_description ' . $T('text', '300') . ' NULL, sfi_group ' . $T('text', '300') . ' NULL, sfi_json ' . $T('longtext') . ' NULL, '
-			. 'sfi_system ' . $T('text', '1') . ' NULL)' . $db->tableOptions());
+		NuDDL::ensureTable(self::TABLE, ['zzzzsys_file_id' => 'id', 'sfi_code' => 'text:300', 'sfi_description' => 'text:300', 'sfi_group' => 'text:300',
+			'sfi_json' => 'longtext', 'sfi_system' => 'text:1']);
 	}
 
 	/** Maximum upload size in bytes ($nuConfigFileMaxKB, default 300 KB – the whole file is kept in the database). */

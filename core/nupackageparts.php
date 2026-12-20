@@ -33,7 +33,8 @@ final class NuPackageParts
 		if (!$r) return null;
 		$row = ['zzzzsys_access_id' => (string)$r['zzzzsys_access_id'], 'sal_code' => (string)$r['sal_code']];
 		foreach (self::LEVEL_COLS as $c) if (array_key_exists($c, $r)) $row[$c] = $r[$c] === null ? null : (string)$r[$c];
-		return ['code' => (string)$r['sal_code'], 'row' => $row, 'start' => NuHome::startMode($id) === 'form' ? 'form' : 'tiles'];
+		return ['code' => (string)$r['sal_code'], 'row' => $row, 'start' => NuHome::startMode($id) === 'form' ? 'form' : 'tiles']
+			+ (NuHome::startChoose($id) ? ['start_choose' => true] : []);
 	}
 
 	/** Id of the level with this code here ('' = none). */
@@ -54,6 +55,7 @@ final class NuPackageParts
 			if ((string)($here['row'][$c] ?? '') !== (string)($entry['row'][$c] ?? '')) $out[] = $c;
 		}
 		if (($here['start'] ?? '') !== ($entry['start'] ?? 'tiles')) $out[] = 'start';
+		if (!empty($here['start_choose']) !== !empty($entry['start_choose'])) $out[] = 'start_choose';
 		return $out;
 	}
 
@@ -73,6 +75,7 @@ final class NuPackageParts
 		}
 		NuMemo::drop('acl:levels');
 		NuHome::setStartMode($id, ($entry['start'] ?? '') === 'form' ? 'form' : 'tiles');
+		NuHome::setStartChoose($id, !empty($entry['start_choose']));
 		return $id;
 	}
 

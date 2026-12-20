@@ -70,10 +70,6 @@ final class NuSqlImport
 		}
 	}
 
-	/**
-	 * Runs every statement of a file on $db. $engines: MyISAM tables become InnoDB (imports of nuBuilder Forte dumps – NuInstall::importSql).
-	 * An error names the file and the statement. @return int statements run
-	 */
 	/** Views / routines / triggers / events left out by the last run(): the database user may not create them. @var list<string> */
 	public static array $skipped = [];
 
@@ -139,6 +135,10 @@ final class NuSqlImport
 		if ($n % 2000 === 0) { if ($p->inTransaction()) $p->commit(); $p->beginTransaction(); }
 	}
 
+	/**
+	 * Runs every statement of a file on $db. $engines: MyISAM tables become InnoDB (imports of nuBuilder Forte dumps – NuInstall::importSql).
+	 * An error names the file and the statement. @return int statements run
+	 */
 	public static function run(NuDB $db, string $path, ?callable $progress = null, bool $engines = false): int
 	{
 		$n = 0;

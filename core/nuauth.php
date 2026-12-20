@@ -595,7 +595,6 @@ final class NuAuth
 		return self::startupHook();
 	}
 
-	/** Session of another login without password (globeadmin acting as a user, and back) – NuImpersonate only. */
 	/**
 	 * Command line only (php nucron.php selftest): the run acts as the globeadmin of nuconfig.php – no PHP session, no cookie,
 	 * nothing logged as a sign-in. Refused outside the CLI.
@@ -609,6 +608,7 @@ final class NuAuth
 		self::$user = null;
 	}
 
+	/** Session of another login without password (globeadmin acting as a user, and back) – NuImpersonate only. */
 	public static function startAs(array $data): void
 	{
 		unset($data['since'], $data['last']);
@@ -708,15 +708,6 @@ final class NuAuth
 
 	// ----------------------------------------------------------------- current user
 
-	/**
-	 * The logged-in user, re-validated against the DB on every request, so a deleted, expired
-	 * or re-passworded account (also when changed in nuBuilder) is logged out immediately.
-	 */
-	/**
-	 * Unique user code: the user (id, name) that already has $code – trimmed, case-insensitive, empty codes never clash –
-	 * or null. nuBuilder Forte does not check it and the column has no unique index (existing duplicates stay until a user is saved).
-	 * @return array{id: string, name: string}|null
-	 */
 	/** Whether the user code must be unique (setting user_code_unique, default on; switched in the rename dialog of the user form). */
 	public static function codeUnique(): bool
 	{
@@ -730,7 +721,12 @@ final class NuAuth
 		NuLog::write('user_code_unique', 'zzzzsys_user', '', ['unique' => $on]);
 	}
 
-	/** The user who already has this code – null when none, the code is empty or codes need not be unique. */
+	/**
+	 * Unique user code: the user (id, name) that already has $code – trimmed, case-insensitive, empty codes never clash –
+	 * or null (also when codes need not be unique). nuBuilder Forte does not check it and the column has no unique index (existing
+	 * duplicates stay until a user is saved).
+	 * @return array{id: string, name: string}|null
+	 */
 	public static function userCodeOwner(string $code, string $exceptId = ''): ?array
 	{
 		$code = trim($code);
@@ -739,6 +735,24 @@ final class NuAuth
 		return $r ? ['id' => (string)$r['id'], 'name' => trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['login']] : null;
 	}
 
+	/** Owner of personal rows (saved views, layouts …): 'globeadmin' or the user's id; '' signed out. */
+	public static function ownerId(): string
+	{
+		$u = self::user();
+		return !empty($u['globeadmin']) ? 'globeadmin' : (string)($u['id'] ?? '');
+	}
+
+	/** Who did something, for logs: 'globeadmin' or the login; $none when nobody is signed in (e.g. 'cron'). */
+	public static function actor(string $none = ''): string
+	{
+		$u = self::user();
+		return $u ? (!empty($u['globeadmin']) ? 'globeadmin' : (string)($u['login'] ?? '')) : $none;
+	}
+
+	/**
+	 * The logged-in user, re-validated against the DB on every request, so a deleted, expired
+	 * or re-passworded account (also when changed in nuBuilder) is logged out immediately.
+	 */
 	public static function user(): ?array
 	{
 		if (self::$loaded) return self::$user;

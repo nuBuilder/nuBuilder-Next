@@ -103,6 +103,31 @@
 		});
 	});
 
+	// a sign-in ticket for a script outside nuBuilder Next's folder (it does not get the sign-in cookie): resolves to the ticket,
+	// '' when there is none (no $nuConfigSecretKey – the message shows); the script checks it with NuNextUser::fromTicket(scope)
+	api('nuNextTicket', function (scope, seconds) {
+		return call('ticket', {scope: String(scope || ''), seconds: parseInt(seconds, 10) || 300}).then(function (res) {
+			if (res && res.ok && res.ticket) return res.ticket;
+			applyResult(res);
+			return '';
+		});
+	});
+
+	// opens url with a ticket added (nuticket=…): the window opens at once (a window opened after the answer is a blocked pop-up),
+	// a relative address is taken from nuBuilder Forte's folder (where such scripts are); target '_self' = this page
+	api('nuNextTicketOpen', function (url, scope, target) {
+		var self = target === '_self';
+		var w = self ? null : window.open('', target || '_blank');
+		var rel = !/^([a-z][a-z0-9+.-]*:|\/)/i.test(String(url || ''));
+		var abs = new URL((rel && N.forte_base ? N.forte_base : '') + String(url || ''), location.href);
+		return nuNextTicket(scope).then(function (t) {
+			if (!t) { if (w) w.close(); return null; }
+			abs.searchParams.set('nuticket', t);
+			if (self) location.href = abs.href; else if (w) w.location.href = abs.href;
+			return w;
+		});
+	});
+
 	api('nuAjax', function (obj, success) {
 		var map = {getlookupcode: 'lookupcode', getlookupid: 'lookupid', runhiddenphp: 'php'};
 		var action = map[obj.call_type] || obj.call_type;

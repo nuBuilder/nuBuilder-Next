@@ -105,13 +105,6 @@ final class NuMailer
 		return $v === '1' && !in_array($key, ['set_smtp_use_authentication', 'set_smtp_use_ssl'], true) ? '' : $v;
 	}
 
-	/**
-	 * Effective SMTP settings.
-	 * Source: zzzzsys_setup (set_smtp_*), unless $nuConfigSMTPHost is set in nuconfig.php – then the
-	 * $nuConfigSMTP* variables are used (kept from nuBuilder Next 0.3).
-	 *
-	 * @return array{source:string,host:string,port:int,username:string,password:string,auth:bool,secure:string,from_address:string,from_name:string,use_ssl:bool}
-	 */
 	/** After the test e-mail: AUTH methods the server offered (last EHLO answer) and the one the client sent (AUTH …). */
 	private static function probeRead(array $raw, object $s): void
 	{
@@ -179,6 +172,12 @@ final class NuMailer
 	/** @var array{offered: ?array, used: string, forced: string, auth: bool}|null */
 	public static ?array $probeResult = null;
 
+	/**
+	 * Effective SMTP settings.
+	 * Source: zzzzsys_setup (set_smtp_*), unless $nuConfigSMTPHost is set in nuconfig.php – then the
+	 * $nuConfigSMTP* variables are used (kept from nuBuilder Next 0.3).
+	 * @return array{source: string, host: string, port: int, username: string, password: string, auth: bool, secure: string, from_address: string, from_name: string, use_ssl: bool, auth_type: string}
+	 */
 	public static function settings(): array
 	{
 		if (trim((string)nu_cfg('nuConfigSMTPHost')) !== '') {
@@ -420,6 +419,7 @@ final class NuMailer
 	 */
 	public static function send(array $o): array
 	{
+		NuMailRedirect::$last = null;
 		if (NuDemo::active()) return [false, t('demo_not_available'), 'demo mode', '', []];   // demo mode: no e-mails (core/nudemo.php)
 		$plg = NuPlugin::emit('mail.before_send', ['to' => $o['to'] ?? [], 'cc' => $o['cc'] ?? [], 'bcc' => $o['bcc'] ?? [], 'subject' => (string)($o['subject'] ?? ''),
 			'tag' => (string)($o['tag'] ?? '')]);
@@ -442,6 +442,10 @@ final class NuMailer
 		if ($fileErrors) return $fail('Message sending failed', implode('; ', $fileErrors));
 
 		$s = $o['settings'];
+		// test e-mails (core/numailredirect.php): to the test address instead of the real recipients – or not at all without one
+		$o['subject'] = (string)($o['subject'] ?? '');
+		$o['body'] = (string)($o['body'] ?? '');
+		if (($redir = NuMailRedirect::apply($lists, $o['subject'], $o['body'], (bool)$s->html)) !== null) return $fail('Message sending failed', $redir);
 		$from = trim((string)$s->from_address);
 		if ($from === '' || !self::validAddress($from)) {
 			return $fail('Message sending failed', $from === '' ? 'No sender address (Setup → Email → From address)' : "Invalid sender address: $from");
@@ -560,24 +564,17 @@ final class NuMailer
 		$done = true;
 		$db = nu_db();
 		if ($db->tableExists(self::LOG_TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$cols = [
-			'zzzzsys_email_log_id ' . $T('id') . ' NOT NULL PRIMARY KEY',
-			'eml_created_at ' . $T('datetime') . ' NULL', 'eml_sent_at ' . $T('datetime') . ' NULL',
-			'eml_state ' . $T('text', '20') . ' NULL', 'eml_from ' . $T('text', '70') . ' NULL', 'eml_from_name ' . $T('text', '70') . ' NULL',
-			'eml_to ' . $T('text', '4000') . ' NULL', 'eml_cc ' . $T('text', '4000') . ' NULL', 'eml_bcc ' . $T('text', '4000') . ' NULL',
-			'eml_subject ' . $T('text', '250') . ' NULL', 'eml_body ' . $T('longtext') . ' NULL', 'eml_file ' . $T('text', '1000') . ' NULL',
-			'eml_html ' . ($db->type === 'sqlsrv' ? 'TINYINT' : $T('bool')) . ' NULL', 'eml_reply_to ' . $T('text', '100') . ' NULL',
-			'eml_form_id ' . $T('id') . ' NULL', 'eml_user_id ' . $T('id') . ' NULL', 'eml_record_id ' . $T('id') . ' NULL',
-			'eml_importance ' . ($db->type === 'sqlite' ? 'INTEGER' : 'SMALLINT') . ' NULL', 'eml_error ' . $T('text', '200') . ' NULL',
-			'eml_table_name ' . $T('text', '100') . ' NULL', 'eml_tag ' . $T('text', '70') . ' NULL', 'eml_json ' . $T('longtext') . ' NULL',
-		];
-		$sql = 'CREATE TABLE ' . self::LOG_TABLE . " (\n  " . implode(",\n  ", $cols) . "\n)" . $db->tableOptions();
+		$cols = ['zzzzsys_email_log_id' => 'id', 'eml_created_at' => 'datetime', 'eml_sent_at' => 'datetime', 'eml_state' => 'text:20', 'eml_from' => 'text:70',
+			'eml_from_name' => 'text:70', 'eml_to' => 'text:4000', 'eml_cc' => 'text:4000', 'eml_bcc' => 'text:4000', 'eml_subject' => 'text:250',
+			'eml_body' => 'longtext', 'eml_file' => 'text:1000', 'eml_html' => $db->type === 'sqlsrv' ? '=TINYINT' : 'bool', 'eml_reply_to' => 'text:100',
+			'eml_form_id' => 'id', 'eml_user_id' => 'id', 'eml_record_id' => 'id', 'eml_importance' => $db->type === 'sqlite' ? '=INTEGER' : '=SMALLINT',
+			'eml_error' => 'text:200', 'eml_table_name' => 'text:100', 'eml_tag' => 'text:70', 'eml_json' => 'longtext'];
+		$sql = NuDDL::createSql(self::LOG_TABLE, $cols) . $db->tableOptions();
 		try {
 			$db->run($sql);
 			$db->run('CREATE INDEX ix_eml_created_at ON ' . self::LOG_TABLE . ' (eml_created_at)');
 		} catch (Throwable $e) {
-			if (!$db->tableExists(self::LOG_TABLE)) throw $e;
+			if (!nu_db()->tableExists(self::LOG_TABLE)) throw $e;          // another request created it meanwhile: fine
 		}
 	}
 
@@ -639,6 +636,7 @@ final class NuMailer
 				'eml_tag'              => $ctx['tag'] ?? null,
 				'eml_json'             => $json,
 			];
+			NuMailRedirect::logRow($row);                            // a test e-mail: state redirected, the address it went to
 			foreach (self::LOG_LEN as $col => $len) {
 				if ($row[$col] !== null) $row[$col] = mb_substr((string)$row[$col], 0, $len);
 			}
@@ -694,7 +692,8 @@ final class NuMail
 		$args = ['to' => $to, 'subject' => $subject, 'body' => $html, 'html' => true];
 		if ($cc) $args['cc'] = $cc;
 		if ($bcc) $args['bcc'] = $bcc;
-		$r = nuEmail([$to], '', '', $html, $subject, [], true, $cc, $bcc);
+		NuMailRedirect::$tag = $tag;                              // sign-in e-mails are never redirected (NuMailRedirect::EXEMPT)
+		try { $r = nuEmail([$to], '', '', $html, $subject, [], true, $cc, $bcc); } finally { NuMailRedirect::$tag = ''; }
 		$s = NuMailer::settings();
 		// the log keeps no body (codes, links) – except $failBody when sending failed (the edited welcome e-mail, link replaced)
 		$logBody = !$r[0] && $failBody !== null ? $failBody : '[' . $tag . ']';
@@ -1042,12 +1041,6 @@ final class NuWelcome
 		}
 	}
 
-	/**
-	 * nuBuilder Next's read-only welcome templates (step 0028 and every NuMigrate::run): one row per language – code
-	 * nu_send_welcome_email_template, group nunext, emt_template 1, id nx_welcome_<lang> – added when missing, never changed. They are
-	 * cloned like nuBuilder Forte's templates: the copy is called nu_send_welcome_email, can be edited and is used first.
-	 * @return int rows added
-	 */
 	/** The description of the read-only templates until 0.8.1234 – replaced by the shorter one while a row still has it. */
 	private const OLD_TPL_DESC = [
 		'en' => 'Welcome e-mail of nuBuilder Next (read-only), sent when “Send welcome e-mail” is ticked. Clone it to change the text – the copy, nu_send_welcome_email, is used instead.',
@@ -1063,6 +1056,12 @@ final class NuWelcome
 		'ar' => 'رسالة ترحيب nuBuilder Next (للقراءة فقط)، تُرسل عند تحديد «إرسال رسالة ترحيب». استنسخها لتغيير النص – تُستخدم عندها النسخة nu_send_welcome_email.',
 	];
 
+	/**
+	 * nuBuilder Next's read-only welcome templates (step 0028 and every NuMigrate::run): one row per language – code
+	 * nu_send_welcome_email_template, group nunext, emt_template 1, id nx_welcome_<lang> – added when missing, never changed. They are
+	 * cloned like nuBuilder Forte's templates: the copy is called nu_send_welcome_email, can be edited and is used first.
+	 * @return int rows added
+	 */
 	public static function ensureTemplates(): int
 	{
 		$db = nu_db();
@@ -1129,7 +1128,7 @@ if (!function_exists('nuEmail')) {
 		$s->smtp_port               = (string)$c['port'];
 		$s->smtp_use_secure         = $c['use_ssl'];
 		$s->smtp_use_authentication = $c['auth'];
-		$s->auth_type               = (string)($c['auth_type'] ?? '');
+		$s->auth_type               = $c['auth_type'];
 		$s->from_address            = trim((string)$from_address) !== '' ? trim((string)$from_address) : $c['from_address'];
 		$s->from_name               = trim((string)$from_name) !== '' ? (string)$from_name : $c['from_name'];
 		$s->word_wrap               = 120;
@@ -1259,14 +1258,9 @@ final class NuEmailTemplate
 
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$db->run('CREATE TABLE ' . self::TABLE . ' (zzzzsys_email_template_id ' . $T('id') . ' NOT NULL PRIMARY KEY, emt_form_id ' . $T('id') . ' NULL, '
-			. 'emt_group ' . $T('text', '100') . ' NULL, emt_category ' . $T('text', '100') . ' NULL, emt_template ' . $T('text', '1') . ' NULL, '
-			. 'emt_language ' . $T('text', '20') . ' NULL, emt_description ' . $T('text', '200') . ' NULL, emt_code ' . $T('text', '80') . ' NULL, '
-			. 'emt_body ' . $T('longtext') . ' NULL, emt_subject ' . $T('text', '1000') . ' NULL, emt_to ' . $T('text', '1000') . ' NULL, '
-			. 'emt_cc ' . $T('text', '1000') . ' NULL, emt_bcc ' . $T('text', '1000') . ' NULL)' . $db->tableOptions());
+		NuDDL::ensureTable(self::TABLE, ['zzzzsys_email_template_id' => 'id', 'emt_form_id' => 'id', 'emt_group' => 'text:100', 'emt_category' => 'text:100',
+			'emt_template' => 'text:1', 'emt_language' => 'text:20', 'emt_description' => 'text:200', 'emt_code' => 'text:80', 'emt_body' => 'longtext',
+			'emt_subject' => 'text:1000', 'emt_to' => 'text:1000', 'emt_cc' => 'text:1000', 'emt_bcc' => 'text:1000']);
 	}
 
 	/** Languages for the select: nuBuilder's set_languages_included (+ values in use), default English/German. */

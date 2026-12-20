@@ -36,10 +36,10 @@ if (!$admin) {
 // ------------------------------------------------------------------ layout (Customize mode), View panel, user's own tiles
 ['u' => $u, 'editorPage' => $editorPage, 'selfUrl' => $selfUrl, 'userPage' => $userPage, 'in' => $in, 'admin' => $admin, 'canLayout' => $canLayout, 'lv' => $lv]
 	= NuHomePage::post(get_defined_vars());   // the POST actions (code review R7, nuhomepage.php)
-// nuBuilder's $nuConfigGlobeadminHome: open that launch form instead (the user menu links to this page with tiles=1)
-if ($u['globeadmin'] && !$editorPage && ($_GET['tiles'] ?? '') !== '1' && ($homeForm = NuHome::globeadminForm()) !== null) nu_redirect(nu_url('form', ['f' => $homeForm]));
-// start page "Home form" of the access level: its users open that form; the user menu links here with tiles=1
-if (!$u['globeadmin'] && !$editorPage && ($_GET['tiles'] ?? '') !== '1' && ($startForm = NuHome::startForm($u)) !== null) nu_redirect(nu_url('form', ['f' => $startForm]));
+// a home form opens instead (start page "Home form" of the access level, nuBuilder's $nuConfigGlobeadminHome – or the user's own choice
+// where the level allows it); the user menu and the button in this page's head switch between both with tiles=1 / the form
+if (!$editorPage && ($_GET['tiles'] ?? '') !== '1' && ($landing = NuHome::landing($u)) !== null) nu_redirect(nu_url('form', ['f' => $landing]));
+$homeFormId = $editorPage ? null : NuHome::switchForm($u);   // the button back to the home form in the head
 $layout = NuHome::layout();
 
 // "My forms and rights": only for the globeadmin acting as this user – a quick look at the rights of the access level
@@ -108,6 +108,12 @@ nu_layout_start($editorPage ? t('home_u_title') : t('nav_home'), 'home',
 </div>
 <?php else: // no greeting – the page is the tiles ?>
 <h1 class="visually-hidden"><?= h(t('nav_home')) ?></h1>
+<?php if ($homeFormId !== null): // a home form exists (start page "Home form", $nuConfigGlobeadminHome, or chosen): back to it from the tiles
+	$hfMeta = nu_forms()[$homeFormId] ?? [];
+	$hfName = (string)($hfMeta['description'] ?? '') !== '' ? (string)$hfMeta['description'] : (string)($hfMeta['code'] ?? $homeFormId); ?>
+<div class="nuHomeFormBar mb-2"><a class="btn btn-sm nuBtnAct" id="nuHomeBackForm" href="<?= h(nu_url('form', ['f' => $homeFormId])) ?>"
+	title="<?= h(t('home_form_back_tip')) ?>"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i><i class="bi bi-house me-1" aria-hidden="true"></i><?= h($hfName) ?></a></div>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php // notices before the tiles (usability review G12): two or more become one strip that folds – folded on phones until opened
@@ -545,7 +551,7 @@ if ($admin || $userPage) {
 		'saved' => ['current' => ['id' => $hlCur['id'], 'name' => $hlCur['name'], 'scope' => $hlCur['scope'], 'roles' => $hlCur['roles']], 'manage' => $hlManage && !$userPage,
 			'roles' => $hlManage && !$userPage ? array_map(static fn($r) => ['id' => $r['id'], 'name' => $r['name']], NuAdmin::roles()) : []],
 				'presets' => $userPage ? (object)[] : NuHome::presets(), 'catalog' => (object)$cat,
-		'forms' => $formList, 'pages' => $userPage ? NuHome::USER_PAGES : NuHome::PAGES, 'procedures' => $procs, 'reports' => $reportList, 'cond' => $condOpts, 'icons' => NuHome::ICONS,
+		'forms' => $formList, 'pages' => $userPage ? NuHome::USER_PAGES : NuHome::PAGES, 'procedures' => $procs, 'reports' => $reportList, 'cond' => $condOpts, 'icons' => NuHome::ICONS, 'formLook' => (object)NuHome::formLook(),
 		'procUrl' => $userPage ? nu_url('home', ['for' => $for, 'run' => '__ID__']) : nu_url('procedures', ['id' => '__ID__']),
 		't' => array_combine($k = ['pgw_title', 'pgw_default', 'pgw_device_tip', 'pgw_standard', 'pgw_wide', 'pgw_full', 'pgw_custom', 'pgw_px_label',
 			'pgw_device_sec', 'home_customize', 'home_display', 'home_display_groups', 'home_display_tabs', 'home_size', 'home_size_large', 'home_size_compact',
@@ -555,7 +561,7 @@ if ($admin || $userPage) {
 			'home_add_group', 'home_add_tile', 'home_kind_builtin', 'home_tile_builtin', 'home_builtin_tiles', 'home_builtin_none', 'home_pinned',
 				'home_unpinned', 'home_hidden', 'home_hidden_hint', 'home_group_title', 'home_group_new', 'home_group_untitled',
 			'home_group_delete', 'home_move_up', 'home_move_down', 'home_move_left', 'home_move_right', 'home_hide', 'home_show', 'home_edit_tile', 'home_delete_tile',
-			'home_tile_new', 'home_tile_label', 'home_tile_hint', 'home_tile_icon', 'home_tile_color', 'home_tile_no_color', 'home_tile_kind', 'home_kind_form', 'home_kind_page',
+			'home_tile_new', 'home_tile_label', 'home_tile_hint', 'home_tile_icon', 'home_tile_icon_form', 'home_tile_color', 'home_tile_no_color', 'home_tile_kind', 'home_kind_form', 'home_kind_page',
 			'home_kind_procedure', 'home_kind_url', 'home_tile_form', 'home_tile_record', 'home_tile_record_hint', 'home_tile_page', 'home_tile_procedure', 'home_tile_run',
 			'home_run_window', 'home_run_hidden', 'home_tile_url', 'home_tile_url_hint', 'home_tile_newtab', 'home_drop_here', 'home_saved_err',
 			'home_proc_done', 'home_proc_failed', 'home_tabs', 'home_add_tab', 'home_tab_new', 'home_tab_title', 'home_tab_up', 'home_tab_down',

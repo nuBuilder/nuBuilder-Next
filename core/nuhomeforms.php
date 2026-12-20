@@ -132,7 +132,6 @@ final class NuHomeForms
 		return $t;
 	}
 
-	/** The ▾ button + its empty panel (core/nulayout.php). */
 	/** The Start pages button with its panel – on the start page next to Customise (the owner; was a split button next to Home). */
 	public static function button(): string
 	{

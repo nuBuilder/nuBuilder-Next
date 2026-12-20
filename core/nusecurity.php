@@ -158,7 +158,6 @@ final class NuSecurity
 		return $out;
 	}
 
-	/** Restricted actor: not the globeadmin and the setting is on. */
 	/**
 	 * May the signed-in user change, archive, delete or reset the user $userId? '' = yes, else the text key of the refusal.
 	 * Refused: a target with an admin role that grants a right the acting user does not have himself (always – a "Users" admin
@@ -179,6 +178,7 @@ final class NuSecurity
 		return '';
 	}
 
+	/** Restricted actor: not the globeadmin and the setting is on. */
 	public static function restricted(): bool
 	{
 		$u = NuAuth::user();
@@ -256,7 +256,6 @@ final class NuSecurity
 
 	// ================================================================= secrets
 
-	/** Column / setting names that hold passwords, keys or tokens. */
 	/**
 	 * Web server rules for this installation (review D1): Apache AllowOverride + every nginx rule the .htaccess files stand for –
 	 * the same list as Help → Security check → Web server rules. Server-only library packs come from NuLibs::SLOTS ('web' => false).
@@ -277,6 +276,7 @@ final class NuSecurity
 			. "location ~ ^$b/third_party/(($packs)(-[^/]*)?/|[^/]+/nunext-lib\\.json$) { deny all; }";
 	}
 
+	/** Column / setting names that hold passwords, keys or tokens. */
 	public static function secretName(string $name): bool
 	{
 		return preg_match('/pass(word|wd)?\b|password|passwort|secret|token|api_?key|credential|_hash\b|totp/i', $name) === 1
@@ -362,25 +362,19 @@ final class NuSecurity
 
 	// ================================================================= libraries taken from nuBuilder
 
-	/**
-	 * Third-party code nuBuilder Next uses from the nuBuilder installation, a library pack (vendor/packs/) or an old copy: [name, version, path, min,
-	 * status ok|old|warn|missing, note key]. Minimum = first version without the publicly known vulnerabilities at the time of this
-	 * release (TCPDF CVE-2024-32489 → 6.7.4, PHPMailer CVE-2021-34551 → 6.5.0, phpMyAdmin PMASA-2025-1…3 → 5.2.2, TinyMCE
-	 * CVE-2024-38356/38357 → 6.8.4 / 7.2.0). Tiny File Manager was removed in (File Manager = the page nuFiles).
-	 */
 	/** Version note of a library you build / patch yourself, in the library's folder – see localVersion(). */
 	public const LOCAL_VERSION = 'NUNEXT-VERSION.txt';
 
-	/**
-	 * Reads NUNEXT-VERSION.txt of a copied library: "key: value" lines (version, upstream, commit, downloaded, CVE-…: open|fixed …) and
-	 * free lists (additions:, fixes:, changes: with "- " lines). @return ?array{version: string, cves: array<string, string>, text: string}
-	 */
 	/** A CVE line of NUNEXT-VERSION.txt that says it is dealt with: starts with "fixed" or "patched", any case. */
 	public static function cveFixed(string $status): bool
 	{
 		return (bool)preg_match('/^\s*(fixed|patched)\b/i', $status);
 	}
 
+	/**
+	 * Reads NUNEXT-VERSION.txt of a copied library: "key: value" lines (version, upstream, commit, downloaded, CVE-…: open|fixed …) and
+	 * free lists (additions:, fixes:, changes: with "- " lines). @return ?array{version: string, cves: array<string, string>, text: string}
+	 */
 	public static function localVersion(string $dir): ?array
 	{
 		$f = rtrim($dir, '/\\') . '/' . self::LOCAL_VERSION;
@@ -395,6 +389,12 @@ final class NuSecurity
 		return $out;
 	}
 
+	/**
+	 * Third-party code nuBuilder Next uses from the nuBuilder installation, a library pack (vendor/packs/) or an old copy: [name, version, path, min,
+	 * status ok|old|warn|missing, note key]. Minimum = first version without the publicly known vulnerabilities at the time of this
+	 * release (TCPDF CVE-2024-32489 → 6.7.4, PHPMailer CVE-2021-34551 → 6.5.0, phpMyAdmin PMASA-2025-1…3 → 5.2.2, TinyMCE
+	 * CVE-2024-38356/38357 → 6.8.4 / 7.2.0). Tiny File Manager was removed in (File Manager = the page nuFiles).
+	 */
 	public static function libraries(): array
 	{
 		$read = static function (string $file, string $re): string {

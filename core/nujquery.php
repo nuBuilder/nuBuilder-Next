@@ -52,22 +52,10 @@ final class NuJquery
 		$old = self::settings();
 		$new = self::clean($s);
 		if ($new === $old) return false;
-		self::write(self::KEY, $new);
+		nu_setting_json_save(self::KEY, $new);
 		NuMemo::put('set:jquery', ['zzzzsys_nunext_setting'], $new);
 		NuLog::write('jquery_changed', 'zzzzsys_nunext_setting', self::KEY, ['from' => $old, 'to' => $new]);
 		return true;
-	}
-
-	private static function write(string $key, array $value): void
-	{
-		NuSchema::ensure();
-		$db = nu_db();
-		$json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-		if ($db->value('SELECT COUNT(*) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = ?', [$key])) {
-			$db->update('zzzzsys_nunext_setting', ['setting_value' => $json], 'zzzzsys_nunext_setting_id', $key);
-		} else {
-			$db->insert('zzzzsys_nunext_setting', ['zzzzsys_nunext_setting_id' => $key, 'setting_value' => $json]);
-		}
 	}
 
 	public static function validName(string $f): bool
@@ -172,13 +160,13 @@ final class NuJquery
 			uasort($w, static fn($a, $b) => strcmp($b['last'], $a['last']));
 			$w = array_slice($w, 0, self::WARN_MAX, true);
 		}
-		self::write(self::WARN_KEY, $w);
+		nu_setting_json_save(self::WARN_KEY, $w);
 		return $n;
 	}
 
 	public static function clearWarnings(): void
 	{
-		self::write(self::WARN_KEY, []);
+		nu_setting_json_save(self::WARN_KEY, []);
 		NuLog::write('jquery_warnings_cleared', 'zzzzsys_nunext_setting', self::WARN_KEY, []);
 	}
 

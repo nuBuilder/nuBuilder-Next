@@ -32,9 +32,35 @@ final class NuRunPhp
 	}
 
 	/** What the first run printed: the page shows it once instead of running the procedure a second time. */
-	public static function keepOutput(string $t, string $output): void
+	public static function keepOutput(string $t, string $output, array $errors = []): void
 	{
-		if (isset($_SESSION[NuSess::RUN_PHP][$t])) $_SESSION[NuSess::RUN_PHP][$t]['output'] = $output;
+		if (!isset($_SESSION[NuSess::RUN_PHP][$t])) return;
+		$_SESSION[NuSess::RUN_PHP][$t]['output'] = $output;
+		$_SESSION[NuSess::RUN_PHP][$t]['errors'] = self::messages($errors);
+	}
+
+	/**
+	 * Messages of NuPhp::$errors (or plain strings) as text, empty ones left out. They show in the window as well as on the form: the
+	 * window opens in front, so an error of the procedure (an exception, a missing function) left it blank before.
+	 * @return list<string>
+	 */
+	public static function messages(array $errors): array
+	{
+		$out = [];
+		foreach ($errors as $e) {
+			$m = is_array($e) ? (string)($e['message'] ?? '') : (string)$e;
+			if (trim(strip_tags($m)) !== '') $out[] = $m;
+		}
+		return $out;
+	}
+
+	/** The red box above the output that lists the errors ('' without errors). */
+	public static function errorBox(array $messages): string
+	{
+		if (!$messages) return '';
+		$h = '<div class="nuRunPhpErr" style="font:14px system-ui,sans-serif;color:#842029;background:#f8d7da;border:1px solid #f5c2c7;border-radius:6px;margin:.5rem;padding:.75rem">';
+		foreach ($messages as $m) $h .= '<div>' . h(strip_tags((string)$m)) . '</div>';
+		return $h . '</div>';
 	}
 
 	/**
@@ -61,8 +87,21 @@ final class NuRunPhp
 	{
 		$o = $_SESSION[NuSess::RUN_PHP][$t]['output'] ?? null;
 		if ($o === null) return null;
+		$errors = (array)($_SESSION[NuSess::RUN_PHP][$t]['errors'] ?? []);
 		$_SESSION[NuSess::RUN_PHP][$t]['output'] = null;
-		return (string)$o;
+		$_SESSION[NuSess::RUN_PHP][$t]['errors'] = [];
+		return self::withErrors((string)$o, self::errorBox($errors));
+	}
+
+	/** Puts the error box at the start of the output – after <body> when the procedure printed a whole page. */
+	public static function withErrors(string $out, string $box): string
+	{
+		if ($box === '') return $out;
+		if (preg_match('~<body\b[^>]*>~i', $out, $m, PREG_OFFSET_CAPTURE)) {
+			$at = $m[0][1] + strlen($m[0][0]);
+			return substr($out, 0, $at) . $box . substr($out, $at);
+		}
+		return $box . $out;
 	}
 
 	public static function url(string $t): string

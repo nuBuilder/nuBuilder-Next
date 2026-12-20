@@ -624,7 +624,6 @@ final class NuCodeSearch
 		return ['fn' => $fn, 'tables' => $tables, 'hash' => array_values(array_unique($hash)), 'missing' => self::missingFunctions()];
 	}
 
-	/** nuBuilder Forte functions listed as not ported (docs/pages/12-02-porting.htm, the JavaScript and PHP lists). @return list<string> */
 	/**
 	 * The patterns of "Functions nuBuilder Next lacks": lang => pattern of a call – the name and "(", not after "function " (a declaration of
 	 * the form's own, e.g. a hook of the same name), ".", "->" or "::" (a method of an object). PHP names ignore case, as PHP does.
@@ -641,6 +640,7 @@ final class NuCodeSearch
 		return $out;
 	}
 
+	/** nuBuilder Forte functions listed as not ported (docs/pages/12-02-porting.htm, the JavaScript and PHP lists). @return list<string> */
 	public static function missingFunctions(string $lang = ''): array
 	{
 		$f = NU_ROOT . '/docs/pages/12-02-porting.htm';
@@ -672,21 +672,10 @@ final class NuCodeSearch
 
 	// ================================================================= saved searches
 
-	private static function me(): string
-	{
-		$u = NuAuth::user();
-		return !empty($u['globeadmin']) ? 'globeadmin' : (string)($u['id'] ?? '');
-	}
-
 	/** @return list<array{id: string, name: string, q: string}> */
 	public static function saved(): array
 	{
-		$db = nu_db();
-		if (!$db->tableExists(NuListView::TABLE)) return [];
-		$out = [];
-		foreach ($db->all('SELECT zzzzsys_nunext_list_view_id AS id, name, definition FROM ' . NuListView::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? ORDER BY name",
-			[self::KEY, self::me()]) as $r) $out[] = ['id' => (string)$r['id'], 'name' => (string)$r['name'], 'q' => (string)$r['definition']];
-		return $out;
+		return array_map(static fn($r) => ['id' => $r['id'], 'name' => $r['name'], 'q' => $r['definition']], NuListView::userNamed(self::KEY));
 	}
 
 	public static function save(string $name, array $s): string
@@ -694,19 +683,13 @@ final class NuCodeSearch
 		$name = mb_substr(trim($name), 0, 100);
 		if ($name === '') return t('as_err_name');
 		if (trim($s['q']) === '' && $s['preset'] === '') return t('cs_err_empty');
-		NuSchema::ensure();
-		$db = nu_db();
-		$row = ['definition' => http_build_query(self::query($s)), 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => self::me()];
-		$id = $db->value('SELECT zzzzsys_nunext_list_view_id FROM ' . NuListView::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? AND name = ?", [self::KEY, self::me(), $name]);
-		if ($id) $db->update(NuListView::TABLE, $row, 'zzzzsys_nunext_list_view_id', (string)$id);
-		else $db->insert(NuListView::TABLE, ['zzzzsys_nunext_list_view_id' => nu_id(), 'list_key' => self::KEY, 'scope' => 'user', 'owner' => self::me(), 'name' => $name,
-			'access_ids' => '[]', 'sort_order' => 0] + $row);
+		NuListView::userNamedSave(self::KEY, $name, http_build_query(self::query($s)));
 		return '';
 	}
 
 	public static function delete(string $id): void
 	{
-		nu_db()->run('DELETE FROM ' . NuListView::TABLE . " WHERE zzzzsys_nunext_list_view_id = ? AND list_key = ? AND scope = 'user' AND owner = ?", [$id, self::KEY, self::me()]);
+		NuListView::userNamedDelete(self::KEY, $id);
 	}
 
 	// ================================================================= search and replace (E2)

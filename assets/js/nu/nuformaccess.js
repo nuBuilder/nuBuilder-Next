@@ -17,8 +17,7 @@
 	function open(formId) {
 		formId = formId || (N.form && N.form.id) || '';
 		if (!formId || !(window.nuBs && window.nuBs.ready())) return;
-		fetch(url('&f=' + encodeURIComponent(formId)), {credentials: 'same-origin', headers: {Accept: 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.get(url('&f=' + encodeURIComponent(formId)))
 			.then(function (d) { if (!d || !d.ok) { toast((d && d.message) || 'Error', 'danger'); return; } show(d); })
 			.catch(function () { toast('Error', 'danger'); });
 	}

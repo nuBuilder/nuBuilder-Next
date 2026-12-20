@@ -45,10 +45,7 @@
 		}
 		sel.addEventListener('change', function () { say(''); sync(); });
 		function post(data, signal) {
-			var b = new URLSearchParams();
-			b.set('_csrf', D.csrf || ''); b.set('feature', D.feature); b.set('provider', sel.value);
-			Object.keys(data).forEach(function (k) { if (Array.isArray(data[k])) data[k].forEach(function (v) { b.append(k + '[]', v); }); else b.set(k, data[k]); });
-			return fetch(D.url, {method: 'POST', body: b, credentials: 'same-origin', headers: {Accept: 'application/json'}, signal: signal}).then(function (r) { return r.json(); });
+			return NuUtil.post(D.url, NuUtil.form(Object.assign({feature: D.feature, provider: sel.value}, data)), {csrf: D.csrf, signal: signal, strict: true});
 		}
 		function unlock() {
 			if (!pw.value) { pw.focus(); return; }

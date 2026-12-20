@@ -45,8 +45,7 @@
 		fd.append('code', val('ufCode'));
 		var tok = form && form.querySelector('input[name="_csrf"]');
 		if (tok) fd.append('_csrf', tok.value);
-		fetch(inp.getAttribute('data-preview'), {method: 'POST', body: fd, credentials: 'same-origin'})
-			.then(function (r) { return r.json(); })
+		NuUtil.post(inp.getAttribute('data-preview'), fd, {strict: true})
 			.then(function (j) {
 				if (my !== seq) return;
 				if (j.error) { ex.textContent = j.error; ex.className = 'form-text text-danger ufdErr'; inp.classList.add('is-invalid'); return; }

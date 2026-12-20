@@ -168,13 +168,7 @@ final class NuDraftStore
 	{
 		$table = trim((string)($this->snap['form']['sfo_table'] ?? ''));
 		if ($table === '' || ($this->snap['form']['sfo_type'] ?? '') === 'launch') return null;
-		$o = $this->object($objectId);
-		if (!$o) return null;
-		$proposal = NuDDL::typeForObject($o);
-		if ($proposal === null) return null;
-		$cols = nu_db()->columns($table);
-		if (!$cols || NuRecord::column($cols, (string)$o['sob_all_id']) !== null) return null;
-		return ['name' => (string)$o['sob_all_id'], 'type' => $proposal[0], 'length' => $proposal[1], 'table' => $table];
+		return NuDDL::columnProposal($table, $this->object($objectId));
 	}
 
 	/** The sub-form's link column gets an index (shared and harmless – as live). */

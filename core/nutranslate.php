@@ -120,12 +120,8 @@ final class NuTranslate
 
 	public static function ensureTable(): void
 	{
-		$db = nu_db();
-		if ($db->tableExists(self::TABLE)) return;
-		$T = static fn(string $t, string $l = '') => NuDDL::sqlType($t, $l);
-		$db->run('CREATE TABLE zzzzsys_translate (zzzzsys_translate_id ' . $T('id') . ' NOT NULL PRIMARY KEY, trl_language ' . $T('text', '20') . ' NULL, '
-			. 'trl_english ' . $T('text', '500') . ' NULL, trl_translation ' . $T('text', '500') . ' NULL, trl_json ' . $T('longtext') . ' NULL)'
-			. $db->tableOptions());
+		NuDDL::ensureTable(self::TABLE, ['zzzzsys_translate_id' => 'id', 'trl_language' => 'text:20', 'trl_english' => 'text:500', 'trl_translation' => 'text:500',
+			'trl_json' => 'longtext']);
 	}
 
 	/** Languages to offer: zzzzsys_setup.set_languages_included plus the ones in use (without English). */

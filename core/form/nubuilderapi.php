@@ -38,12 +38,6 @@ final class NuBuilderApi
 	}
 
 	/**
-	 * A view picked in the New form wizard: null for a table, else {updatable: true | false | null (unknown), key: suggested
-	 * key column, unique: true | false | null (not checked)}. Updatable: MySQL / MariaDB say so in information_schema.VIEWS.IS_UPDATABLE;
-	 * SQL Server from the view's text (GROUP BY, DISTINCT, UNION, TOP, aggregates → not). Key: <view>_id, else the first column ending in
-	 * _id, else id, else the first column; unique = no value twice (read only, errors → null).
-	 */
-	/**
 	 * The column of a sub-form's table that holds the parent record's key: a foreign key to the parent table (MySQL), then a column
 	 * named like the parent's primary key, then one ending in _<primary key> or _<parent table>_id; '' when none or several match.
 	 */
@@ -69,6 +63,12 @@ final class NuBuilderApi
 		return '';
 	}
 
+	/**
+	 * A view picked in the New form wizard: null for a table, else {updatable: true | false | null (unknown), key: suggested
+	 * key column, unique: true | false | null (not checked)}. Updatable: MySQL / MariaDB say so in information_schema.VIEWS.IS_UPDATABLE;
+	 * SQL Server from the view's text (GROUP BY, DISTINCT, UNION, TOP, aggregates → not). Key: <view>_id, else the first column ending in
+	 * _id, else id, else the first column; unique = no value twice (read only, errors → null).
+	 */
 	public static function viewInfo(string $t, array $cols): ?array
 	{
 		$db = nu_db();
@@ -169,7 +169,6 @@ final class NuBuilderApi
 		return preg_match('/^index\.php\?p=form&[A-Za-z0-9_&=%.\-]*$/', $b) ? $b : null;
 	}
 
-	/** The form being edited – must exist and not be a nuBuilder system form. */
 	/** Validation rules: parse an expression / test rules against a saved record – read only, the same on live forms and drafts. */
 	public static function rules(NuFormMeta $meta, string $action, array $in): never
 	{
@@ -189,6 +188,7 @@ final class NuBuilderApi
 		NuBuilderApi::out(['record_id' => $rid] + NuFormRules::test($meta, $cl['rules'], $rid));
 	}
 
+	/** The form being edited – must exist and not be a nuBuilder system form. */
 	public static function form(string $id): NuFormMeta
 	{
 		$meta = NuFormMeta::load($id, true);                 // the builder edits the live form (drafts: NuDraftStore)
@@ -232,15 +232,8 @@ final class NuBuilderApi
 	 */
 	public static function missingColumn(NuFormMeta $meta, string $objectId): ?array
 	{
-		$table = $meta->table();
-		if ($table === '' || $meta->type() === 'launch') return null;
-		$o = nu_db()->one('SELECT * FROM zzzzsys_object WHERE zzzzsys_object_id = ?', [$objectId]);
-		if (!$o) return null;
-		$proposal = NuDDL::typeForObject($o);
-		if ($proposal === null) return null;
-		$cols = nu_db()->columns($table);
-		if (!$cols || NuRecord::column($cols, (string)$o['sob_all_id']) !== null) return null;
-		return ['name' => (string)$o['sob_all_id'], 'type' => $proposal[0], 'length' => $proposal[1], 'table' => $table];
+		if ($meta->table() === '' || $meta->type() === 'launch') return null;
+		return NuDDL::columnProposal($meta->table(), nu_db()->one('SELECT * FROM zzzzsys_object WHERE zzzzsys_object_id = ?', [$objectId]));
 	}
 
 	/** Builder view of a form: everything the client needs to render lists and panels. */
@@ -277,11 +270,6 @@ final class NuBuilderApi
 		];
 	}
 
-	/**
-	 * Form drafts: the builder's actions on the open draft $store (draft_id + rev from the builder) – the same rules as the live
-	 * actions below, on the draft's snapshot (NuDraftStore). Every change is a new revision of the draft (undo list); nothing reaches
-	 * nuBuilder's tables before draft.publish.
-	 */
 	/** Fields the object table may change (objects.batch) – type and everything else stays with design mode. */
 	public const BATCH_FIELDS = ['sob_all_id', 'sob_all_label', 'sob_all_zzzzsys_tab_id', 'sob_all_order', 'sob_all_top', 'sob_all_left', 'sob_all_width',
 		'sob_all_height', 'sob_all_cloneable', 'sob_all_align', 'sob_all_validate', 'sob_all_access'];
@@ -318,6 +306,11 @@ final class NuBuilderApi
 		return $out;
 	}
 
+	/**
+	 * Form drafts: the builder's actions on the open draft $store (draft_id + rev from the builder) – the same rules as the live
+	 * actions below, on the draft's snapshot (NuDraftStore). Every change is a new revision of the draft (undo list); nothing reaches
+	 * nuBuilder's tables before draft.publish.
+	 */
 	public static function draft(NuDraftStore $store, string $action, array $in): never
 	{
 		$out = static fn(array $extra = []) => NuBuilderApi::out(['ok' => true] + $extra + $store->state(NB_HOOKS));
@@ -346,7 +339,7 @@ final class NuBuilderApi
 						?? null) ? $in['fields'] : []) + NuRowDetails::keysIn(is_array($in['fields']
 						?? null) ? $in['fields'] : []) + NuCalendar::keysIn(is_array($in['fields'] ?? null) ? $in['fields'] : []) + NuRecycle::keysIn(is_array($in['fields']
 						?? null) ? $in['fields'] : []) + NuRecordView::keysIn(is_array($in['fields'] ?? null) ? $in['fields'] : [])
-					+ NuFormMeta::auditIn(is_array($in['fields'] ?? null) ? $in['fields'] : []));
+					+ NuFormMeta::auditIn(is_array($in['fields'] ?? null) ? $in['fields'] : []) + NuFormMeta::mailRedirectIn($in['fields'] ?? null) + NuFormMeta::tileIn($in['fields'] ?? null) + NuFormMeta::selectStaleIn($in['fields'] ?? null));
 				$store->commit('form.save');
 				$out();
 

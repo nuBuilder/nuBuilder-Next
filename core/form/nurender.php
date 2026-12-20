@@ -363,16 +363,31 @@ final class NuRender
 				// multiple selects get it too, as in Forte's nuSELECT (form code that turns one into a single list box finds nothing chosen)
 				$noBlank = in_array((string)$o['sob_all_validate'], ['1', '2', '3'], true);
 				$opts  = $noBlank ? '' : '<option value=""></option>';
+				$found = [];
+				$list  = '';
 				foreach ($this->options($o) as [$v, $t]) {
 					$is = in_array((string)$v, array_map('strval', (array)$sel), true);
-					$opts .= '<option value="' . h($v) . '"' . ($is ? ' selected' : '') . '>' . h($t) . '</option>';
+					if ($is) $found[(string)$v] = true;
+					$list .= '<option value="' . h($v) . '"' . ($is ? ' selected' : '') . '>' . h($t) . '</option>';
 				}
-				// a stored value that is not one of the options: nothing is chosen, as nuBuilder Forte ($(…).val(value) finds no option) –
-				// the value stays in the database unless the field is edited (was: an extra option with the raw value)
+				// a stored value that is not one of the options (the option was removed later): a greyed, disabled entry "<value> (no longer
+				// in the list)" shows what is stored and cannot be picked again; the value stays in the database unless the field is edited.
+				// Form setting "Outdated values in drop-downs: empty" (sfo_json nunext.select_stale = 'empty'): nothing chosen, as nuBuilder
+				// Forte ($(…).val(value) finds no option, nuGetValue() = '')
+				$stale = false;
+				if (!$this->staleEmpty()) {
+					foreach ((array)$sel as $sv) {
+						$sv = (string)$sv;
+						if ($sv === '' || isset($found[$sv])) continue;
+						$found[$sv] = $stale = true;
+						$opts .= '<option value="' . h($sv) . '" selected disabled class="nuSelStale">' . h(t('sel_stale', $sv)) . '</option>';
+					}
+				}
+				$opts .= $list;
 				// searchable (Tom Select) only with "Select2" on, as nuBuilder Forte – a multiple select without it is the browser's list box,
 				// which form code can change like Forte's (removeAttr('multiple'), size …) (was: every multiple select)
 				$ts = (string)$o['sob_select_2'] === '1' ? ' nuSelect2' : '';
-				return '<select class="form-select ' . h($cls) . $ts . '"' . $common . ($multi ? ' multiple' : '')
+				return '<select class="form-select ' . h($cls) . $ts . ($stale && !$multi ? ' nuSelHasStale' : '') . '"' . $common . ($multi ? ' multiple' : '')
 					. ($noBlank && !$multi ? ' data-nu-noblank="1"' : '') . ($ro ? ' disabled data-nu-readonly="1"' : '') . '>' . $opts . '</select>';
 
 			case 'display':
@@ -641,15 +656,6 @@ final class NuRender
 	}
 
 	/**
-	 * nuBuilder "run" object: a button (or iframe) that opens a form or runs a procedure.
-	 *   sob_run_zzzzsys_form_id  form id, procedure id (zzzzsys_php) or report id
-	 *   sob_run_type             F form, P procedure, R report ('' = detected from the id)
-	 *   sob_run_id               record id: '' = browse, -1 = new record, value or #hash# = that record
-	 *   sob_run_filter           browse filter (always-applied search words)
-	 *   sob_run_method           b button, i iframe
-	 *   sob_run_target           0 new breadcrumb, 1 current breadcrumb, 2 new tab, 3 popup
-	 */
-	/**
 	 * nuBuilder's object icon (sob_input_icon, nuAddInputIcon) inside input buttons, run buttons and words: "fa …" / "bi …" = an
 	 * icon class, anything else = HTML (the developer's, like the label); "left|right" = one before and one after the label. With
 	 * visible text a non-breaking space separates them (as nuBuilder's nuAttachFontAwesome / nuAttachHTML).
@@ -798,7 +804,6 @@ final class NuRender
 		return $out ? ' ' . implode(' ', array_keys($out)) : '';
 	}
 
-	/** A run object's pivot: "<form id>|<saved pivot id>" or {f, id} → {f, id}, null when empty / invalid. */
 	/** The settings of a run object for the object menu's button settings dialog: type F / P / R / U / V, target, record, filter, method, open in. */
 	public static function runSettings(array $o): array
 	{
@@ -817,6 +822,7 @@ final class NuRender
 			'url' => $url ?? '', 'pivot' => $pv ? $pv['f'] . '|' . $pv['id'] : ''];
 	}
 
+	/** A run object's pivot: "<form id>|<saved pivot id>" or {f, id} → {f, id}, null when empty / invalid. */
 	public static function cleanRunPivot(mixed $v): ?array
 	{
 		if (is_string($v)) { $p = explode('|', $v, 2); $v = ['f' => $p[0], 'id' => $p[1] ?? '']; }
@@ -893,6 +899,15 @@ final class NuRender
 			. '<div class="nuChartMsg"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' . h(t('chart_loading')) . '</div></div>';
 	}
 
+	/**
+	 * nuBuilder "run" object: a button (or iframe) that opens a form or runs a procedure.
+	 *   sob_run_zzzzsys_form_id  form id, procedure id (zzzzsys_php) or report id
+	 *   sob_run_type             F form, P procedure, R report ('' = detected from the id)
+	 *   sob_run_id               record id: '' = browse, -1 = new record, value or #hash# = that record
+	 *   sob_run_filter           browse filter (always-applied search words)
+	 *   sob_run_method           b button, i iframe
+	 *   sob_run_target           0 new breadcrumb, 1 current breadcrumb, 2 new tab, 3 popup
+	 */
 	private function run(array $o, string $common, string $cls): string
 	{
 		$label = strip_tags((string)$o['sob_all_label']);
@@ -1384,6 +1399,12 @@ final class NuRender
 		return '';
 	}
 
+	/** Form setting: a stored value missing from a drop-down's options shows nothing chosen (as nuBuilder Forte), not a greyed entry. */
+	private function staleEmpty(): bool
+	{
+		return ($this->meta->settings()['select_stale'] ?? '') === 'empty';
+	}
+
 	/**
 	 * Options of a select from its procedure (sob_select_procedure, nuBuilder Forte 4.9): what the procedure leaves in $result –
 	 * rows [value, text] (a row with one value is both), plain values, or a text in one of the formats of sob_select_sql.
@@ -1468,10 +1489,10 @@ final class NuRender
 		return $html . '</datalist>';
 	}
 
-	/** Code + description of the record a lookup points to. */
 	/** The last lookupDisplay() found no row for its id. */
 	private bool $lookupMissing = false;
 
+	/** Code + description of the record a lookup points to. */
 	private function lookupDisplay(array $o, string $pk): array
 	{
 		$this->lookupMissing = false;

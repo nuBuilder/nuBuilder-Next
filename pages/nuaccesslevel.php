@@ -51,6 +51,7 @@ $v['sal_zzzzsys_form_id'] = (string)($source['sal_zzzzsys_form_id'] ?? '');
 $v['sal_use_2fa']         = (string)($source['sal_use_2fa'] ?? '') === '1' ? '1' : '0';
 // start page (nuBuilder Next's own setting start_page): tiles = the tile page, form = the Home form opens
 $v['start_page']          = NuHome::startMode((string)($source['zzzzsys_access_id'] ?? ''));
+$v['start_choose']        = NuHome::startChoose((string)($source['zzzzsys_access_id'] ?? ''));   // users may choose home form / tile page
 // a new level on a database from nuBuilder Forte: choosing a Home form also chooses "Home form" as start page, as in Forte
 $startForteNew = $isNew && $cloneId === '' && NuHome::startForte();
 if ($startForteNew) $v['start_page'] = NuHome::newLevelMode($v['sal_zzzzsys_form_id']);
@@ -338,6 +339,12 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 						   <?= $homeNone ? 'aria-disabled="true" tabindex="-1"' : '' ?> title="<?= h(t('acc_home_open')) ?>" aria-label="<?= h(t('acc_home_open')) ?>"><i class="bi bi-box-arrow-up-right"></i></a>
 						<?= nu_feedback($errors, 'sal_zzzzsys_form_id') ?>
 						</div>
+					</div>
+					<div class="form-check mb-3">
+						<input type="hidden" name="start_choose" value="0">
+						<input class="form-check-input" type="checkbox" name="start_choose" value="1" id="accStartChoose"<?= !empty($v['start_choose']) ? ' checked' : '' ?>>
+						<label class="form-check-label" for="accStartChoose"><?= h(t('acc_start_choose')) ?></label>
+						<?= nu_info_tip(t('acc_start_choose_tip'), 'ms-1', true, '', 'access-start-tab') ?>
 					</div>
 					<div class="alert alert-info small mb-0 py-2" id="accStartFormNote"<?= $v['start_page'] === 'form' ? '' : ' hidden' ?>><?= h(t('acc_start_form_note')) ?></div>
 				</div>

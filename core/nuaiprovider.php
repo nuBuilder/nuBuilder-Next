@@ -139,7 +139,7 @@ final class NuAiProvider
 		$row = ['name' => mb_substr($name, 0, 100), 'kind' => $kind, 'base_url' => mb_substr($url, 0, 500), 'model' => mb_substr($model, 0, 200), 'temperature' => $temp,
 			'max_tokens' => $max, 'timeout' => $timeout, 'system_text' => trim((string)($in['system'] ?? '')), 'params' => $params,
 			'active' => !empty($in['active']) ? '1' : '0', 'access' => $access, 'levels' => json_encode($levels), 'month_limit' => $limit,
-			'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => self::who()];
+			'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => NuAuth::actor('cron')];
 		$newK = null;
 		if ($access === 'password') {
 			if ($pw !== '') {                                                 // new salt + key from the password
@@ -182,14 +182,12 @@ final class NuAiProvider
 
 	public static function settings(): array
 	{
-		try { $j = json_decode((string)nu_setting_value(self::SETTING), true); } catch (Throwable) { $j = null; }
-		return ['allow_private' => is_array($j) && !empty($j['allow_private'])];
+		return ['allow_private' => !empty(nu_setting_json(self::SETTING)['allow_private'])];
 	}
 
 	public static function setSettings(bool $allowPrivate): void
 	{
-		NuSchema::ensure();
-		nu_setting_save(self::SETTING, ['setting_value' => json_encode(['allow_private' => $allowPrivate]), 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => self::who()], nu_db());
+		nu_setting_json_save(self::SETTING, ['allow_private' => $allowPrivate]);
 		NuLog::write('ai_provider_settings', 'zzzzsys_nunext_setting', self::SETTING, ['allow_private' => $allowPrivate]);
 	}
 
@@ -408,7 +406,7 @@ final class NuAiProvider
 	private static function record(array $d, string $feature, array $r): void
 	{
 		try {
-			nu_db()->insert(self::CALL, [self::CALL . '_id' => nu_id(), 'provider_id' => $d['id'], 'user_login' => self::who(), 'feature' => $feature, 'model' => mb_substr($d['model'], 0, 200),
+			nu_db()->insert(self::CALL, [self::CALL . '_id' => nu_id(), 'provider_id' => $d['id'], 'user_login' => NuAuth::actor('cron'), 'feature' => $feature, 'model' => mb_substr($d['model'], 0, 200),
 				'tokens_in' => (int)$r['in'], 'tokens_out' => (int)$r['out'], 'ms' => (int)$r['ms'], 'status' => $r['ok'] ? 'ok' : 'error',
 				'error' => mb_substr((string)$r['error'], 0, 300), 'created_at' => date('Y-m-d H:i:s')]);
 		} catch (Throwable $e) { error_log('nuBuilder Next AI call log: ' . $e->getMessage()); }
@@ -582,12 +580,6 @@ final class NuAiProvider
 	}
 
 	// ================================================================= helpers
-
-	private static function who(): string
-	{
-		$u = NuAuth::user();
-		return $u ? (!empty($u['globeadmin']) ? 'globeadmin' : (string)($u['login'] ?? '')) : 'cron';
-	}
 
 	public static function hasKey(array $d): bool
 	{

@@ -30,7 +30,7 @@
 	function rebuild() {
 		var data = new FormData(form), my = ++seq;
 		data.set('action', 'build');
-		fetch(form.getAttribute('action'), {method: 'POST', body: data, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+		NuUtil.post(form.getAttribute('action'), data, {raw: true})
 			.then(function (r) { return r.ok ? r.json() : null; })
 			.then(function (j) {
 				if (!j || my !== seq) return;                       // an older answer arriving late
@@ -53,10 +53,8 @@
 	var askHost = document.getElementById('pgAsk');
 	var askCtx = document.getElementById('pgAskCtx'), ctxSize = document.getElementById('pgAskCtxSize'), ctxCache = {};
 	function pagePost(data) {
-		var csrf = form.querySelector('input[name="_csrf"]'), body = new URLSearchParams();
-		body.set('_csrf', csrf ? csrf.value : '');
-		Object.keys(data).forEach(function (k) { if (Array.isArray(data[k])) data[k].forEach(function (v) { body.append(k + '[]', v); }); else body.set(k, data[k]); });
-		return fetch(form.getAttribute('action') || window.location.href, {method: 'POST', body: body, credentials: 'same-origin'}).then(function (r) {
+		var csrf = form.querySelector('input[name="_csrf"]');
+		return NuUtil.post(form.getAttribute('action') || window.location.href, NuUtil.form(data), {csrf: csrf ? csrf.value : '', raw: true, headers: {Accept: '*/*'}}).then(function (r) {
 			if (!r.ok) throw new Error('HTTP ' + r.status);
 			return r;
 		});
@@ -190,12 +188,8 @@
 		if (ctxMsg) ctxMsg.textContent = '';
 		fetch(form.getAttribute('action') || window.location.href, {method: 'POST', body: body, credentials: 'same-origin'}).then(function (r) {
 			if (!r.ok) throw new Error('HTTP ' + r.status);
-			var name = r.headers.get('X-Nu-File-Name') || 'nunext-context.md';
 			return r.blob().then(function (bl) {
-				var url = URL.createObjectURL(bl), a = document.createElement('a');
-				a.href = url; a.download = name; a.className = 'd-none';
-				document.body.appendChild(a); a.click(); a.remove();
-				setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+				NuUtil.save(bl, NuUtil.fileName(r, 'nunext-context.md'));
 				if (ctxMsg) { ctxMsg.textContent = ctxMsg.getAttribute('data-done') || ''; ctxMsg.className = 'small w-100 text-success'; }
 			});
 		}).catch(function (x) {

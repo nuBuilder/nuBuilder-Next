@@ -40,10 +40,6 @@ final class NuSqlSelect
 	}
 
 	/**
-	 * Saves the query and replaces its clauses. $in: sse_code, sse_description, sse_json, sse_sql, sse_edit, clauses (list of
-	 * [ssc_type, ssc_field, ssc_clause, ssc_sort, ssc_order]). @return array{0: string, 1: array} [id, errors]
-	 */
-	/**
 	 * Same graphic although the builder writes it out fully: nuBuilder Forte leaves a table's checkbox list short when the last
 	 * columns are not ticked – a missing entry is false.
 	 */
@@ -63,6 +59,10 @@ final class NuSqlSelect
 		return json_encode($norm($a)) === json_encode($norm($b));
 	}
 
+	/**
+	 * Saves the query and replaces its clauses. $in: sse_code, sse_description, sse_json, sse_sql, sse_edit, clauses (list of
+	 * [ssc_type, ssc_field, ssc_clause, ssc_sort, ssc_order]). @return array{0: string, 1: array} [id, errors]
+	 */
 	public static function save(array $in, string $id = ''): array
 	{
 		$db = nu_db();
@@ -149,27 +149,35 @@ final class NuSqlSelect
 		return $out;
 	}
 
-	/**
-	 * Runs the query for the preview: at most $limit rows, hash variables with empty or current values. Only SELECT / WITH statements.
-	 * @return array{columns: string[], rows: array, more: bool}
-	 */
 	/** Tables a demo visitor's preview may not read (passwords, sessions, keys, mail server settings). */
 	public const DEMO_HIDDEN = NuDemo::HIDDEN_TABLES;
 
 	/**
+	 * Runs the query for the preview: at most $limit rows, hash variables with empty or current values. Only SELECT / WITH statements.
 	 * Runs a SELECT typed in the SQL builder (first $limit rows). exactly one reading statement (NuDemo::readOnlySql –
 	 * no INTO, locks, LOAD_FILE, writes after a WITH), inside a rolled-back read-only transaction with a 15 s time limit
 	 * (NuDB::readOnly). Demo visitors cannot read DEMO_HIDDEN / zzzzsys_nunext_* tables; password hashes are masked for them.
+	 * @return array{columns: string[], rows: array, more: bool}
 	 */
 	public static function preview(string $sql, int $limit = 50): array
 	{
+		return self::readOnlyRows($sql, NuHash::plain(), $limit,
+			static fn(string $col, mixed $v) => $v === null ? null : mb_substr((string)NuSecurity::demoMask($col, $v), 0, 4000));
+	}
+
+	/**
+	 * Runs a SELECT / WITH statement read-only with hash variables: at most $limit rows, each value through $cell(column, value).
+	 * Refused: other statements, and tables hidden from demo visitors. Shared by the preview and the dashboards.
+	 * @return array{columns: string[], rows: array, more: bool}
+	 */
+	public static function readOnlyRows(string $sql, array $hash, int $limit, callable $cell, int $timeout = 15): array
+	{
 		$sql = rtrim(trim($sql), "; \n\r\t");
 		if (!NuDemo::readOnlySql(NuHash::replace($sql, [], NuHash::RAW))) throw new RuntimeException(t('sqb_err_select_only'));
-		$sql = NuHash::replace($sql, NuHash::plain(), NuHash::SQL);
+		$sql = NuHash::replace($sql, $hash, NuHash::SQL);
 		if (!NuDemo::readOnlySql($sql)) throw new RuntimeException(t('sqb_err_select_only'));
 		if (NuDemo::active() && NuDemo::touchesHidden($sql)) throw new RuntimeException(t('demo_not_available'));   // every word, not only FROM / JOIN
-		$db = nu_db();
-		return $db->readOnly(static function (NuDB $db) use ($sql, $limit): array {
+		$run = static function (NuDB $db) use ($sql, $limit, $cell): array {
 			$st = $db->run($sql);
 			$cols = [];
 			for ($i = 0; $i < $st->columnCount(); $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? $i);
@@ -178,11 +186,12 @@ final class NuSqlSelect
 			while (($r = $st->fetch(PDO::FETCH_NUM)) !== false) {
 				if (count($rows) >= $limit) { $more = true; break; }
 				$row = [];
-				foreach ($r as $i => $v) $row[] = $v === null ? null : mb_substr((string)NuSecurity::demoMask($cols[$i] ?? '', $v), 0, 4000);
+				foreach ($r as $i => $v) $row[] = $cell($cols[$i] ?? '', $v);
 				$rows[] = $row;
 			}
 			$st->closeCursor();
 			return ['columns' => $cols, 'rows' => $rows, 'more' => $more];
-		});
+		};
+		return nu_db()->readOnly($run, $timeout);
 	}
 }

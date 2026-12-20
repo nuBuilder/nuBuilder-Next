@@ -3796,6 +3796,76 @@ T.design_panel_resize = async (s) => {
 	}
 };
 
+T.design_panel_dock = async (s) => {
+	// 0.8.1637: the properties panel docked on the left (Option A: rail | panel | form) – buttons in the panel head, the panel menu,
+	// Ctrl+Alt+← / →, dragging the head to an edge (Esc / outside the zones = back), stored per browser; resize from the right edge;
+	// a fly-out covers the panel; phones keep the bottom sheet
+	const p = s.ga, F = 'samplecustomer';
+	if (sql(`SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`) !== '1') { s.skip = 'no sample data'; return; }
+	await p.setViewportSize({width: 1500, height: 900});
+	const geo = () => p.evaluate(() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
+		return {vw: document.documentElement.clientWidth, left: document.documentElement.classList.contains('nuDsDockLeft'), panel: r('#nuDsPanel'), split: r('#nuDsSplit'), form: r('.nuFormContainer'), status: r('.nuDsStatusBar'),
+			pressed: [...document.querySelectorAll('#nuDsPanel .nuDsDockBtn[aria-pressed="true"]')].map((b) => b.dataset.dock).join(','), store: localStorage.getItem('nunext-ds-dock')}; });
+	const clear = () => p.evaluate(() => { try { localStorage.removeItem('nunext-ds-dock'); localStorage.removeItem('nunext-ds-panel-w'); } catch (e) { /* none */ } });
+	try {
+		await clear();
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsPanel .nuDsDockBtn');
+		let g = await geo();
+		expect(!g.left && g.panel[1] >= g.vw - 16 && g.form[1] === g.panel[0] && g.pressed === 'right' && g.store === null, 'default: right ' + JSON.stringify(g));
+		// the button
+		await p.click('#nuDsPanel .nuDsDockBtn[data-dock="left"]'); await p.waitForTimeout(250);
+		g = await geo();
+		expect(g.left && g.panel[0] === 52 && g.panel[1] === 392 && g.form[0] === 392 && g.form[1] >= g.vw - 16 && g.status[0] === 392 && g.split[0] === 388 && g.pressed === 'left' && g.store === 'left',
+			'button: docked left next to the rail ' + JSON.stringify(g));
+		// the resize handle on the right edge: dragging right makes it wider
+		const sb = await p.$eval('#nuDsSplit', (x) => { const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+		await p.mouse.move(sb[0], sb[1]); await p.mouse.down(); await p.mouse.move(sb[0] + 100, sb[1], {steps: 6}); await p.mouse.up(); await p.waitForTimeout(250);
+		g = await geo();
+		expect(Math.abs(g.panel[1] - 492) <= 3 && g.form[0] === g.panel[1], 'wider from the right edge: ' + JSON.stringify(g));
+		// the menu: standard width
+		await p.click('#nuDsPanel .nuDsDockMore'); await p.waitForSelector('#nuDsPanel .nuDsDockMenu.show');
+		await p.click('#nuDsPanel .nuDsDockMenu [data-dock-item="width"]'); await p.waitForTimeout(250);
+		g = await geo();
+		expect(g.panel[1] === 392, 'menu: standard width ' + JSON.stringify(g));
+		// a fly-out covers the panel exactly; the form stays where it is
+		await p.click('#nuDsRailStructure'); await p.waitForSelector('#nuDsFly:not([hidden])');
+		const fly = await p.$eval('#nuDsFly', (x) => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; });
+		g = await geo();
+		expect(fly[0] === 52 && fly[1] === 392 && g.form[0] === 392, 'fly-out over the panel: ' + JSON.stringify([fly, g.form]));
+		await p.click('#nuDsRailStructure'); await p.waitForTimeout(200);
+		// kept after a reload; Ctrl+Alt+→ back to the right (default: nothing stored)
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsPanel .nuDsDockBtn');
+		g = await geo();
+		expect(g.left && g.pressed === 'left', 'kept after a reload');
+		await p.click('.nuDsStatusBar'); await p.keyboard.press('Control+Alt+ArrowRight'); await p.waitForTimeout(250);
+		g = await geo();
+		expect(!g.left && g.panel[1] >= g.vw - 16 && g.store === null, 'Ctrl+Alt+→: right, nothing stored ' + JSON.stringify(g));
+		// drag the head: Esc puts it back, dropping on the left zone docks it there
+		const head = await p.$eval('#nuDsPanel .nuDsHead .nuDsName', (x) => { const r = x.getBoundingClientRect(); return [r.left + 4, r.top + r.height / 2]; });
+		await p.mouse.move(head[0], head[1]); await p.mouse.down(); await p.mouse.move(head[0] - 400, head[1], {steps: 6});
+		expect(await p.locator('.nuDsDockZone').count() === 2, 'drop zones while dragging');
+		await p.keyboard.press('Escape'); await p.mouse.up(); await p.waitForTimeout(200);
+		g = await geo();
+		expect(!g.left && await p.locator('.nuDsDockZone').count() === 0 && await p.evaluate(() => document.getElementById('nuDsPanel').style.transform === ''), 'Esc: back, zones gone');
+		await p.mouse.move(head[0], head[1]); await p.mouse.down(); await p.mouse.move(head[0] - 600, head[1], {steps: 6}); await p.mouse.move(150, head[1], {steps: 8}); await p.mouse.up(); await p.waitForTimeout(250);
+		g = await geo();
+		expect(g.left && g.store === 'left', 'dropped on the left zone: docked left ' + JSON.stringify(g));
+		// the shortcuts dialog names it
+		await p.click('#nuDsRailKeys'); await p.waitForSelector('#nuDsKeysDlg.show');
+		expect(/Alt\+←/.test(await p.textContent('#nuDsKeysDlg')), 'shortcut listed');
+		await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+		// phones / tablets: the bottom sheet, no dock control, the stored choice does not apply
+		await p.setViewportSize({width: 800, height: 900}); await p.waitForTimeout(300);
+		const ph = await p.evaluate(() => { const pn = document.getElementById('nuDsPanel').getBoundingClientRect(); const d = document.querySelector('#nuDsPanel .nuDsDock');
+			return {left: Math.round(pn.left), right: Math.round(pn.right), dock: d ? getComputedStyle(d).display : 'none'}; });
+		expect(ph.left === 0 && ph.right >= 780 && ph.dock === 'none', 'phones: bottom sheet ' + JSON.stringify(ph));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		await clear();
+		await p.setViewportSize({width: 1300, height: 900});
+	}
+};
+
 // design mode Code workspace: switching parts never shows the marks of a check in the previous part's language
 // (swapDoc ran the JavaScript check on the PHP text for a moment – a red line that vanished again)
 T.design_code_switch_nomarks = async (s) => {

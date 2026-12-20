@@ -481,22 +481,9 @@
 	// step by step; the requests go to Form with AI (pages/nuformai.php, D.ai), which writes into the open draft
 	var aiDlg = null;
 	function aiPost(data) {
-		var b = new URLSearchParams();
-		b.set('_csrf', N.csrf);
-		Object.keys(data).forEach(function (k) { b.set(k, data[k]); });
-		return fetch(D.ai, {method: 'POST', body: b, credentials: 'same-origin', headers: {Accept: 'application/json'}}).then(function (r) { return r.json(); });
+		return NuUtil.post(D.ai, NuUtil.form(data), {csrf: N.csrf, strict: true});
 	}
-	function aiCopy(text) {
-		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-		return new Promise(function (ok, fail) {
-			var ta = el('textarea', {readonly: 'readonly', 'class': 'position-fixed top-0 start-0 opacity-0'});
-			ta.value = text; document.body.appendChild(ta); ta.select();
-			var done = false;
-			try { done = document.execCommand('copy'); } catch (e) { done = false; }
-			ta.remove();
-			if (done) ok(); else fail(new Error('copy'));
-		});
-	}
+	function aiCopy(text) { return NuUtil.copy(text); }
 	function askAi() {
 		if (aiDlg) { show(aiDlg.root); return; }
 		var req = el('textarea', {'class': 'form-control', id: 'nuDsAiReq', rows: '3', placeholder: t('fai_request_ph_change')});
@@ -567,11 +554,8 @@
 			msg.textContent = ''; msg.className = 'small mt-1';
 			fetch(D.ai, {method: 'POST', body: body, credentials: 'same-origin'}).then(function (r) {
 				if (!r.ok) throw new Error('HTTP ' + r.status);
-				var name = r.headers.get('X-Nu-File-Name') || 'nunext-context.md';
 				return r.blob().then(function (bl) {
-					var url = URL.createObjectURL(bl), a = el('a', {href: url, download: name, 'class': 'd-none'});
-					document.body.appendChild(a); a.click(); a.remove();
-					setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+					NuUtil.save(bl, NuUtil.fileName(r, 'nunext-context.md'));
 					msg.textContent = t('fai_ctx_done'); msg.className = 'small mt-1 text-success';
 				});
 			}).catch(function (x) { msg.textContent = t('fai_ctx_failed').replace('%s', x.message); msg.className = 'small mt-1 text-danger'; });
@@ -1940,10 +1924,10 @@
 	window.addEventListener('resize', placeQuick);
 
 	function head(kicker, title, iconCls, sub, buttons) {
-		return el('div', {'class': 'nuDsHead'}, [
+		return el('div', {'class': 'nuDsHead', title: phone.matches ? null : t('ds_dock_drag')}, [
 			iconCls ? el('span', {'class': 'nuDsIcon'}, [icon(iconCls)]) : null,
 			el('div', {'class': 'nuDsHeadText'}, [el('div', {'class': 'nuDsKicker', text: kicker}), el('div', {'class': 'nuDsName', text: title}), sub ? el('div', {'class': 'nuDsSub', text: sub}) : null]),
-			buttons ? el('div', {'class': 'nuDsHeadBtns'}, buttons) : null
+			el('div', {'class': 'nuDsHeadBtns'}, (buttons || []).concat([dockCtl()]))   // the dock control: in every head (hidden on phones)
 		]);
 	}
 	function foot(kids) { panel.appendChild(el('div', {'class': 'nuDsFoot'}, kids)); }
@@ -1980,7 +1964,14 @@
 					field(t('builder_status'), 'select', String(f.sfo_status === null || f.sfo_status === undefined || f.sfo_status === '' ? '1' : f.sfo_status), fsave('sfo_status', true),
 						{key: 'sfo_status', options: [['1', t('builder_status_1')], ['0', t('builder_status_0')], ['2', t('builder_status_2')], ['3', t('builder_status_3')]]})])
 			], [
-				field(t('builder_breadcrumb'), 'text', f.sfo_breadcrumb_title, fsave('sfo_breadcrumb_title', true), {key: 'sfo_breadcrumb_title', mono: true, tip: t('builder_breadcrumb_help')})
+				field(t('builder_breadcrumb'), 'text', f.sfo_breadcrumb_title, fsave('sfo_breadcrumb_title', true), {key: 'sfo_breadcrumb_title', mono: true, tip: t('builder_breadcrumb_help')}),
+				// the form's look on tile pages (NuHome::formLook): sfo_json nunext.tile_icon / tile_color – tiles without their own use it
+				el('div', {'class': 'nuDsGrid2'}, [
+					field(t('ds_tile_icon'), 'text', formJson(f).tile_icon || '', function (v) { change('form.save', {fields: {tile_icon: String(v || '').trim()}}, false).catch(function () { /* said */ }); },
+						{key: 'tile_icon', mono: true, list: 'nuDsIcons', ph: f.sfo_type === 'launch' ? 'bi-window' : 'bi-table', tip: t('ds_tile_icon_tip')}),
+					field(t('ds_tile_color'), 'text', formJson(f).tile_color || '', function (v) { change('form.save', {fields: {tile_color: String(v || '').trim()}}, false).catch(function () { /* said */ }); },
+						{key: 'tile_color', mono: true, ph: '#2563eb', tip: t('ds_tile_color_tip')})]),
+				iconsList()
 			]);
 			section('data', t('ds_sec_data'), [
 				el('div', {'class': 'nuDsGrid2'}, [
@@ -1991,6 +1982,14 @@
 				field(t('ds_rc_any'), 'check', (function () { try { return ((JSON.parse(f.sfo_json || '{}') || {}).nunext || {}).record_check === false ? '1' : '0'; } catch (x) { return '0'; } })(),
 					function (v) { change('form.save', {fields: {record_check: v === '1' ? '0' : '1'}}, false).catch(function () { /* said */ }); },
 					{key: 'record_check', tip: D.record_check ? t('ds_rc_any_tip') : t('ds_rc_any_tip_off')}),
+				// test e-mails of this form (core/numailredirect.php): sfo_json nunext.mail_redirect 'always' | 'never', '' = the switch decides
+				field(t('ds_mredir'), 'select', (function () { try { var v = ((JSON.parse(f.sfo_json || '{}') || {}).nunext || {}).mail_redirect; return v === 'always' || v === 'never' ? v : ''; } catch (x) { return ''; } })(),
+					function (v) { change('form.save', {fields: {mail_redirect: v}}, false).catch(function () { /* said */ }); },
+					{key: 'mail_redirect', tip: t('ds_mredir_tip'), options: [['', t('ds_mredir_follow')], ['always', t('ds_mredir_always')], ['never', t('ds_mredir_never')]]}),
+				// a stored value missing from a drop-down's options (core/form/nurender.php): greyed entry (default) | empty as nuBuilder Forte
+				field(t('ds_sel_stale'), 'select', formJson(f).select_stale === 'empty' ? 'empty' : '',
+					function (v) { change('form.save', {fields: {select_stale: v}}, false).catch(function () { /* said */ }); },
+					{key: 'select_stale', tip: t('ds_sel_stale_tip'), options: [['', t('ds_sel_stale_show')], ['empty', t('ds_sel_stale_empty')]]}),
 				// audit columns: created_at / created_by / updated_at / updated_by filled on save (sfo_json nunext.audit)
 				auditSwitch(f),
 				// recycle bin: days the form keeps its deleted records – 0 / empty = off (sfo_json nunext.recycle)
@@ -2486,6 +2485,12 @@
 		show(root);
 	}
 	var tabOrderOn = false, tablesDl = null;
+	function formJson(f) { try { return ((JSON.parse(f.sfo_json || '{}') || {}).nunext) || {}; } catch (x) { return {}; } }
+	var iconsDl = null;
+	function iconsList() {                 // suggestions for the form's tile icon (any bi-… name may be typed)
+		if (!iconsDl) iconsDl = el('datalist', {id: 'nuDsIcons'}, (D.tile_icons || []).map(function (x) { return el('option', {value: x}); }));
+		return iconsDl;
+	}
 	function tablesList() {
 		if (!tablesDl) {
 			tablesDl = el('datalist', {id: 'nuDsTables'});
@@ -4203,11 +4208,12 @@
 	function shortcutsDialog() {
 		if (document.getElementById('nuDsKeysDlg')) return;
 		var mac = /Mac|iPhone|iPad/.test(navigator.platform || ''), C = mac ? '⌘' : 'Ctrl';
-		var rows = BROWSE ? [['F2', 'ds_key_rename_col'], ['Esc', 'ds_key_esc'], [C + '+Z', 'ds_key_undo'], [C + '+Y', 'ds_key_redo'], [C + '+S', 'ds_key_save'], ['?', 'ds_key_keys']] : [
+		var dk = [C + '+Alt+← / ' + C + '+Alt+→', 'ds_key_dock'];
+		var rows = BROWSE ? [['F2', 'ds_key_rename_col'], ['Esc', 'ds_key_esc'], [C + '+Z', 'ds_key_undo'], [C + '+Y', 'ds_key_redo'], [C + '+S', 'ds_key_save'], dk, ['?', 'ds_key_keys']] : [
 			[t('ds_key_click'), 'ds_key_select'], [C + '+A', 'ds_key_all'], ['Esc', 'ds_key_esc'], ['Tab / Shift+Tab', 'ds_key_tab'],
 			['← ↑ → ↓', 'ds_key_move'], [C + '+← ↑ → ↓', 'ds_key_move_big'], ['Shift+← ↑ → ↓', 'ds_key_size'],
 			['F2', 'ds_key_rename'], [C + '+D', 'ds_key_dup'], [C + '+C / ' + C + '+X / ' + C + '+V', 'ds_key_copy'], [mac ? '⌫' : 'Del', 'ds_key_delete'],
-			[C + '+Z', 'ds_key_undo'], [C + '+Y', 'ds_key_redo'], [C + '+S', 'ds_key_save'], [C + '+K', 'ds_key_structure'], ['?', 'ds_key_keys']];
+			[C + '+Z', 'ds_key_undo'], [C + '+Y', 'ds_key_redo'], [C + '+S', 'ds_key_save'], [C + '+K', 'ds_key_structure'], dk, ['?', 'ds_key_keys']];
 		var root = modal('nuDsKeysDlg', t('ds_keys_title'), [el('table', {'class': 'table table-sm nuDsKeys mb-0'}, [el('tbody', {}, rows.map(function (r) {
 			return el('tr', {}, [el('th', {scope: 'row'}, r[0].split(' / ').map(function (k, i) { return el('span', {}, [i ? ' / ' : '', el('kbd', {text: k})]); })), el('td', {text: t(r[1])})]);
 		}))])], [], true);
@@ -4227,6 +4233,9 @@
 			return;
 		}
 		if (mod && (e.key === 'k' || e.key === 'K') && !BROWSE) { e.preventDefault(); e.stopPropagation(); openFly('structure'); return; }
+		if (mod && e.altKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !phone.matches) {   // dock the panel
+			e.preventDefault(); e.stopPropagation(); dock(e.key === 'ArrowLeft' ? 'left' : 'right', true); return;
+		}
 		if (W.kind) return;                                     // the Code / History view has its own keys
 		// F2 rename, Ctrl+Z undo, Ctrl+S (saved anyway), Ctrl+C / X / V copy, cut and paste objects, Tab / Shift+Tab next / previous
 		// object, ? the list of shortcuts
@@ -4311,7 +4320,7 @@
 		w = Math.round(Math.max(320, Math.min(w, Math.max(320, window.innerWidth * 0.6))));
 		document.body.style.setProperty('--nu-ds-panel', w + 'px');
 		var sp = document.getElementById('nuDsSplit'); if (sp) sp.setAttribute('aria-valuenow', String(w));
-		if (save) nuStore.set(PANEL_W_STORE, w === PW_DEF ? null : String(w));
+		if (save) { if (w === PW_DEF) nuStore.remove(PANEL_W_STORE); else nuStore.set(PANEL_W_STORE, String(w)); }   // set(null) would store the text "null"
 		window.dispatchEvent(new Event('resize'));              // the selection marks of the objects follow the narrower form
 		return w;
 	}
@@ -4327,22 +4336,107 @@
 			try { sp.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
 			document.documentElement.classList.add('nuDsResizing');
 			var vw = function () { return document.documentElement.clientWidth; };
-			var off = vw() - e.clientX - panel.getBoundingClientRect().width;   // where on the edge it was grabbed
+			var r0 = panel.getBoundingClientRect(), left = dockSide() === 'left';
+			var off = left ? e.clientX - r0.right : vw() - e.clientX - r0.width;   // where on the edge it was grabbed
+			var widthAt = function (x) { return left ? x - off - r0.left : vw() - x - off; };   // docked left: the right edge moves
 			var raf = 0, last = 0;
-			var move = function (ev) { last = vw() - ev.clientX - off; if (!raf) raf = requestAnimationFrame(function () { raf = 0; panelW(last, false); }); };
+			var move = function (ev) { last = widthAt(ev.clientX); if (!raf) raf = requestAnimationFrame(function () { raf = 0; panelW(last, false); }); };
 			var up = function (ev) {
 				sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up);
 				document.documentElement.classList.remove('nuDsResizing');
-				panelW(vw() - ev.clientX - off, true);
+				panelW(widthAt(ev.clientX), true);
 			};
 			sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
 		});
 		sp.addEventListener('dblclick', function () { panelW(PW_DEF, true); });
 		sp.addEventListener('keydown', function (e) {
-			var w = panel.getBoundingClientRect().width;
-			if (e.key === 'ArrowLeft') { e.preventDefault(); panelW(w + 20, true); }
-			else if (e.key === 'ArrowRight') { e.preventDefault(); panelW(w - 20, true); }
+			var w = panel.getBoundingClientRect().width, grow = dockSide() === 'left' ? 'ArrowRight' : 'ArrowLeft';   // towards the form = wider
+			if (e.key === grow) { e.preventDefault(); panelW(w + 20, true); }
+			else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); panelW(w - 20, true); }
 			else if (e.key === 'Home') { e.preventDefault(); panelW(PW_DEF, true); }
+		});
+	}
+
+	// ------------------------------------------------------------------ dock: the panel on the right (default) or the left (the owner: Option A –
+	// rail | panel | form); the buttons in the panel head, its menu, Ctrl+Alt+← / →, or dragging the head to an edge. Stored per browser
+	// like the width. Wide screens only: phones and tablets keep the bottom sheet. Fly-outs (Structure, Add …) open over a left panel.
+	var DOCK_STORE = 'nunext-ds-dock';
+	function dockSide() { return document.documentElement.classList.contains('nuDsDockLeft') ? 'left' : 'right'; }
+	function dock(side, save) {
+		side = side === 'left' ? 'left' : 'right';
+		var was = dockSide();
+		document.documentElement.classList.toggle('nuDsDockLeft', side === 'left');
+		document.querySelectorAll('.nuDsDockBtn').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-dock') === side ? 'true' : 'false'); });
+		if (save) {
+			if (side === 'left') nuStore.set(DOCK_STORE, 'left'); else nuStore.remove(DOCK_STORE);   // right = the default: nothing stored
+			if (was !== side) say(t(side === 'left' ? 'ds_dock_now_left' : 'ds_dock_now_right'));
+		}
+		window.dispatchEvent(new Event('resize'));              // the selection marks follow the form's new place
+	}
+	function dockKeys() { var C = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'; return [C + '+Alt+←', C + '+Alt+→']; }
+	function dockCtl() {
+		var side = dockSide(), k = dockKeys();
+		var btn = function (s, ic, label, key) {
+			return el('button', {type: 'button', 'class': 'nuDsDockBtn', 'data-dock': s, 'aria-pressed': side === s ? 'true' : 'false', title: label + ' (' + key + ')', 'aria-label': label,
+				onclick: function () { dock(s, true); }}, [icon(ic)]);
+		};
+		var item = function (id, ic, label, key, fn) {
+			return el('li', {}, [el('button', {type: 'button', 'class': 'dropdown-item', 'data-dock-item': id, onclick: fn}, [icon(ic), el('span', {text: label}), key ? el('kbd', {text: key}) : null])]);
+		};
+		return el('div', {'class': 'nuDsDock'}, [
+			el('div', {'class': 'nuDsDockSeg', role: 'group', 'aria-label': t('ds_dock_group')}, [
+				btn('left', 'bi-layout-sidebar', t('ds_dock_left'), k[0]), btn('right', 'bi-layout-sidebar-reverse', t('ds_dock_right'), k[1])]),
+			el('div', {'class': 'dropdown'}, [
+				el('button', {type: 'button', 'class': 'nuDsDockMore', 'data-bs-toggle': 'dropdown', 'aria-expanded': 'false', 'aria-label': t('ds_dock_menu'), title: t('ds_dock_menu')}, [icon('bi-three-dots-vertical')]),
+				el('ul', {'class': 'dropdown-menu dropdown-menu-end nuDsDockMenu'}, [
+					item('left', 'bi-layout-sidebar', t('ds_dock_left'), k[0], function () { dock('left', true); }),
+					item('right', 'bi-layout-sidebar-reverse', t('ds_dock_right'), k[1], function () { dock('right', true); }),
+					el('li', {}, [el('hr', {'class': 'dropdown-divider'})]),
+					item('width', 'bi-arrows', t('ds_dock_reset'), '', function () { panelW(PW_DEF, true); })])])]);
+	}
+	// drag the panel by its head: drop zones at both edges; letting go outside them (or Esc) puts it back
+	function dockDrag() {
+		panel.addEventListener('pointerdown', function (e) {
+			var h = e.target.closest ? e.target.closest('.nuDsHead') : null;
+			if (!h || e.button !== 0 || phone.matches || e.target.closest('button, a, input, select, textarea, label, [contenteditable], .dropdown-menu')) return;
+			var x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, on = false, zones = [], target = null;
+			var start = function () {
+				on = true;
+				document.documentElement.classList.add('nuDsDockDrag');
+				zones = ['left', 'right'].map(function (s) {
+					var z = el('div', {'class': 'nuDsDockZone nuDsDockZone' + (s === 'left' ? 'Left' : 'Right'), 'data-dock': s, 'aria-hidden': 'true'},
+						[icon(s === 'left' ? 'bi-layout-sidebar me-2' : 'bi-layout-sidebar-reverse me-2'), el('span', {text: t(s === 'left' ? 'ds_dock_left' : 'ds_dock_right')})]);
+					document.body.appendChild(z);
+					return z;
+				});
+			};
+			var zoneAt = function (x) {
+				var hit = null;
+				zones.forEach(function (z) { var r = z.getBoundingClientRect(); if (x >= r.left && x <= r.right) hit = z.getAttribute('data-dock'); });
+				return hit;
+			};
+			var move = function (ev) {
+				if (ev.pointerId !== pid) return;
+				if (!on) { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 8) return; start(); }
+				ev.preventDefault();
+				panel.style.transform = 'translateX(' + Math.round(ev.clientX - x0) + 'px)';
+				target = zoneAt(ev.clientX);
+				zones.forEach(function (z) { z.classList.toggle('nuDsDockZoneOn', z.getAttribute('data-dock') === target); });
+			};
+			var stop = function (drop) {
+				document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+				document.removeEventListener('pointercancel', cancel); document.removeEventListener('keydown', esc, true);
+				if (!on) return;
+				panel.style.transform = '';
+				document.documentElement.classList.remove('nuDsDockDrag');
+				zones.forEach(function (z) { z.remove(); });
+				if (drop && target) dock(target, true);
+			};
+			var up = function (ev) { if (ev.pointerId === pid) stop(true); };
+			var cancel = function () { stop(false); };
+			var esc = function (ev) { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopPropagation(); stop(false); } };
+			document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+			document.addEventListener('pointercancel', cancel); document.addEventListener('keydown', esc, true);
 		});
 	}
 
@@ -4354,6 +4448,8 @@
 		document.body.appendChild(fly);
 		document.body.appendChild(panel);
 		panelSplitter();
+		dock(nuStore.get(DOCK_STORE) === 'left' ? 'left' : 'right', false);
+		dockDrag();
 		document.body.appendChild(work);
 		document.body.appendChild(quick);
 		var sheetH = function () { document.documentElement.style.setProperty('--nu-ds-sheet-h', (phone.matches ? panel.offsetHeight : 0) + 'px'); placeQuick(); };

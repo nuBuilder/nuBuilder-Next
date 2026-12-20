@@ -57,6 +57,7 @@ final class NuAdmin
 		'homelayout'    => ['look', 'adm_r_homelayout', false, 'c', []],
 		'listviews'     => ['look', 'adm_r_listviews', false, 'c', []],   // shared list views, default view of a list
 		'email'         => ['comm', 'nav_email', false, 'vc', [NuAcl::FORM_SETUP, NuAcl::FORM_EMAILLOG, NuAcl::FORM_EMAILTEMPLATE]],
+		'mailtest'      => ['comm', 'adm_r_mailtest', false, 'c', []],   // test e-mails: own e-mails to a test address (core/numailredirect.php)
 		'notifications' => ['comm', 'ntf_title', false, 'vc', [NuAcl::FORM_NOTIFY]],
 		'userhelp'      => ['comm', 'uh_admin_title', false, 'vc', [NuAcl::FORM_USERHELP]],
 			// user help pages: view = list, change = write; HTML cleaned on save   // notification centre: view = all + read receipts, change = send

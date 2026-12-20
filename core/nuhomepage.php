@@ -20,6 +20,13 @@ final class NuHomePage
 			NuMigrate::entryNotice(false);
 			nu_redirect(nu_url('home'));
 		}
+		// the user's own start (user menu "Start with the tile page" – where the access level lets users choose): stored, then that page opens
+		if (nu_is_post() && nu_post('action') === 'start_pref' && !$editorPage) {
+			$mode = nu_post('mode') === 'tiles' ? 'tiles' : 'form';
+			$hf = NuHome::homeForm($u);
+			if (NuHome::setStartPref($u, $mode)) nu_flash('success', t($mode === 'tiles' ? 'home_start_now_tiles' : 'home_start_now_form'));
+			nu_redirect($mode === 'tiles' || $hf === null ? nu_url('home', ['tiles' => '1']) : nu_url('form', ['f' => $hf]));
+		}
 		if (nu_is_post()) {
 			// editor of a user start page: the access level's own page goes – it shows the default again (form post)
 			if ($editorPage && nu_post('action') === 'layout_reset') {

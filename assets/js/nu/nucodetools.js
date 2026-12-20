@@ -284,18 +284,7 @@
 	document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openMenu) { var t = openMenu.nuTrigger; closeMenu(); if (t) t.focus(); } });
 	window.addEventListener('resize', closeMenu);
 
-	function copyText(text) {
-		if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-		return new Promise(function (ok, no) {
-			var ta = document.createElement('textarea');
-			ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-			document.body.appendChild(ta); ta.select();
-			var done = false;
-			try { done = document.execCommand('copy'); } catch (e) { done = false; }
-			ta.remove();
-			if (done) ok(); else no(new Error('copy'));
-		});
-	}
+	function copyText(text) { return NuUtil.copy(text); }
 
 	function clipMenu(cm, trigger, ro) {
 		trigger.setAttribute('data-nu-clip', '1');
@@ -1097,24 +1086,21 @@
 	var phpBusy = null, sqlBusy = null;
 	/** SQL: the database parses it without running it; null = no check for this user / database (no marks, no message). */
 	function checkSql(code) {
-		var tok = (window.nuNext && window.nuNext.csrf) || '';
-		if (!tok) { var el = document.querySelector('[data-csrf]'), inp = document.querySelector('input[name="_csrf"]'); tok = el ? el.getAttribute('data-csrf') : (inp ? inp.value : ''); }
 		if (sqlBusy) sqlBusy.abort();
 		sqlBusy = window.AbortController ? new AbortController() : null;
-		var body = new URLSearchParams({action: 'check', lang: 'sql', code: code, _csrf: tok});
-		return fetch(BASE + 'index.php?p=codecheck', {method: 'POST', credentials: 'same-origin', body: body, signal: sqlBusy ? sqlBusy.signal : undefined})
-			.then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+		return codeCheck({action: 'check', lang: 'sql', code: code}, sqlBusy)
 			.then(function (j) { return j.skip ? null : (j.errors || []).map(function (e) { return {line: e.line, col: e.col || 0, sev: 'error', msg: e.msg}; }); });
 	}
 	function checkPhp(code) {
-		var tok = (window.nuNext && window.nuNext.csrf) || '';
-		if (!tok) { var el = document.querySelector('[data-csrf]'), inp = document.querySelector('input[name="_csrf"]'); tok = el ? el.getAttribute('data-csrf') : (inp ? inp.value : ''); }
 		if (phpBusy) phpBusy.abort();
 		phpBusy = window.AbortController ? new AbortController() : null;
-		var body = new URLSearchParams({action: 'check', code: code, _csrf: tok});
-		return fetch(BASE + 'index.php?p=codecheck', {method: 'POST', credentials: 'same-origin', body: body, signal: phpBusy ? phpBusy.signal : undefined})
-			.then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+		return codeCheck({action: 'check', code: code}, phpBusy)
 			.then(function (j) { return (j.errors || []).map(function (e) { return {line: e.line, col: e.col || 0, sev: 'error', msg: e.msg}; }); });
+	}
+	/** POST to the code check (?p=codecheck), the token by NuUtil; a failed request throws (no marks). */
+	function codeCheck(data, ctrl) {
+		return NuUtil.post(BASE + 'index.php?p=codecheck', new URLSearchParams(data), {raw: true, signal: ctrl ? ctrl.signal : undefined})
+			.then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); });
 	}
 	/** Problems of a piece of code: Promise of [{line, col, sev: error|warn, msg}] (lines from 1); null = no check for the language. */
 	function checkCode(code, lang) {

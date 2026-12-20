@@ -235,8 +235,7 @@
 		if (data) { focusSearch(); return; }
 		if (loading) return;
 		loading = true;
-		fetch(tog.getAttribute('data-url'), {credentials: 'same-origin', headers: {Accept: 'application/json'}})
-			.then(function (r) { return r.json(); })
+		NuUtil.get(tog.getAttribute('data-url'))
 			.then(function (j) { if (j && j.ok) { data = j; render(); } })
 			.catch(function () { /* the panel keeps its "…" */ })
 			.then(function () { loading = false; });

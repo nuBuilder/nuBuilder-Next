@@ -438,7 +438,7 @@ final class NuProjectPackage
 	private static function levelField(string $c): string
 	{
 		return match ($c) { 'sal_description' => t('access_description'), 'sal_group' => t('access_group'), 'sal_zzzzsys_form_id' => t('home_form'),
-			'sal_use_2fa' => t('access_2fa'), 'start' => t('acc_start_page'), default => $c };
+			'sal_use_2fa' => t('access_2fa'), 'start' => t('acc_start_page'), 'start_choose' => t('acc_start_choose'), default => $c };
 	}
 
 	private static function labelCol(string $kind): string

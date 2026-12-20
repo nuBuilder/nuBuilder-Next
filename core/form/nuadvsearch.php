@@ -200,21 +200,10 @@ final class NuAdvSearch
 
 	// ================================================================= My searches
 
-	private static function me(): string
-	{
-		$u = NuAuth::user();
-		return !empty($u['globeadmin']) ? 'globeadmin' : (string)($u['id'] ?? '');
-	}
-
 	/** @return list<array{id: string, name: string, adv: string}> */
 	public static function saved(string $formId): array
 	{
-		$db = nu_db();
-		if (!$db->tableExists(NuListView::TABLE)) return [];
-		$out = [];
-		foreach ($db->all('SELECT zzzzsys_nunext_list_view_id AS id, name, definition FROM ' . NuListView::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? ORDER BY name",
-			[self::KEY . $formId, self::me()]) as $r) $out[] = ['id' => (string)$r['id'], 'name' => (string)$r['name'], 'adv' => (string)$r['definition']];
-		return $out;
+		return array_map(static fn($r) => ['id' => $r['id'], 'name' => $r['name'], 'adv' => $r['definition']], NuListView::userNamed(self::KEY . $formId));
 	}
 
 	/** Saves (or replaces by name) a search of the current user. @return string '' = ok, else the error */
@@ -223,18 +212,12 @@ final class NuAdvSearch
 		$name = mb_substr(trim($name), 0, 100);
 		if ($name === '') return t('as_err_name');
 		if (!$adv) return t('as_err_empty');
-		NuSchema::ensure();
-		$db = nu_db();
-		$row = ['definition' => self::encode($adv), 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => self::me()];
-		$id = $db->value('SELECT zzzzsys_nunext_list_view_id FROM ' . NuListView::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? AND name = ?", [self::KEY . $formId, self::me(), $name]);
-		if ($id) $db->update(NuListView::TABLE, $row, 'zzzzsys_nunext_list_view_id', (string)$id);
-		else $db->insert(NuListView::TABLE, ['zzzzsys_nunext_list_view_id' => nu_id(), 'list_key' => self::KEY . $formId, 'scope' => 'user', 'owner' => self::me(), 'name' => $name,
-			'access_ids' => '[]', 'sort_order' => 0] + $row);
+		NuListView::userNamedSave(self::KEY . $formId, $name, self::encode($adv));
 		return '';
 	}
 
 	public static function delete(string $formId, string $id): void
 	{
-		nu_db()->run('DELETE FROM ' . NuListView::TABLE . " WHERE zzzzsys_nunext_list_view_id = ? AND list_key = ? AND scope = 'user' AND owner = ?", [$id, self::KEY . $formId, self::me()]);
+		NuListView::userNamedDelete(self::KEY . $formId, $id);
 	}
 }

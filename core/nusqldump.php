@@ -87,6 +87,12 @@ final class NuSqlDump
 		} finally {
 			gzclose($gz);
 		}
+		return self::finished($file, $res);
+	}
+
+	/** The result of a written dump: its size and whether it is complete (no error and the end marker there). */
+	private static function finished(string $file, array $res): array
+	{
 		$res['bytes'] = (int)@filesize($file);
 		$res['complete'] = $res['error'] === '' && self::complete($file);
 		return $res;
@@ -188,9 +194,7 @@ final class NuSqlDump
 		} finally {
 			gzclose($gz);
 		}
-		$res['bytes'] = (int)@filesize($file);
-		$res['complete'] = $res['error'] === '' && self::complete($file);
-		return $res;
+		return self::finished($file, $res);
 	}
 
 	/** backup.json of a backup zip + whether it holds a complete dump. @return array{meta: array, sql: ?array} */
