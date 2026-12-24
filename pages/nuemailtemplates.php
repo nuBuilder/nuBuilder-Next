@@ -187,7 +187,7 @@ nu_layout_start(t('emt_title'), 'email', ['head' => $id !== '' ? nu_ts_head() : 
 								<button type="button" class="btn btn-outline-secondary" data-wrap="ul" title="<ul><li>"><i class="bi bi-list-ul"></i></button>
 							</div>
 						</div>
-						<textarea class="form-control emtTarget nfdMono" id="emt_body" name="emt_body" rows="14"><?= h($v('emt_body')) ?></textarea>
+						<textarea class="form-control emtTarget nfdMono" id="emt_body" name="emt_body" rows="14" data-nu-grow><?= h($v('emt_body')) ?></textarea>
 						<div class="form-text"><?= h(t('emt_body_help')) ?></div>
 					</div>
 				</div></fieldset></div></div>

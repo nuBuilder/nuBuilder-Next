@@ -143,7 +143,13 @@ html.tox-fullscreen .nuAbsoluteCanvas { isolation: auto; }
 
 /* ---------------------------------------------------------------- subform grid */
 .nuSubform { border: 1px solid var(--bs-border-color); border-radius: .5rem; background: var(--bs-body-bg); overflow: hidden; height: 100%; display: flex; flex-direction: column; }
-.nuSubformScroll { overflow: auto; flex: 1 1 auto; }
+.nuSubformScroll { position: relative; overflow: auto; flex: 1 1 auto; }   /* relative: hidden labels of cut rows must not lengthen the page */
+/* auto / grid layouts: the box ends with its content – 100 % of the wrapper plus the label above ran out of the tab (a second scroll bar) */
+:is(.nuLayout-auto, .nuLayout-grid) .nuWrap_subform > .nuSubform { height: auto; }
+/* phones: all rows, no box that scrolls inside the page (absolute layouts: html.nuPhoneStack) */
+@media (max-width: 575.98px) {
+	:is(.nuLayout-auto, .nuLayout-grid) .nuSubformScroll { max-height: none !important; }
+}
 .nuSubformTable { table-layout: fixed; width: 1px; }   /* the columns' own widths, as nuBuilder Forte: fixed layout = the titles' widths, and a 1 px width grows to their sum – long values in the rows no longer widen the table (max-content did, so the box changed with the data); hidden columns give their room back */
 .nuSubformTable .nuSfTitleText { display: block; overflow: hidden; text-overflow: ellipsis; }
 .nuSubformTable thead th { position: sticky; top: 0; z-index: 2; background: var(--bs-tertiary-bg); font-size: .8rem; font-weight: 600; white-space: nowrap; }
@@ -537,10 +543,13 @@ html.nuPortrait .nuLayout-absolute .nuAbsoluteCanvas { max-width: 720px; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs .ts-wrapper .ts-control { min-height: 38px; font-size: 1rem; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs .nuButton, html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs .nuRunButton,
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_input > button.btn { min-height: 40px; }
+	/* a dashboard shows all its widgets, only the page scrolls */
+	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs:has(> .nuHasDash), html.nuPhoneStack .nuAbsoluteCanvas .nuHasDash { height: auto !important; max-height: none !important; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs.nuWrap_image { width: auto !important; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_run:has(> button) { height: auto !important; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_subform { height: auto !important; }
-	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_subform > .nuSubform { height: auto !important; max-height: 70vh; }
+	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_subform > .nuSubform { height: auto !important; }
+	html.nuPhoneStack .nuAbsoluteCanvas .nuSubformScroll { max-height: none !important; }
 	/* content boxes: their title becomes a section heading, the frame goes (the objects inside follow below it) */
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_contentbox { height: auto !important; pointer-events: auto; margin-top: .5rem; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_contentbox .nuContentBoxContainer { top: 0; height: auto; border: 0; background: none; box-shadow: none; }
@@ -565,7 +574,7 @@ html.nuPhoneStack .nuAbsoluteCanvas > .nuWrap_run:has(> iframe) { height: auto !
 @media (max-width: 575.98px) {
 	html.nuPhoneCards #nuBrowseTable { table-layout: auto !important; width: 100% !important; }
 	html.nuPhoneCards #nuBrowseTable > thead { display: none; }
-	html.nuPhoneCards #nuBrowseTable > tbody > tr.nuBrowseRow { display: flex; flex-wrap: wrap; column-gap: .75rem; row-gap: .1rem; align-items: baseline; padding: .65rem .9rem; border-bottom: 1px solid var(--bs-border-color); }
+	html.nuPhoneCards #nuBrowseTable > tbody > tr.nuBrowseRow { height: auto !important; display: flex; flex-wrap: wrap; column-gap: .75rem; row-gap: .1rem; align-items: baseline; padding: .65rem .9rem; border-bottom: 1px solid var(--bs-border-color); }
 	html.nuPhoneCards #nuBrowseTable > tbody > tr.nuBrowseRow > td { display: block; border: 0; padding: 0; width: auto !important; max-width: 100%; white-space: normal; text-align: start !important; background: transparent; box-shadow: none; }
 	html.nuPhoneCards #nuBrowseTable > tbody > tr.nuBrowseRow > td.nuCellTd[style*="display:none"] { display: none !important; }
 	html.nuPhoneCards #nuBrowseTable > tbody > tr.nuBrowseRow > td.nuCellTd:not([style*="display:none"]) ~ td.nuCellTd { font-size: .875rem; color: var(--bs-secondary-color); flex: 0 1 auto; font-weight: 400; }

@@ -137,7 +137,7 @@ nu_layout_start(t('sqb_title'), 'forms', ['head' => '<link rel="stylesheet" href
 				<button type="button" class="btn btn-sm btn-outline-primary" id="sqbPreview"><i class="bi bi-play-fill me-1"></i><?= h(t('sqb_preview')) ?></button>
 				<?php endif; ?>
 			</div>
-			<textarea class="form-control font-monospace sqbSql<?= $err('sse_sql') ?>" id="sse_sql" name="sse_sql" rows="9" spellcheck="false"><?= h($v('sse_sql')) ?></textarea>
+			<textarea class="form-control font-monospace sqbSql<?= $err('sse_sql') ?>" id="sse_sql" name="sse_sql" rows="9" data-nu-grow spellcheck="false"><?= h($v('sse_sql')) ?></textarea>
 			<div class="invalid-feedback"><?= h($errors['sse_sql'] ?? '') ?></div>
 			<div class="form-text"><?= h(t('sqb_manual_hint')) ?></div>
 		</div>

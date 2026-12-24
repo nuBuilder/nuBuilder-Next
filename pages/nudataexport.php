@@ -210,7 +210,7 @@ $fieldErr = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-fe
 					</div>
 					<div class="mb-3">
 						<label class="form-label" for="dxpDesc"><?= h(t('fi_description')) ?></label>
-						<textarea class="form-control" id="dxpDesc" name="description" rows="2" maxlength="1000"<?= $ro ? ' readonly' : '' ?>><?= h($e['description']) ?></textarea>
+						<textarea class="form-control" id="dxpDesc" name="description" rows="2" data-nu-grow maxlength="1000"<?= $ro ? ' readonly' : '' ?>><?= h($e['description']) ?></textarea>
 					</div>
 					<div class="mb-3">
 						<label class="form-label" for="dxpFormat"><?= h(t('dxp_format')) ?></label>

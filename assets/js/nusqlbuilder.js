@@ -385,7 +385,7 @@
 	function sync() {
 		jsonInput.value = buildJSON();
 		clausesInput.value = JSON.stringify(state.clauses.map(function (c) { return {ssc_type: c.type, ssc_field: c.field, ssc_clause: c.clause, ssc_sort: c.sort, ssc_order: c.order}; }));
-		if (!manual.checked && touched) sqlInput.value = state.tables.length ? buildSQL() : sqlInput.value;
+		if (!manual.checked && touched) { sqlInput.value = state.tables.length ? buildSQL() : sqlInput.value; if (window.nuGrowText) window.nuGrowText(sqlInput); }
 		sqlInput.readOnly = !manual.checked || ro;
 	}
 	manual.addEventListener('change', function () { touched = true; if (!manual.checked) sqlInput.value = buildSQL(); sync(); });

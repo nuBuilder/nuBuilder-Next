@@ -927,6 +927,22 @@ foreach ((new ReflectionClassConstant('NuSchema', 'TABLES'))->getValue() as $tbl
 }
 check('own tables: no column is a reserved word of SQL Server / MySQL', !$resBad, implode(', ', $resBad));
 
+// FAQ: every question has a link id, an answer, and links only to pages its readers may see (0 everybody, 1 acl, 2 admin)
+$faqBad = []; $secRank = [];
+foreach (glob(NU_ROOT . '/docs/pages/*.htm') ?: [] as $f) {
+	$src = (string)file_get_contents($f);
+	preg_match_all('/\sid="([^"]+)"/', $src, $m);
+	foreach ($m[1] as $id) $secRank[$id] = $rank($src);
+}
+$faq = (string)file_get_contents(NU_ROOT . '/docs/pages/15-00-faq.htm');
+$faqN = preg_match_all('~<details class="doc-q" id="(faq-[a-z0-9-]+)"([^>]*)><summary>(.+?)</summary><p>(.+?)</p></details>~s', $faq, $qm, PREG_SET_ORDER);
+foreach ($qm as $q) {
+	$may = str_contains($q[2], 'data-doc="admin"') ? 2 : (str_contains($q[2], 'data-acl=') ? 1 : 0);
+	preg_match_all('/href="#([^"]+)"/', $q[4], $m);
+	foreach ($m[1] as $l) if (($secRank[$l] ?? 0) > $may) $faqBad[] = $q[1] . ' → ' . $l;
+}
+check('faq: questions well formed, links only to pages their readers may see', $faqN > 60 && $faqN === substr_count($faq, '<details') && !$faqBad, $faqN . ' ' . implode(', ', $faqBad));
+
 $onDisk = array_map('basename', glob(NU_ROOT . '/docs/pages/*.htm') ?: []);
 check('help: every page file is in toc.json and the other way round', !array_diff($onDisk, $tocFiles) && !array_diff($tocFiles, $onDisk) && count($tocFiles) === count(array_unique($tocFiles)),
 	implode(', ', array_merge(array_diff($onDisk, $tocFiles), array_diff($tocFiles, $onDisk))));

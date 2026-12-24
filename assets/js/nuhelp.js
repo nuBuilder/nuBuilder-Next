@@ -167,6 +167,7 @@
 		this.sections.forEach(function (sec) {
 			var subs = Array.prototype.slice.call(sec.querySelectorAll('.doc-sub'));
 			self.fnFilter(sec, words);
+			faqFilter(sec, words);
 			if (words.length && basicMode && sec.getAttribute('data-level') === 'advanced') {   // hidden topics are not searched
 				sec.hidden = true; show(sec, false);
 				return;
@@ -198,6 +199,85 @@
 		this.hits = hits;
 		return hits;
 	};
+
+	// ------------------------------------------------------------------ FAQ: topics with questions (details.doc-q)
+	/** Search over the whole help: only the matching questions; one that matches in its answer opens (and closes again afterwards). */
+	function faqFilter(sec, words) {
+		var topics = sec.querySelectorAll('.doc-faq');
+		if (!topics.length) return;
+		if (words.length && sec.nuFaqReset) sec.nuFaqReset();
+		var allOfIt = words.length > 0 && matches(ownText(sec), words);
+		Array.prototype.forEach.call(topics, function (topic) {
+			var h3 = topic.querySelector('h3'), all = !words.length || allOfIt || matches(h3 ? h3.textContent : '', words), n = 0;
+			Array.prototype.forEach.call(topic.querySelectorAll('.doc-q'), function (q) {
+				var ok = all || matches(q.textContent, words);
+				q.classList.toggle('doc-qOutG', !ok);
+				if (ok) n++;
+				var inAnswer = !all && ok && !matches(q.querySelector('summary').textContent, words);
+				if (inAnswer && !q.open) { q.open = true; q.nuBySearch = true; }
+				else if (!inAnswer && q.nuBySearch) { q.open = false; q.nuBySearch = false; }
+			});
+			topic.nuFnShown = words.length ? n : undefined;   // counts like a group of the function reference
+		});
+	}
+	/** Filter field, topic buttons and Open all above the questions; a button in each answer copies the link to its question. */
+	function faqInit(root) {
+		var box = root.querySelector('.doc-faq-tools');
+		if (!box) return;
+		var sec = box.closest('section'), tx = function (k) { return box.getAttribute('data-' + k) || ''; };
+		var topics = Array.prototype.slice.call(sec.querySelectorAll('.doc-faq')), qs = Array.prototype.slice.call(sec.querySelectorAll('.doc-q')), pick = '';
+		var find = NuUtil.el('input', {type: 'search', class: 'form-control', id: 'faqFind', placeholder: tx('find'), 'aria-label': tx('find'), autocomplete: 'off'});
+		var openAll = NuUtil.el('button', {type: 'button', class: 'btn btn-outline-secondary text-nowrap', id: 'faqOpenAll'}, tx('open'));
+		var info = NuUtil.el('div', {class: 'small text-body-secondary mt-2', id: 'faqCount', 'aria-live': 'polite'});
+		var chips = NuUtil.el('div', {class: 'btn-group-topics', id: 'faqTopics'});
+		[['', tx('all')]].concat(topics.map(function (t) { return [t.id, t.querySelector('h3').textContent]; })).forEach(function (c) {
+			var b = NuUtil.el('button', {type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-topic': c[0]}, c[1]);
+			b.addEventListener('click', function () { pick = pick === c[0] ? '' : c[0]; draw(); });
+			chips.appendChild(b);
+		});
+		function shownQs() { return qs.filter(function (q) { return !q.classList.contains('doc-qOutL'); }); }
+		function draw() {
+			var words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+			topics.forEach(function (t) {
+				var title = t.querySelector('h3').textContent, n = 0;
+				Array.prototype.forEach.call(t.querySelectorAll('.doc-q'), function (q) {
+					var ok = (!pick || pick === t.id) && (!words.length || matches(title + ' ' + q.textContent, words));
+					q.classList.toggle('doc-qOutL', !ok);
+					if (ok) n++;
+				});
+				t.classList.toggle('doc-faqOut', n === 0);
+			});
+			Array.prototype.forEach.call(chips.children, function (b) {
+				var on = b.getAttribute('data-topic') === pick;
+				b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+			});
+			var n = shownQs().length;
+			info.textContent = !words.length && !pick ? '' : (n ? tx('shown').replace('%s', n).replace('%s', qs.length) : tx('none'));
+			openLabel();
+		}
+		function allOpen() { var s = shownQs(); return s.length > 0 && s.every(function (q) { return q.open; }); }
+		function openLabel() { openAll.textContent = allOpen() ? tx('close') : tx('open'); }
+		openAll.addEventListener('click', function () { var on = !allOpen(); shownQs().forEach(function (q) { q.open = on; }); openLabel(); });
+		find.addEventListener('input', draw);
+		find.addEventListener('keydown', function (e) { if (e.key === 'Escape' && find.value) { e.preventDefault(); find.value = ''; draw(); } });
+		sec.nuFaqReset = function () { if (find.value || pick) { find.value = ''; pick = ''; draw(); } };
+		qs.forEach(function (q) {
+			q.addEventListener('toggle', openLabel);
+			var icon = NuUtil.el('i', {class: 'bi bi-link-45deg', 'aria-hidden': 'true'});
+			var b = NuUtil.el('button', {type: 'button', class: 'btn btn-sm btn-link p-1 doc-q-link', title: tx('link'), 'aria-label': tx('link')}, icon);
+			b.addEventListener('click', function () {
+				NuUtil.copy(location.origin + location.pathname + '?p=help#' + q.id).then(function () {
+					icon.className = 'bi bi-check-lg'; b.title = tx('copied');
+					setTimeout(function () { icon.className = 'bi bi-link-45deg'; b.title = tx('link'); }, 1500);
+				}, function () { /* clipboard refused: expected without https */ });
+			});
+			q.appendChild(b);
+		});
+		box.appendChild(NuUtil.el('div', {class: 'd-flex gap-2'}, [find, openAll]));
+		box.appendChild(chips);
+		box.appendChild(info);
+		draw();
+	}
 
 	// ------------------------------------------------------------------ function references (core/nufnref.php)
 	/** Global search: in a group of a function reference only the matching functions (all when the group title matches). */
@@ -341,6 +421,7 @@
 		if (wrap) wrap.hidden = true;
 	}
 	markDetails(guideBody);
+	faqInit(guideBody);
 	/** True when the level hides el (advanced topic or closed detail passage). */
 	function hiddenByLevel(el) {
 		if (!el || !el.closest) return false;
@@ -479,6 +560,10 @@
 	function reveal(el) {
 		var pane = el && el.closest ? el.closest('.nuFnPane') : null;
 		if (pane && !pane.classList.contains('active')) fnTab(pane.id);
+		// FAQ: a link to a question opens it; one hidden by the filter is shown again
+		var topic = el && el.closest ? el.closest('.doc-faq') : null, q = el && el.closest ? el.closest('.doc-q') : null;
+		if (topic && (topic.classList.contains('doc-faqOut') || (q && q.classList.contains('doc-qOutL')))) topic.closest('section').nuFaqReset();
+		if (q) q.open = true;
 	}
 	function jump(t) {
 		if (!t) return;

@@ -12,7 +12,8 @@
   "data-level=\"advanced\" on a section (or doc-sub) marks an advanced topic: shown only at the reading level Everything (nuhelp.js).",
   "data-level=\"detail\" on a <p> / <li> (Guide pages) marks a passage only for readers who want everything: a column name, an internal, an exception or a difference to nuBuilder Forte. Hidden at the level Essentials (… opens it). Never on the lead, the first paragraph after a heading or the only content of a topic (dev/tests/run.php checks it); dev/doc_details.py lists candidates.",
   "No version numbers in the text – the change history is CHANGELOG.md.",
-  "Function references: <div data-nu-fnref=\"tabs\"></div> is replaced with docs/nunext-functions.json (core/nufnref.php)."
+  "Function references: <div data-nu-fnref=\"tabs\"></div> is replaced with docs/nunext-functions.json (core/nufnref.php).",
+  "FAQ (15-00-faq.htm): one <div class=\"doc-sub doc-faq\"> per topic, one <details class=\"doc-q\" id=\"faq-…\"> per question (id = its link, never renamed); an answer links only to pages its readers may see (dev/tests/run.php)."
  ],
  "chapters": [
   {
@@ -58,6 +59,14 @@
      "file": "01-06-tutorial-doc.htm"
     }
    ]
+  },
+  {
+   "n": 15,
+   "id": "faq",
+   "title": "Frequently asked questions",
+   "tab": "guide",
+   "file": "15-00-faq.htm",
+   "pages": []
   },
   {
    "n": 2,
@@ -603,27 +612,11 @@
   },
   {
    "n": 14,
-   "id": "more",
-   "title": "Glossary, troubleshooting and FAQ",
+   "id": "glossary",
+   "title": "Glossary",
    "tab": "guide",
-   "file": "14-00-more.htm",
-   "pages": [
-    {
-     "id": "glossary",
-     "title": "Glossary",
-     "file": "14-01-glossary.htm"
-    },
-    {
-     "id": "trouble",
-     "title": "Troubleshooting",
-     "file": "14-02-trouble.htm"
-    },
-    {
-     "id": "faq",
-     "title": "FAQ",
-     "file": "14-03-faq.htm"
-    }
-   ]
+   "file": "14-01-glossary.htm",
+   "pages": []
   }
  ]
 }

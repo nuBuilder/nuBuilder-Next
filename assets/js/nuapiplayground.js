@@ -353,6 +353,15 @@
 		});
 	});
 
+	// endpoints: every typed word must be in the method, path, label or scope
+	$('#apgEpFind').addEventListener('input', function () {
+		var words = this.value.toLowerCase().split(/\s+/).filter(Boolean);
+		$$('.apgEp').forEach(function (b) {
+			var t = b.textContent.toLowerCase();
+			b.hidden = !words.every(function (w) { return t.indexOf(w) >= 0; });
+		});
+	});
+
 	function save(asNew) {
 		$$('#apgForm .is-invalid').forEach(function (x) { x.classList.remove('is-invalid'); });
 		$$('#apgForm [data-for]').forEach(function (x) { x.textContent = ''; });

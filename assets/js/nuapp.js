@@ -442,7 +442,7 @@
 			var frame = ta.offsetHeight - ta.clientHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
 			var last = Array.prototype.reduce.call(main.children, function (y, c) { return Math.max(y, c.getBoundingClientRect().bottom); }, 0);
 			var free = window.innerHeight - (last + window.scrollY + parseFloat(getComputedStyle(main).paddingBottom));
-			var min = ta.offsetHeight, h = Math.min(min + free, max * line + frame);
+			var min = ta.offsetHeight, h = Math.min(Math.max(min + free, ta.scrollHeight + ta.offsetHeight - ta.clientHeight), max * line + frame);   // no room: as high as its text
 			if (h > min) ta.style.height = Math.floor(h) + 'px';
 			own = ta.offsetHeight;
 		};
@@ -451,6 +451,35 @@
 		window.addEventListener('resize', fit);
 		document.addEventListener('shown.bs.tab', fit);
 	});
+
+	// ---------------------------------------------------------------- textarea[data-nu-grow]: as high as its text – never less than its own
+	// height, at most 60 % of the window (then it scrolls); a height the user dragged stays. Texts set by a script: window.nuGrowText(el)
+	(function () {
+		var SEL = 'textarea[data-nu-grow]';
+		function grow(ta) {
+			if (!ta.offsetParent || document.documentElement.classList.contains('nuDesigning')) return;   // in a hidden tab: when it is shown
+			if (ta._nuGrow === undefined) ta._nuGrow = {min: ta.offsetHeight, own: ta.offsetHeight};
+			var g = ta._nuGrow, y = window.scrollY;
+			if (Math.abs(ta.offsetHeight - g.own) > 2) return;                 // dragged by the user
+			if (g.own > g.min) ta.style.height = g.min + 'px';                 // measured at its own height, so it can shrink again
+			var h = Math.max(g.min, Math.min(ta.scrollHeight + ta.offsetHeight - ta.clientHeight, Math.floor(window.innerHeight * .6)));
+			if (h > ta.offsetHeight) ta.style.height = h + 'px';
+			g.own = ta.offsetHeight;
+			if (window.scrollY !== y) window.scrollTo({top: y, behavior: 'instant'});
+		}
+		function scan(root) {
+			root = root || document;
+			if (root.matches && root.matches(SEL)) grow(root);
+			root.querySelectorAll(SEL).forEach(grow);
+		}
+		window.nuGrowText = scan;
+		scan();
+		window.addEventListener('load', function () { scan(); });
+		['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target.matches && e.target.matches(SEL)) grow(e.target); }); });
+		['shown.bs.tab', 'shown.bs.collapse'].forEach(function (ev) { document.addEventListener(ev, function () { scan(); }); });
+		document.addEventListener('toggle', function (e) { if (e.target.open) scan(e.target); }, true);       // <details>
+		var tm; window.addEventListener('resize', function () { clearTimeout(tm); tm = setTimeout(function () { scan(); }, 120); });
+	})();
 
 	// ---------------------------------------------------------------- height of the sticky top bar as --nu-nav-h: sticky
 	// bars below it (start page edit bar) stop under it instead of sliding behind it

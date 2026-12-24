@@ -9,6 +9,8 @@ page) for how to use it.
 - **Works on every screen** – phones, tablets and desktops; light, dark or automatic mode; checked against WCAG 2.1 A/AA and the target size of WCAG 2.2 (24 px on touch screens, 16 px text in fields so phones do not zoom, nothing below 12 px).
 - **One header on phones** – every page starts with ‹ previous page and its title; a record's title on its own row with the buttons below; tabs that scroll in one row; icon buttons on tablets; start page notices in one strip that folds.
 - **Fast pages** – own statements sent in one step, compressed pages, minified scripts and styles, form definitions of sub-forms and lookups read together, the help kept ready built.
+- **FAQ** – about 90 questions and answers by topic in the documentation (user menu → *FAQ*), with a filter and a link per question; users see only what concerns them.
+- **Room is used** – sub-forms, editors and lists reach down to the end of the window, text fields grow with their text, on phones only the page scrolls; tables that are too wide become cards.
 - **Tidy lists on phones** – at most three buttons in a list's title bar (the rest in ⋮), folded filters (also on tablets when a list has more than three), cards or table per list; system rows hidden until you ask for them.
 - **View mode of a record** – the whole record as a read-only data sheet: every tab at once, sub-forms as tables, key facts on top, ← / → through the list, prints alone; every form and the user form; per form "Always open in view mode" for each user; on phones sub-form rows as cards with a Cards | Table switch; Back closes it when you opened it; the user form's view has *Reset password…*.
 - **Fast lists** – search, filters, sorting and paging; an advanced search with conditions per column and saved searches;
@@ -40,7 +42,7 @@ page) for how to use it.
 - **Outdated drop-down values** – a stored value whose option was removed later shows as a greyed "(no longer in the list)" entry instead of an empty box; per form switchable back to nuBuilder Forte's empty box.
 - **Form tile icons** – a form brings its own tile icon and colour (design mode), used on every tile page; single tiles can still have their own.
 - **Recently used** – the start page row and the side bar, optionally without the pages that are already favourites.
-- **Secure sign-in** – two-step login (authenticator app or e-mail code), passkeys, single sign-on (OpenID Connect: Microsoft
+- **Secure sign-in** – two-step login (authenticator app or e-mail code), passkeys (phones offer the fingerprint after the first sign-in), single sign-on (OpenID Connect: Microsoft
   Entra ID, Google Workspace, Keycloak …) and *Forgot password* by e-mail.
 - **Eleven languages** – including Arabic (right to left) and regional variants of English and German; themes per access level
   or chosen by the user.

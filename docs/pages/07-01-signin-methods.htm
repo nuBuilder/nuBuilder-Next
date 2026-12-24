@@ -34,7 +34,7 @@
 </div>
 <div class="doc-sub">
 	<h3 id="passkeys-admin">Passkeys</h3>
-	<p>Users add passkeys themselves (<a href="#passkeys">Security → Passkeys</a>) – only the user's own device can create one. A passkey can then replace the authenticator code or the e-mail code, confirm dangerous actions instead of the password and, with the second switch on, sign in without a password.</p>
+	<p>Users add passkeys themselves (<a href="#passkeys">Security → Passkeys</a>) – only the user's own device can create one. A passkey can then replace the authenticator code or the e-mail code, confirm dangerous actions instead of the password and, with the second switch on, sign in without a password. While that switch is on, phones and tablets offer it once after a sign-in with the password (<em>Sign in faster next time?</em>) – per user and device, only when the device has a screen lock.</p>
 	<ul>
 	<li><strong>Address</strong>: browsers offer passkeys only on <code>https</code> (or <code>localhost</code>) and for a domain name, never an IP address. A passkey belongs to the host of the installation's address – set <code>$nuConfigBaseURL</code> (also behind a proxy). Changing the domain makes all saved passkeys useless; users then add new ones.</li>
 	<li><strong>What is checked</strong>: the signature with the public key saved when the passkey was added (ES256, RS256 or Ed25519), the site address and the one-time challenge of this sign-in, the user-verification flag (sign-in without a password and confirmations) and the passkey's counter – a counter that does not go up points to a copied passkey and is refused. The maker's certificate is not checked (attestation "none"), as usual for company applications.</li>

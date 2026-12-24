@@ -121,8 +121,8 @@ nu_layout_start(t('pg_title'), 'forms', ['head' => $head]);
 		<div class="row g-3">
 			<div class="col-xl-7">
 				<fieldset class="card shadow-sm card-body"<?= $locked ? ' disabled' : '' ?>>
-					<?= $row('pge_instruction', t('pg_instruction'), '<textarea class="form-control pgInput' . $err('pge_instruction') . '" id="pge_instruction" name="pge_instruction" rows="3" maxlength="3000">' . h((string)$val['pge_instruction']) . '</textarea>' . $fb('pge_instruction')) ?>
-					<?= $row('pge_prompt', t('pg_prompt'), '<textarea class="form-control pgInput' . $err('pge_prompt') . '" id="pge_prompt" name="pge_prompt" rows="6" placeholder="' . h(t('pg_prompt_ph')) . '"' . ($rec ? '' : ' autofocus') . '>' . h((string)$val['pge_prompt']) . '</textarea>' . $fb('pge_prompt'), true) ?>
+					<?= $row('pge_instruction', t('pg_instruction'), '<textarea class="form-control pgInput' . $err('pge_instruction') . '" id="pge_instruction" name="pge_instruction" rows="3" data-nu-grow maxlength="3000">' . h((string)$val['pge_instruction']) . '</textarea>' . $fb('pge_instruction')) ?>
+					<?= $row('pge_prompt', t('pg_prompt'), '<textarea class="form-control pgInput' . $err('pge_prompt') . '" id="pge_prompt" name="pge_prompt" rows="6" data-nu-grow placeholder="' . h(t('pg_prompt_ph')) . '"' . ($rec ? '' : ' autofocus') . '>' . h((string)$val['pge_prompt']) . '</textarea>' . $fb('pge_prompt'), true) ?>
 					<?= $row('pge_language', t('pg_languages'), $multi('pge_language', $labelsOf(NuPrompt::languages()), NuPrompt::list($val['pge_language']))) ?>
 					<?= $row('pge_scope', t('pg_scopes'), $multi('pge_scope', $labelsOf(NuPrompt::scopes()), NuPrompt::list($val['pge_scope']))) ?>
 					<?= $row('pge_tag', t('pg_topics'), '<div class="d-flex gap-2"><div class="flex-grow-1 min-w-0">' . $multi('pge_tag', $labelsOf(NuPrompt::topics()), NuPrompt::list($val['pge_tag']))

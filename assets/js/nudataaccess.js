@@ -26,6 +26,7 @@
 		tmp.innerHTML = html;
 		var row = tmp.firstElementChild;
 		body.appendChild(row);
+		if (window.nuPhoneCardsLabel) window.nuPhoneCardsLabel(body.closest('table').parentNode);   // phones: column titles in the new card
 		syncType(row);
 		var f = row.querySelector('select, input');
 		if (f) f.focus();

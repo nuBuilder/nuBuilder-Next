@@ -1120,3 +1120,51 @@ T.phone_more_menu_fits = async (s) => {
 		expect(items.every((x) => x.r <= 390), 'an entry runs out of the screen: ' + JSON.stringify(items.filter((x) => x.r > 390)));
 	} finally { await ctx.close(); }
 };
+
+T.size_review_pages = async (s) => {
+	// phones: no list card, table or box is cut or wider than the page (size review of all pages)
+	const p = s.ga;
+	const wide = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+	try {
+		await p.setViewportSize({width: 390, height: 800});
+		await open(p, 'index.php?p=form&f=nucodesnippet');
+		await p.waitForTimeout(400);
+		const over = await p.evaluate(() => { const r = [...document.querySelectorAll('#nuBrowseTable tr.nuBrowseRow')]; return {n: r.length, cut: r.filter((x) => x.scrollHeight > x.clientHeight + 2).length}; });
+		expect(over.cut === 0, 'cards of a list with a row height: ' + JSON.stringify(over));
+		await open(p, 'index.php?p=dataaccess&f=samplecustomer&tab=level');
+		expect(await wide() <= 0, 'data access not wider than the page');
+		expect(await p.evaluate(() => getComputedStyle(document.querySelector('#daLevelForm thead')).display) === 'none', 'data access as cards');
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + sql('SELECT sample_customer_id FROM sample_customer ORDER BY cus_code LIMIT 1') + '&layout=absolute');
+		await p.evaluate(() => { const h = document.querySelector('.nuHtml [data-nu-dashboard]'); document.querySelector('.nuTab[aria-controls="' + h.closest('.nuTabPane').id + '"]').click(); });
+		await p.waitForSelector('.nuHasDash .nuDashCard');
+		await p.waitForTimeout(1200);
+		const dash = await p.evaluate(() => { const d = document.querySelector('.nuHasDash'); return [d.scrollHeight - d.clientHeight, d.scrollWidth - d.clientWidth]; });
+		expect(dash[0] <= 1 && dash[1] <= 1, 'dashboard without a box of its own: ' + dash);
+		await open(p, 'index.php?p=objectgrid&f=sampleorder');
+		await p.waitForSelector('#ogTable td[data-og-col=sob_all_id]');
+		const id = await p.evaluate(() => { const t = document.getElementById('ogTable'), b = t.parentNode; b.scrollLeft = 700;
+			return [b.scrollLeft, Math.round(t.querySelector('td[data-og-col=sob_all_id]').getBoundingClientRect().left - b.getBoundingClientRect().left)]; });
+		expect(id[0] > 300 && Math.abs(id[1]) <= 1, 'ID column stays: ' + id);
+		await open(p, 'index.php?p=apiplayground');
+		await p.click('#apgTabEp');
+		await p.fill('#apgEpFind', 'openapi');
+		expect(await p.locator('.apgEp:visible').count() === 1, 'endpoint search');
+	} finally { await p.setViewportSize({width: 1300, height: 900}); }
+};
+
+T.text_grows = async (s) => {
+	// textareas as high as their text: own pages (data-nu-grow) and auto / grid layouts of forms; absolute layouts keep the height
+	const p = s.ga, text = Array(14).fill('line').join('\n');
+	await open(p, 'index.php?p=translations&id=new');
+	const own = await p.evaluate((text) => { const t = document.getElementById('trl_translation'), h = [t.offsetHeight]; const set = (v) => { t.value = v; t.dispatchEvent(new Event('input', {bubbles: true})); h.push(t.offsetHeight); };
+		set(text); set(text.repeat(9)); set(''); return h; }, text);
+	expect(own[1] > own[0] + 100 && own[2] <= 900 * .6 + 1 && own[2] > own[1] && Math.abs(own[3] - own[0]) <= 1, 'grows, stops at 60 %, shrinks: ' + own);
+	const id = sql('SELECT sample_order_id FROM sample_order ORDER BY ord_number LIMIT 1'), h = {};
+	for (const l of ['grid', 'absolute']) {
+		await open(p, 'index.php?p=form&f=sampleorder&r=' + id + '&layout=' + l);
+		h[l] = await p.evaluate((text) => { const t = document.getElementById('ord_note'), a = t.offsetHeight; nuSetValue('ord_note', text); const b = t.offsetHeight; nuHasNotBeenEdited(); return [a, b]; }, text);
+	}
+	expect(h.grid[1] > h.grid[0] + 100, 'grid layout: ' + h.grid);
+	expect(h.absolute[1] === h.absolute[0], 'absolute layout: ' + h.absolute);
+	s.result = JSON.stringify([own, h]);
+};

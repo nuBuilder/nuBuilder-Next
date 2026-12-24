@@ -59,6 +59,8 @@
 		nuNextRunDeferred(row);
 		initSelects(row);
 		fitButtons(row);
+		growTexts(row);
+		fitSubforms();
 		var ev = ((N.events || {})[sf] || {}).afterinsertrow;
 		if (ev) runSnippet(ev, {target: row}, row);
 		return row;

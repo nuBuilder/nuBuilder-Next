@@ -78,7 +78,7 @@ nu_layout_start(t('pwp_title'), 'home', ['container' => 'nuContainer', 'settings
 			<?php if ($nExp || $nSoon): ?><div class="alert alert-info small" id="pwpCounts"><?= h(t('pwp_status', $nExp, $nSoon)) ?></div><?php endif; ?>
 			<details id="pwpLevels"<?= $s['levels'] ? ' open' : '' ?>><summary class="fw-semibold small"><?= h(t('pwp_levels')) ?> <span class="badge text-bg-light border"><?= count($s['levels']) ?></span></summary>
 				<p class="small text-body-secondary mt-2"><?= h(t('pwp_levels_tip')) ?></p>
-				<div class="table-responsive"><table class="table table-sm nu-table align-middle mb-0"><tbody>
+				<div class="table-responsive"><table class="table table-sm nu-table align-middle mb-0" data-nu-phcards><tbody>
 				<?php foreach ($levels as $l): $id = (string)$l['zzzzsys_access_id']; ?>
 					<tr><td><label for="<?= h('pwp_lv_' . $id) ?>"><code><?= h((string)$l['sal_code']) ?></code> <span class="small text-body-secondary"><?= h((string)$l['sal_description']) ?></span></label></td>
 						<td class="nuPwpLevelSel"><?= $every('lv[' . $id . ']', 0, 'pwp_lv_' . $id, true, $s['levels'][$id] ?? null) ?></td></tr>

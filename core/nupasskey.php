@@ -92,6 +92,31 @@ final class NuPasskey
 			. '<div class="small text-danger mt-2" id="' . $err . '" role="alert" hidden></div>';
 	}
 
+	/**
+	 * The offer on phones and tablets after a sign-in with the password: "Sign in faster next time?" (Set up / Not now) – on the first page
+	 * after the sign-in, while signing in without a password is on. nupasskey.js shows it only on a touch device with a screen lock,
+	 * once per device and user (localStorage nunext-pk-ask:<user>). '' = nothing to offer.
+	 */
+	public static function offer(): string
+	{
+		if (empty($_SESSION[NuSess::PASSKEY_ASK])) return '';
+		if (in_array((string)($_GET['p'] ?? ''), ['password', 'setupwizard', 'security', 'reauth', 'update'], true)) return '';   // later: these pages want something else first
+		unset($_SESSION[NuSess::PASSKEY_ASK]);
+		$u = NuAuth::user();
+		if (!$u || !empty($u['demo']) || NuImpersonate::active() || !self::loginReady() || self::count((string)$u['id']) >= self::MAX_PER_USER) return '';
+		return '<div class="nuPkOffer" id="nuPkOffer" role="region" aria-labelledby="nuPkOfferTitle" data-user="' . h(self::deviceKey((string)$u['id'])) . '" hidden>' . nu_csrf_field()
+			. '<div class="fw-semibold" id="nuPkOfferTitle"><i class="bi bi-fingerprint me-2" aria-hidden="true"></i>' . h(t('pk_ask_title')) . '</div>'
+			. '<p class="small mb-2 mt-1" id="nuPkOfferText" role="status" data-done="' . h(t('pk_ask_done', t('pk_login_btn'))) . '">' . h(t('pk_ask_text')) . '</p>'
+			. '<div class="d-flex flex-wrap align-items-start gap-2" id="nuPkOfferActs"><div>' . self::button('add', t('pk_ask_yes'), 'btn btn-primary', 'nuPkOfferYes') . '</div>'
+			. '<button type="button" class="btn btn-outline-secondary" id="nuPkOfferNo">' . h(t('pk_ask_no')) . '</button></div></div>' . self::script();
+	}
+
+	/** Name of a user in this browser's storage (the id itself is not written there). */
+	public static function deviceKey(string $userId): string
+	{
+		return substr(hash('sha256', 'pk|' . $userId), 0, 12);
+	}
+
 	public static function script(): string
 	{
 		return '<script src="' . nu_asset('assets/js/nupasskey.js') . '"></script>';

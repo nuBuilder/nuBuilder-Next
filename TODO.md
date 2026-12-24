@@ -163,6 +163,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Field data access – open from specs 04 / 07** (0.8.480): rules not copied by form clone / App cloner; report overview "forms ×
       fields × subjects"; logging reads of withheld fields; masked "replace the whole value"; Security check list of ro / hide fields while
       protect_fields is off.
+- [ ] **Fingerprint sign-in on phones** (0.8.1681) – please verify on a real phone (Android and iPhone): the card after the sign-in, *Set up*, the next sign-in with *Sign in with a passkey*.
 
 ## Forms and design mode
 - [ ] **Design mode status line, Preview, column type** (0.8.1589–0.8.1594) – please verify on a real form: the status line at the bottom (state, last change, Saved / Undone messages, an error that stays until ×); *Preview* opens the draft in a new tab; the column type under *ID / field*; dragging objects below the form's end and several objects to the top / left edge.
@@ -346,6 +347,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       needs a long press). SQL Server not tested (the date range filter compares the list column with 'Y-m-d H:i:s' text).
 - [ ] **Procedures list: search in code** (0.8.1254) – please verify: tick *Code* next to the search of the procedures list; procedures whose PHP or JavaScript contains the text are found.
 - [ ] **Forms, please verify** (0.8.1316 / 0.8.1328 / 0.8.1329 / 0.8.1332) – row details with own content, child-table lists and the record form on a real list (Expand all, mode one, kept after a reload); the leave dialogue (Discard as a red link above); a sub-form whose beforeinsertrow sets nuCancel; date fields of own pages in the language's format (user form Valid until, additional levels) also typed by hand.
+- [ ] **Use of space** (0.8.1678 / 0.8.1679) – please verify in your own forms: sub-forms at the end of a tab and text fields that grow (automatic and grid layouts), dashboards in forms on a phone.
 
 ## Users, access levels and permissions
 - [ ] **Help pages: language, picture library, prefilled translations; own levels on new installations** (0.8.1557) – a new page has the default language; that language is not offered as a translation; a new translation starts as a copy; Insert → Picture from the library; a new installation has *Users hand out only their own access levels* on.
@@ -565,6 +567,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       FAQ; and whether the 24 "advanced" flags fit.
 - [ ] **Code in files – help page** (option D of the proposal below): the new-page model, the include variables.
 - [ ] **English only**: the help (`docs/pages/*.htm` + `docs/toc.json`) – extend the matching page with every new feature.
+- [ ] **FAQ** (0.8.1680) – please read the answers, above all production use, databases and cost; add questions that come up in the forum.
 
 ## Proposal: multi-tenancy (30 Oct 2026) – waiting for the owner's decision
 Recommendation: **A1 · B1 · C1 · D2 · E1 · F1**. Pick the options, then it is built.

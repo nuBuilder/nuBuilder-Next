@@ -154,7 +154,7 @@ nu_layout_start(t('trl_title'), 'forms', ['head' => $view === 'missing' && $id =
 							<?= nu_csrf_field() ?><input type="hidden" name="action" value="ai_save">
 							<textarea class="d-none" name="ai_answer" aria-hidden="true"><?= h((string)($_POST['ai_answer'] ?? '')) ?></textarea>
 							<div class="small text-body-secondary mb-2"><?= h(t('trl_ai_preview', count($aiPreview['rows']))) ?></div>
-							<div class="table-responsive"><table class="table table-sm align-middle nu-table" id="trlAiPreview">
+							<div class="table-responsive"><table class="table table-sm align-middle nu-table" id="trlAiPreview" data-nu-phcards>
 								<thead><tr><th><input class="form-check-input" type="checkbox" id="trlAiAll" aria-label="<?= h(t('trl_ai_save')) ?>"
 									checked></th><th><?= h(t('trl_language')) ?></th><th><?= h(t('trl_english')) ?></th><th><?= h(t('trl_translation')) ?></th><th><?= h(t('trl_ai_current')) ?></th><th><span class="visually-hidden"><?= h(t('actions')) ?></span></th></tr></thead>
 								<tbody>
@@ -181,7 +181,7 @@ nu_layout_start(t('trl_title'), 'forms', ['head' => $view === 'missing' && $id =
 				<div class="card-header small text-body-secondary"
 					id="trlMatrixHead"><?= h(t('trl_matrix_count', count($mx['rows']), $gaps ? implode(', ', array_map(static fn($l, $n) => $l . ' ' . $n, array_keys($gaps), $gaps)) : '0')) ?></div>
 				<div class="table-responsive">
-					<table class="table align-middle mb-0 nu-table" id="trlMatrix">
+					<table class="table align-middle mb-0 nu-table" id="trlMatrix" data-nu-phcards>
 						<thead><tr><th><?= h(t('trl_english')) ?></th><th><?= h(t('trl_used_in')) ?></th><?php foreach ($targets as $l): ?><th data-lang="<?= h($l) ?>"><?= h($l) ?></th><?php endforeach; ?></tr></thead>
 						<tbody>
 						<?php if (!$mx['rows']): ?><tr><td colspan="<?= 2 + count($targets) ?>" class="text-center text-body-secondary py-5"><?= h(t('trl_matrix_none')) ?></td></tr><?php endif; ?>
@@ -211,7 +211,7 @@ nu_layout_start(t('trl_title'), 'forms', ['head' => $view === 'missing' && $id =
 			<div class="card shadow-sm">
 				<div class="card-header small text-body-secondary"><?= h(t('trl_missing_count', count($missing), $lang)) ?></div>
 				<div class="table-responsive">
-					<table class="table align-middle mb-0 nu-table" id="trlMissing">
+					<table class="table align-middle mb-0 nu-table" id="trlMissing" data-nu-phcards>
 						<thead><tr><th><?= h(t('trl_english')) ?></th><th><?= h(t('trl_used_in')) ?></th><th><span class="visually-hidden"><?= h(t('actions')) ?></span></th></tr></thead>
 						<tbody>
 						<?php if (!$missing): ?><tr><td colspan="3" class="text-center text-success py-5"><i class="bi bi-check-circle me-1"></i><?= h(t('trl_all_done')) ?></td></tr><?php endif; ?>
@@ -278,7 +278,7 @@ nu_layout_start(t('trl_title'), 'forms', ['head' => $view === 'missing' && $id =
 			<div class="mb-3">
 				<label class="form-label" for="trl_english"><?= h(t('trl_english')) ?> <span class="text-danger">*</span></label>
 				<div>
-					<textarea class="form-control font-monospace<?= $err('trl_english') ?>" id="trl_english" name="trl_english" rows="2" maxlength="500"
+					<textarea class="form-control font-monospace<?= $err('trl_english') ?>" id="trl_english" name="trl_english" rows="2" data-nu-grow maxlength="500"
 						required<?= $row ? '' : ' autofocus' ?>><?= h($v('trl_english', 'en')) ?></textarea><?= $fb('trl_english') ?>
 					<div class="form-text"><?= h(t('trl_english_hint')) ?></div>
 				</div>
@@ -286,7 +286,7 @@ nu_layout_start(t('trl_title'), 'forms', ['head' => $view === 'missing' && $id =
 			<div>
 				<label class="form-label" for="trl_translation"><?= h(t('trl_translation')) ?> <span class="text-danger">*</span></label>
 				<div>
-					<textarea class="form-control<?= $err('trl_translation') ?>" id="trl_translation" name="trl_translation" rows="2" maxlength="500"
+					<textarea class="form-control<?= $err('trl_translation') ?>" id="trl_translation" name="trl_translation" rows="2" data-nu-grow maxlength="500"
 						required<?= $row || $v('trl_english', 'en') === '' ? '' : ' autofocus' ?>><?= h($v('trl_translation', 'tr')) ?></textarea><?= $fb('trl_translation') ?>
 				</div>
 			</div>

@@ -111,7 +111,7 @@ nu_layout_start(t('sec_title'));
 					<?php endif; ?>
 					<?php if (empty($u['demo']) && !NuImpersonate::active() && count($pks) < NuPasskey::MAX_PER_USER): ?>
 						<div class="d-flex flex-wrap gap-2 align-items-start">
-							<input type="text" class="form-control w-auto flex-grow-1" id="pkName" maxlength="100" placeholder="<?= h(t('pk_name_ph')) ?>" aria-label="<?= h(t('pk_name')) ?>">
+							<input type="text" class="form-control w-auto flex-grow-1" id="pkName" data-pk-user="<?= h(NuPasskey::deviceKey($uid)) ?>" maxlength="100" placeholder="<?= h(t('pk_name_ph')) ?>" aria-label="<?= h(t('pk_name')) ?>">
 							<div><?= NuPasskey::button('add', t('pk_add'), 'btn btn-primary', 'nuPkAdd') ?></div>
 						</div>
 						<div class="alert alert-warning small mt-2 mb-0" id="nuPkUnsupported" hidden><?= h(t('pk_js_unsupported')) ?></div>

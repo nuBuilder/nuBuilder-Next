@@ -373,6 +373,7 @@ function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $side
 						<li hidden id="nuMenuInstallLi"><button type="button" class="dropdown-item" id="nuMenuInstall" data-ios="<?= h(t('pwa_ios_hint')) ?>"
 							data-title="<?= h(t('pwa_install')) ?>"><i class="bi bi-phone me-2"></i><?= h(t('pwa_install')) ?></button></li>
 						<li><a class="dropdown-item" href="<?= h(nu_url('help')) ?>" target="_blank" rel="noopener" id="nuMenuDocs"><i class="bi bi-book me-2"></i><?= h(t('help_title')) ?></a></li>
+						<li><a class="dropdown-item" href="<?= h(nu_url('help')) ?>#faq" target="_blank" rel="noopener" id="nuMenuFaq"><i class="bi bi-patch-question me-2"></i><?= h(t('help_faq')) ?></a></li>
 						<?php if (NuTutorial::allowed()): ?><li><a class="dropdown-item" href="<?= h(nu_url('tutorial')) ?>"><i class="bi bi-mortarboard me-2"></i><?= h(t('tut_title')) ?></a></li><?php endif; ?>
 						<?php if (NuSysInfo::allowed()): // System info dialog (was the version link to the Update page) ?>
 							<li><hr class="dropdown-divider"></li>
@@ -571,6 +572,7 @@ function nu_layout_end(string $extraBody = '', bool $bare = false): void
 <?php if (!$bare && NuAuth::user() && NuSysInfo::allowed()): ?><script src="<?= nu_asset('assets/js/nusysinfo.js') ?>"></script><?php endif; /* System info dialog */ ?>
 <?php if (!$bare && NuAuth::user() && NuHomeForms::allowed()): ?><script src="<?= nu_asset('assets/js/nuhomeforms.js') ?>"></script><?php endif; /* Home forms panel */ ?>
 <?= $extraBody ?>
+<?= $bare ? '' : NuPasskey::offer() ?>
 <?= nu_perf_mark() ?>
 </body>
 </html>

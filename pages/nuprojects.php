@@ -97,7 +97,7 @@ if (isset($_GET['import'])) {
 						<label class="form-check-label" for="prjImpDelAll"><?= h(t('prj_imp_delete_all')) ?></label></div>
 				</div>
 			<?php endif; ?>
-			<div class="table-responsive"><table class="table table-sm align-middle nu-table mb-0" id="prjImportTable">
+			<div class="table-responsive"><table class="table table-sm align-middle nu-table mb-0" id="prjImportTable" data-nu-phcards>
 				<thead><tr><th><?= h(t('prj_kind')) ?></th><th><?= h(t('prj_item')) ?></th><th><?= h(t('prj_imp_state')) ?></th><th><?= h(t('prj_imp_action')) ?></th></tr></thead>
 				<tbody>
 				<?php foreach ($plan as $c): ?>
@@ -378,7 +378,7 @@ echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t(
 					name="item"><option value=""></option>
 					<?php foreach ($items as $it): $key = $it['kind'] . '|' . $it['ref']; ?><option value="<?= h($key) ?>"<?= (string)($editTask['item'] ?? '') === $key ? ' selected' : '' ?>><?= h($kindText($it['kind']) . ': ' . $it['label']) ?></option><?php endforeach; ?></select></div>
 				<div class="col-md-6"><label class="form-label small" for="prjTaskBody"><?= h(t('prj_task_body')) ?></label><textarea class="form-control"
-					id="prjTaskBody" name="body" rows="2" maxlength="4000"><?= h((string)($editTask['body'] ?? '')) ?></textarea></div>
+					id="prjTaskBody" name="body" rows="2" data-nu-grow maxlength="4000"><?= h((string)($editTask['body'] ?? '')) ?></textarea></div>
 			</div>
 			<div class="mt-2 d-flex gap-2"><button type="submit" class="btn btn-primary btn-sm"
 				id="prjTaskSave"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php if ($editTask): ?><a class="btn btn-sm btn-outline-secondary"

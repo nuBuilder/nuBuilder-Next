@@ -3199,3 +3199,31 @@ T.rights_cards_phone = async (s) => {
 	}
 	expect(rowsOf() !== '', 'restored');
 };
+
+T.subform_free_height = async (s) => {
+	// auto / grid layouts: a sub-form at the end of its tab reaches down to the end of the window; phones show all rows, only the page scrolls
+	const p = s.ga;
+	if (sql("SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'tktticket'") !== '1') { s.skip = 'ticket sample not installed'; return; }
+	const id = sql('SELECT com_tkt_ticket_id FROM tkt_comment GROUP BY com_tkt_ticket_id ORDER BY COUNT(*) DESC, com_tkt_ticket_id LIMIT 1');
+	const look = async (w, h) => {
+		await p.setViewportSize({width: w, height: h});
+		await open(p, 'index.php?p=form&f=tktticket&r=' + id);
+		await p.click('.nuTab[data-nu-tab-id="tkt_tab_008"]');
+		await p.waitForTimeout(500);
+		return p.evaluate(() => { const b = document.getElementById('tic_conversationscrollDiv'), t = b.closest('.nuTabPane'); return {
+			h: b.clientHeight, full: b.scrollHeight, bottom: Math.round(b.getBoundingClientRect().bottom), win: innerHeight,
+			pane: t.scrollHeight - t.clientHeight, doc: document.documentElement.scrollHeight,
+			end: Math.round(document.querySelector('main').getBoundingClientRect().bottom + scrollY)}; });
+	};
+	try {
+		const d = await look(1280, 900);
+		expect(d.full > d.h && d.h > 300 && d.bottom > d.win - 90 && d.bottom <= d.win, 'wide: down to the end of the window ' + JSON.stringify(d));
+		expect(d.pane <= 0 && d.doc <= d.win + 1, 'wide: no second scroll bar ' + JSON.stringify(d));
+		const own = await p.evaluate(async () => { nuSubformSetHeight('tic_conversation', 250); window.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 300));
+			return document.getElementById('tic_conversationscrollDiv').clientHeight; });
+		expect(own === 250, 'a height set by code stays: ' + own);
+		const m = await look(390, 800);
+		expect(m.full <= m.h + 1 && m.pane <= 0, 'phone: all rows, no inner scroll bar ' + JSON.stringify(m));
+		s.result = JSON.stringify([d, m]);
+	} finally { await p.setViewportSize({width: 1280, height: 900}); }
+};

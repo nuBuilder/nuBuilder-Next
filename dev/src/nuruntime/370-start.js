@@ -168,6 +168,8 @@
 		phoneStack();
 		if (N.mode === 'edit') fitWide();   // wide fixed-layout forms: page margins away while the form would scroll sideways
 		if (N.mode === 'edit') growFrames();
+		if (N.mode === 'edit') growTexts();     // text fields as high as their text
+		if (N.mode === 'edit') fitSubforms();   // sub-forms at the end of a tab use the window's height
 		// launch forms (as Forte): no title – and no header at all while it holds no visible button (form code may add some in nuOnLoad)
 		$('.nuFormHeader.nuLaunchHead').each(function () {
 			var any = Array.prototype.some.call(this.querySelectorAll('#nuActionHolder > *'), function (el) { return el.offsetWidth > 0 || el.offsetHeight > 0; });

@@ -98,6 +98,7 @@ final class NuSess
 	public const WELCOME_PREVIEW     = 'nu_welcome_pv';   // welcome e-mail shown in the preview frame (pages/nuuser.php)
 	public const EMT_PREVIEW         = 'nu_emt_pv';       // e-mail template preview shown in the preview frame (pages/nuemailtemplates.php ?frame=)
 	public const MAIL_OAUTH          = 'nunext_mail_oauth';   // state of the SMTP OAuth consent (NuMailOAuth)
+	public const PASSKEY_ASK         = 'nu_passkey_ask';   // signed in with a password just now: the next page may offer a passkey on phones (NuPasskey::offer)
 	public const SSO                 = 'nunext_sso';   // state / nonce / PKCE of a single sign-on (NuSso)
 	public const SSO_TEST            = 'nunext_sso_test';   // result of the single sign-on Test (NuSso)
 	public const PROJECT             = 'nu_project';   // project being worked on (NuProject)

@@ -420,8 +420,19 @@ span.nuActionButton:where(:not(.btn)) { border-radius: 3px; margin: 5px 0 0; }
 [data-bs-theme="dark"] .doc-flow .dg-t.dg-p { fill: #d6d2ff; } [data-bs-theme="dark"] .doc-flow .dg-s.dg-p { fill: #b3acf5; }
 [data-bs-theme="dark"] .doc-flow .dg-t.dg-g { fill: #bfeedd; } [data-bs-theme="dark"] .doc-flow .dg-s.dg-g { fill: #7fd8b8; }
 [data-bs-theme="dark"] .doc-flow .dg-line, [data-bs-theme="dark"] .doc-flow .dg-sep, [data-bs-theme="dark"] .doc-flow .dg-head { stroke: #8d939a; }
-.nuHelpBody dl.doc-glossary dt, .nuHelpBody dl.doc-faq dt { margin-top: .5rem; }
-.nuHelpBody dl.doc-glossary dd, .nuHelpBody dl.doc-faq dd { margin-inline-start: 1rem; }
+.nuHelpBody dl.doc-glossary dt { margin-top: .5rem; }
+.nuHelpBody dl.doc-glossary dd { margin-inline-start: 1rem; }
+/* FAQ: topics (.doc-faq) with questions that fold open (details.doc-q); filter field and topic buttons from nuhelp.js */
+.doc-faq-tools { margin: 0 0 1rem; }
+.doc-faq-tools .btn-group-topics { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+.nuHelpBody details.doc-q { border: 1px solid var(--bs-border-color); border-radius: .5rem; margin-bottom: .4rem; background: var(--bs-body-bg); scroll-margin-top: calc(var(--nu-nav-h, 57px) + .75rem); }
+.nuHelpBody details.doc-q > summary { padding: .55rem .85rem; cursor: pointer; font-weight: 600; border-radius: .5rem; }
+.nuHelpBody details.doc-q > summary:hover { background: var(--bs-tertiary-bg); }
+.nuHelpBody details.doc-q[open] > summary { color: var(--bs-link-color); }
+.nuHelpBody details.doc-q > p { margin: 0; padding: .1rem 2.75rem .75rem 2rem; overflow-wrap: anywhere; }
+.nuHelpBody details.doc-q { position: relative; }
+.doc-q-link { position: absolute; right: .5rem; bottom: .45rem; line-height: 1; }
+.doc-q.doc-qOutL, .doc-q.doc-qOutG, .doc-faq.doc-faqOut { display: none; }
 /* basic mode: "Show advanced topics" off (nuhelp.js) */
 .nuHelpBasic .nuHelpBody [data-level="advanced"], .nuHelpBasic .nuHelpToc li.nuAdv { display: none !important; }
 /* reading level Essentials: detail passages and source boxes hidden; a "…" button opens a group in place; a search shows them */
@@ -515,7 +526,8 @@ mark.nuHelpHit { padding: 0; background: rgba(var(--bs-warning-rgb), .45); color
 mark.nuHighlight { padding: 0 .05em; margin: 0 -.05em; border-radius: .2em; background: var(--nu-highlight); color: inherit; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media (max-width: 991.98px) { .nuHelpSide { position: static; max-height: none; } .nuHelpToc { max-height: 40vh; overflow-y: auto; } }
 
-.nuEngineList { max-height: 20rem; overflow-y: auto; }
+.nuEngineList { max-height: max(20rem, calc(100vh - 15rem)); overflow-y: auto; }   /* the heading and Convert stay in view */
+@media (max-width: 575.98px) { .nuEngineList { max-height: none; } }
 
 /* files (zzzzsys_file) */
 .nuFileCard { color: inherit; transition: box-shadow .15s; }
@@ -659,6 +671,7 @@ html.nuProcAiOpen #main { margin-right: 440px; }
 .nuPaiBtns { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .procHistCode { max-height: 18rem; overflow: auto; white-space: pre-wrap; font-size: .78rem; background: var(--bs-tertiary-bg); padding: .5rem; border-radius: .3rem; }
 .procAccessList { max-height: 50vh; overflow-y: auto; }
+@media (max-width: 575.98px) { .procAccessList { max-height: none; } }   /* phones: only the page scrolls */
 [data-bs-theme="dark"] .procCM .CodeMirror { background: var(--bs-body-bg); color: var(--bs-body-color); }
 
 /* printable lists (core/nulistexport.php) */
@@ -1377,7 +1390,7 @@ button.nuDbStar:hover, button.nuDbStar:focus-visible { background: var(--bs-tert
 .nuDbStarOn { color: var(--bs-warning); }
 
 /* dashboards (assets/js/nudashboard.js): start page and HTML objects of forms */
-.nuDash { width: 100%; text-align: start; }
+.nuDash { width: 100%; text-align: start; overflow-x: clip; }   /* the rows' negative margins made the box scroll sideways */
 /* in an HTML object of a form (absolute layout: fixed size) – scroll when the dashboard is taller than the object */
 .nuHtml:has([data-nu-dashboard]) { overflow: auto; }
 .nuDashHead { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
@@ -2719,6 +2732,19 @@ a.nuPhBackOwn { display: none; }
 	nav.nuPhCrumbOff, a.nuPhBtnOff { display: none !important; }
 	html.nuBack-icon a.nuPhBackOwn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
+/* phones: parts and to-dos of a project – the text wraps, assignee / due date / buttons of a to-do on a line below it */
+@media (max-width: 575.98px) {
+	.prjItems td, .prjItems a, .nuEngineList td { white-space: normal !important; overflow-wrap: anywhere; }
+	.prjItems td:last-child { width: 3rem; }
+	#prjTasks > thead { display: none; }
+	#prjTasks, #prjTasks > tbody { display: block; }
+	#prjTasks > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .75rem; padding: .5rem .75rem; border-bottom: 1px solid var(--bs-border-color); }
+	#prjTasks > tbody > tr > td { display: block; border: 0; padding: 0; white-space: normal; }
+	#prjTasks > tbody > tr > td:nth-child(2) { flex: 1 0 calc(100% - 2.5rem); max-width: calc(100% - 2.5rem); overflow-wrap: anywhere; }
+	#prjTasks > tbody > tr > td:nth-child(3) { padding-left: 2.25rem; }
+	#prjTasks > tbody > tr > td:nth-child(5) { display: none !important; }
+	#prjTasks > tbody > tr > td:last-child { margin-left: auto; }
+}
 /* M4: phones – wide tables as cards (table[data-nu-phcards], labels from nuapp.js) */
 @media (max-width: 575.98px) {
 	table[data-nu-phcards] > thead { display: none; }
@@ -3684,6 +3710,8 @@ body.nuRvPending > :not(#nuRecView) { visibility: hidden; animation: nuRvShow 0s
 
 /* All objects as a table (pages/nuobjectgrid.php) */
 .ogTable td, .ogTable th { white-space: nowrap; padding-top: .2rem; padding-bottom: .2rem; }
+.ogTable :is(th[data-sort=sob_all_id], td[data-og-col=sob_all_id]) { position: sticky; left: 0; z-index: 2; background: var(--bs-body-bg); box-shadow: 1px 0 0 var(--bs-border-color); }
+.ogTable td.ogChanged[data-og-col=sob_all_id] { background: color-mix(in srgb, var(--bs-warning) 22%, var(--bs-body-bg)); }
 .ogTable th.ogSort { cursor: pointer; user-select: none; }
 .ogTable th.ogSort[aria-sort=ascending]::after { content: " ▲"; font-size: .75rem; }
 .ogTable th.ogSort[aria-sort=descending]::after { content: " ▼"; font-size: .75rem; }
@@ -3703,3 +3731,8 @@ select.form-select option.nuSelStale { color: var(--bs-secondary-color); font-st
 select.form-select.nuSelHasStale { color: var(--bs-secondary-color); font-style: italic; }
 select.form-select.nuSelHasStale option:not(.nuSelStale) { color: var(--bs-body-color); font-style: normal; }
 .ts-wrapper.nuSelHasStale .ts-control > .item { color: var(--bs-secondary-color); font-style: italic; }
+
+/* offer of a passkey after a sign-in with the password (phones and tablets): a card at the bottom of the screen, the page stays usable */
+.nuPkOffer { position: fixed; z-index: 1040; left: .75rem; right: .75rem; bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); max-width: 26rem; margin-inline: auto; padding: .9rem 1rem;
+	background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); border-radius: .9rem; box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .25); }
+.nuPkOffer[hidden], .nuPkOffer [hidden] { display: none !important; }

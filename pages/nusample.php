@@ -168,7 +168,7 @@ nu_layout_start(t('smp_title'), 'home');
 									data-hide="<?= h(t('smp_pw_hide')) ?>"><i class="bi bi-eye me-1" aria-hidden="true"></i><span><?= h(t('smp_pw_show')) ?></span></button>
 							</div>
 						<?php else: ?><p class="small text-body-secondary mb-2"><?= h(t('smp_pw_none')) ?></p><?php endif; ?>
-						<div class="table-responsive"><table class="table table-sm nu-table mb-0 align-middle smpLogins smpPwMasked">
+						<div class="table-responsive"><table class="table table-sm nu-table mb-0 align-middle smpLogins smpPwMasked" data-nu-phcards>
 							<thead><tr><th><?= h(t('smp_login')) ?></th><th><?= h(t('smp_level')) ?></th><th><?= h(t('smp_user_desc')) ?></th><?php if ($x['pw']): ?><th><?= h(t('smp_password')) ?></th><?php endif; ?></tr></thead>
 							<tbody><?php foreach ($x['users'] as [$login, $level, $desc]): ?><tr>
 								<td><code><?= h($login) ?></code></td><td><code><?= h($level) ?></code></td><td class="small"><?= h($desc) ?></td>

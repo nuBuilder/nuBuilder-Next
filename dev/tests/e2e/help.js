@@ -364,3 +364,36 @@ T.help_panel_resize = async (s) => {
 		await p.evaluate(() => { try { localStorage.removeItem('nunext-uh-w'); } catch (e) { /* */ } });
 	}
 };
+
+T.help_faq = async (s) => {
+	// FAQ: topics with questions that fold open, filter, topic buttons, link to one question, search over the whole help; users see only theirs
+	const p = s.ga;
+	await open(p, 'index.php?p=help#faq-update-cron');
+	await p.waitForSelector('#faqTopics button');
+	const at = await p.evaluate(() => { const q = document.getElementById('faq-update-cron'), r = q.getBoundingClientRect(); return [q.open, r.top >= 0 && r.top < innerHeight, document.querySelectorAll('.doc-q').length]; });
+	expect(at[0] && at[1] && at[2] > 60, 'link opens the question: ' + at);
+	const seen = () => p.locator('.doc-q:visible').count();
+	await p.fill('#faqFind', 'phpmyadmin');
+	expect(await seen() === 1 && /1 of/.test(await p.textContent('#faqCount')), 'filter: ' + await seen());
+	await p.fill('#faqFind', '');
+	await p.click('#faqTopics [data-topic="faq-t-ai"]');
+	const ai = await seen();
+	expect(ai >= 4 && ai < 10, 'one topic: ' + ai);
+	await p.click('#faqOpenAll');
+	expect(await p.locator('.doc-q[open]:visible').count() === ai, 'open all of the topic');
+	await p.evaluate(() => { location.hash = '#faq-rollback'; });
+	await p.waitForTimeout(300);
+	expect(await p.locator('#faq-rollback[open]:visible').count() === 1, 'a link out of the filtered topic shows the question');
+	await p.fill('#helpSearch', 'spf dkim');
+	await p.waitForTimeout(400);
+	expect(await p.locator('.doc-q:visible').count() === 1 && await p.locator('#faq-mail-missing[open]').count() === 1, 'help search: only the matching question, opened');
+	await p.fill('#helpSearch', '');
+	await p.waitForTimeout(400);
+	expect(await p.locator('#faq-mail-missing[open]').count() === 0 && await seen() > 60, 'search cleared');
+	expect(/#faq$/.test(await p.getAttribute('#nuMenuFaq', 'href')), 'user menu entry');
+	await open(p, 'index.php?p=help&doc=user#faq');
+	const dead = await p.evaluate(() => [document.querySelectorAll('.doc-q').length, [...document.querySelectorAll('.doc-q a[href^="#"]')].filter((a) => !document.getElementById(a.getAttribute('href').slice(1))).map((a) => a.getAttribute('href')),
+		[...document.querySelectorAll('.doc-faq')].filter((t) => !t.querySelector('.doc-q')).length]);
+	expect(dead[0] > 10 && dead[0] < 30 && !dead[1].length && dead[2] === 0, 'users: ' + JSON.stringify(dead));
+	s.result = JSON.stringify([at, ai, dead]);
+};

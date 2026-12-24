@@ -41,6 +41,13 @@
 	// the HTML source stays hidden (class nuTmceWait, set by the page) until TinyMCE is there or cannot come
 	function shown() { body.classList.remove('nuTmceWait'); }
 	setTimeout(shown, 10000);
+	// the editor takes the window's free height – what follows it on the page stays in view; 520 px at least
+	function editorHeight() {
+		var main = document.querySelector('main'), box = editor ? editor.getContainer() : body;
+		if (!main || !box || !box.offsetParent || window.innerWidth < 992) return 520;
+		var r = box.getBoundingClientRect(), card = box.closest('.card') || box, rest = Math.max(0, card.getBoundingClientRect().bottom - r.bottom);
+		return Math.max(520, Math.floor(window.innerHeight - (r.top + window.scrollY) - rest - 24));
+	}
 	function startEditor() {
 		if (!tinyUrl || isMd() || editor) { shown(); return; }
 		loadTiny().then(function () {
@@ -48,7 +55,7 @@
 			var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
 			window.tinymce.init({
 				target: body, base_url: form.getAttribute('data-base'), suffix: '.min', license_key: 'gpl', promotion: false, branding: false,
-				plugins: 'lists link autolink table image code', menubar: false, statusbar: true, resize: true, height: 520, toolbar_mode: 'wrap', readonly: readonly,
+				plugins: 'lists link autolink table image code', menubar: false, statusbar: true, resize: true, height: editorHeight(), toolbar_mode: 'wrap', readonly: readonly,
 				toolbar: 'blocks | bold italic underline | bullist numlist | alignleft aligncenter alignright | link image table | blockquote hr | removeformat code | undo redo',
 				block_formats: 'Paragraph=p; Heading 2=h2; Heading 3=h3; Heading 4=h4; Preformatted=pre',
 				link_list: links, link_default_target: '', link_title: false, convert_urls: false, relative_urls: false, image_caption: true, image_advtab: false,

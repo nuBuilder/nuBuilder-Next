@@ -602,4 +602,9 @@ runphp_page
 forum_compat
 labels_no_select
 signup
+subform_free_height
+size_review_pages
+text_grows
+help_faq
+passkey_offer
 logout

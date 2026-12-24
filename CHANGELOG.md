@@ -3,6 +3,45 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1682 – Release gate
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+- Tutorial, feature list and to-do list brought up to date for 0.8.1678–0.8.1681 (use of space, FAQ, fingerprint sign-in).
+
+## 0.8.1681 – Sign in with the fingerprint: offered on phones
+- Phones and tablets: after signing in with the password, a card asks once "Sign in faster next time?". *Set up* adds a passkey, so the
+  next sign-in needs only the fingerprint, face or PIN of the device; *Not now* hides the question. It appears only while *Sign in with a
+  passkey (no password)* is on (Security check → Security settings) and the device has a screen lock – once per user and device.
+- FAQ: *Can I sign in with my fingerprint?*
+
+## 0.8.1680 – Frequently asked questions
+- FAQ: 89 questions with short answers in twelve topics, from installing and updating to code, rights, e-mail, AI and problems. It is a
+  chapter of the documentation right after the overview, also in the user menu (*FAQ*). English only, like the documentation.
+- Questions fold open; a field and buttons narrow them down to a word or a topic, and every question has a link of its own. The search of
+  the documentation finds them too.
+- Users see only the questions that concern them, administrators all of them.
+- The former pages *FAQ* and *Troubleshooting* are part of it. Corrected: what is sent to an AI service, and how forms look on phones.
+
+## 0.8.1679 – Better use of space on all pages
+- Size review of all pages. Text fields grow with their text, up to 60 % of the window: the SQL of the SQL builder, the text of an e-mail
+  template, the prompt generator, translations, descriptions of data exports and permission items, to-dos of a project.
+- The same for multi-line text fields of your forms in the automatic and grid layouts; the height set in design mode is the minimum. The
+  absolute layout is unchanged.
+- The editor of the help pages reaches down to the end of the window on large screens.
+- Phones: missing translations, *Data access*, the password policy per access level and the logins of a sample show each row as a card;
+  parts and to-dos of a project wrap their text. *All objects as a table* keeps the column *ID / field* in view.
+- Phones: a dashboard inside a form, the access levels of a procedure or report and the table list of *System status* are shown in full,
+  only the page scrolls. On large screens the table list uses the height of the window.
+- API playground: search field for the endpoints.
+- Fixed: on phones the cards of a form list with its own row height lay on top of each other (for example *Code Snippets*).
+- Fixed: *Data access → By access level* was wider than a phone's screen; a dashboard inside a form had a needless sideways scroll bar.
+
+## 0.8.1678 – Sub-forms use the free height
+- Sub-forms use the free height of the window. In the automatic and grid layouts a sub-form with nothing below it on its tab (for example
+  *Conversation* and *Attachments* of the ticket sample) reaches down to the end of the window; the height set in design mode is now the
+  minimum. A height set by the form's code is kept, and forms in the absolute layout look as before on wide screens.
+- Phones: a sub-form shows all its rows, only the page scrolls. Before, the rows scrolled in a small box inside the page.
+- Fixed: a tab with a sub-form had a second scroll bar of its own, and the page could be scrolled far below its content.
+
 ## 0.8.1677 – Release gate
 - Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
 - Documentation brought up to date for 0.8.1650–0.8.1676 (keyboard, form rights on phones, registration, sign-in methods).

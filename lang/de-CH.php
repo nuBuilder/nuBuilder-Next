@@ -131,6 +131,7 @@ return [
 	'builder_err_column_length' => 'Ungültige Länge für «%s» (z. B. 255 oder 15,2).',
 	'builder_missing_column' => 'Tabelle %2$s hat keine Spalte «%1$s» – Werte dieses Objekts werden nicht gespeichert.',
 	'reset_mail_text' => 'Für das Konto «%s» wurde das Zurücksetzen des Passworts angefordert. Mit dem Button lässt sich ein neues setzen.',
+	'pk_ask_done' => 'Fertig. Nächstes Mal auf der Anmeldeseite auf «%s» tippen.',
 	'log_purge_all' => 'Alles (ausser den letzten 15 Minuten)',
 	'ev_recycle_too_big' => 'Gelöschter Datensatz zu gross für den Papierkorb',
 	'prj_imp_only_note' => '%d Teile gibt es nur hier, nicht im Paket. Sie bleiben, ausser du wählst Löschen – gelöschte Teile kommen in den Wiederherstellungspunkt.',

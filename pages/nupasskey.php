@@ -34,7 +34,7 @@ switch ($action) {
 		}
 		if ($action === 'reg_options') $out(['ok' => true, 'options' => NuPasskey::registrationOptions($u)]);
 		$r = NuPasskey::register($u, $cred, nu_post('name'));
-		if ($r['ok']) nu_flash('success', t('pk_added'));
+		if ($r['ok'] && nu_post('stay') !== '1') nu_flash('success', t('pk_added'));   // stay: the offer after the sign-in says so itself
 		$out($r['ok'] ? ['ok' => true, 'go' => nu_url('security')] : ['ok' => false, 'message' => t($r['error'])]);
 
 	case 'twofa_options':

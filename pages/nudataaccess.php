@@ -141,7 +141,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 							<?php endforeach; ?>
 						</summary>
 						<div class="px-3 pb-3">
-							<div class="table-responsive"><table class="table table-sm align-middle mb-2 daRules">
+							<div class="table-responsive"><table class="table table-sm align-middle mb-2 daRules" data-nu-phcards>
 								<thead><tr><th><?= h(t('da_type')) ?></th><th><?= h(t('da_subject')) ?></th><th><?= h(t('da_mode')) ?></th><th><?= h(t('da_mask')) ?><?= $tip(t('da_mask_tip')) ?></th>
 									<th><?= h(t('da_condition')) ?><?= $tip(t('da_condition_tip')) ?></th><th><?= h(t('da_note')) ?></th><th class="text-center"><?= h(t('da_remove')) ?></th></tr></thead>
 								<tbody><?php foreach ($rules as $i => $r) echo $fieldRow($oid, (string)$i, $r); ?></tbody>
@@ -177,7 +177,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 					<div class="px-3 pb-3">
 						<div class="d-flex align-items-center gap-2 mb-2"><label class="small" for="da_cd_<?= h($bid) ?>"><?= h(t('da_col_default')) ?></label>
 							<?= $sel('cols[' . $bid . '][default]', ['show' => t('da_show'), 'hide' => t('da_hide')], $acc['default'] ?? 'show', 'form-select form-select-sm w-auto', ' id="da_cd_' . h($bid) . '"' . $ro) ?></div>
-						<div class="table-responsive"><table class="table table-sm align-middle mb-2 daRules">
+						<div class="table-responsive"><table class="table table-sm align-middle mb-2 daRules" data-nu-phcards>
 							<thead><tr><th><?= h(t('da_type')) ?></th><th><?= h(t('da_subject')) ?></th><th><?= h(t('da_mode')) ?></th><th class="text-center"><?= h(t('da_remove')) ?></th></tr></thead>
 							<tbody><?php foreach ($acc['rules'] ?? [] as $i => $r) echo $colRow($bid, (string)$i, $r); ?></tbody>
 						</table></div>
@@ -200,13 +200,13 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 		<form method="get" action="index.php" class="d-flex flex-wrap gap-2 align-items-center mb-3">
 			<input type="hidden" name="p" value="dataaccess"><input type="hidden" name="f" value="<?= h($meta->id) ?>"><input type="hidden" name="tab" value="level">
 			<label class="small" for="daLevel"><?= h(t('da_type_access')) ?></label>
-			<?= $sel('lvl', $levels, $lvl, 'form-select form-select-sm w-auto', ' id="daLevel" data-nu-autosubmit="1"') ?>
+			<?= $sel('lvl', $levels, $lvl, 'form-select form-select-sm w-auto mw-100', ' id="daLevel" data-nu-autosubmit="1"') ?>
 			<button class="btn btn-sm btn-outline-secondary" type="submit"><?= h(t('da_show_level')) ?></button>
 		</form>
 		<?php if ($lvl !== ''): ?>
 		<form method="post" action="<?= h($back) ?>" data-nu-guard id="daLevelForm">
 			<?= nu_csrf_field() ?><input type="hidden" name="action" value="save_level"><input type="hidden" name="level" value="<?= h($lvl) ?>">
-			<div class="table-responsive"><table class="table table-sm align-middle nu-table">
+			<div class="table-responsive"><table class="table table-sm align-middle nu-table" data-nu-phcards>
 				<thead><tr><th><?= h(t('da_field')) ?></th><th><?= h(t('da_nub')) ?></th><th><?= h(t('da_level_rule')) ?></th><th><?= h(t('da_other_rules')) ?></th></tr></thead>
 				<tbody>
 				<?php foreach ($fields as $oid => $o):
@@ -241,7 +241,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 		<form method="get" action="index.php" class="d-flex flex-wrap gap-2 align-items-center mb-3">
 			<input type="hidden" name="p" value="dataaccess"><input type="hidden" name="f" value="<?= h($meta->id) ?>"><input type="hidden" name="tab" value="preview">
 			<label class="small" for="daAs"><?= h(t('da_type_user')) ?></label>
-			<?= $sel('as', ['' => '–'] + $users, $as, 'form-select form-select-sm w-auto', ' id="daAs" data-nu-autosubmit="1"') ?>
+			<?= $sel('as', ['' => '–'] + $users, $as, 'form-select form-select-sm w-auto mw-100', ' id="daAs" data-nu-autosubmit="1"') ?>
 			<button class="btn btn-sm btn-outline-secondary" type="submit"><?= h(t('da_show_level')) ?></button>
 		</form>
 		<?php if ($as !== '' && isset($users[$as])):
@@ -251,7 +251,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 				foreach ($fields as $oid => $o) { [$m, $r] = NuFieldAccess::resolve($o); $out[$oid] = [$m, $r]; }
 				return $out;
 			}); ?>
-			<div class="table-responsive"><table class="table table-sm align-middle nu-table" id="daPreviewTable">
+			<div class="table-responsive"><table class="table table-sm align-middle nu-table" id="daPreviewTable" data-nu-phcards>
 				<thead><tr><th><?= h(t('da_field')) ?></th><th><?= h(t('da_effective')) ?></th><th><?= h(t('da_decided_by')) ?></th></tr></thead>
 				<tbody>
 				<?php foreach ($fields as $oid => $o): [$m, $r] = $rows[$oid];

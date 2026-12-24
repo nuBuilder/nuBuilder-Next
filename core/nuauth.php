@@ -533,6 +533,7 @@ final class NuAuth
 			return '2fa';
 		}
 		self::start($auth);
+		if (!self::$byUrl) $_SESSION[NuSess::PASSKEY_ASK] = true;
 		NuLog::write('login', '', '', ($need2fa ? ['2fa' => 'trusted device'] : []) + (self::$byUrl ? ['via' => 'url'] : []), $auth);
 		return null;
 	}
@@ -562,6 +563,7 @@ final class NuAuth
 		unset($_SESSION[NuSess::TWOFA]);
 		if ($trustDevice) NuTwoFA::trustDevice($p['auth']['id']);
 		self::start($p['auth']);
+		if ($method !== 'passkey') $_SESSION[NuSess::PASSKEY_ASK] = true;
 		NuLog::write('login', '', '', ['2fa' => $method], $p['auth']);
 		return self::startupHook();
 	}

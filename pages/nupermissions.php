@@ -132,7 +132,7 @@ nu_layout_start($title, 'users', ['head' => $head]);
 						</div>
 						<div>
 							<label class="form-label" for="pme_description"><?= h(t('perm_description')) ?></label>
-							<textarea class="form-control" id="pme_description" name="pme_description" rows="4"><?= h($v('pme_description')) ?></textarea>
+							<textarea class="form-control" id="pme_description" name="pme_description" rows="4" data-nu-grow><?= h($v('pme_description')) ?></textarea>
 						</div>
 						<?php if ($item): ?>
 							<?php // usage in code: folded by default ?>

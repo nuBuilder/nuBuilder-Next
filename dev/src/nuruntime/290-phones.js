@@ -56,6 +56,43 @@
 		document.addEventListener('shown.bs.tab', function () { setTimeout(fit, 0); });
 		var tm; window.addEventListener('resize', function () { clearTimeout(tm); tm = setTimeout(fit, 120); });
 	}
+	// auto / grid layouts: a text field is as high as its text, its designed height the minimum (nuapp.js, data-nu-grow) – also in the
+	// rows of a sub-form drawn as a form, not in the cells of a grid sub-form. Absolute layouts keep the designed size
+	function growTexts(root) {
+		if (!window.nuGrowText) return;
+		$(root || document).find(':is(.nuLayout-auto, .nuLayout-grid) textarea.nuObject:not(.nuEditor), .nuSubformForm textarea:not(.nuEditor)').filter(function () {
+			return !this.closest('.nuSubformTable, .nuAbs');
+		}).attr('data-nu-grow', '');
+		window.nuGrowText(root && root.nodeType === 1 ? root : document);
+	}
+	$(document).on('change', 'textarea[data-nu-grow]', function () { window.nuGrowText(this); });   // nuSetValue (jQuery's trigger only)
+	// auto / grid layouts on wide screens: a sub-form with nothing below it on its tab shows its rows down to the end of the window
+	// instead of scrolling in the height of its object – that height stays the minimum. Phones show every row (nuform.css);
+	// absolute layouts keep the designed size. Not in frames that grow with their content (it would chase its own height)
+	function fitSubforms() {
+		var html = document.documentElement;
+		if (html.classList.contains('nuEmbedded')) return;
+		var main = document.querySelector('main') || document.body;
+		$(':is(.nuLayout-auto, .nuLayout-grid) > .nuTabPane .nuWrap_subform > .nuSubform > .nuSubformScroll').each(function () {
+			var box = this;
+			if (box._nuMaxH === undefined) { box._nuMaxH = parseFloat(box.style.maxHeight) || 0; box._nuFitH = box.style.maxHeight; }
+			if (box.style.maxHeight !== box._nuFitH || $(box).data('nu-org-height')) return;   // the form's code set a height (nuSubformSetHeight)
+			if (!box._nuMaxH || box.offsetParent === null) return;          // no height given: never cut; a hidden tab: when it is shown
+			box.style.maxHeight = box._nuMaxH + 'px'; box._nuFitH = box.style.maxHeight;
+			if (html.classList.contains('nuDesigning') || box.scrollHeight <= box.clientHeight + 1) return;
+			var wrap = box.closest('.nuWrap'), end = wrap.getBoundingClientRect().bottom - 2, below = false;
+			box.closest('.nuTabPane').querySelectorAll('.nuWrap').forEach(function (w) {
+				if (w !== wrap && !wrap.contains(w) && w.offsetParent !== null && w.getBoundingClientRect().top >= end) below = true;
+			});
+			if (below) return;
+			var r = box.getBoundingClientRect(), rest = Math.max(0, main.getBoundingClientRect().bottom - r.bottom);
+			box.style.maxHeight = Math.max(box._nuMaxH, Math.floor(window.innerHeight - (r.top + window.scrollY) - rest)) + 'px';
+			box._nuFitH = box.style.maxHeight;
+		});
+	}
+	var fitSfTimer;
+	window.addEventListener('resize', function () { clearTimeout(fitSfTimer); fitSfTimer = setTimeout(fitSubforms, 120); });
+	document.addEventListener('shown.bs.tab', function () { setTimeout(fitSubforms, 0); });
 	// a full-screen button at the top right of a long text field (Notes): the whole window to read and write; Esc or the button ends it.
 	// The cursor goes into the field only with a real keyboard – on phones / tablets no on-screen keyboard pops up
 	function fullButton(ta) {

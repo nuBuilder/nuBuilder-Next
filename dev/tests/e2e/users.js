@@ -3318,3 +3318,57 @@ T.signup = async (s) => {
 		sql("DELETE FROM zzzzsys_nunext_log WHERE event = 'signup_form'");
 	}
 };
+
+T.passkey_offer = async (s) => {
+	// phones: after a password sign-in a card offers a passkey – once per device; Set up adds it, the next sign-in page takes it
+	if (!/127\.0\.0\.1|localhost/.test(BASE)) { s.skip = 'BASE is not local'; return; }
+	const LB = BASE.replace('127.0.0.1', 'localhost'), id = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
+	if (!id) { s.skip = 'no sample users'; return; }
+	const row = sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'");
+	const setSec = (o) => sql(`REPLACE INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('security', '${JSON.stringify(Object.assign(JSON.parse(row || '{}'), o))}')`);
+	const device = async (touch) => {
+		const ctx = await browser.newContext(touch ? { locale: 'en-GB', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true } : { locale: 'en-GB', viewport: { width: 1200, height: 900 } });
+		const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
+		await cdp.send('WebAuthn.enable');
+		const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+		const touchKey = (enabled) => cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled });
+		const login = async () => {
+			await touchKey(false);                               // else the device answers the passkey offer of the user name field by itself
+			await ctx.clearCookies();
+			await p.goto(LB + 'index.php?p=login'); await p.waitForLoadState('networkidle');
+			await p.fill('#username', 'sample_anna'); await p.fill('#password', UPW);
+			await Promise.all([p.waitForNavigation(), p.click('form button[type=submit]:not([name=demo_user])')]);
+			await touchKey(true);
+			await p.waitForTimeout(700);
+			return p.locator('#nuPkOffer:visible').count();
+		};
+		return { ctx, p, login };
+	};
+	const open_ = [];
+	sql("DELETE FROM zzzzsys_nunext_log WHERE event = 'login_failed'");
+	try {
+		sql(`DELETE FROM zzzzsys_nunext_passkey WHERE user_id = '${id}'`);
+		const a = await device(true); open_.push(a.ctx);
+		setSec({ passkeys: true, passkey_login: false });
+		expect(await a.login() === 0, 'switched off: no offer');
+		setSec({ passkeys: true, passkey_login: true });
+		expect(await a.login() === 1, 'phone: offered after the password');
+		s.result = await a.p.textContent('#nuPkOffer');
+		const url = a.p.url();
+		await a.p.click('#nuPkOfferYes');
+		await a.p.waitForFunction(() => /Done/.test(document.getElementById('nuPkOfferText').textContent));
+		expect(a.p.url() === url && sql(`SELECT COUNT(*) FROM zzzzsys_nunext_passkey WHERE user_id = '${id}'`) === '1', 'passkey added, page stays');
+		expect(await a.login() === 0, 'asked once');
+		const b = await device(true); open_.push(b.ctx);
+		expect(await b.login() === 1, 'another phone is asked');
+		await b.p.click('#nuPkOfferNo');
+		expect(await b.p.locator('#nuPkOffer:visible').count() === 0 && await b.login() === 0, 'Not now is kept');
+		const c = await device(false); open_.push(c.ctx);
+		expect(await c.login() === 0, 'computer: not asked');
+	} finally {
+		if (row) sql(`REPLACE INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('security', '${row.replace(/'/g, "''")}')`);
+		else sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'");
+		sql(`DELETE FROM zzzzsys_nunext_passkey WHERE user_id = '${id}'`);
+		for (const x of open_) await x.close();
+	}
+};

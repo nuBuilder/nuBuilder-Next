@@ -108,18 +108,49 @@
 			if (kind === 'add') {
 				var name = document.getElementById(btn.getAttribute('data-name') || 'pkName');
 				extra.name = name ? name.value : '';
+				if (btn.id === 'nuPkOfferYes') extra.stay = '1';
 			}
 			var trust = document.getElementById('trust');
 			if (kind === '2fa' && trust && trust.checked) extra.trust = '1';
 			return post(url, prefix, extra);
 		}).then(function (r) {
 			if (r === null || r === undefined) return;
+			if (kind === 'add' && r.ok) {
+				var own = document.getElementById('pkName');
+				if (own) nuStore.set(ASKED + own.getAttribute('data-pk-user'), 'yes');   // this device has one: not offered after the next sign-in
+				if (btn.id === 'nuPkOfferYes') { offerDone(true); return; }
+			}
 			if (!follow(r, btn)) busy(btn, false);
 		}).catch(function (e) {
 			busy(btn, false);
+			if (btn.id === 'nuPkOfferYes' && e && e.name === 'InvalidStateError') { offerDone(true); return; }   // this device already has one
 			showError(btn, domError(btn, e));
 		});
 	}
+
+	// ------------------------------------------------------------------ offer after a sign-in with the password (NuPasskey::offer)
+	var ASKED = 'nunext-pk-ask:', offer = document.getElementById('nuPkOffer');
+	function offerDone(added) {
+		nuStore.set(ASKED + offer.getAttribute('data-user'), added ? 'yes' : 'no');
+		if (!added) { offer.hidden = true; return; }
+		var text = document.getElementById('nuPkOfferText');
+		text.textContent = text.getAttribute('data-done');
+		document.getElementById('nuPkOfferActs').hidden = true;
+		document.getElementById('nuPkOfferTitle').hidden = true;
+		setTimeout(function () { offer.hidden = true; }, 8000);
+	}
+	/** Only on phones and tablets with a screen lock the browser can use; asked once per device and user. */
+	function startOffer() {
+		var key = ASKED + offer.getAttribute('data-user');
+		if (!supported || nuStore.get(key) || !window.matchMedia('(pointer: coarse)').matches) return;
+		nuStore.set('nunext-pk-test', '1');                    // storage blocked: the answer could not be kept, so it would ask every time
+		if (nuStore.get('nunext-pk-test') !== '1') return;
+		nuStore.remove('nunext-pk-test');
+		if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') return;
+		PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) { offer.hidden = !ok; }, function () { /* stays hidden */ });
+		document.getElementById('nuPkOfferNo').addEventListener('click', function () { offerDone(false); });
+	}
+	if (offer) startOffer();
 
 	/** The sign-in page: passkeys offered in the user name field's autofill list. */
 	function startConditional(btn) {

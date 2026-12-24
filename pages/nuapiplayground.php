@@ -117,7 +117,8 @@ nu_layout_start(t('apg_title'), 'home', ['container' => 'container-fluid', 'body
 					<div class="list-group list-group-flush small apgList" id="apgSavedList"></div>
 				</div>
 				<div class="tab-pane fade" id="apgEndpoints" role="tabpanel" aria-labelledby="apgTabEp">
-					<div class="p-2 border-bottom small text-body-secondary"><?= h(t('apg_endpoints_hint')) ?></div>
+					<div class="p-2 border-bottom small text-body-secondary"><?= h(t('apg_endpoints_hint')) ?>
+						<input class="form-control form-control-sm mt-2" type="search" id="apgEpFind" placeholder="<?= h(t('search_ph')) ?>" aria-label="<?= h(t('search')) ?>"></div>
 					<div class="list-group list-group-flush small apgList">
 						<?php foreach ($data['endpoints'] as $i => $e): ?>
 							<button type="button" class="list-group-item list-group-item-action apgEp" data-ep="<?= $i ?>">
