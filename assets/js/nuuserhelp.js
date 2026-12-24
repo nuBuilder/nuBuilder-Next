@@ -158,9 +158,12 @@
 	}
 	window.nuUserHelpOpen = open;
 	window.nuUserHelpF1 = function () {
-		var c = currentCode();
+		// the help page of the field with the focus comes before the one of the tab / form; F1 again closes the panel
+		var tip = window.nuTipOf && document.activeElement ? window.nuTipOf(document.activeElement, '.nuUhTip[data-nu-uhelp]')[0] : null;
+		var own = tip ? tip.getAttribute('data-nu-uhelp') : '';
+		if (panel && !panel.hidden && current && (!own || own === current)) { hide(); return true; }
+		var c = own || currentCode();
 		if (!c) return false;
-		if (panel && !panel.hidden && current) { hide(); return true; }
 		open(c);
 		return true;
 	};

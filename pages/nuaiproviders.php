@@ -97,7 +97,7 @@ echo NuListView::crumbs([[t('aip_title'), nu_url('aiproviders')], [$title]]); ?>
 <?php endif; ?>
 <div class="row g-4">
 <div class="col-lg-8">
-<form method="post" action="<?= h(nu_url('aiproviders', ['id' => $prov ? $id : 'new'])) ?>" id="aipForm" class="card shadow-sm" novalidate data-nu-guard autocomplete="off"
+<form method="post" action="<?= h(nu_url('aiproviders', ['id' => $prov ? $id : 'new'])) ?>" id="aipForm" data-nu-focus-first class="card shadow-sm" novalidate data-nu-guard autocomplete="off"
 	data-kinds="<?= h((string)json_encode($kinds)) ?>" data-msg="<?= h((string)json_encode(['none' => t('aip_models_none'), 'n' => t('aip_models_n')])) ?>">
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
 	<div class="card-body"><div class="row g-3">

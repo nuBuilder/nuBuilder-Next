@@ -6,7 +6,7 @@ defined('NU_ROOT') || exit;
  * Installable app: web manifest, icons, service worker, offline page.
  *   ?p=pwa&a=manifest   manifest (name / colours from Branding; shortcuts = the signed-in user's favourites)
  *   ?p=pwa&a=icon&s=192|512|180&m=1   icon (own logo of Branding when "Use as browser icon" is on, else nuBuilder Next's)
- *   ?p=pwa&a=sw         service worker – scope = the installation's folder; caches only versioned static files, pages never
+ *   ?p=pwa&a=sw         service worker – scope = the installation's folder; answers only while offline (offline page), caches only that page and its files
  *   ?p=pwa&a=offline    page shown when the server cannot be reached (cached by the worker)
  * Switch: Branding → "Installable app" (key pwa, default on). Off = no manifest, and the worker removes itself.
  */
@@ -127,7 +127,7 @@ final class NuPwa
 		$on = self::enabled() ? 'true' : 'false';
 		$cfg = json_encode(['v' => $v, 'offline' => $offline, 'pre' => $pre], JSON_UNESCAPED_SLASHES);
 		return <<<JS
-/* nuBuilder Next service worker – static files from the cache, pages always from the server */
+/* nuBuilder Next service worker – installs the app and shows the offline page; online everything comes from the server and the browser's cache */
 'use strict';
 var C = {$cfg}, ON = {$on}, NAME = 'nunext-' + C.v, BASE = self.registration.scope;
 function abs(u) { return new URL(u, BASE).href; }
@@ -140,30 +140,17 @@ self.addEventListener('activate', function (e) {
 		return Promise.all(ks.filter(function (k) { return k.indexOf('nunext-') === 0 && (k !== NAME || !ON); }).map(function (k) { return caches.delete(k); }));
 	}).then(function () { return ON ? self.clients.claim() : self.registration.unregister(); }));
 });
-// versioned static files of the package: assets/ and vendor/bundled/ with ?v=
-function cacheable(u) {
-	if (u.origin !== self.location.origin || u.href.indexOf(BASE) !== 0 || !u.searchParams.get('v')) return false;
-	var p = u.pathname.substring(new URL(BASE).pathname.length);
-	return /^(assets|vendor\/bundled)\//.test(p);
-}
+// Online the worker answers nothing: pages come from the server, and scripts / styles with ?v= from the browser's own cache (kept for a year).
+// A script handed out by the worker was lost now and then (net::ERR_ABORTED) – the page then stood there without its scripts. Offline:
+// the offline page and its files.
 self.addEventListener('fetch', function (e) {
-	if (!ON) return;
+	if (!ON || self.navigator.onLine !== false) return;
 	var r = e.request;
-	if (r.method !== 'GET') return;
-	var u = new URL(r.url);
-	// pages: the browser loads them itself while online (a respondWith(fetch()) for navigations could stall the page while a new
-	// worker takes over – 0.8.1142); offline the offline page
-	if (r.mode === 'navigate' && u.href.indexOf(BASE) === 0) {
-		if (self.navigator.onLine !== false) return;
-		e.respondWith(fetch(r).catch(function () {
+	if (r.method !== 'GET' || r.url.indexOf(BASE) !== 0) return;
+	e.respondWith(caches.match(r).then(function (hit) {
+		return hit || fetch(r).catch(function () {
+			if (r.mode !== 'navigate') return Response.error();
 			return caches.match(abs(C.offline)).then(function (m) { return m || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }); });
-		}));
-		return;
-	}
-	if (!cacheable(u)) return;
-	e.respondWith(caches.open(NAME).then(function (c) {
-		return c.match(r).then(function (hit) {
-			return hit || fetch(r).then(function (res) { if (res.ok && res.type === 'basic') c.put(r, res.clone()); return res; });
 		});
 	}));
 });

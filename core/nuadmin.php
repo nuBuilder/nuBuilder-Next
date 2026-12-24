@@ -50,6 +50,7 @@ final class NuAdmin
 		'users'         => ['users', 'adm_r_users', false, 'vc', [NuAcl::FORM_USER, NuAcl::FORM_PERMISSION]],
 		'access'        => ['users', 'nav_access', false, 'vc', [NuAcl::FORM_ACCESS]],
 		'userfields'    => ['users', 'uf_title', false, 'vc', [NuAcl::FORM_USERFIELD]],   // custom user fields: change = add / change / delete fields
+		'signup'        => ['users', 'su_title', false, 'vc', []],   // registration: view = requests, change = approve / reject / invitations; its settings = the globeadmin
 		'sessions'      => ['users', 'sess_title', false, 'vc', []],
 		'impersonate'   => ['users', 'adm_r_impersonate', true, 'c', []],
 		'adminroles'    => ['users', 'adm_title', true, 'c', [NuAcl::FORM_ADMINROLE]],   // list: system list
@@ -78,7 +79,7 @@ final class NuAdmin
 			'recyclebin' => ['recyclebin', []], 'forms' => ['forms', []], 'procedures' => ['procedures', []],
 		'reports' => ['reports', []], 'dashboards' => ['dashboards', []], 'prompts' => ['prompts', []], 'projects' => ['projects', []],
 			'codesearch' => ['codesearch', []], 'users' => ['users', []], 'access' => ['access', []],
-		'userfields' => ['userfields', []], 'sessions' => ['sessions', []], 'adminroles' => ['adminroles', []], 'branding' => ['branding', []],
+		'userfields' => ['userfields', []], 'sessions' => ['sessions', []], 'signup' => ['signups', []], 'adminroles' => ['adminroles', []], 'branding' => ['branding', []],
 		'homelayout' => ['home', ['customize' => '1']], 'email' => ['email', []], 'notifications' => ['notifications', ['tab' => 'manage']],
 		'apiclients' => ['apiclients', []], 'webhooks' => ['webhooks', []], 'aiproviders' => ['aiproviders', []], 'userhelp' => ['helppages', []],
 			'log' => ['log', []], 'audit' => ['audit', []], 'debug' => ['debug', []],
@@ -109,7 +110,7 @@ final class NuAdmin
 			'admin_no_system' => array_diff_key($all, array_flip($system)),
 			'developer'       => ['forms' => 'change', 'procedures' => 'change', 'reports' => 'change', 'dashboards' => 'change', 'prompts' => 'change',
 				'import' => 'change', 'debug' => 'view', 'compat' => 'view', 'codesearch' => 'change'],
-			'user_manager'    => ['users' => 'change', 'access' => 'change', 'userfields' => 'change', 'sessions' => 'change', 'listviews' => 'change'],
+			'user_manager'    => ['users' => 'change', 'access' => 'change', 'userfields' => 'change', 'sessions' => 'change', 'signup' => 'change', 'listviews' => 'change'],
 			'support'         => ['log' => 'view', 'audit' => 'view', 'debug' => 'view', 'sessions' => 'view', 'status' => 'view'],
 		];
 	}

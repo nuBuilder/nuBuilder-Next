@@ -319,6 +319,9 @@ final class NuCompat
 		// G13: relative addresses in form code that exist only in nuBuilder Forte's folder (links, window.open, fetch, files) – they
 		// resolve below nuBuilder Next's folder; images, frames, scripts and stylesheets fall back to Forte's folder in the browser
 		'G13' => null,
+		// G14: code that calls nuBuilder Forte's own server scripts (core/nuapi.php …) or reads its session id (nuSESSION, empty here) –
+		// mostly pages a procedure prints for nuRunPHP. Such pages call the form that opened them: window.opener.nuRunPHP()
+		'G14' => null,
 		// FE: forms for everyone (NuFormEveryone) that access levels created in nuBuilder Forte do not have yet
 		'FE' => '0.8.784',
 		// BSQ: JavaScript of a form reads the list's SQL (browse_sql) while the form does not send it to the browser (design mode → Browse
@@ -337,6 +340,17 @@ final class NuCompat
 
 	/** G12: $_POST keys of nuBuilder Forte's requests that nuBuilder Next does not set (nudata, nuHash, nuRunPHPHiddenResult are set). */
 	public const FORTE_POST = '/\\$_POST\\s*\\[\\s*([\'"])(nu(?!(?:data|Hash|RunPHPHiddenResult)\\1)\\w+)\\1/';
+
+	/** G14: nuSESSION, or Forte's server scripts as an address (not include / require – NuPhp::forteIncludes takes those out). */
+	public const FORTE_CALL = '~\bnuSESSION\b|\bcore/nu(?:api|run\w*)\.php\b~';
+
+	/** @return string what the code uses of Forte's server calls, '' = nothing; upload code (Uppy) is redirected by nucompat.js and works */
+	public static function forteCall(string $code): string
+	{
+		if (stripos($code, 'uppy') !== false) return '';
+		$code = (string)preg_replace('~\b(?:include|require)(?:_once)?\b[^;]*;~i', '', $code);
+		return preg_match(self::FORTE_CALL, $code, $m) ? $m[0] : '';
+	}
 
 	/**
 	 * G13: relative addresses of files in the code that are missing in nuBuilder Next's folder but exist in nuBuilder Forte's – a link,
@@ -491,6 +505,11 @@ final class NuCompat
 		// G12: request variables of nuBuilder Forte's own that PHP code reads ($_POST['nuSTATE'] …)
 		foreach (self::sources($withSystem) as $src) {
 			if ($src['lang'] === 'php' && preg_match(self::FORTE_POST, self::stripComments($src['code']), $m)) $hit('G12', $src['where'], $src['form'], "\$_POST['" . $m[2] . "']");
+		}
+		// G14: nuBuilder Forte's server scripts and session id, also in the HTML a procedure prints
+		foreach (self::sources($withSystem) as $src) {
+			$use = in_array($src['lang'], ['php', 'js'], true) ? self::forteCall(self::stripComments($src['code'])) : '';
+			if ($use !== '') $hit('G14', $src['where'], $src['form'], $use);
 		}
 		// G13: relative addresses that exist only in nuBuilder Forte's folder (nuBuilder Next in a sub-folder of Forte, or $nuConfigNuBuilderPath)
 		$nub = NuBuilderLib::path();

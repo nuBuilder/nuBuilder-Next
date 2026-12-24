@@ -2325,6 +2325,16 @@ T.user_help = async (s) => {
 			// field mark with the first paragraph as tooltip
 			const tip = await dario.evaluate(() => { const t = document.querySelector('#label_cus_email .nuUhTip'); return t ? t.getAttribute('title') : null; });
 			expect(tip && tip.includes('zebrafish'), 'field mark: ' + tip);
+			// the mark is no tab stop: F1 in the field opens its page, again closes the panel; other fields open the form's page
+			expect(await dario.evaluate(() => { const t = document.querySelector('#label_cus_email .nuUhTip'), f = document.getElementById('cus_email');
+				return t.tabIndex === -1 && f.getAttribute('aria-describedby').split(' ').includes(t.id) && f.getAttribute('aria-keyshortcuts') === 'F1'; }), 'mark linked to the field');
+			const title = (t) => dario.waitForFunction((x) => !document.getElementById('nuUhPanel').hidden && document.getElementById('nuUhPanelTitle').textContent === x, t, { timeout: 8000 });
+			await dario.focus('#cus_email'); await dario.keyboard.press('F1'); await title('E2E orders');
+			await dario.keyboard.press('F1');
+			expect(await dario.isHidden('#nuUhPanel') && await dario.evaluate(() => document.activeElement.id) === 'cus_email', 'F1 again closes, focus back in the field');
+			await dario.focus('#cus_name'); await dario.keyboard.press('F1'); await title('E2E customers');
+			await dario.focus('#cus_email'); await dario.keyboard.press('F1'); await title('E2E orders');   // open panel: changes the page
+			await dario.keyboard.press('Escape');
 			// the Details tab has its own page; F1 opens it
 			await dario.click('.nuTab[data-nu-tab-id="sample_customer_t2"]');
 			await dario.keyboard.press('F1');
@@ -3157,5 +3167,154 @@ T.file_served_safe_type = async (s) => {                  // security review of 
 		expect(r.status() === 200 && r.headers()['content-type'] === 'application/octet-stream' && /attachment/.test(r.headers()['content-disposition'] || ''), 'type: ' + r.status() + ' ' + r.headers()['content-type']);
 	} finally {
 		sql(`DELETE FROM zzzzsys_file WHERE zzzzsys_file_id = '${fid}'`);
+	}
+};
+
+// Forgot password: Send link is disabled while the field is empty or holds only spaces; an empty request sent anyway shows the form again
+T.forgot_empty = async (s) => {
+	const old = sql('SELECT IFNULL(set_smtp_host, \'\') FROM zzzzsys_setup LIMIT 1').trim();
+	const ctx = await browser.newContext(); const p = await ctx.newPage();
+	try {
+		sql("UPDATE zzzzsys_setup SET set_smtp_host = '127.0.0.1'");
+		await p.goto(BASE + 'index.php?p=forgot');
+		await p.waitForSelector('#forgotSend');
+		const off = () => p.isDisabled('#forgotSend');
+		expect(await off(), 'enabled while empty');
+		await p.fill('#identifier', '   '); expect(await off(), 'enabled with spaces only');
+		await p.fill('#identifier', 'e2e_nobody'); expect(!(await off()), 'disabled with a name');
+		await p.fill('#identifier', ''); expect(await off(), 'enabled after clearing');
+		await Promise.all([p.waitForNavigation(), p.evaluate(() => document.getElementById('identifier').form.submit())]);
+		expect(await p.locator('#identifier').count() === 1 && await p.locator('.alert-success').count() === 0, 'an empty request says "sent"');
+	} finally {
+		sql("UPDATE zzzzsys_setup SET set_smtp_host = '" + old + "'");
+		await ctx.close();
+	}
+};
+
+// Tab goes from field to field: (i), key and pencil next to a label are no tab stops, the field carries their text; Alt+F1 shows
+// them (Esc closes only the tip), F2 opens the rename dialogue and gives the focus back
+T.tab_skips_label_icons = async (s) => {
+	const p = s.ga;
+	await open(p, 'index.php?p=user');
+	await p.focus('#sus_email');
+	const at = () => p.evaluate(() => document.activeElement.id);
+	const seq = [];
+	for (let i = 0; i < 8; i++) { await p.keyboard.press('Tab'); seq.push(await at()); }
+	expect(seq.join() === 'sus_code,sus_position,sus_department,sus_team,sus_additional1,sus_additional2,sus_login_name,password', 'tab order: ' + seq.join());
+	// every (i) is reachable: a tab stop itself or named by a field
+	const lost = await p.evaluate(() => Array.from(document.querySelectorAll('.nuInfoTip')).filter((i) => i.tabIndex < 0 && !document.querySelector('[aria-describedby~="' + i.id + '"]')).length);
+	expect(lost === 0, lost + ' tips without a field');
+	const said = await p.evaluate(() => document.getElementById('sus_code').getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).getAttribute('aria-label')).join(' | '));
+	expect(/unique/i.test(said) && said.includes('|'), 'description of the code: ' + said);
+	// searchable select: the field of the widget has the description
+	expect(await p.evaluate(() => { const i = document.querySelector('label[for^="sus_zzzzsys_access_id"] ~ .nuInfoTip, label[for^="sus_zzzzsys_access_id"] .nuInfoTip'); return !i || !!document.querySelector('.ts-control input[aria-describedby~="' + i.id + '"]'); }), 'access level select');
+	await p.focus('#sus_code');
+	const shown = () => p.locator('.tooltip.show').count();
+	await p.keyboard.press('Alt+F1'); await p.waitForSelector('.tooltip.show');
+	const t1 = await p.textContent('.tooltip.show');
+	await p.keyboard.press('Alt+F1'); await p.waitForTimeout(400);
+	expect(await shown() === 1 && await p.textContent('.tooltip.show') !== t1, 'second Alt+F1 shows the key');
+	await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+	expect(await shown() === 0 && await at() === 'sus_code', 'Esc');
+	await p.keyboard.press('F2'); await p.waitForSelector('#userLblDlg.show'); await p.waitForTimeout(400);
+	expect(await at() === 'userLblVal', 'F2 opens the rename dialogue');
+	await p.keyboard.press('Escape'); await p.waitForSelector('#userLblDlg', {state: 'hidden'}); await p.waitForTimeout(300);
+	expect(await at() === 'sus_code', 'focus back in the field: ' + await at());
+	// a tip added later (dialogues, panels) is linked too; one without a field stays a tab stop
+	const dyn = await p.evaluate(async () => {
+		const d = document.createElement('div');
+		d.innerHTML = '<label for="e2eF">x</label><span class="nuInfoTip" tabindex="0" aria-label="a"></span><input id="e2eF"><h3>t <span class="nuInfoTip" tabindex="0" aria-label="b"></span></h3>';
+		document.getElementById('main').appendChild(d);
+		await new Promise((r) => setTimeout(r, 200));
+		const r = Array.from(d.querySelectorAll('.nuInfoTip')).map((x) => x.tabIndex).join(); d.remove(); return r;
+	});
+	expect(dyn === '-1,0', 'added later: ' + dyn);
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+/* registration: domain rules, administrator levels refused, same answer for an address with an account, link → password → sign-in,
+ * approval through the notification, invitation for one account */
+T.signup = async (s) => {
+	const p = s.ga, port = 2900 + Math.floor(Math.random() * 300), slog = path.join(os.tmpdir(), 'e2e-su-' + Date.now() + '.log'), sdata = slog + '.eml';
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-su.sql');
+	const lvl = sql("SELECT sus_zzzzsys_access_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
+	if (!lvl) { s.skip = 'no sample user'; return; }
+	await open(p, 'index.php?p=signups');
+	const tabs = 'zzzzsys_setup zzzzsys_email_log zzzzsys_nunext_token zzzzsys_user zzzzsys_access zzzzsys_access_form zzzzsys_nunext_setting zzzzsys_nunext_signup zzzzsys_nunext_signup_invite zzzzsys_nunext_notification zzzzsys_nunext_notification_user';
+	execSync('mysqldump ' + DB + ' ' + tabs + ' > ' + keep);
+	const srv = require('child_process').spawn('python3', [path.join(__dirname, 'fakesmtp.py'), slog, String(port), sdata], { stdio: 'ignore' });
+	const mails = () => (fs.existsSync(sdata) ? fs.readFileSync(sdata, 'utf8').split('=====END=====').filter(x => x.trim()) : []).map(m => JSON.parse(execSync('python3 -I -c "import sys,email,email.policy,json;m=email.message_from_string(sys.stdin.read(),policy=email.policy.default);b=m.get_body((\'html\',\'plain\'));print(json.dumps({\'to\':str(m[\'to\']),\'subject\':str(m[\'subject\']),\'body\':b.get_content() if b else \'\'}))"', { input: m.replace(/^\s+/, '') }).toString()));
+	const linkOf = (m) => (m.body.match(/href="([^"]*p=signup[^"]*)"/) || ['', ''])[1].replace(/&amp;/g, '&');
+	const go = async (sel, q = p) => { await Promise.all([q.waitForNavigation(), q.click(sel)]); await q.waitForLoadState('networkidle'); };
+	const reauth = async (url) => { if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, url); } };
+	const ctx = await p.context().browser().newContext(), v = await ctx.newPage();
+	const ask = async (name, mail, inv) => {
+		await v.goto(inv || BASE + 'index.php?p=signup'); await v.fill('#suName', name); await v.fill('#suEmail', mail);
+		await v.waitForTimeout(2300); await go('#suSend', v);
+	};
+	const setPw = async (url) => { await v.goto(url); await v.fill('#su_new', 'Quartz!Lamp84river'); await v.fill('#su_confirm', 'Quartz!Lamp84river'); await go('#suCreate', v); };
+	const user = (mail) => sql(`SELECT CONCAT(sus_login_name, '|', sus_zzzzsys_access_id, '|', IFNULL(LEFT(sus_expires_on, 10), '')) FROM zzzzsys_user WHERE sus_email = '${mail}'`);
+	try {
+		await new Promise(r => setTimeout(r, 600));
+		sql("UPDATE zzzzsys_setup SET set_smtp_host = '127.0.0.1', set_smtp_port = " + port + ", set_smtp_use_ssl = '0', set_smtp_use_authentication = '0', set_smtp_from_address = 'noreply@example.com'");
+		sql("DELETE FROM zzzzsys_nunext_log WHERE event = 'signup_form'");
+		await v.goto(BASE + 'index.php?p=login');
+		expect(await v.$('#nuLoginSignup') === null, 'no link while off');
+		await v.goto(BASE + 'index.php?p=signup'); expect(await v.$('#suClosed') !== null, 'closed while off');
+		// an access level with administrator rights is not on offer and refused
+		sql("INSERT INTO zzzzsys_access (zzzzsys_access_id, sal_code, sal_description) VALUES ('e2e_su_adm', 'E2EADM', 'x')");
+		sql("INSERT INTO zzzzsys_access_form (zzzzsys_access_form_id, slf_zzzzsys_access_id, slf_zzzzsys_form_id, slf_add_button, slf_save_button) VALUES ('e2e_su_adm', 'e2e_su_adm', 'nuuser', '1', '1')");
+		const url = 'index.php?p=signups&tab=settings';
+		await open(p, url);
+		expect(await p.$('#suDefault option[value="e2e_su_adm"]') === null && await p.$(`#suDefault option[value="${lvl}"]`) !== null, 'levels on offer');
+		for (let i = 0; i < 2; i++) {
+			await p.check('#suOn'); await p.selectOption('#suDefault', lvl);
+			await p.evaluate(() => { document.querySelector('.suRule input').value = '@Example.org'; const o = document.createElement('option'); o.value = 'e2e_su_adm'; o.selected = true; document.querySelector('.suRule select').appendChild(o); });
+			await go('.nuBtnSave'); if (!/p=reauth/.test(p.url())) break; await reauth(url);
+		}
+		expect(await p.$('#suLevels .invalid-feedback') !== null && sql("SELECT COUNT(*) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'signup'") === '0', 'administrator level refused');
+		await open(p, url); await p.check('#suOn'); await p.selectOption('#suDefault', lvl); await p.fill('.suRule input', '@Example.org'); await p.fill('#suExpire', '30'); await go('.nuBtnSave');
+		expect(await p.inputValue('.suRule input') === 'example.org', 'domain saved');
+		// domain rules
+		await v.goto(BASE + 'index.php?p=login'); expect(await v.$('#nuLoginSignup') !== null, 'link on the sign-in page');
+		await ask('Nina', 'nina@other.org'); expect(await v.$('#suEmail.is-invalid') !== null && !mails().length, 'other domain refused');
+		await ask('Nina New', 'nina@example.org'); expect(await v.$('#suSent') !== null && user('nina@example.org') === '', 'mail first, no user yet');
+		let m = mails(); expect(m.length === 1 && /nina@example\.org/.test(m[0].to) && linkOf(m[0]), 'link sent: ' + JSON.stringify(m).slice(0, 300));
+		await setPw(linkOf(m[0]));
+		const exp = new Date(Date.now() + 30 * 86400000).getFullYear();
+		expect(/p=login/.test(v.url()) && user('nina@example.org').startsWith('nina@example.org|' + lvl + '|' + exp), 'account: ' + user('nina@example.org') + ' ' + v.url());
+		const n = await login('nina@example.org', 'Quartz!Lamp84river'); expect(!/p=login/.test(n.url()), 'Nina signed in: ' + n.url()); await n.context().close();
+		await v.goto(linkOf(m[0])); expect(await v.$('#suBad') !== null, 'link works once');
+		// an address with an account: same answer, another e-mail, no link
+		await ask('Nina Again', 'nina@example.org'); m = mails();
+		expect(await v.$('#suSent') !== null && m.length === 2 && !linkOf(m[1]), 'same answer: ' + JSON.stringify(m[1]).slice(0, 200));
+		// a bot: hidden field filled → usual answer, nothing sent
+		await v.goto(BASE + 'index.php?p=signup'); await v.fill('#suName', 'Bot'); await v.fill('#suEmail', 'bot@example.org'); await v.waitForTimeout(2300);
+		await v.evaluate(() => { document.getElementById('suWeb').value = 'x'; }); await go('#suSend', v);
+		expect(await v.$('#suSent') !== null && mails().length === 2, 'bot ignored');
+		// approval through the notification
+		await open(p, url); await p.check('#suApproval'); await go('.nuBtnSave');
+		await ask('Otto Wait', 'otto@example.org'); m = mails(); await setPw(linkOf(m[2]));
+		expect(await v.$('#suWaiting') !== null && user('otto@example.org') === '', 'waits for approval');
+		const nid = sql("SELECT zzzzsys_nunext_notification_id FROM zzzzsys_nunext_notification WHERE ref LIKE 'signup:%' AND status = 'published'"); expect(nid !== '', 'notification with buttons');
+		const ans = await p.evaluate(async ([id, b]) => (await (await fetch(b + 'index.php?p=notifyapi', { method: 'POST', headers: { 'X-CSRF-Token': document.querySelector('meta[name=nu-csrf]').content, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'act', id, i: 0 }) })).text()), [nid, BASE]);
+		m = mails();
+		expect(user('otto@example.org').includes(lvl) && m.some(x => /otto/.test(x.to) && /ready/.test(x.subject)), 'approved: ' + ans.slice(0, 200));
+		// reject on the page
+		await ask('Rita Reject', 'rita@example.org'); m = mails(); await setPw(linkOf(m.filter(x => /rita/.test(x.to)).pop()));
+		await open(p, 'index.php?p=signups&tab=requests'); expect(await p.textContent('#suWaitingN') === '1', 'one waiting');
+		await p.click('tr[data-status=waiting] .btn-outline-danger'); await p.waitForSelector('.modal.show .btn-danger'); await go('.modal.show .btn-danger');
+		expect(user('rita@example.org') === '' && sql("SELECT status FROM zzzzsys_nunext_signup WHERE email = 'rita@example.org'") === 'rejected' && sql("SELECT IFNULL(pw_hash, '') FROM zzzzsys_nunext_signup WHERE email = 'rita@example.org'") === '', 'rejected');
+		// invitation: any domain, no approval, one account
+		await open(p, 'index.php?p=signups&tab=invites'); await p.selectOption('#suInvAccess', lvl); await go('#suInvCreate');
+		const inv = await p.inputValue('#suLink');
+		await ask('Ida Invite', 'ida@elsewhere.net', inv); m = mails(); await setPw(linkOf(m.filter(x => /ida@/.test(x.to)).pop()));
+		expect(user('ida@elsewhere.net').includes(lvl), 'invited account');
+		await v.goto(inv); expect(await v.$('#suInvite') !== null, 'invitation used up');
+		const bad = await v.goto(inv.replace(/.$/, c => c === '0' ? '1' : '0')); expect(await v.$('#suInvite') !== null && bad.ok(), 'wrong token');
+	} finally {
+		srv.kill(); await ctx.close();
+		execSync('mysql ' + DB + ' < ' + keep);
+		sql("DELETE FROM zzzzsys_nunext_log WHERE event = 'signup_form'");
 	}
 };

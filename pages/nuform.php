@@ -567,7 +567,7 @@ $foot = '<script>window.nuNext = ' . json_encode($client, JSON_HEX_TAG | JSON_HE
 	. '<script src="' . nu_asset('assets/js/nu/nutooltip.js') . '"></script>'
 	. (!$bare && !$design ? NuRecordView::script() : '')           // view mode; on lists: the order of the records for ← / →
 	. ($uHelpAny ? NuUserHelp::foot() : '')                       // user help pages: side panel, F1, (?) of fields
-	. (NuAcl::can(NuAcl::FORM_ACCESS) ? '<script src="' . nu_asset('assets/js/nu/nuformaccess.js') . '"></script>' : '')
+	. (NuAcl::can(NuAcl::FORM_ACCESS) ? '<script src="' . nu_asset('assets/js/nurightscards.js') . '"></script><script src="' . nu_asset('assets/js/nu/nuformaccess.js') . '"></script>' : '')
 	. (str_contains((string)($body ?? ''), 'nuPageFrame') ? NuPage::hostScript() : '')   // page forms in iframe run objects
 	. ($dashboards ? NuDashboard::scriptTag() : '')   // dashboards in HTML objects or the form's JavaScript
 	. NuIncludes::jsTags()                                       // $nuConfigIncludeJS: before Setup → Header and the form's code

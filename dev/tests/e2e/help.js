@@ -42,6 +42,11 @@ T.tutorial_tracks = async (s) => {
 		expect(await p.locator('.tutLessonLink[href*="l=adv-lifecycle"]').count() === 0 && await p.locator('.tutLessonLink[href*="l=sessions"]').count() === 0, 'Basic lists advanced lessons');
 		expect(await p.locator('.tutLessonLink[href*="l=next-steps"]').count() === 1, 'Basic: no Next steps');
 		await open(p, 'index.php?p=tutorial&l=adv-lifecycle');
+		// contents: "Advanced" is an icon on the title's line, never below it or cut off
+		expect(await p.evaluate(() => [...document.querySelectorAll('.tutIndex .tutAdvIcon')].every((b) => {
+			const x = b.getBoundingClientRect(), r = b.parentNode.getBoundingClientRect(), t = b.parentNode.querySelector('.tutTxt').getBoundingClientRect();
+			return x.top < t.top + 12 && x.left >= t.right - 1 && x.right <= r.right;
+		})), 'Advanced mark not at the right of its title');
 		expect(await p.locator('#tutOutside').count() === 1 && await p.locator('.tutLesson .tutAdvBadge').count() === 1, 'advanced lesson in Basic: no note / badge');
 		await Promise.all([p.waitForNavigation(), p.click('#tutOutside button[type=submit]')]);
 		expect(/[?&]l=adv-lifecycle/.test(p.url()) && await p.locator('#tutOutside').count() === 0, 'switch from the note: not on the lesson in Advanced ' + p.url());

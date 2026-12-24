@@ -521,6 +521,14 @@ final class NuNotify
 		return mb_strlen((string)$json) > 4000 ? [null, t('ntf_err_actions', self::ACT_MAX)] : [(string)$json, ''];
 	}
 
+	/** Buttons answered by nuBuilder Next itself, not by a procedure ($kind: 'signup' = NuSignup::decide) – [label, style] each; ref settles them. */
+	public static function builtinActions(string $id, string $ref, string $kind, string $item, array $buttons): void
+	{
+		$list = array_map(static fn(array $b): array => ['label' => mb_substr((string)$b[0], 0, 60), 'builtin' => $kind, 'procedure' => '', 'style' => $b[1], 'comment' => !empty($b[2]), 'comment_required' => false], $buttons);
+		nu_db()->update(self::T, ['ref' => $ref, 'actions' => json_encode(['list' => $list, 'vars' => ['ITEM' => $item]], JSON_UNESCAPED_UNICODE)], 'zzzzsys_nunext_notification_id', $id);
+		self::$mine = self::$light = null;
+	}
+
 	/** @return array{list: list<array<string, mixed>>, vars: array<string, string>} the buttons of a stored notification */
 	public static function actionsOf(array $n): array
 	{
@@ -578,9 +586,13 @@ final class NuNotify
 		NuPhp::reset();
 		$error = '';
 		try {
-			$r = NuPhp::procedure((string)$b['procedure'], $hash, true);
+			if (($b['builtin'] ?? '') === 'signup') {
+				$r = ['ok' => true];
+				$error = NuSignup::decide((string)($a['vars']['ITEM'] ?? ''), $i === 0, $comment, false);
+			} else $r = NuPhp::procedure((string)$b['procedure'], $hash, true);
 			$errs = array_map(static fn(array $e): string => (string)$e['message'], NuPhp::result()['errors']);
-			if (empty($r['ok'])) $error = (string)($r['error'] ?? 'failed');
+			if ($error !== '') { /* refused by the built-in answer */ }
+			elseif (empty($r['ok'])) $error = (string)($r['error'] ?? 'failed');
 			elseif ($errs) $error = implode("\n", $errs);
 		} catch (Throwable $e) {
 			$error = $e->getMessage();

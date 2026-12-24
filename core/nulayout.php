@@ -527,7 +527,7 @@ function nu_layout_end(string $extraBody = '', bool $bare = false): void
 	</div>
 </div>
 <?php endif; ?>
-<div class="modal fade" id="nuLeave" tabindex="-1" aria-labelledby="nuLeaveTitle" aria-hidden="true" data-text-nosave="<?= h(t('leave_text_nosave')) ?>" data-text="<?= h(t('leave_text')) ?>">
+<div class="modal fade nuKeyDlg" id="nuLeave" tabindex="-1" aria-labelledby="nuLeaveTitle" aria-hidden="true" data-text-nosave="<?= h(t('leave_text_nosave')) ?>" data-text="<?= h(t('leave_text')) ?>">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header">
@@ -536,17 +536,15 @@ function nu_layout_end(string $extraBody = '', bool $bare = false): void
 			</div>
 			<div class="modal-body js-leave-text"></div>
 			<div class="modal-footer nuLeaveFoot">
-				<div class="nuLeaveDiscardRow"><button type="button" class="btn btn-link nuLeaveDiscard" data-nu-leave="discard"><i class="bi bi-x-lg me-1"></i><?= h(t('leave_discard_leave')) ?></button></div>
-				<div class="nuLeaveActs">
-					<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-nu-leave="stay"><?= h(t('leave_stay')) ?></button>
-					<button type="button" class="btn btn-primary" data-nu-leave="save"><i class="bi bi-check-lg me-1"></i><?= h(t('leave_save')) ?></button>
-				</div>
+				<button type="button" class="btn btn-primary" data-nu-leave="save"><i class="bi bi-check-lg me-1"></i><?= h(t('leave_save')) ?></button>
+				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-nu-leave="stay"><?= h(t('leave_stay')) ?></button>
+				<button type="button" class="btn btn-link nuLeaveDiscard" data-nu-leave="discard"><i class="bi bi-x-lg me-1"></i><?= h(t('leave_discard_leave')) ?></button>
 			</div>
 		</div>
 	</div>
 </div>
 
-<div class="modal fade" id="nuConfirm" tabindex="-1" aria-labelledby="nuConfirmTitle" aria-hidden="true">
+<div class="modal fade nuKeyDlg" id="nuConfirm" tabindex="-1" aria-labelledby="nuConfirmTitle" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header">
@@ -684,8 +682,9 @@ function nu_debug_bell(): void
 	}
 	$GLOBALS['nu_dbg_on'] = true;
 	$tx = [];
-	foreach (['dbg_bell', 'dbg_bell_n', 'dbg_new_n', 'dbg_nothing_new', 'dbg_mark_read', 'dbg_open', 'dbg_none', 'debug_delete_all_confirm', 'delete'] as $k) $tx[$k] = t($k);
+	foreach (['dbg_bell', 'dbg_bell_n', 'dbg_new_n', 'dbg_nothing_new', 'dbg_mark_read', 'dbg_open', 'dbg_none', 'debug_delete_all_confirm', 'delete', 'debug_delete_one'] as $k) $tx[$k] = t($k);
 	$n = $s['n'];
+	$canDel = NuAcl::can(NuAcl::FORM_DEBUG, 'delete');
 	$label = t('dbg_bell_n', $n);
 	?>
 				<div class="dropdown nuDbg" id="nuDbg" data-url="<?= h(nu_url('debugbell')) ?>" data-t="<?= h(json_encode($tx, JSON_UNESCAPED_UNICODE)) ?>"<?= $n ? '' : ' hidden' ?>>
@@ -695,10 +694,12 @@ function nu_debug_bell(): void
 					<div class="dropdown-menu dropdown-menu-end p-0 shadow nuBellPanel nuDbgPanel" aria-labelledby="nuDbgBtn">
 						<div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom"><span class="fw-semibold me-auto"><?= h(t('dbg_bell')) ?></span>
 							<span class="small text-body-secondary nuDbgCount"><?= h(t('dbg_new_n', $n)) ?></span></div>
-						<div class="nuDbgList" aria-live="polite"><div class="px-3 py-4 text-center small text-body-secondary">…</div></div>
+						<div class="nuDbgList" aria-live="polite"<?= $canDel ? ' data-del="1"' : '' ?>><div class="px-3 py-4 text-center small text-body-secondary">…</div></div>
+						<?php if ($canDel): ?><div class="nuDbgUndoBar" aria-live="polite"><span class="d-none"><?= h(t('dbg_deleted')) ?>
+							<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none ms-2" id="nuDbgUndo"><?= h(t('print_undo')) ?></button></span></div><?php endif; ?>
 						<div class="d-flex align-items-center gap-3 px-3 py-2 border-top small">
 							<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none nuDbgRead"><?= h(t('dbg_mark_read')) ?></button>
-							<?php if (NuAcl::can(NuAcl::FORM_DEBUG, 'delete')): ?><button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-danger nuDbgDelAll"
+							<?php if ($canDel): ?><button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-danger nuDbgDelAll"
 								id="nuDbgDelAll"><i class="bi bi-trash me-1" aria-hidden="true"></i><?= h(t('debug_delete_all')) ?></button><?php endif; ?>
 							<a class="text-decoration-none ms-auto" id="nuDbgOpen" href="<?= h(nu_url('debug')) ?>" target="_blank" rel="noopener"><?= h(t('dbg_open')) ?> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></div>
 					</div>

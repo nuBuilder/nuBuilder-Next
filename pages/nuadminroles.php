@@ -56,7 +56,7 @@ nu_layout_start(t('adm_title'), 'home', $canTest ? ['head' => nu_ts_head()] : []
 	<li class="breadcrumb-item"><a href="<?= h(nu_url('adminroles')) ?>"><?= h(t('adm_title')) ?></a></li>
 	<li class="breadcrumb-item active" aria-current="page"><?= h($title) ?></li>
 </ol></nav>
-<form method="post" action="<?= h(nu_url('adminroles', ['id' => $isNew ? 'new' : $role['id']])) ?>" id="admForm" data-nu-guard novalidate>
+<form method="post" action="<?= h(nu_url('adminroles', ['id' => $isNew ? 'new' : $role['id']])) ?>" id="admForm" data-nu-focus-first data-nu-guard novalidate>
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
 	<div class="nuTitleBar nuRecHead mb-3">
 		<h1 class="h3 mb-0 d-flex align-items-center gap-2"><i class="bi bi-person-badge"></i><?= h($title) ?></h1>

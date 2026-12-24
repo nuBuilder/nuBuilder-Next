@@ -2232,3 +2232,51 @@ T.format_mask_no_presets = async (s) => {
 	expect(r.legend && r.presets === 0, JSON.stringify(r));
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
+
+T.page_tab_keys = async (s) => {
+	// Ctrl+Shift+← / → = previous / next tab on nuBuilder Next's own pages too, also from a field; round at the end; not from a textarea
+	const p = s.ga;
+	const id = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'").trim();
+	await open(p, 'index.php?p=user&id=' + id);
+	const act = () => p.evaluate(() => { const t = [...document.querySelectorAll('#userTabs .nav-link')].filter((x) => x.offsetParent); return [t.findIndex((x) => x.classList.contains('active')), t.length, document.querySelectorAll('.tab-content > .tab-pane.active').length]; });
+	await p.click('#userTabs .nav-link >> nth=0'); await p.waitForTimeout(250);
+	const n = (await act())[1];
+	expect(n > 1, 'the user form has tabs');
+	await p.focus('#main input[name=sus_name]');
+	await p.keyboard.press('Control+Shift+ArrowRight'); await p.waitForTimeout(300);
+	expect((await act())[0] === 1, 'next tab from a field: ' + await act());
+	await p.keyboard.press('Control+Shift+ArrowLeft'); await p.waitForTimeout(300);
+	expect((await act())[0] === 0, 'previous tab: ' + await act());
+	await p.evaluate(() => document.activeElement.blur());
+	await p.keyboard.press('Control+Shift+ArrowLeft'); await p.waitForTimeout(300);
+	expect((await act())[0] === n - 1, 'round at the start: ' + await act());
+	await open(p, 'index.php?p=user&id=' + id); await p.keyboard.press('Control+Shift+ArrowRight'); await p.waitForTimeout(300);
+	const ring = await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return [document.activeElement.matches('#userTabs .nav-link.active'), c.boxShadow, c.outlineWidth, c.outlineStyle]; });
+	expect(ring[0] && ring[1] === 'none' && ring[2] === '1px' && ring[3] === 'solid', 'thin focus line of the tab: ' + ring);
+	// a page whose tabs are links
+	await open(p, 'index.php?p=email');
+	const u = p.url();
+	await p.keyboard.press('Control+Shift+ArrowRight'); await p.waitForFunction((x) => location.href !== x, u, { timeout: 8000 });
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.record_focus_first = async (s) => {
+	// every own page that adds a record starts in its first field (an own page forgets it easily: the form needs data-nu-focus-first)
+	const p = s.ga;
+	const want = { user: 'sus_name', accesslevel: 'sal_code', 'adminroles&id=new': 'code', 'aiproviders&id=new': 'aipName', 'apiclients&id=new': 'name', 'appcloner&id=new': 'acCode',
+		'dashboards&id=new': 'dCode', 'dataexport&id=new': 'dxpName', 'emailtemplates&id=new': 'emt_code', 'files&id=new': 'sfi_code', 'helppages&id=new': 'uhTitle', 'items&id=new': 'itm_value',
+		'notifications&id=new': 'ntf_title', 'permissions&id=new': 'pme_ident', 'procedures&id=new': 'sph_code', 'projects&id=new': 'prjName', 'prompts&id=new': 'pge_prompt',
+		'reports&id=new': 'sre_code', 'sqlbuilder&id=new': 'sse_code', 'translations&id=new': 'trl_english', 'userfields&id=new': 'ufLabel', 'webhooks&id=new': 'whName', 'user&id=sample_anna': 'sus_name' };
+	const bad = [];
+	for (const u of Object.keys(want)) {
+		await open(p, 'index.php?p=' + u);
+		if (await p.locator('#reauthPassword').count()) {
+			await p.fill('#reauthPassword', 'nu'); await Promise.all([p.waitForNavigation(), p.press('#reauthPassword', 'Enter')]);
+		}
+		await p.waitForFunction((x) => { const a = document.activeElement; return a && (a.id === x || a.name === x); }, want[u], { timeout: 3000 })
+			.catch(async () => bad.push(u + ' → ' + await p.evaluate(() => document.activeElement.id || document.activeElement.tagName)));
+	}
+	expect(!bad.length, 'focus: ' + bad.join(' | '));
+	await open(p, 'index.php?p=dataexport&id=new');
+	expect(await p.evaluate(() => document.querySelector('#dxpForm .card').getBoundingClientRect().top - document.querySelector('.nuTitleBar').getBoundingClientRect().bottom) >= 8, 'gap below the buttons');
+};

@@ -170,9 +170,9 @@ $input = static function (string $col, string $type = 'text', array $attr = []) 
 			: t($lk === 'user_code' ? 'user_lbl_tip_code' : 'user_lbl_tip', '$' . NU_USER_LABELS[$lk]);
 		if ($lk === 'user_code') $tipTxt .= ' ' . t(NuAuth::codeUnique() ? 'user_code_unique_on' : 'user_code_unique_off');
 		$ren = nu_info_tip($tipTxt, 'ms-1', true, '', $lk === 'user_code' ? 'user-code' : 'users');
-		if (NuUserLabel::canRename()) $ren .= '<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline nuUserLblEdit" data-key="' . h($lk)
+		if (NuUserLabel::canRename()) $ren .= '<button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline nuUserLblEdit" data-nu-field-key="F2" data-key="' . h($lk)
 			. '" data-for="' . h($col) . '" data-value="' . h(NuUserLabel::stored($lk)) . '" data-builtin="' . h(nu_text($lk)) . '"' . ($lk === 'user_code' ? ' data-unique="' . (NuAuth::codeUnique() ? '1' : '0') . '"' : '') . ' title="'
-			. h(t('user_lbl_edit')) . '" aria-label="' . h(t('user_lbl_edit')) . '"><i class="bi bi-pencil" aria-hidden="true"></i></button>';
+			. h(t('user_lbl_edit')) . ' (F2)" aria-label="' . h(t('user_lbl_edit')) . '"><i class="bi bi-pencil" aria-hidden="true"></i></button>';
 	}
 	$html = '<label class="form-label" for="' . $col . '"><span class="nuUserLblText">' . h(t($lk)) . '</span>'
 		. (!empty($attr['required']) ? ' <span class="text-danger">*</span>' : '') . ($uni ? nu_unique_mark(!empty($attr['required']), $uniOff) : '') . '</label>' . $ren

@@ -68,7 +68,7 @@ if ($d && $wid !== '') {
 			. '<button class="btn nuBtnAct" type="button" id="dashTest"><i class="bi bi-play-fill"></i>' . h(t('dash_test')) . '</button>']) ?>
 	<div class="card shadow-sm">
 		<div class="card-body">
-			<form method="post" action="<?= h(nu_url('dashboards', ['id' => $id, 'w' => $wid])) ?>" id="dashWForm" novalidate data-nu-guard>
+			<form method="post" action="<?= h(nu_url('dashboards', ['id' => $id, 'w' => $wid])) ?>" id="dashWForm" data-nu-focus-first novalidate data-nu-guard>
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="wsave">
 				<div class="row g-3">
 					<div class="col-md-3">
@@ -243,7 +243,7 @@ nu_layout_start(t('dash_title'), 'home');
 			. NuFormInfo::record(NuDashboard::TD, (string)$id, ['code' => (string)($d['code'] ?? '')]) : '')]) ?>
 <div class="card shadow-sm">
 	<div class="card-body">
-		<form method="post" action="<?= h(nu_url('dashboards', ['id' => $d ? $id : 'new'])) ?>" id="dashForm" novalidate data-nu-guard>
+		<form method="post" action="<?= h(nu_url('dashboards', ['id' => $d ? $id : 'new'])) ?>" id="dashForm" data-nu-focus-first novalidate data-nu-guard>
 			<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
 			<?php // tabs General / Access levels
 			$dTab = (string)($_GET['tab'] ?? nu_post('tab')) === 'access' ? 'access' : '';

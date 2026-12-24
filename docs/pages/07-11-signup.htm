@@ -1,0 +1,46 @@
+<section id="signup" data-doc="admin">
+	<h2 id="signup-h">Registration</h2>
+	<p class="doc-lead">People create their own account on the sign-in page and get an access level you chose. Registration is off until you switch it on.</p>
+	<p class="doc-for" data-doc="admin">For: the globeadmin; requests and invitations also for administrators with the right <em>Registration</em></p>
+	<p><em>Settings → Sign-in &amp; security → Registration</em> (<code>index.php?p=signups</code>). Outgoing <a href="#email">e-mail</a> must be set up; without it the link on the sign-in page stays hidden.</p>
+<div class="doc-sub">
+<h3 id="signup-flow">What the person does</h3>
+<ol>
+<li><em>Create account</em> on the sign-in page: name, e-mail address and the additional user fields you selected.</li>
+<li>An e-mail with a link arrives (valid 24 hours). The link opens the page where the password is chosen; the <a href="#password-policy">password policy</a> applies.</li>
+<li>The account is created and the person signs in – or, with <em>An administrator approves each registration</em>, waits until somebody approves it and gets another e-mail then.</li>
+</ol>
+<p>The login name is the e-mail address (shortened with a random ending when it is longer than 50 characters).</p>
+</div>
+<div class="doc-sub">
+<h3 id="signup-settings">Settings</h3>
+<ul>
+<li><strong>Who may register</strong>: only the e-mail domains of the list, anyone, or only people with an invitation link. Invitation links work with every choice while registration is on.</li>
+<li><strong>Access level</strong>: a default and, if you like, one per e-mail domain. <code>example.com</code> does not include <code>sub.example.com</code>. Access levels with administrator rights are not offered, and the check is repeated when an account is created – a level that got such rights later is refused.</li>
+<li><strong>Approval</strong>: see below. Recommended when anyone may register.</li>
+<li><strong>Account expires after (days)</strong> sets the expiry date of the new user; 0 = none.</li>
+<li><strong>Also ask for</strong>: <a href="#user-fields">additional user fields</a> on the form. The form is public, so the choices of a select are too.</li>
+</ul>
+<p><strong>An access level decides which forms a person opens, not which records.</strong> If people may only see their own data, filter the browse SQL of these forms, for example <code>WHERE ord_user_id = '#USER_ID#'</code>, and switch on <a href="#security-settings"><em>Records only through the form’s list</em></a> so that a record outside the list cannot be opened by its address either.</p>
+</div>
+<div class="doc-sub">
+<h3 id="signup-approve">Approving</h3>
+<p>The globeadmin and the users whose <a href="#admin-roles">admin role</a> may change <em>Registration</em> get a <a href="#notifications">notification</a> with <em>Approve</em> and <em>Reject</em>; the first answer counts. The same buttons are in the tab <em>Requests</em>, which lists every registration with its state. A comment given with <em>Reject</em> is sent to the person. <em>Also tell these addresses</em> sends a message to addresses of your choice.</p>
+</div>
+<div class="doc-sub">
+<h3 id="signup-invite">Invitations</h3>
+<p>Tab <em>Invitations</em>: choose the access level, how many days the link is valid and how many accounts it creates. The link is shown once – the database keeps only its hash. Invited people confirm their e-mail address like everybody else but need no approval. Deleting an invitation stops its link at once.</p>
+</div>
+<div class="doc-sub">
+<h3 id="signup-safe">What is protected</h3>
+<ul>
+<li>No account exists before the link of the e-mail was opened and a password chosen, so nobody can register somebody else's address.</li>
+<li>The form gives the same answer whether or not an address has an account. The owner of an existing account gets an e-mail saying so.</li>
+<li>Limits: 10 forms per IP address, 3 e-mails per e-mail address and 200 forms altogether per hour. A hidden field and a minimum time stop simple bots; no external captcha service is used.</li>
+<li>The access level never comes from the browser. Every step is in the <a href="#log">log</a>.</li>
+<li>Unconfirmed requests are deleted after two days, decided ones after 90 days.</li>
+</ul>
+</div>
+	<p class="doc-see">See also: <a href="#signin-methods">Sign-in methods</a> · <a href="#sso">Single sign-on</a> · <a href="#access">Access levels</a></p>
+	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nusignup.php</code></li><li><code>pages/nusignup.php</code></li><li><code>pages/nusignups.php</code></li></ul></details>
+</section>

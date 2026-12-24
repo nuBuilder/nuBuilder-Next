@@ -551,7 +551,7 @@ T.unique_key_mark = async (s) => {
 			icon: k ? !!k.querySelector('i.bi-key') : false, tip: k ? (k.getAttribute('data-bs-original-title') || k.getAttribute('title') || '') : '', aria: k ? k.getAttribute('aria-label') : '',
 			focus: k ? k.tabIndex : -1, reqTitle: (l.querySelector('.nuMarkRequired') || {}).title || '' }; }, id);
 	const code = await m('cus_code'), name = await m('cus_name');
-	expect(code && code.order === '* key' && code.icon && /^Required, and must be unique/.test(code.aria) && code.focus === 0, 'required + unique: ' + JSON.stringify(code));
+	expect(code && code.order === '* key' && code.icon && /^Required, and must be unique/.test(code.aria) && code.focus === -1, 'required + unique: ' + JSON.stringify(code));
 	expect(name && name.order === '*' && name.reqTitle === 'Required field', 'required only: ' + JSON.stringify(name));
 	expect(await p.locator('#nuMarksLegend').count() === 0 && await p.locator('.bi-diamond-fill').count() === 0, 'legend / diamond still there');
 	await p.hover('#label_cus_code .nuMarkUnique'); await p.waitForTimeout(400);
@@ -1457,7 +1457,7 @@ T.subform_fit = async (s) => {
 };
 
 T.leave_dialog_order = async () => {
-	// 0.8.1328 (was 0.8.904): Discard changes = a red text link in its own row ABOVE Keep editing / Save, on the left – every width
+	// Save · Keep editing on the left, Discard changes = a red text link apart on the right, on phones in a row below
 	for (const w of [1300, 390]) {
 		const p = await login(GA[0], GA[1], { viewport: { width: w, height: 800 } });
 		try {
@@ -1467,8 +1467,8 @@ T.leave_dialog_order = async () => {
 			await p.waitForSelector('#nuLeave.show'); await p.waitForTimeout(400);
 			const r = await p.evaluate(() => Object.fromEntries(['discard', 'stay', 'save'].map(k => [k, document.querySelector('#nuLeave [data-nu-leave="' + k + '"]').getBoundingClientRect()])));
 			const cls = await p.evaluate(() => document.querySelector('#nuLeave [data-nu-leave="discard"]').className);
-			expect(r.discard.left < r.stay.left && r.discard.left < r.save.left, w + ' px: Discard is the left-most button');
-			expect(r.discard.bottom < r.stay.top && Math.abs(r.stay.top - r.save.top) < 2, w + ' px: Discard in its own row above Keep editing / Save');
+			expect(r.save.left < r.stay.left && Math.abs(r.stay.top - r.save.top) < 2, w + ' px: Save, then Keep editing');
+			expect(w < 576 ? r.discard.top >= r.stay.bottom : (r.discard.left > r.stay.right + 20 && Math.abs(r.discard.top - r.save.top) < 4), w + ' px: Discard apart: ' + JSON.stringify(r));
 			expect(/btn-link/.test(cls), 'Discard is a text link: ' + cls);
 			await p.locator('#nuLeave [data-nu-leave="discard"]').click();
 			await p.waitForLoadState('domcontentloaded'); await p.waitForTimeout(300);
@@ -2990,4 +2990,212 @@ T.select_stale = async (s) => {
 		sql(`UPDATE sample_all SET all_select = '${old[0]}', all_select2 = '${old[1]}', all_select_multi = '${old[2]}' WHERE sample_all_id = '${r}'`);
 		sql(`UPDATE zzzzsys_form SET sfo_json = ${json0 === '' ? 'NULL' : "'" + json0.replace(/\\/g, '\\\\').replace(/'/g, "''") + "'"} WHERE zzzzsys_form_id = 'sampleall'`);
 	}
+};
+
+// 0.8.1652: record_check side channels and the Before-Browse temp-table fail-open. With "Records only through the form's list" on, the
+// details / refresh form-API actions must not return a hidden record's sub-form rows or display values, and a list whose browse SQL
+// needs a Before Browse temp table (#TABLE_ID#) must still hide a record the list does not show (the check used to pass unchecked).
+T.record_check_sidechannels = async (s) => {
+	if (sql("SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleorder'") !== '1') { s.skip = 'no sample data'; return; }
+	const q = (v) => "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "''") + "'";
+	// a status that leaves at least one hidden order with sub-form rows and a visible one
+	const keep = sql("SELECT ord_status FROM sample_order GROUP BY ord_status ORDER BY COUNT(*) DESC LIMIT 1");
+	const hidden = sql("SELECT sample_order_id FROM sample_order WHERE ord_status <> '" + keep.replace(/'/g, "''") + "' AND sample_order_id IN (SELECT ori_sample_order_id FROM sample_order_item) ORDER BY sample_order_id LIMIT 1");
+	if (hidden === '') { s.skip = 'no suitable order'; return; }
+	const base = "SELECT sample_order.*, sample_customer.cus_name FROM sample_order LEFT JOIN sample_customer ON sample_customer_id = ord_sample_customer_id";
+	const sec0 = sql("SELECT COUNT(*) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'");
+	const secV = sec0 === '1' ? sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'") : '';
+	const bsql0 = sql("SELECT sfo_browse_sql FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleorder'");
+	const json0 = sql("SELECT COALESCE(sfo_json, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleorder'");
+	const j = sec0 === '1' ? JSON.parse(secV || '{}') : {}; j.record_check = true;
+	if (sec0 === '1') sql('UPDATE zzzzsys_nunext_setting SET setting_value = ' + q(JSON.stringify(j)) + " WHERE zzzzsys_nunext_setting_id = 'security'");
+	else sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('security', " + q(JSON.stringify(j)) + ')');
+	sql("UPDATE zzzzsys_form SET sfo_browse_sql = " + q(base + " WHERE ord_status = '" + keep + "'") + ", sfo_json = " + q('{"nunext":{"layout":"auto","details":{"subs":["sample_items"]}}}') + " WHERE zzzzsys_form_id = 'sampleorder'");
+	const u = await login('sample_ben', UPW);
+	const api = (body) => u.evaluate(async (b) => {
+		const r = await fetch('index.php?p=formapi', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.nuNext.csrf }, body: JSON.stringify(b) });
+		return r.json();
+	}, body);
+	try {
+		await u.goto(BASE + 'index.php?p=form&f=sampleorder'); await u.waitForLoadState('load');
+		const d = await api({ action: 'details', form_id: 'sampleorder', record_id: hidden, list: 'sample_items' });
+		expect(d.ok && (d.rows || []).length === 0 && d.total === 0, 'details leaked a hidden record: ' + JSON.stringify(d).slice(0, 160));
+		const rf = await api({ action: 'refresh', form_id: 'sampleorder', record_id: hidden, object: 'ord_total_display', values: {} });
+		expect(rf.ok && rf.found === false, 'refresh leaked a hidden record: ' + JSON.stringify(rf).slice(0, 160));
+		// a visible record still works through both
+		const vis = sql("SELECT sample_order_id FROM sample_order WHERE ord_status = '" + keep.replace(/'/g, "''") + "' AND sample_order_id IN (SELECT ori_sample_order_id FROM sample_order_item) ORDER BY sample_order_id LIMIT 1");
+		if (vis !== '') {
+			const dv = await api({ action: 'details', form_id: 'sampleorder', record_id: vis, list: 'sample_items' });
+			expect(dv.ok && (dv.rows || []).length > 0, 'details of a visible record returned nothing');
+		}
+		// temp-table list: Before Browse builds #TABLE_ID# with the same filter – the hidden record must stay hidden (was fail-open)
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = " + q('SELECT * FROM #TABLE_ID#') + " WHERE zzzzsys_form_id = 'sampleorder'");
+		sql("INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_php, sph_zzzzsys_form_id) VALUES ('sampleorder_BB', 'sampleorder_BB', " + q("nuRunQuery(\"CREATE TABLE #TABLE_ID# AS " + base + " WHERE ord_status='" + keep + "'\");") + ", 'sampleorder')");
+		const opens = async (r) => { await u.goto(BASE + 'index.php?p=form&f=sampleorder&r=' + encodeURIComponent(r)); await u.waitForLoadState('load'); return await u.locator('#nuEditForm').count() > 0; };
+		expect(!(await opens(hidden)), 'temp-table list: hidden record opened (fail-open)');
+		if (vis !== '') expect(await opens(vis), 'temp-table list: visible record refused');
+	} finally {
+		await u.context().close();
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'sampleorder_BB'");
+		sql('UPDATE zzzzsys_form SET sfo_browse_sql = ' + q(bsql0) + ', sfo_json = ' + (json0 === '' ? 'NULL' : q(json0)) + " WHERE zzzzsys_form_id = 'sampleorder'");
+		if (sec0 === '1') sql('UPDATE zzzzsys_nunext_setting SET setting_value = ' + q(secV) + " WHERE zzzzsys_nunext_setting_id = 'security'");
+		else sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'");
+	}
+};
+
+// Access levels of one form: Undo / Redo before Save – one step per action (a whole column, Everyone), data mode alone enables Save
+T.form_access_undo = async (s) => {
+	const p = s.ga;
+	if (!sql("SELECT COUNT(*) FROM zzzzsys_access WHERE zzzzsys_access_id = 'sample_viewer'").trim().match(/1/)) { s.skip = 'no sample levels'; return; }
+	const rowsOf = () => sql("SELECT COUNT(*), COALESCE(SUM(CRC32(CONCAT_WS('|', slf_zzzzsys_access_id, slf_save_button, slf_print_button))), 0) FROM zzzzsys_access_form WHERE slf_zzzzsys_form_id = 'samplecustomer'");
+	const before = rowsOf();
+	await open(p, 'index.php?p=form&f=samplecustomer');
+	await p.evaluate(() => nuFormAccessOpen());
+	await p.waitForSelector('#nuFormAccessDlg.show'); await p.waitForTimeout(400);
+	const state = () => p.$$eval('#nuFacTable tbody :is(input, select)', (l) => l.map((x) => (x.type === 'checkbox' ? +x.checked : x.value) + (x.disabled ? 'd' : '')).join());
+	const dis = (id) => p.isDisabled(id);
+	const s0 = await state();
+	expect(await dis('#nuFacUndo') && await dis('#nuFacRedo') && await dis('#nuFacSave'), 'buttons before a change');
+	// one tick, then a whole column = two steps
+	const open1 = p.locator('#nuFacTable tbody tr[data-level="sample_viewer"] .nuFacOpen');
+	await open1.click(); const s1 = await state();
+	await p.click('#nuFacTable .nuFacCol[data-col=save]'); const s2 = await state();
+	expect(s1 !== s0 && s2 !== s1 && !(await dis('#nuFacSave')), 'changes not made');
+	await p.click('#nuFacUndo'); expect(await state() === s1, 'undo of a column is not one step');
+	await p.click('#nuFacUndo'); expect(await state() === s0 && await dis('#nuFacUndo') && await dis('#nuFacSave'), 'undo to the start');
+	await p.click('#nuFacRedo'); await p.keyboard.press('Control+y');
+	expect(await state() === s2 && await dis('#nuFacRedo'), 'redo');
+	await p.keyboard.press('Control+z'); expect(await state() === s1, 'Ctrl+Z');
+	// a new change ends the redo list
+	await open1.click(); expect(await dis('#nuFacRedo'), 'redo after a new change');
+	await p.click('#nuFacUndo'); await p.click('#nuFacUndo'); expect(await state() === s0, 'back at the start');
+	// Everyone is one step and gives every level its own rights back
+	if (!(await dis('#nuFacEv'))) {
+		await p.click('#nuFacEv'); expect(await state() !== s0, 'Everyone');
+		await p.click('#nuFacUndo'); expect(await state() === s0 && !(await p.isChecked('#nuFacEv')) && await dis('#nuFacSave'), 'undo of Everyone');
+	}
+	// the data mode of a level alone is a change too; a filter that hides the level is cleared by Undo
+	const dm = p.locator('#nuFacTable tbody tr:has(.nuFacOpen:checked) select').first();
+	if (await dm.count()) {
+		await dm.selectOption({index: 1}); expect(!(await dis('#nuFacSave')), 'Save stays off after a data mode');
+		await p.fill('#nuFacSearch', 'zzz-none'); await p.click('#nuFacUndo');
+		expect(await state() === s0 && await p.inputValue('#nuFacSearch') === '', 'undo behind a filter');
+	}
+	await p.click('#nuFormAccessDlg .btn-close'); await p.waitForSelector('#nuFormAccessDlg', {state: 'detached'});
+	expect(rowsOf() === before, 'rights written without Save');
+};
+
+// Questions by keyboard: leave dialogue and confirm dialogue – Tab / arrows go round the buttons without the ×, a letter only selects,
+// Enter presses; the ring shows from the start; Cancel is the default of a dangerous question
+T.dialog_keys = async (s) => {
+	const p = s.ga;
+	const at = () => p.evaluate(() => (document.activeElement.textContent || '').trim());
+	const key = async (k) => { await p.keyboard.press(k); return at(); };
+	await open(p, 'index.php?p=user');
+	await p.fill('#sus_name', 'e2e keys');
+	const ask = async () => { await p.evaluate(() => nuLeaveGuard.ask('index.php?p=users')); await p.waitForSelector('#nuLeave.show'); await p.waitForTimeout(450); };
+	await ask();
+	expect(await at() === 'Save', 'start: ' + await at());
+	expect(await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'no ring at the start');
+	const seq = []; for (const k of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'ArrowLeft', 'ArrowRight', 's', 'k', 'd']) seq.push(await key(k));
+	expect(seq.join('|') === 'Keep editing|Discard changes and leave|Save|Discard changes and leave|Keep editing|Discard changes and leave|Save|Keep editing|Discard changes and leave', seq.join('|'));
+	expect(await p.locator('#nuLeave.show').count() === 1, 'a letter alone decided');
+	await key('Escape'); await p.waitForSelector('#nuLeave', {state: 'hidden'});
+	expect(await p.inputValue('#sus_name') === 'e2e keys', 'Esc keeps the page');
+	// without Save the default is Keep editing
+	await p.evaluate(() => nuLeaveGuard.ask('index.php?p=users', {nosave: true})); await p.waitForSelector('#nuLeave.show'); await p.waitForTimeout(450);
+	expect(await at() === 'Keep editing', 'default without Save: ' + await at());
+	await key('Enter'); await p.waitForSelector('#nuLeave', {state: 'hidden'}); await p.waitForTimeout(200);
+	// confirm dialogue
+	const conf = async (cls) => { await p.evaluate((c) => { window.e2eOk = 0; nuConfirmAsk('Sure?', () => { window.e2eOk = 1; }, 'Delete', c); }, cls); await p.waitForSelector('#nuConfirm.show'); await p.waitForTimeout(450); };
+	await conf('btn btn-danger');
+	expect(await at() === 'Cancel', 'dangerous question: ' + await at());
+	expect(await key('Tab') === 'Delete' && await key('Tab') === 'Cancel' && await key('d') === 'Delete', 'keys of the confirm dialogue');
+	expect(await p.evaluate(() => window.e2eOk) === 0, 'letter confirmed');
+	await key('Enter'); await p.waitForFunction(() => window.e2eOk === 1); await p.waitForSelector('#nuConfirm', {state: 'hidden'}); await p.waitForTimeout(200);
+	await conf('btn btn-primary');
+	expect(await at() === 'Delete', 'harmless question: OK is the default: ' + await at());
+	await key('Escape'); await p.waitForSelector('#nuConfirm', {state: 'hidden'});
+	await ask(); await key('d'); await Promise.all([p.waitForNavigation(), p.keyboard.press('Enter')]);
+	expect(/p=users/.test(p.url()), 'Discard leaves: ' + p.url());
+};
+
+// Form rights on phones: cards with the table's own fields (By form / By right / Table) on the access level and in the form access dialogue
+T.rights_cards_phone = async (s) => {
+	if (!sql("SELECT COUNT(*) FROM zzzzsys_access WHERE zzzzsys_access_id = 'sample_editor'").startsWith('1')) { s.skip = 'no sample levels'; return; }
+	const rowsOf = () => sql("SELECT GROUP_CONCAT(CONCAT_WS('|', slf_zzzzsys_form_id, slf_zzzzsys_access_id, slf_add_button, slf_save_button, slf_delete_button) ORDER BY zzzzsys_access_form_id) FROM zzzzsys_access_form WHERE slf_zzzzsys_access_id = 'sample_editor' OR slf_zzzzsys_form_id = 'samplecustomer'");
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-rc.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_access_form > ' + keep);
+	const p = await login(GA[0], GA[1], {viewport: {width: 360, height: 760}, hasTouch: true, isMobile: true});
+	try {
+		await open(p, 'index.php?p=accesslevel&id=sample_editor&tab=rights');
+		const row = p.locator('.nu-rights tr[data-form="samplecustomer"]');
+		expect(await p.evaluate(() => document.documentElement.scrollWidth) <= 360 && await p.locator('.nu-rights.nuRc').count() === 1, 'cards, nothing wider than the phone');
+		expect(await row.locator('.nuRcR').first().isHidden() && /Save/.test(await row.locator('.nuRcSum').textContent()), 'closed card with a summary: ' + await row.locator('.nuRcSum').textContent());
+		await row.locator('.nuRcOpen').click();
+		const del = row.locator('input[data-col=delete]');
+		expect(!(await del.isChecked()), 'sample_editor may not delete');
+		// a finger anywhere on the tile counts: middle and lower right corner (touch screens give checkboxes a fixed small size)
+		const tile = row.locator('td[data-rc=delete]'); await tile.scrollIntoViewIfNeeded();
+		const bx = await tile.boundingBox(), tap = (x, y) => p.touchscreen.tap(bx.x + bx.width * x, bx.y + bx.height * y);
+		await tap(.9, .85); expect(await del.isChecked(), 'tap in the corner of the tile');
+		await tap(.5, .5); expect(!(await del.isChecked()), 'tap in the middle of the tile');
+		await tap(.5, .5);
+		expect(await del.isChecked() && /Delete.*changed/.test(await row.locator('.nuRcSum').textContent()), 'tile sets the right: ' + await row.locator('.nuRcSum').textContent());
+		expect(await row.locator('select').first().isVisible() && await row.locator('.js-remove-row').isVisible(), 'lists and Remove in the open card');
+		// remove and undo
+		await row.locator('.js-remove-row').click(); expect(await row.evaluate((t) => t.classList.contains('nuRowRemoved')) && await row.locator('.js-remove-row').isVisible(), 'removed, undo reachable');
+		await row.locator('.js-remove-row').click();
+		// by right: all shown rows with one switch, filter respected
+		await p.locator('.nuRcBar .nuSeg .btn').nth(1).click();
+		await p.locator('.nuRcPickBtn').nth(2).click();   // Delete
+		expect(await row.locator('.nuRcCur input').getAttribute('data-col') === 'delete' && (await row.locator('.nuRcCur input').boundingBox()).width > 40, 'switch of the chosen right');
+		const n = await p.locator('.nu-rights tr[data-form]').count();
+		expect(/1\/\d+/.test(await p.locator('.nuRcPickBtn.active').textContent()), 'count: ' + await p.locator('.nuRcPickBtn.active').textContent());
+		await p.locator('.nuRcAll input').click();
+		expect(await p.locator('.js-rights-body input[data-col=delete]:checked').count() === n, 'all shown');
+		await p.locator('.nuRcAll input').click();
+		await row.locator('.nuRcCur input').click();
+		expect(await p.locator('.js-rights-body input[data-col=delete]:checked').count() === 1, 'only one again');
+		await Promise.all([p.waitForNavigation(), p.click('.nuBtnSave')]);
+		expect(sql("SELECT slf_delete_button FROM zzzzsys_access_form WHERE slf_zzzzsys_form_id = 'samplecustomer' AND slf_zzzzsys_access_id = 'sample_editor'") === '1', 'saved');
+		expect(await p.locator('.nu-rights.nuRcBy').count() === 1, 'view remembered');
+		// lists of the filter behind a button
+		expect(await p.isHidden('.accFltSel[data-flt=dm]') && await p.isHidden('.accFltChip'), 'filters folded'); await p.click('.accPhBtn[data-acc-open="#accRightsFlt"]');
+		expect(await p.isVisible('.accFltSel[data-flt=dm]') && await p.isVisible('.accFltChip'), 'the funnel opens the filters'); await p.click('.accPhBtn[data-acc-open="#accRightsFlt"]');
+		// one row at the top: name, ⋮, Save; Clone / Delete / info in ⋮
+		const hd = await p.evaluate(() => { const r = (q) => document.querySelector('.nuRecHead ' + q).getBoundingClientRect(); return [r('h1'), r('.nuPhMore'), r('.nuBtnSave')].map((x) => [Math.round(x.left), Math.round(x.top + x.height / 2)]); });
+		expect(hd[0][0] < hd[1][0] && hd[1][0] < hd[2][0] && Math.max(...hd.map((x) => x[1])) - Math.min(...hd.map((x) => x[1])) < 5, 'head in one row: ' + JSON.stringify(hd));
+		await p.click('.nuPhMore > button'); expect(await p.locator('.nuPhMore .dropdown-item:visible').count() === 3, 'entries of ⋮');
+		await p.locator('.nuPhMore .dropdown-item').last().click(); await p.waitForSelector('.dropdown-menu.nuFormInfo.show');
+		const ib = await p.locator('.dropdown-menu.nuFormInfo').boundingBox(); expect(ib.x >= 0 && ib.x + ib.width <= 360, 'info panel on the screen: ' + JSON.stringify(ib)); await p.keyboard.press('Escape');
+		// a form just added opens its card
+		await p.locator('.nuRcBar .nuSeg .btn').nth(0).click();
+		const add = await p.evaluate(() => { const o = [...document.getElementById('addForm').options].find((x) => x.value && !x.disabled); const s2 = document.getElementById('addForm'); if (s2.tomselect) s2.tomselect.setValue(o.value); else { s2.value = o.value; s2.dispatchEvent(new Event('change')); } return o.value; });
+		await p.waitForSelector('.nu-rights tr[data-form="' + add + '"].nuRcOn');
+		await p.locator('.nuRcBar .nuSeg .btn').nth(2).click();
+		expect(await p.isVisible('.nu-rights thead') && await p.locator('.nu-rights.nuRc').count() === 0 && await p.locator('.nuRcTile:visible').count() === 0, 'Table without the card buttons');
+		// names stay at the left while the rights scroll, titles and the switch stay below the head while the page scrolls
+		await p.setViewportSize({width: 360, height: 340});
+		await p.evaluate(() => { document.querySelector('.nu-rights-wrap').scrollLeft = 200; window.scrollTo({top: 400, behavior: 'instant'}); }); await p.waitForTimeout(400);
+		const tb = await p.evaluate(() => { const w = document.querySelector('.nu-rights-wrap').getBoundingClientRect(), td = document.querySelector('.js-rights-body tr[data-form] td').getBoundingClientRect(), b = document.querySelector('.nuRcBar').getBoundingClientRect(), th = document.querySelector('.nu-rights thead th').getBoundingClientRect(); return {name: td.left - w.left, bar: b.top, th: th.top - b.bottom, wt: w.top, y: scrollY, max: document.documentElement.scrollHeight - innerHeight, rows: document.querySelectorAll('.js-rights-body tr[data-form]:not([hidden])').length}; });
+		expect(Math.abs(tb.name) < 2 && tb.wt < tb.bar && tb.bar > 50 && Math.abs(tb.th) < 3, 'sticky name / switch / titles: ' + JSON.stringify(tb)); await p.evaluate(() => window.scrollTo(0, 0)); await p.setViewportSize({width: 360, height: 760}); await p.locator('.nuRcBar .nuSeg .btn').nth(0).click();
+		await p.evaluate(() => { nuLeaveGuard.leave(); });
+		// the dialogue of a form: same cards, Open first, undo keeps them in step
+		await open(p, 'index.php?p=form&f=samplecustomer');
+		await p.evaluate(() => nuFormAccessOpen()); await p.waitForSelector('#nuFormAccessDlg.show'); await p.waitForTimeout(400);
+		const lv = p.locator('#nuFacTable tr[data-level="sample_viewer"]'), sum = () => lv.locator('.nuRcSum').textContent();
+		const s0 = await sum();
+		await lv.locator('.nuRcOpen').click(); await lv.locator('.nuFacOpen').click();
+		expect(/^No access/.test(await sum()), 'without Open: ' + await sum());
+		await p.click('#nuFacUndo'); expect(await sum() === s0, 'undo: ' + await sum());
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+		// a computer keeps the table
+		await open(s.ga, 'index.php?p=accesslevel&id=sample_editor&tab=rights');
+		expect(await s.ga.isVisible('.nu-rights thead') && await s.ga.isHidden('.nuRcBar') && await s.ga.locator('.nuRcTile').first().isHidden(), 'desktop unchanged');
+	} finally {
+		await p.context().close();
+		execSync('mysql ' + DB, {input: fs.readFileSync(keep)}); fs.unlinkSync(keep);
+	}
+	expect(rowsOf() !== '', 'restored');
 };

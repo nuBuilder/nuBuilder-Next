@@ -116,6 +116,20 @@
 	} catch (e) { /* no storage */ }
 })();
 
+// phones: the grid as cards (nurightscards.js)
+(function () {
+	'use strict';
+	var table = document.querySelector('table.nu-rights[data-rc]');
+	if (!table || !window.nuRightsCards) return;
+	var T = JSON.parse(table.getAttribute('data-rc'));
+	window.nuRightsCards(table, {text: T,
+		rows: function () { return Array.prototype.filter.call(table.tBodies[0].rows, function (tr) { return !!tr.getAttribute('data-form'); }); },
+		cols: T.cols.map(function (c) {
+			return {key: c[0], label: c[1], all: table.querySelector('.js-col-toggle[data-col="' + c[0] + '"]'),
+				cell: function (tr) { return tr.querySelector('input[type=checkbox][data-col="' + c[0] + '"]'); }};
+		})});
+})();
+
 // tab Start page: the note "users land on the Home form" follows the choice
 (function () {
 	'use strict';

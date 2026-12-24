@@ -80,7 +80,7 @@ if ($tab === 'manage' && $id !== '' && !isset($_GET['receipts'])) {
 	nu_layout_start(t('ntf_title'), 'notifications', ['head' => '<link rel="stylesheet" href="' . nu_asset(NU_TOMSELECT . '/tom-select.bootstrap5.min.css') . '">']);
 	echo $tabs;
 	?>
-<form method="post" class="card shadow-sm nuListCard ntfEdit" id="ntfForm" data-nu-guard action="<?= h(nu_url('notifications', ['id' => $id])) ?>">
+<form method="post" class="card shadow-sm nuListCard ntfEdit" id="ntfForm" data-nu-focus-first data-nu-guard action="<?= h(nu_url('notifications', ['id' => $id])) ?>">
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= h($n ? $id : '') ?>">
 	<div class="card-header nuListHead nuTitleBar">
 		<h1 class="h5 mb-0 fw-semibold d-inline-flex align-items-center gap-1"><?= h($n ? t('ntf_edit') : t('ntf_new')) ?><?= NuListView::infoTip(t('ntf_form_hint')) ?></h1>

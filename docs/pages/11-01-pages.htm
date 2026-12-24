@@ -129,6 +129,11 @@ else {                                                 // nuBuilder Forte: its o
 if ($userId === null) { http_response_code(403); exit; }</code></pre>
 <ul>
 <li>Relative addresses in form code (<code>myscripts/getfile.php</code>) are resolved below nuBuilder Next's folder. Pictures, frames, scripts and stylesheets that are not there are loaded from nuBuilder Forte's folder automatically; links, <code>window.open()</code>, <code>fetch()</code> and <code>$.ajax()</code> are not. <a href="#compat">Compatibility check</a> → <em>nuBuilder Forte 4.9 features</em> lists such addresses that exist only in Forte's folder.</li>
+<li id="pages-forte-output"><strong>Pages a procedure prints</strong> (the output window of <code>nuRunPHP()</code>) sometimes have buttons that post to nuBuilder Forte's <code>core/nuapi.php</code> with <code>window.opener.nuSESSION</code>. In nuBuilder Next <code>nuSESSION</code> is empty and that script does not answer. Let the button call the form that opened the page instead; the procedure runs with the form's hash variables, and values of the page go along as properties:
+<pre><code>// in the HTML the procedure prints
+window.opener.nuSetProperty('choice', '2');            // → #choice# in the procedure
+window.opener.nuRunPHPHidden('save_choice');           // or nuRunPHP('…') for a new output window</code></pre>
+In an iframe use <code>parent</code> instead of <code>window.opener</code>. The Compatibility check lists code that uses <code>nuSESSION</code>, <code>core/nuapi.php</code> or <code>core/nurun….php</code>, also inside the HTML of a procedure – text put together from parts can be missed.</li>
 <li data-level="detail">Forte's <code>core/nusession.php</code> starts Forte's own session: include it only in the Forte branch, after the nuBuilder Next check.</li>
 </ul>
 </div>

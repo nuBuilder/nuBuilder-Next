@@ -206,7 +206,7 @@ if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove))
 		'source_path' => t('ac_source_path'), 'target_path' => t('ac_target_path'), 'excludes' => t('ac_excludes')];
 	?>
 <?php if ($other): ?><div class="alert alert-danger"><?php foreach ($other as $k => $m): ?><div><?= h(($labels[$k] ?? $k) . ': ' . $m) ?></div><?php endforeach; ?></div><?php endif; ?>
-<form method="post" action="<?= h(nu_url('appcloner', ['id' => $row ? $id : 'new', 'clone' => $cloneId])) ?>"
+<form method="post" data-nu-focus-first action="<?= h(nu_url('appcloner', ['id' => $row ? $id : 'new', 'clone' => $cloneId])) ?>"
 	id="acForm"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> data-nu-guard data-confirm-run="<?= h(t('ac_confirm_run')) ?>">
 	<?= nu_csrf_field() ?>
 	<div class="nuTitleBar mb-3">

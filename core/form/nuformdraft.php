@@ -486,10 +486,10 @@ final class NuFormDraft
 	private static function previewMenu(array $list, string $back): string
 	{
 		$designer = NuAcl::can(NuAcl::FORM_FORM, 'view');
-		$stop = static fn(string $fid, string $label, string $cls, string $icon): string =>
+		$stop = static fn(string $fid, string $label, string $cls, string $icon, string $tip): string =>
 			'<form method="post" action="' . h(nu_url('draftpreview')) . '" class="d-inline">' . nu_csrf_field()
 			. '<input type="hidden" name="f" value="' . h($fid) . '"><input type="hidden" name="back" value="' . h($back) . '">'
-			. '<button type="submit" class="' . $cls . '"><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . h($label) . '</button></form>';
+			. '<button type="submit" class="' . $cls . '" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-custom-class="nuTipWide" title="' . h($tip) . '"><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . h($label) . '</button></form>';
 		$h = '<ul class="dropdown-menu dropdown-menu-end nuPvMenu">';
 		foreach ($list as $fid => $d) {
 			$info = self::info($d) ?? [];
@@ -500,10 +500,10 @@ final class NuFormDraft
 				. '<i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(t('draft_preview_open')) . '</a>'
 				. ($designer ? '<a class="btn btn-sm btn-outline-secondary nuPvDesign" href="' . h(nu_url('form', ['f' => $fid, 'design' => '1'])) . '">'
 					. '<i class="bi bi-tools me-1" aria-hidden="true"></i>' . h(t('ds_mode')) . '</a>' : '')
-				. $stop((string)$fid, t('draft_preview_stop'), 'btn btn-sm btn-outline-secondary nuPvStop', 'bi-eye-slash') . '</div></li>';
+				. $stop((string)$fid, t('draft_preview_stop'), 'btn btn-sm btn-outline-secondary nuPvStop', 'bi-eye-slash', t('draft_preview_leave_tip')) . '</div></li>';
 		}
-		$h .= '<li><hr class="dropdown-divider"></li><li class="px-2">' . $stop('', t('draft_preview_stop_all'), 'btn btn-sm btn-dark w-100 nuPvStopAll', 'bi-box-arrow-right')
-			. '</li></ul>';
+		$h .= '<li><hr class="dropdown-divider"></li><li class="px-2">' . $stop('', t('draft_preview_stop_all'), 'btn btn-sm btn-dark w-100 nuPvStopAll', 'bi-box-arrow-right',
+			t('draft_preview_stop_all_tip')) . '</li></ul>';
 		return $h;
 	}
 
@@ -522,7 +522,7 @@ final class NuFormDraft
 		return '<div class="dropdown nuPvPillWrap"><button type="button" class="btn btn-sm nuPvPill" id="nuPvPill" data-bs-toggle="dropdown" aria-expanded="false"'
 			. ' data-bs-popper-config=\'{"strategy":"fixed"}\' title="' . h(t('draft_preview_pill_tip')) . '">'
 			. '<i class="bi bi-cone-striped me-1" aria-hidden="true"></i><span class="nuPvPillTxt">' . h(t('draft_preview_pill')) . '</span>'
-			. ' <span class="badge nuPvPillN">' . count($list) . '</span></button>' . self::previewMenu($list, self::backUrl()) . '</div>';
+			. ' <span class="badge nuPvPillN ms-1">' . count($list) . '</span></button>' . self::previewMenu($list, self::backUrl()) . '</div>';
 	}
 
 	private static function forgetPreview(string $draftId): void

@@ -180,7 +180,7 @@ endif; ?>
 	</div>
 <?php endif; ?>
 
-<form method="post" action="<?= h(nu_url('cloner', $row ? ['id' => $id] : ['id' => 'new', 'clone' => $cloneId])) ?>"
+<form method="post" data-nu-focus-first action="<?= h(nu_url('cloner', $row ? ['id' => $id] : ['id' => 'new', 'clone' => $cloneId])) ?>"
 	id="clForm"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> data-nu-guard
 	data-info-url="<?= h(nu_url('cloner', ['info' => '__ID__'])) ?>"
 	  data-sel-tabs="<?= h(json_encode($in['tabs'])) ?>" data-sel-sub="<?= h(json_encode($in['subform_ids'])) ?>" data-sel-ifr="<?= h(json_encode($in['iframe_ids'])) ?>"

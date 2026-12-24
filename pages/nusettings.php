@@ -152,6 +152,7 @@ nu_layout_start($title, 'home', ['container' => 'nuContainer', 'settings' => $se
 	<div class="list-group shadow-sm mb-3">
 		<?= $linkCard('bi-key', t('pwp_title'), t('pwp_sub'), nu_url('pwpolicy')) ?>
 		<?php if (NuSettingsHub::ga()) echo $linkCard('bi-router', t('ipa_title'), t('ipa_hint'), nu_url('ipaccess')); ?>
+		<?php if (NuAdmin::can('signup', 'view')) echo $linkCard('bi-person-plus', t('su_title'), t('su_hint'), nu_url('signups')); ?>
 	</div>
 	<?php endif; ?>
 

@@ -291,7 +291,7 @@ final class NuUserFields
 	}
 
 	/** Value as stored: numbers with a dot, yes / no 1 / 0, dates YYYY-MM-DD. */
-	private static function normalise(string $type, string $v): string
+	public static function normalise(string $type, string $v): string
 	{
 		$v = trim($v);
 		if ($type === 'number') return str_replace([' ', "'", ','], ['', '', '.'], $v);

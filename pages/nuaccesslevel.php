@@ -153,8 +153,8 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 		<li class="breadcrumb-item active" aria-current="page"><?= h($title) ?></li>
 	</ol>
 </nav>
-<div class="nuTitleBar nuRecHead mb-3">
-	<h1 class="h3 mb-0 d-flex align-items-center gap-2"><i class="bi bi-shield-lock"></i><?= h($title) ?></h1>
+<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
+	<h1 class="h3 mb-0 d-flex align-items-center gap-2"><i class="bi bi-shield-lock"></i><span class="nuPhHeadTxt"><?= h($title) ?></span></h1>
 	<div class="d-flex flex-wrap gap-2 align-items-center">
 		<a class="btn nuBtnAct" href="<?= h(nu_url('access')) ?>"><i class="bi bi-arrow-left me-1"></i><?= h(t('back')) ?></a>
 		<?php if ($canSave): ?><button data-nu-save class="btn nuBtnAct nuBtnSave" type="submit" form="nuRecordForm"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
@@ -393,9 +393,14 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 	<div class="tab-pane fade<?= $accTab === 'rights' ? ' show active' : '' ?>" id="accessTabRights" role="tabpanel" aria-labelledby="accessTabRightsBtn" tabindex="0">
 			<div class="card shadow-sm">
 				<div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
-					<span class="fw-semibold"><i class="bi bi-ui-checks-grid me-2"></i><?= h(t('access_forms')) ?> <span class="badge text-bg-secondary js-rights-count"><?= $rightsCount ?></span>
+					<span class="fw-semibold accHeadTxt"><span class="d-none d-sm-inline"><i class="bi bi-ui-checks-grid me-2"></i><?= h(t('access_forms')) ?> <span class="badge text-bg-secondary js-rights-count"><?= $rightsCount ?></span></span>
 						<span class="small fw-normal text-body-secondary ms-1 js-rights-shown" hidden data-fmt="<?= h(t('acc_flt_shown')) ?>"></span></span>
 					<input type="search" class="form-control form-control-sm nu-rights-filter js-rights-filter" placeholder="<?= h(t('access_filter_forms')) ?>" aria-label="<?= h(t('access_filter_forms')) ?>">
+					<?php // phones: filters and "Add form" fold behind these two (nuapp.js) ?>
+					<button type="button" class="btn btn-sm btn-outline-secondary d-sm-none accPhBtn" data-acc-open="#accRightsFlt" aria-expanded="false" title="<?= h(t('filter')) ?>"
+						aria-label="<?= h(t('filter')) ?>"><i class="bi bi-funnel" aria-hidden="true"></i><span class="accFltMoreN"></span></button>
+					<?php if ($canSave): ?><button type="button" class="btn btn-sm btn-outline-secondary d-sm-none accPhBtn" data-acc-open="#accAddBody" aria-expanded="<?= $rows ? 'false' : 'true' ?>"
+						title="<?= h(t('access_add_form')) ?>" aria-label="<?= h(t('access_add_form')) ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i></button><?php endif; ?>
 				</div>
 				<?php // filter of the rights grid (the owner picked A of the canvas "Form rights filter"): chips + group / data mode / form type
 				$fGroups = [];
@@ -432,7 +437,7 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 				<?php if (isset($errors['rights'])): ?><div class="alert alert-danger rounded-0 mb-0 py-2"><?= h($errors['rights']) ?></div><?php endif; ?>
 
 				<?php if ($canSave): ?>
-				<div class="card-body border-bottom py-2">
+				<div class="card-body border-bottom py-2<?= $rows ? '' : ' accOpen' ?>" id="accAddBody">
 					<div class="input-group input-group-sm">
 						<label class="input-group-text" for="addForm"><i class="bi bi-plus-lg"></i></label>
 						<select class="form-select js-add-form" id="addForm" aria-label="<?= h(t('access_add_form')) ?>">
@@ -447,7 +452,9 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 				<?php endif; ?>
 
 				<div class="table-responsive nu-rights-wrap">
-					<table class="table table-sm table-hover align-middle mb-0 nu-rights">
+					<table class="table table-sm table-hover align-middle mb-0 nu-rights" data-rc="<?= h((string)json_encode(['by_row' => t('rc_by_form'), 'by_right' => t('rc_by_right'), 'table' => t('lv_phone_table'),
+						'all' => t('rc_all'), 'view' => t('rc_view'), 'none' => t('rc_none'), 'changed' => t('rc_changed'), 'for_all' => t('rc_for_all'),
+						'cols' => array_map(static fn($r) => [$r, t('right_' . $r)], array_keys(NuAcl::RIGHTS))], JSON_UNESCAPED_UNICODE)) ?>">
 						<thead class="sticky-top">
 						<tr>
 							<?php // sortable (assets/js/nuaccesslevel.js): the title is a button, the box below a right's title still ticks the column ?>
@@ -589,4 +596,4 @@ if (!(bool)nu_cfg('nuConfig2FAUser') && NuAuth::user()['globeadmin'] && !NuSetti
 	echo NuConfigFile::enableForm('nuConfig2FAUser', 'nuEnable2fa', t('twofa_on'), t('twofa_on_confirm'), $isNew ? 'access' : 'accesslevel', $isNew ? '' : (string)$id);
 }
 nu_layout_end('<script src="' . nu_asset(NU_TOMSELECT . '/tom-select.complete.min.js') . '"></script><script src="'
-	. nu_asset('assets/js/nulistselect.js') . '"></script><script src="' . nu_asset('assets/js/nuaccesslevel.js') . '"></script>');
+	. nu_asset('assets/js/nulistselect.js') . '"></script><script src="' . nu_asset('assets/js/nurightscards.js') . '"></script><script src="' . nu_asset('assets/js/nuaccesslevel.js') . '"></script>');

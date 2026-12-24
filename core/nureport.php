@@ -526,7 +526,7 @@ final class NuReport
 		if ($dir === null) throw new RuntimeException(t('rpt_err_tcpdf'));
 		$autoload = self::tcpdfAutoload($dir);
 		if (str_starts_with(self::tcpdfVersion(), '7') || is_file(dirname($dir) . '/tc-lib-pdf/composer.json')) {
-			if (PHP_VERSION_ID < 80200) throw new RuntimeException(t('rpt_err_tcpdf7_php', PHP_VERSION));
+			if (($pp = NuLibs::phpProblem('tcpdf', self::tcpdfVersion() ?: '7.0')) !== '') throw new RuntimeException($pp);
 			if ($autoload === '' || !is_dir(dirname($dir) . '/tc-lib-pdf')) throw new RuntimeException(t('rpt_err_tcpdf7_deps'));
 		}
 		if ($autoload !== '') require_once $autoload;

@@ -12,6 +12,7 @@ final class NuDebugBell
 {
 	public const SETTING = 'debug_seen';
 	public const LIST = 6;
+	private const FULL_MAX = 1500;     // characters of a message in the tooltip
 	public const DEFAULT_HOURS = 24;
 
 	public static function allowed(): bool
@@ -48,9 +49,16 @@ final class NuDebugBell
 			if ($title === '' && (string)($r['deb_flag'] ?? '') !== '') $title = (string)$r['deb_flag'];
 			$at = (int)$r['deb_added'];
 			$out[] = ['id' => (string)$r['zzzzsys_debug_id'], 'at' => $at ? date(date('Y-m-d', $at) === date('Y-m-d') ? 'H:i' : nu_dfmt('d.m. H:i'), $at) : '',
-				'title' => $title, 'text' => $text, 'new' => $at > $seen];
+				'title' => $title, 'text' => $text, 'full' => self::full((string)$r['deb_message']), 'new' => $at > $seen];
 		}
 		return $out;
+	}
+
+	/** The whole message as plain text for the tooltip of an entry: no empty lines, cut where a tooltip gets too long to read. */
+	public static function full(string $message): string
+	{
+		$text = trim((string)preg_replace('/\n\s*\n+/', "\n", str_replace("\r", '', NuDebugPage::text($message))));
+		return mb_strlen($text) > self::FULL_MAX ? mb_substr($text, 0, self::FULL_MAX) . ' …' : $text;
 	}
 
 	/** First line (where, without the date and "line n") and the first line of the text. @return array{0: string, 1: string} */

@@ -29,20 +29,42 @@
 		shown = !box.hidden;
 	}
 
+	var canDel = list.getAttribute('data-del') === '1', undoBar = box.querySelector('.nuDbgUndoBar > span');
+	function undoShow(on) { if (undoBar) undoBar.classList.toggle('d-none', !on); }
+
+	// × of an entry / Undo: the answer holds the new list, so the next older entry moves up; the panel stays open
+	function change(data, at) {
+		NuUtil.post(url, data).then(function (d) {
+			if (!d || !d.ok) return;
+			draw(d.items); set(d.n); undoShow(!!d.undo);
+			var xs = list.querySelectorAll('.nuDbgX'), next = xs[Math.min(at, xs.length - 1)];
+			(next || btn).focus();
+		});
+	}
+
 	function draw(items) {
 		list.textContent = '';
 		if (!items || !items.length) { list.appendChild(NuUtil.el('div', 'px-3 py-4 text-center small text-body-secondary', t('dbg_none'))); return; }
-		items.forEach(function (it) {
+		items.forEach(function (it, i) {
+			var line = NuUtil.el('div', 'nuDbgRow' + (canDel ? ' nuDbgCanDel' : ''));
 			var row = NuUtil.el('a', 'nuDbgItem' + (it.new ? ' nuDbgNew' : ''));
 			row.href = document.getElementById('nuDbgOpen').href;
 			row.target = '_blank';
 			row.rel = 'noopener';
+			if (it.full) row.title = it.full;            // the whole message: the row shows one line of it
 			row.appendChild(NuUtil.el('time', 'nuDbgAt', it.at));
 			var main = NuUtil.el('span', 'nuDbgMain');
 			main.appendChild(NuUtil.el('span', 'nuDbgTitle', it.title));
 			if (it.text) main.appendChild(NuUtil.el('code', 'nuDbgText', it.text));
 			row.appendChild(main);
-			list.appendChild(row);
+			line.appendChild(row);
+			if (canDel) {
+				var x = NuUtil.el('button', {type: 'button', 'class': 'btn btn-sm nuDbgX', title: t('debug_delete_one'), 'aria-label': t('debug_delete_one') + ': ' + it.title});
+				x.appendChild(NuUtil.el('i', {'class': 'bi bi-x-lg', 'aria-hidden': 'true'}));
+				x.addEventListener('click', function () { change({action: 'delete', id: it.id}, i); });
+				line.appendChild(x);
+			}
+			list.appendChild(line);
 		});
 	}
 
@@ -55,7 +77,9 @@
 			.then(function () { busy = false; });
 	}
 
-	btn.addEventListener('show.bs.dropdown', function () { check(true); });
+	btn.addEventListener('show.bs.dropdown', function () { undoShow(false); check(true); });
+	var undoBtn = document.getElementById('nuDbgUndo');
+	if (undoBtn) undoBtn.addEventListener('click', function () { change({action: 'undo'}, 0); });
 	btn.addEventListener('hidden.bs.dropdown', function () { if (badge.textContent === '0') box.hidden = true; shown = !box.hidden; });
 	box.querySelector('.nuDbgRead').addEventListener('click', function () {
 		NuUtil.post(url, {action: 'read'}).then(function (d) {

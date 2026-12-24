@@ -52,6 +52,7 @@ if ($custom !== null) {
 <?php if (NuMail::configured()): ?>
 	<div class="text-center mt-3"><a class="small text-decoration-none" href="<?= h(nu_url('forgot')) ?>"><?= h(t('forgot_link')) ?></a></div>
 <?php endif; ?>
+<?= NuSignup::loginLink() ?>
 <script src="<?= nu_asset(NU_BS . '/js/bootstrap.bundle.min.js') ?>"></script>
 <script src="<?= nu_asset('assets/js/nubs.js') ?>"></script>
 <script src="<?= nu_asset('assets/js/nuutil.js') ?>"></script>
@@ -118,6 +119,7 @@ nu_center_top(t('login_title'));
 			<?php if (NuMail::configured()): ?>
 				<div class="text-center mt-3"><a class="small text-decoration-none" href="<?= h(nu_url('forgot')) ?>"><?= h(t('forgot_link')) ?></a></div>
 			<?php endif; ?>
+			<?= NuSignup::loginLink() ?>
 		</div>
 	</div>
 </main>

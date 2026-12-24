@@ -42,7 +42,7 @@ final class NuForgotPage
 				}
 			}
 			$_SESSION[NuSess::FORGOT] = $rate;
-			$done = true;
+			$done = $value !== '';   // nothing entered: the form again
 		}
 		return compact('value', 'done');
 	}

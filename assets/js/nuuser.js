@@ -744,13 +744,14 @@
 (function () {
 	var dlg = document.getElementById('userLblDlg');
 	if (!dlg) return;
-	var val = document.getElementById('userLblVal'), err = document.getElementById('userLblErr'), save = document.getElementById('userLblSave'), cur = null;
+	var val = document.getElementById('userLblVal'), err = document.getElementById('userLblErr'), save = document.getElementById('userLblSave'), cur = null, byKey = false;
 	var uRow = document.getElementById('userLblUniqueRow'), uBox = document.getElementById('userLblUnique');   // only for the code
 	var fill = function (s, a) { return String(s).replace('%s', a); };
 	document.addEventListener('click', function (e) {
 		var b = e.target.closest ? e.target.closest('.nuUserLblEdit') : null;
 		if (!b) return;
 		cur = b;
+		byKey = !e.detail;                                                       // F2 in the field (nuapp.js): the focus goes back there
 		var lbl = document.querySelector('label[for="' + b.getAttribute('data-for') + '"] .nuUserLblText');
 		document.getElementById('userLblDlgT').textContent = fill(dlg.getAttribute('data-title'), lbl ? lbl.textContent : '');
 		document.getElementById('userLblHint').textContent = fill(dlg.getAttribute('data-hint'), b.getAttribute('data-builtin') || '');
@@ -762,6 +763,7 @@
 		nuBs.modal(dlg).show();
 	});
 	dlg.addEventListener('shown.bs.modal', function () { val.focus(); val.select(); });
+	dlg.addEventListener('hidden.bs.modal', function () { var f = byKey && cur && document.getElementById(cur.getAttribute('data-for')); if (f) f.focus(); });
 	val.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
 	val.addEventListener('input', function (e) { e.stopPropagation(); });     // not an edit of the user (red Save, leave guard)
 	uBox.addEventListener('change', function (e) { e.stopPropagation(); });
@@ -787,6 +789,7 @@
 					cur.setAttribute('data-unique', j.unique ? '1' : '0');
 					var mk = document.querySelector('label[for="' + cur.getAttribute('data-for') + '"] .nuMarkUnique');
 					if (mk) mk.hidden = !j.unique;
+					if (window.nuTipLink) window.nuTipLink();
 				}
 				nuBs.modal(dlg).hide();
 			})

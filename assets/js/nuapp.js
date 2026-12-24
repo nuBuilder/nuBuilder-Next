@@ -68,6 +68,9 @@
 			var el = list[i], ts = el.tomselect, box = ts ? ts.wrapper : el;
 			if (focusSkip.test(el.type) || el.disabled || el.readOnly || el.classList.contains('nuReadonly')) continue;
 			if (!ts && el.tabIndex < 0) continue;
+			if (root.tagName === 'FORM' && el.form && el.form !== root) continue;                               // a field of another form shown inside this one
+			// the first fields are folded away or the record is read only: no focus at all (not somewhere further down the page)
+			if (el.closest('details:not([open])') || el.matches(':disabled')) return false;
 			// sub-form rows carry a prefix; fields of the form itself have data-nu-prefix="" (a selector on data-nu-prefix alone would skip them all,
 			// so the search box of the first Tom Select got the focus – and opened its list)
 			// controls of form code inside an HTML object are not fields of the form (nuBuilder Forte focuses only its own objects)
@@ -91,7 +94,10 @@
 			return;
 		}
 		var f = $('form[data-nu-focus-first]');
-		if (f) window.nuFocusFirst(f);
+		if (!f) return;
+		// once the page's own scripts have run and the remembered tab is shown – before, a field in it still counts as hidden
+		var go = function () { setTimeout(function () { window.nuFocusFirst(f); }, 0); };
+		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 	})();
 
 	// ---------------------------------------------------------------- unsaved changes: ask before leaving
@@ -122,7 +128,7 @@
 			var modal = nuBs.modal(m);
 			sb.onclick = function () { modal.hide(); d[0].save(go); };
 			db.onclick = function () { modal.hide(); discard(); };
-			m.addEventListener('shown.bs.modal', function () { (canSave ? sb : db).focus(); }, { once: true });
+			m.addEventListener('shown.bs.modal', function () { (canSave ? sb : $('[data-nu-leave="stay"]', m)).focus(); }, { once: true });   // never Discard: Enter would lose the changes
 			modal.show();
 		}
 	};
@@ -411,6 +417,39 @@
 		var sync = function () { b.classList.toggle('d-none', !(input.files && input.files.length)); };
 		input.addEventListener('change', sync);
 		sync();   // also after the browser restores a chosen file (back button)
+	});
+
+	// ---------------------------------------------------------------- buttons disabled while a text field is empty (Forgot password: Send link)
+	$$('[data-nu-needs-text]').forEach(function (b) {
+		var input = $(b.getAttribute('data-nu-needs-text'));
+		if (!input) return;
+		var sync = function () { b.disabled = !input.value.trim(); };
+		['input', 'change'].forEach(function (ev) { input.addEventListener(ev, sync); });
+		window.addEventListener('pageshow', sync);   // the browser fills fields again after the back button
+		sync();
+	});
+
+	// ---------------------------------------------------------------- textarea[data-nu-fill-rows="15"]: takes the window's free height, at most
+	// that many rows and never less than its own rows; a height the user dragged stays
+	$$('textarea[data-nu-fill-rows]').forEach(function (ta) {
+		var main = $('main'), max = parseInt(ta.getAttribute('data-nu-fill-rows'), 10) || 15, own = null;
+		if (!main) return;
+		var fit = function () {
+			if (!ta.offsetParent) return;                                      // in a hidden tab
+			if (own !== null && Math.abs(ta.offsetHeight - own) > 2) return;   // dragged by the user
+			ta.style.height = '';
+			var cs = getComputedStyle(ta), line = parseFloat(cs.lineHeight) || 24;
+			var frame = ta.offsetHeight - ta.clientHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+			var last = Array.prototype.reduce.call(main.children, function (y, c) { return Math.max(y, c.getBoundingClientRect().bottom); }, 0);
+			var free = window.innerHeight - (last + window.scrollY + parseFloat(getComputedStyle(main).paddingBottom));
+			var min = ta.offsetHeight, h = Math.min(min + free, max * line + frame);
+			if (h > min) ta.style.height = Math.floor(h) + 'px';
+			own = ta.offsetHeight;
+		};
+		fit();
+		window.addEventListener('load', fit);
+		window.addEventListener('resize', fit);
+		document.addEventListener('shown.bs.tab', fit);
 	});
 
 	// ---------------------------------------------------------------- height of the sticky top bar as --nu-nav-h: sticky
@@ -983,6 +1022,8 @@
 				t.checked = boxes.length > 0 && on === boxes.length;
 				t.indeterminate = on > 0 && on < boxes.length;
 			});
+			var grid = body.closest('table');
+			if (grid.nuRc) grid.nuRc.refresh();                              // the cards of phones (nurightscards.js)
 		};
 
 		var setOptionUsed = function (formId, used) {
@@ -1154,10 +1195,15 @@
 				cnt.textContent = (cnt.getAttribute('data-fmt') || '%1$d / %2$d').replace('%1$d', shown).replace('%2$d', all.length);
 			}
 			var rs = flt && $('.accFltReset', flt);
+			var mb = $('.accPhBtn[data-acc-open="#accRightsFlt"]'), set = (chip !== '' ? 1 : 0) + ((sel.group || '') !== '' ? 1 : 0) + ((sel.dm || '*') !== '*' ? 1 : 0) + ((sel.ft || '*') !== '*' ? 1 : 0);
+			if (mb) { $('.accFltMoreN', mb).textContent = set ? ' ' + set : ''; mb.classList.toggle('active', set > 0); }
 			if (rs) rs.hidden = !active || (chip === '' && (sel.group || '') === '' && (sel.dm || '*') === '*' && (sel.ft || '*') === '*');
 			syncColumnToggles();
 		};
 		if (filter) filter.addEventListener('input', applyFilter);
+		$$('.accPhBtn').forEach(function (b) {                                      // phones: filters / Add form fold
+			b.addEventListener('click', function () { b.setAttribute('aria-expanded', $(b.getAttribute('data-acc-open')).classList.toggle('accOpen') ? 'true' : 'false'); });
+		});
 		if (flt) {
 			flt.addEventListener('click', function (e) {
 				var c = e.target.closest('.accFltChip'), rs = e.target.closest('.accFltReset');
@@ -1235,6 +1281,148 @@
 		if (t) t.hide();
 		if (document.activeElement === on) on.blur();
 	}, true);
+})();
+
+// Dialogues with a question (#nuLeave, #nuConfirm – class nuKeyDlg): Tab, Shift+Tab and the arrow keys go round their buttons (not the ×,
+// Esc does the same), the underlined letter of a button selects it and Enter presses it – a letter alone never decides. Letters only
+// where a keyboard is likely and the label has Latin, Greek or Cyrillic letters.
+(function () {
+	'use strict';
+	var LETTER = /[a-z\u03b1-\u03c9\u0430-\u044f]/i;
+	function seen(b) { return !b.disabled && !b.hidden && b.offsetParent !== null; }
+	function footer(m) { return Array.prototype.filter.call(m.querySelectorAll('.modal-footer .btn'), seen); }
+	function stops(m) {
+		return Array.prototype.filter.call(m.querySelectorAll('.modal-body :is(a[href], button, input, select, textarea, summary, [tabindex="0"])'), seen).concat(footer(m));
+	}
+	function letters(m) {
+		var taken = {};
+		footer(m).forEach(function (b) {
+			b.querySelectorAll('u.nuKeyLetter').forEach(function (u) { u.replaceWith(document.createTextNode(u.textContent)); });
+			b.normalize();
+			b.removeAttribute('data-key');
+			b.removeAttribute('aria-keyshortcuts');
+			if (window.nuHasKeyboard && !window.nuHasKeyboard()) return;
+			var node = Array.prototype.filter.call(b.childNodes, function (x) { return x.nodeType === 3 && x.data.trim() !== ''; })[0];
+			if (!node) return;
+			var t = node.data, at = -1;
+			// first letters of the words before the others
+			for (var pass = 0; pass < 2 && at < 0; pass++) for (var i = 0; i < t.length && at < 0; i++) {
+				if (LETTER.test(t[i]) && !taken[t[i].toLowerCase()] && (pass || i === 0 || /\s/.test(t[i - 1]))) at = i;
+			}
+			if (at < 0) return;
+			var u = document.createElement('u'), rest = node.splitText(at);
+			rest.splitText(1);
+			u.className = 'nuKeyLetter'; u.textContent = rest.data;
+			rest.replaceWith(u);
+			taken[t[at].toLowerCase()] = true;
+			b.setAttribute('data-key', t[at].toLowerCase());
+			b.setAttribute('aria-keyshortcuts', t[at].toUpperCase());
+		});
+	}
+	document.querySelectorAll('.nuKeyDlg').forEach(function (m) {
+		m.addEventListener('shown.bs.modal', function () {
+			letters(m);
+			// a question without a chosen default: OK, for something dangerous Cancel
+			setTimeout(function () {
+				if (!m.classList.contains('show') || m.querySelector('.modal-footer .btn:focus, .modal-body :focus')) return;
+				var f = footer(m), risky = f.some(function (b) { return /\bbtn-(outline-)?danger\b/.test(b.className); });
+				var b = risky ? f.filter(function (x) { return x.getAttribute('data-bs-dismiss') === 'modal'; })[0] : f[f.length - 1];
+				if (b) b.focus();
+			}, 0);
+		});
+		m.addEventListener('keydown', function (e) {
+			if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return; }      // still held down from what opened the dialogue
+			if (e.ctrlKey || e.metaKey || e.altKey) return;
+			var typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName), dir = 0;
+			if (e.key === 'Tab') dir = e.shiftKey ? -1 : 1;
+			else if (!typing && /^Arrow(Right|Down)$/.test(e.key)) dir = 1;
+			else if (!typing && /^Arrow(Left|Up)$/.test(e.key)) dir = -1;
+			if (dir && /^Arrow(Left|Right)$/.test(e.key) && document.documentElement.dir === 'rtl') dir = -dir;
+			if (dir) {
+				var l = e.key === 'Tab' ? stops(m) : footer(m), i = l.indexOf(document.activeElement);
+				if (!l.length) return;
+				e.preventDefault(); e.stopPropagation();
+				l[i < 0 ? (dir > 0 ? 0 : l.length - 1) : (i + dir + l.length) % l.length].focus();
+				return;
+			}
+			if (typing || e.key.length !== 1) return;
+			var b = footer(m).filter(function (x) { return x.getAttribute('data-key') === e.key.toLowerCase(); })[0];
+			if (b) { e.preventDefault(); b.focus(); }
+		});
+	});
+})();
+
+// Icons next to a field's label – (i), the key of unique fields, buttons with data-nu-field-key – are no tab stops: Tab goes from field to
+// field. The (?) of a field's own help page likewise: F1 in the field opens it. The field carries their text for screen readers (aria-describedby); Alt+F1 in the field shows them one after the other (Esc
+// closes), the key of a button (F2) clicks it. Icons without a field of their own (headings, table titles) or whose field is switched
+// off stay tab stops. New content (dialogues, panels) is taken through a MutationObserver; window.nuTipLink() after a change by script.
+(function () {
+	'use strict';
+	var SEL = '.nuInfoTip, .nuMarkUnique, .nuUhTip, [data-nu-field-key]', n = 0;
+	function fieldOf(icon) {
+		var lab = icon.closest('label');
+		for (var x = icon.previousElementSibling; !lab && x; x = x.previousElementSibling) {
+			if (x.tagName === 'LABEL') lab = x;
+			else if (/^(INPUT|SELECT|TEXTAREA|H[1-6]|LEGEND)$/.test(x.tagName)) return null;
+		}
+		var c = lab && lab.control;
+		return c && !c.disabled ? c : null;
+	}
+	function link() {
+		document.querySelectorAll(SEL).forEach(function (icon) {
+			var f = fieldOf(icon), want = f ? -1 : 0;
+			if (icon.tabIndex !== want) icon.setAttribute('tabindex', String(want));
+			if (!f) return;
+			var key = icon.getAttribute('data-nu-field-key');
+			if (key) { f.setAttribute('aria-keyshortcuts', key); return; }
+			if (icon.classList.contains('nuUhTip')) f.setAttribute('aria-keyshortcuts', 'F1');   // the field's help page (nuuserhelp.js)
+			if (!icon.id) icon.id = 'nuTip' + (++n);
+			var had = (f.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+			var ids = had.filter(function (id) { return id !== icon.id; });
+			if (!icon.hidden) ids.push(icon.id);
+			if (ids.join(' ') === had.join(' ')) return;
+			if (ids.length) f.setAttribute('aria-describedby', ids.join(' ')); else f.removeAttribute('aria-describedby');
+		});
+	}
+	window.nuTipLink = link;
+	function of(field, sel) { return Array.prototype.filter.call(document.querySelectorAll(sel), function (i) { return !i.hidden && fieldOf(i) === field; }); }
+
+	window.nuTipOf = of;
+
+	var open = null;                                            // {field, icon} shown with Alt+F1
+	function close() {
+		if (!open) return;
+		var t = nuBs.tooltipOf(open.icon);
+		open = null;
+		if (t) t.hide();
+	}
+	window.addEventListener('keydown', function (e) {
+		var f = e.target;
+		if (e.key === 'Escape' && open) { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }   // the tip only, not the dialogue
+		if (!f || !/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
+		if (e.key === 'F1' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && nuBs.ready()) {
+			// the explanation first, then the key; after the last one it closes
+			var tips = of(f, '.nuInfoTip').concat(of(f, '.nuMarkUnique'));
+			if (!tips.length) return;
+			e.preventDefault();
+			var next = tips[open && open.field === f ? tips.indexOf(open.icon) + 1 : 0];
+			close();
+			if (next) { nuBs.tooltip(next).show(); open = {field: f, icon: next}; }
+		} else if (/^F\d+$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+			var b = of(f, '[data-nu-field-key="' + CSS.escape(e.key) + '"]')[0];
+			if (b) { e.preventDefault(); close(); b.click(); }
+		}
+	}, true);
+	document.addEventListener('focusout', close);
+	document.addEventListener('input', close);
+
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', link); else link();
+	window.addEventListener('load', link);                       // searchable selects have moved their label to the new field by now
+	var later = 0;
+	new MutationObserver(function (ms) {
+		if (later || !ms.some(function (m) { return Array.prototype.some.call(m.addedNodes, function (x) { return x.nodeType === 1 && (x.matches(SEL) || x.querySelector(SEL)); }); })) return;
+		later = setTimeout(function () { later = 0; link(); }, 30);
+	}).observe(document.body, {childList: true, subtree: true});
 })();
 
 // Update page: change history – open / close all on this page; clearing the search (×) shows everything again
@@ -1965,7 +2153,7 @@ window.nuPageNoGo = function (value) {
 	function line() {                                  // the lowest edge of what is stuck at the top of the window
 		var root = getComputedStyle(document.documentElement);
 		var top = (parseFloat(root.getPropertyValue('--nu-sticky-top')) || parseFloat(root.getPropertyValue('--nu-nav-h')) || 0);
-		document.querySelectorAll('.nuStickyBar').forEach(function (b) {
+		document.querySelectorAll('.nuStickyBar, #main .nuRcBar').forEach(function (b) {
 			var r = b.getBoundingClientRect();
 			if (r.height && r.top <= top + 12 && r.bottom > top) top = r.bottom;
 		});
@@ -2126,6 +2314,30 @@ window.nuPageNoGo = function (value) {
 			});
 		});
 	}
+	// title bar of a record in ONE row on phones (.nuTitleBar[data-nu-ph-head="<name of ⋮>"]): name · ⋮ · Save; the other buttons are entries of ⋮
+	function head() {
+		document.querySelectorAll('.nuTitleBar[data-nu-ph-head]').forEach(function (h) {
+			var bar = h.querySelector(':scope > div.d-flex'), lb = h.getAttribute('data-nu-ph-head') || '⋮';
+			if (!bar || bar.querySelector('.nuPhMore')) return;
+			var b = NuUtil.el('button', {type: 'button', 'class': 'btn nuBtnAct', 'data-bs-toggle': 'dropdown', 'aria-expanded': 'false', title: lb, 'aria-label': lb}, NuUtil.el('i', 'bi bi-three-dots-vertical'));
+			var menu = NuUtil.el('ul', 'dropdown-menu dropdown-menu-end shadow-sm');
+			[].slice.call(bar.children).forEach(function (el) {
+				if (el.matches('.nuBtnSave, .nuBackBtn, .nuPhBtnOff, .d-none, [hidden]') || el.querySelector(':scope > .bi-arrow-left')) return;
+				var src = el.matches('a, button') ? el : el.querySelector('a.btn, button.btn');
+				if (!src) return;
+				var info = !!el.querySelector('.nuFormInfo'), li;
+				if (info) {                                                       // its panel opens below the row, once ⋮ has closed
+					li = item({tagName: 'BUTTON', getAttribute: function () { return null; }, querySelectorAll: function (q) { return src.querySelectorAll(q); }, click: function () { setTimeout(function () { src.click(); }, 0); }}, label(src));
+				} else li = item(src, label(src, true));
+				if (src.matches('.nuBtnDel')) li.firstChild.classList.add('text-danger');
+				el.classList.add(info ? 'nuPhInfoOver' : 'nuPhOver');
+				menu.appendChild(li);
+			});
+			if (!menu.children.length) return;
+			var dd = NuUtil.el('div', 'dropdown d-sm-none nuPhMore'); dd.append(b, menu); bar.appendChild(dd);
+		});
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', head); else head();
 	window.nuPhoneMoreMenu = run;
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { run(); }); else run();
 	document.addEventListener('nu:listrefresh', function () { run(); });
@@ -2378,6 +2590,18 @@ window.nuPageNoGo = function (value) {
 	// Ctrl+Shift+← / → / Home / End = previous / next / first / last page of the system lists and own pages, as in nuBuilder Forte's
 	// browse lists (form lists: nuruntime.js shortcutActions, which handles the keys first in the capture phase)
 	var PAGE_KEYS = {ArrowLeft: 'Prev', ArrowRight: 'Next', Home: 'First', End: 'Last'};
+	// ← / → on a page with tabs (user form, access level, …) = previous / next tab as on form pages; within a list they page
+	function nextTab(step) {
+		var lists = Array.prototype.filter.call(document.querySelectorAll('#main .nav-tabs:not(.nuWizSteps)'), function (u) { return u.offsetParent !== null; });
+		if (!lists.length) return false;
+		var tabs = Array.prototype.filter.call(lists[0].querySelectorAll('.nav-link'), function (b) { return b.offsetParent !== null && !b.disabled && !b.classList.contains('disabled'); });
+		var at = tabs.findIndex(function (b) { return b.classList.contains('active'); });
+		if (tabs.length < 2 || at < 0) return false;
+		var b = tabs[(at + step + tabs.length) % tabs.length];
+		b.click();
+		b.focus({preventScroll: true});
+		return true;
+	}
 	document.addEventListener('keydown', function (e) {
 		var cls = PAGE_KEYS[e.key];
 		if (!cls || e.defaultPrevented || !(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey) return;
@@ -2385,6 +2609,7 @@ window.nuPageNoGo = function (value) {
 		if (t && t.closest && t.closest('textarea, [contenteditable], .cm-editor, .modal.show, .dropdown-menu.show')) return;
 		if (document.querySelector('.modal.show')) return;
 		var a = t && t.closest && t.closest('table') ? pagerLink(t, cls) : null;
+		if (!a && /^Arrow/.test(e.key) && !(t && t.closest && t.closest('.nuListSearch')) && nextTab(e.key === 'ArrowRight' ? 1 : -1)) { e.preventDefault(); return; }
 		if (!a) a = document.querySelector('a.nuPager' + cls);
 		if (!a && !document.querySelector('.nuPager' + cls)) return;   // no pager on this page: leave the key to the browser
 		e.preventDefault();

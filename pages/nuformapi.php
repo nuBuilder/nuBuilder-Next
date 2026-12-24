@@ -75,6 +75,8 @@ try {
 			NuFormApiPage::out(NuRecord::delete($meta, $record, $props, $in));
 
 		case 'details':                                    // row details of the list: the related list of one record – reading only
+			// "Records only through the form's list" (record_check): a record the list hides must not leak its sub-form rows here
+			if (!NuRecord::visible($meta, $record)) NuFormApiPage::out(['ok' => true, 'key' => is_string($in['list'] ?? null) ? $in['list'] : '', 'title' => '', 'cols' => [], 'align' => [], 'rows' => [], 'total' => 0, 'more' => false]);
 			NuFormApiPage::out(['ok' => true] + NuRowDetails::related($meta, $record, is_string($in['list'] ?? null) ? $in['list'] : ''));
 
 		case 'presence':                                   // concurrent edits: "also open by …" (passive – see index.php)
@@ -107,6 +109,7 @@ try {
 		case 'refresh':
 			// nuRefreshSelectObject / nuRefreshDisplayObject: options or value of a select / display object, re-run with the
 			// current values (main form + the subform row). The object belongs to this form or one of its subforms.
+			if (!NuRecord::visible($meta, $record)) NuFormApiPage::out(['ok' => true, 'found' => false]);   // record_check: no display value / options of a hidden record
 			$objForm = (string)($in['object_form'] ?? '') ?: $meta->id;
 			$row = nu_db()->one('SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ? AND sob_all_id = ?', [$objForm, (string)($in['object'] ?? '')]);
 			if (!$row) NuFormApiPage::out(['ok' => true, 'found' => false]);
@@ -124,6 +127,7 @@ try {
 		case 'suggest':
 			// suggestions while typing (NuSuggest): rows of the input's query for the typed text. The browser names the
 			// object; the query stays on the server. The object belongs to this form or one of its sub-forms.
+			if (!NuRecord::visible($meta, $record)) NuFormApiPage::out(['ok' => true, 'cols' => [], 'rows' => []]);   // record_check: no suggestions built from a hidden record's hash
 			$o = NuFormApiPage::object($meta, (string)($in['object_id'] ?? ''));
 			if (NuRecord::hiddenFor($o) || NuFieldAccess::withheld($o)) NuFormApiPage::out(['ok' => true, 'cols' => [], 'rows' => []]);
 			$rowValues = is_array($in['row'] ?? null) ? $in['row'] : [];

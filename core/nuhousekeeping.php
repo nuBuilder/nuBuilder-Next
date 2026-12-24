@@ -62,6 +62,7 @@ final class NuHousekeeping
 		$step('notifications', static fn() => NuNotify::housekeeping());   // due e-mails of scheduled notifications, old ones deleted               // audit trail beyond "Keep"
 		$step('ai_calls', static fn() => NuAiProvider::purge());            // usage rows of AI requests older than 400 days
 		$step('recycle', static fn() => NuRecycle::purge());                // recycle bin entries past their date
+		$step('signup', static fn() => NuSignup::purge());                  // registrations nobody confirmed, old decided ones, ended invitations
 		$step('opened', static fn() => NuOpened::purge());                  // "Last opened" rows not touched for 400 days
 		$step('webhooks', static fn() => NuWebhook::housekeeping());       // due retries of webhook calls, old calls deleted
 		$step('report_files', static fn() => NuReportApi::purge());

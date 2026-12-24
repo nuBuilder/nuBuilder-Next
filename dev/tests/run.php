@@ -1037,6 +1037,20 @@ $bad = json_decode($idx, true); $bad['libs'][0]['sha256'] = str_repeat('0', 64);
 $err = '';
 try { NuLibs::parseIndex(json_encode($bad), $lpPk); } catch (Throwable $e) { $err = $e->getMessage(); }
 check('libpack: changed index refused', $err === t('lp_err_index_sig'));
+// a library version that needs a newer PHP: only that version is refused, the one before stays in the index and is offered
+check('libpack: PHP a version needs', NuLibs::phpNeed('tcpdf', '7.1.1') === '8.3.0' && NuLibs::phpNeed('tcpdf', '7.0.34') === '8.2.0' && NuLibs::phpNeed('tcpdf', '6.11.3') === ''
+	&& NuLibs::phpNeed('tcpdf', '7.2.0', '8.4.0') === '8.4.0' && NuLibs::phpNeed('phpspreadsheet') === '8.2.0');
+$tp = static fn(string $v, string $php = ''): array => ['name' => 'tcpdf', 'version' => $v, 'file' => "nunext-lib-tcpdf-$v.zip", 'size' => 1, 'sha256' => str_repeat('a', 64)] + ($php !== '' ? ['php' => $php] : []);
+$tl = NuLibs::parseIndex(NuLibs::buildIndex([$tp('7.1.1', '8.3.0')], $lpSk, [$tp('7.0.34'), $lpB]), $lpPk);
+check('libpack: index keeps the version for older PHP', array_column($tl, 'version') === ['7.1.1', '7.0.34', '6.9.4+nu1'] && ($tl[0]['php'] ?? '') === '8.3.0', json_encode($tl));
+check('libpack: same PHP = replaced', array_column(NuLibs::parseIndex(NuLibs::buildIndex([$tp('7.1.2', '8.3.0')], $lpSk, $tl), $lpPk), 'version') === ['7.1.2', '7.0.34', '6.9.4+nu1']);
+$offer = static function (string $php) use ($tl): string {
+	NuLibs::$phpVersion = $php;
+	$c = array_values(array_filter(NuLibs::available(false, ['libs' => $tl])['tcpdf'], static fn($x) => $x['ok']));
+	NuLibs::$phpVersion = PHP_VERSION;
+	return $c ? $c[0]['version'] : '';
+};
+check('libpack: offered per PHP version', [$offer('8.4.1'), $offer('8.2.20'), $offer('8.1.0')] === ['7.1.1', '7.0.34', '']);
 check('libpack: newer', NuLibs::newer('6.9.4', '6.9.3') && NuLibs::newer('2.6+git.1.nu2', '2.6+git.1.nu1') && !NuLibs::newer('6.9.3', '6.10.0'));
 check('libpack: key check', (static function () use ($lpSk, $lpPk) { try { NuLibs::secretKey("x\n" . base64_encode($lpSk), $lpPk); } catch (Throwable) { return false; } try { NuLibs::secretKey("x\n" . base64_encode($lpSk)); } catch (Throwable) { return true; } return false; })());
 // a browser pack gets the allow .htaccess; an old pack of 0.8.405–0.8.408 in third_party/ counts only while vendor/packs/ has no entry (0.8.409)

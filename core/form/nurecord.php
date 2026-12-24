@@ -622,12 +622,31 @@ final class NuRecord
 		if (NuFormMeta::recordCheckOff((string)($meta->form['sfo_json'] ?? ''))) return true;   // the form's own setting
 		if (self::recordAllowed($meta->id, $recordId)) return true;                              // nuNextRecordCheck(false) in Before Edit
 		if (trim((string)$meta->form['sfo_browse_sql']) === '' || $meta->primaryKey() === '') return true;
-		try {
-			[$inner] = NuBrowse::build(NuBrowse::innerSql($meta, NuHash::forForm($meta, $recordId, [], [])), $meta->primaryKey(), []);   // as the list
+		$hash = NuHash::forForm($meta, $recordId, [], []);                                       // carries #TABLE_ID# for a Before Browse temp table
+		$pk   = $meta->primaryKey();
+		$found = static function (array $h) use ($meta, $pk, $recordId): bool {
+			[$inner] = NuBrowse::build(NuBrowse::innerSql($meta, $h), $pk, []);                  // the record as the list builds it
 			return (bool)nu_db()->value('SELECT COUNT(*) FROM (' . $inner . ') nuT WHERE nuT.nu_pk = ?', [$recordId]);
-		} catch (Throwable $e) {
-			error_log('nuBuilder Next record check ' . $meta->code() . ': ' . $e->getMessage());
-			return true;
+		};
+		try {
+			return $found($hash);
+		} catch (Throwable $first) {
+			// the browse SQL may need a temporary table that Before Browse builds (#TABLE_ID#). Run the form's Before Browse the way
+			// the list does – in an isolated scope, so a save in progress keeps its own PHP state – then check once more, instead of
+			// opening the record because the first attempt threw (a form on such a list used to pass the check unchecked).
+			try {
+				$bb = (string)$meta->php('BB');
+				if (trim($bb) === '') throw $first;                                              // no Before Browse: nothing to build
+				NuPhp::isolated(static fn() => NuPhp::run($bb, $hash, 'Before Browse (record check)'));
+				register_shutdown_function(static function () use ($hash): void {
+					try { nu_db()->run('DROP TABLE IF EXISTS ' . $hash['TABLE_ID']); } catch (Throwable $ig) { nu_ignored($ig, 'temp table gone already'); }
+				});
+				return $found($hash);
+			} catch (Throwable $second) {
+				// the check genuinely cannot be evaluated: do not lock the user out of the record – logged for the globeadmin
+				error_log('nuBuilder Next record check ' . $meta->code() . ': ' . $second->getMessage());
+				return true;
+			}
 		}
 	}
 

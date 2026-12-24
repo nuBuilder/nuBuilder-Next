@@ -26,7 +26,7 @@ nu_center_start(t('forgot_title'), t('forgot_subtitle'), 'bi-key');
 				   autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="255" required autofocus>
 			<label for="identifier"><?= h(t('forgot_identifier')) ?></label>
 		</div>
-		<button class="btn btn-primary w-100 py-2" type="submit"><i class="bi bi-send me-2"></i><?= h(t('forgot_submit')) ?></button>
+		<button class="btn btn-primary w-100 py-2" type="submit" id="forgotSend" data-nu-needs-text="#identifier"><i class="bi bi-send me-2"></i><?= h(t('forgot_submit')) ?></button>
 	</form>
 	<div class="text-center mt-3"><a class="small text-decoration-none" href="<?= h(nu_url('login')) ?>"><?= h(t('back_to_login')) ?></a></div>
 <?php endif; ?>

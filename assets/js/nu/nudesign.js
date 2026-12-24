@@ -1789,6 +1789,7 @@
 		if (!box) { box = el('div', {'class': 'nuDsSfGrid', id: 'nuDsSfGrid'}); form.parentNode.insertBefore(box, form); }
 		var showCanvas = nuStore.get(SF_CANVAS, '0') === '1';
 		form.classList.toggle('nuDsSfCanvasOff', !showCanvas);
+		var hadFocus = box.contains(document.activeElement) && document.activeElement.classList.contains('nuDsSfTh');
 		box.textContent = '';
 		var cols = sfCols();
 		var tr = el('tr', {}), row = el('tr', {});
@@ -1839,6 +1840,27 @@
 		box.appendChild(el('button', {type: 'button', 'class': 'btn btn-sm btn-link px-0', id: 'nuDsSfCanvasBtn', 'aria-expanded': showCanvas ? 'true' : 'false',
 			onclick: function () { nuStore.set(SF_CANVAS, showCanvas ? '0' : '1'); renderSfGrid(); }},
 			[icon((showCanvas ? 'bi-chevron-up' : 'bi-chevron-down') + ' me-1'), t(showCanvas ? 'ds_sfg_canvas_hide' : 'ds_sfg_canvas_show')]));
+		// drawn anew after a selection: the focus stays on the titles, the selected one is scrolled into view
+		var on = box.querySelector('th.nuDsSfSel');
+		if (on && hadFocus) on.focus({preventScroll: true});
+		if (on && sfSeen !== selIds.join()) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
+		sfSeen = selIds.join();
+	}
+	var sfSeen = '';
+	/** Sub-form designed as its table: ← / → select the previous / next title, with Ctrl+Shift the selected column moves one place. */
+	function sfKey(e) {
+		if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.key) < 0 || e.altKey) return false;
+		var box = document.getElementById('nuDsSfGrid');
+		if (!box || !(box.contains(e.target) || document.querySelector('#nuEditForm.nuDsSfCanvasOff'))) return false;
+		var ids = sfCols().map(function (o) { return o.sob_all_id; }), at = ids.indexOf(selIds[selIds.length - 1]);
+		var to = at + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1), mod = e.ctrlKey || e.metaKey;
+		if (at < 0 || (mod !== e.shiftKey)) return false;
+		if (!mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return false;
+		e.preventDefault();
+		if (to < 0 || to >= ids.length) return true;
+		if (mod) { if (document.documentElement.classList.contains('nuDsBusy')) return true; ids.splice(to, 0, ids.splice(at, 1)[0]); sfOrder(ids, ids[to]); return true; }
+		post({nuBuilderSelect: ids[to]});
+		return true;
 	}
 	var sfDrag = null;
 	function sfMarks(th, side) {
@@ -1846,7 +1868,7 @@
 		if (th) th.classList.add(side === 'before' ? 'nuDsSfBefore' : 'nuDsSfAfter');
 	}
 	// the columns in this order: the sub-form shows them by sob_all_order – the other objects keep their places in the list
-	function sfOrder(fids) {
+	function sfOrder(fids, keep) {
 		var colIds = sfCols().map(function (x) { return x.zzzzsys_object_id; });
 		var wanted = fids.map(objByFid).filter(Boolean).map(function (x) { return x.zzzzsys_object_id; });
 		var k = 0, ids = S.objects.map(function (x) { return colIds.indexOf(x.zzzzsys_object_id) >= 0 ? wanted[k++] : x.zzzzsys_object_id; });
@@ -1857,7 +1879,7 @@
 			if (o && +o.sob_all_left !== left) steps.push(['object.save', {object_id: oid, fields: {sob_all_left: left}}]);
 			left += (o ? sfWidth(o) : 100) + 10;
 		});
-		selIds = [fids[0]];
+		selIds = [keep || fids[0]];
 		chain(steps);
 	}
 
@@ -3187,7 +3209,7 @@
 			change('objects.geometry', {items: bx.items}, bx.changed).catch(function () { /* said */ });
 			return;
 		}
-		if (d.nuDesignerOrder) { order(d.nuDesignerOrder); return; }
+		if (d.nuDesignerOrder) { if (d.nuDesignerOrder.key) orderKey(d.nuDesignerOrder); else order(d.nuDesignerOrder); return; }
 		if (d.nuDesignerSpan) { var os = objByFid(d.nuDesignerSpan.id); if (os) gridSave(os, {span: d.nuDesignerSpan.span}); return; }
 		if (d.nuDesignerMove) { gridMove(d.nuDesignerMove); return; }
 		if (d.nuDesignerTab) {                                     // dragged onto another tab's title: moved to that tab, which opens
@@ -3282,8 +3304,8 @@
 	// Arrange panel Up / Down: the selected objects move one place in the order of their tab (as the builder)
 	function order(m) {
 		var want = (m.ids || []).map(objByFid).filter(Boolean);
-		if (!want.length) return;
-		var ids = S.objects.map(function (x) { return x.zzzzsys_object_id; }), chosen = want.map(function (x) { return x.zzzzsys_object_id; });
+		if (!want.length) return Promise.resolve();
+		var ids = S.objects.map(function (x) { return x.zzzzsys_object_id; }), was = ids.join(), chosen = want.map(function (x) { return x.zzzzsys_object_id; });
 		var dir = m.dir < 0 ? -1 : 1, tabOf = {};
 		S.objects.forEach(function (x) { tabOf[x.zzzzsys_object_id] = x.sob_all_zzzzsys_tab_id; });
 		var idx = ids.map(function (x, i) { return dir < 0 ? i : ids.length - 1 - i; });
@@ -3296,7 +3318,23 @@
 				break;
 			}
 		});
-		change('object.order', {ids: ids}, false).then(function () { post({nuBuilderOrder: S.objects.map(function (x) { return x.sob_all_id; })}); }).catch(function () { /* said */ });
+		if (ids.join() === was) return Promise.resolve();                 // already the first / last of its tab
+		return change('object.order', {ids: ids}, false).then(function () { post({nuBuilderOrder: S.objects.map(function (x) { return x.sob_all_id; })}); }).catch(function () { /* said */ });
+	}
+	// Ctrl+Shift+↑ / ↓: the same with the keyboard – one press after the other, the new place in the status line; the tab order
+	// numbers show for a moment when their switch is off
+	var orderQ = Promise.resolve(), orderT = null;
+	function orderKey(m) {
+		orderQ = orderQ.then(function () { return order(m); }).then(function () {
+			var o = objByFid((m.ids || [])[0]);
+			if (!o) return;
+			var list = sorted(o.sob_all_zzzzsys_tab_id || '');
+			if (m.ids.length === 1) say(fmt(t('ds_order_place'), o.sob_all_id, list.indexOf(o) + 1, list.length));
+			clearTimeout(orderT);
+			if (tabOrderOn) return;
+			post({nuBuilderTabOrder: true});
+			orderT = setTimeout(function () { if (!tabOrderOn) post({nuBuilderTabOrder: false}); }, 2500);
+		});
 	}
 	// auto / grid layout: an object dropped before / after / below / into another
 	function gridMove(m) {
@@ -4211,7 +4249,7 @@
 		var dk = [C + '+Alt+← / ' + C + '+Alt+→', 'ds_key_dock'];
 		var rows = BROWSE ? [['F2', 'ds_key_rename_col'], ['Esc', 'ds_key_esc'], [C + '+Z', 'ds_key_undo'], [C + '+Y', 'ds_key_redo'], [C + '+S', 'ds_key_save'], dk, ['?', 'ds_key_keys']] : [
 			[t('ds_key_click'), 'ds_key_select'], [C + '+A', 'ds_key_all'], ['Esc', 'ds_key_esc'], ['Tab / Shift+Tab', 'ds_key_tab'],
-			['← ↑ → ↓', 'ds_key_move'], [C + '+← ↑ → ↓', 'ds_key_move_big'], ['Shift+← ↑ → ↓', 'ds_key_size'],
+			['← ↑ → ↓', 'ds_key_move'], [C + '+← ↑ → ↓', 'ds_key_move_big'], ['Shift+← ↑ → ↓', 'ds_key_size'], [C + '+Shift+↑ / ' + C + '+Shift+↓', 'ds_key_order'],
 			['F2', 'ds_key_rename'], [C + '+D', 'ds_key_dup'], [C + '+C / ' + C + '+X / ' + C + '+V', 'ds_key_copy'], [mac ? '⌫' : 'Del', 'ds_key_delete'],
 			[C + '+Z', 'ds_key_undo'], [C + '+Y', 'ds_key_redo'], [C + '+S', 'ds_key_save'], [C + '+K', 'ds_key_structure'], dk, ['?', 'ds_key_keys']];
 		var root = modal('nuDsKeysDlg', t('ds_keys_title'), [el('table', {'class': 'table table-sm nuDsKeys mb-0'}, [el('tbody', {}, rows.map(function (r) {
@@ -4236,6 +4274,7 @@
 		if (mod && e.altKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !phone.matches) {   // dock the panel
 			e.preventDefault(); e.stopPropagation(); dock(e.key === 'ArrowLeft' ? 'left' : 'right', true); return;
 		}
+		if (!W.kind && !BROWSE && sfKey(e)) return;
 		if (W.kind) return;                                     // the Code / History view has its own keys
 		// F2 rename, Ctrl+Z undo, Ctrl+S (saved anyway), Ctrl+C / X / V copy, cut and paste objects, Tab / Shift+Tab next / previous
 		// object, ? the list of shortcuts

@@ -41,7 +41,7 @@ if (($_GET['id'] ?? '') !== '') {
 			. '<button type="submit" form="rbRemoveForm" class="btn nuBtnAct nuBtnDel" id="rbRemove"><i class="bi bi-trash me-1"></i>' . h(t('rb_remove')) . '</button>';
 	}
 	?>
-<div class="nuTitleBar nuRecHead"><h1><?= h((string)$e['title']) ?></h1><div class="d-flex flex-wrap gap-2"><?= $buttons ?></div></div>
+<div class="nuTitleBar nuRecHead mb-3"><h1><?= h((string)$e['title']) ?></h1><div class="d-flex flex-wrap gap-2"><?= $buttons ?></div></div>
 <?php if ($can): ?>
 <form method="post" id="rbRestoreForm" action="<?= h(nu_url('recyclebin')) ?>"><?= nu_csrf_field() ?><input type="hidden" name="action"
 	value="restore"><input type="hidden" name="id" value="<?= h((string)$e['zzzzsys_nunext_recycle_id']) ?>"></form>

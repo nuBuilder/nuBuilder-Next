@@ -113,7 +113,7 @@ nu_layout_start(t('sqb_title'), 'forms', ['head' => '<link rel="stylesheet" href
 		</div>
 	</div>
 	<?php if ($used): ?><div class="small text-body-secondary mb-2"><i class="bi bi-file-earmark-richtext me-1"></i><?= h(t('sqb_used_by', implode(', ', array_column($used, 'sre_code')))) ?></div><?php endif; ?>
-	<form method="post" action="<?= h(nu_url('sqlbuilder', ['id' => $id, 'clone' => $cloneId])) ?>"
+	<form method="post" data-nu-focus-first action="<?= h(nu_url('sqlbuilder', ['id' => $id, 'clone' => $cloneId])) ?>"
 		id="nuRecordForm"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> data-nu-guard novalidate>
 		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
 		<input type="hidden" name="sse_json" id="sse_json" value="<?= h($v('sse_json')) ?>">
@@ -125,7 +125,7 @@ nu_layout_start(t('sqb_title'), 'forms', ['head' => '<link rel="stylesheet" href
 					spellcheck="false" autocomplete="off"><div class="invalid-feedback"><?= h($errors['sse_code'] ?? '') ?></div></div>
 			<div class="col-12 col-md-auto sqbDescCol"><label class="form-label fw-semibold small" for="sse_description"><?= h(t('sqb_description')) ?> <span class="text-danger">*</span></label>
 				<input class="form-control<?= $err('sse_description') ?>" id="sse_description" name="sse_description" maxlength="300" required
-					value="<?= h($v('sse_description')) ?>"<?= $isNew ? ' autofocus' : '' ?>><div class="invalid-feedback"><?= h($errors['sse_description'] ?? '') ?></div></div>
+					value="<?= h($v('sse_description')) ?>"><div class="invalid-feedback"><?= h($errors['sse_description'] ?? '') ?></div></div>
 		</div>
 		<div id="sqbApp" class="sqbApp"></div>
 		<div class="sqbSqlRow mt-3">

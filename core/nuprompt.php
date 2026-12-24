@@ -103,6 +103,7 @@ final class NuPrompt
 			'nuusers'             => $t('Users', '08-01-users', ['user', 'benutzer', 'account', 'konto'], 'User_Access'),
 			'nulogging_in'        => $t('Logging in', '02-01-sign-in', ['login', 'log in', 'anmeld', 'password', 'passwort', 'session', 'sitzung'], 'Login'),
 			'nu2fa'               => $t('Two Factor Authentication (2FA)', '07-01-signin-methods', ['2fa', 'two factor', 'zwei-faktor', 'authenticator', 'otp', 'totp'], 'Two_Factor_Authentication_-_2FA'),
+			'nusignup'            => $t('Registration', '07-11-signup', ['registration', 'register', 'sign up', 'signup', 'invitation']),
 			'nusso'               => $t('Single sign-on (SSO)', '07-10-sso', ['sso', 'single sign', 'oauth', 'saml', 'ldap', 'azure', 'entra'], 'Single_sign-on_(SSO)'),
 			'nusearch'            => $t('Search', '02-03-lists', ['search', 'such', 'filter'], 'Search'),
 			'nuitems'             => $t('Items', '04-08-items', ['item', 'eintrag', 'list values'], 'Items'),

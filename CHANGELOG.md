@@ -3,6 +3,159 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1677 – Release gate
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+- Documentation brought up to date for 0.8.1650–0.8.1676 (keyboard, form rights on phones, registration, sign-in methods).
+
+## 0.8.1676 – Pages no longer lose a script
+- Fixed: now and then (about one of 2,600 page views in a test) a page loaded without one of its scripts and its buttons did nothing until
+  it was loaded again. The service worker of the installable app handed out the scripts and lost one. It answers only while the device is
+  offline now (offline page); online, scripts and styles come from the browser's own cache, as fast as before.
+- Help: *Sign-in methods* names the registration; feature list brought up to date.
+
+## 0.8.1675 – Registration: people create their own account
+- **Registration** (Settings → Sign-in & security → Registration, off by default): people create their own account from the link
+  *Create account* on the sign-in page. Who may: only listed e-mail domains, anyone, or only people with an invitation link.
+- The access level comes from the settings – a default and, if wanted, one per e-mail domain – or from the invitation, never from the
+  browser. Access levels with administrator rights are not offered and are refused again when the account is created.
+- The account is created only after the link of an e-mail was opened and a password chosen; the password policy applies.
+- Optional approval: the globeadmin and administrators with the new right *Registration* get a notification with *Approve* / *Reject*;
+  the same buttons are in the tab *Requests*. The person is told by e-mail.
+- Invitation links with access level, expiry date and number of accounts; the link is shown once, only its hash is stored.
+- Optional expiry date for new accounts and additional user fields on the form.
+- Protection: limits per IP address, e-mail address and hour, a hidden field against bots, the same answer whether or not an address has
+  an account, every step in the log.
+
+## 0.8.1674 – Tutorial: contents without cut-off badges
+- Tutorial, contents: advanced lessons are marked with a small rocket icon at the right edge (tooltip "Advanced") – the badge no longer wraps below a long title or gets cut off, and long titles are indented evenly.
+- The contents stay beside the lesson while you scroll and use the whole height of the window.
+
+## 0.8.1673 – Library packs: PHP version per library version (TCPDF 7.1)
+- Library packs: the PHP version a library needs is checked per version. TCPDF 7.1 needs PHP 8.3 – servers with PHP 8.2 are offered TCPDF 7.0.34 instead, and a pack that cannot run on the server is refused with a clear message.
+- The list of library packs can hold two versions of a library: the newest one, and the last one for an older PHP.
+- New library pack: TCPDF 7.1.1 (tc-lib-pdf 8.95.2).
+
+## 0.8.1672 – New records start in the first field
+- New records start in their first field on all of nuBuilder Next's own pages. It was missing on Data export, admin roles, AI providers, Form cloner, App cloner, dashboards and widgets, help pages, notifications, projects, procedures, custom user fields and webhooks.
+- SQL query builder: a new query starts in Code (required), not in Description.
+- User form: an existing user opens with the focus in Full name again (a folded field took it before).
+- Data export and recycle bin: a gap between the buttons and the cards below.
+
+## 0.8.1671 – Design mode: sub-form columns with the arrow keys
+- Design mode, sub-form shown as a table: with a column title selected, ← / → select the previous / next column; a column out of view is scrolled in.
+- Ctrl+Shift+← / → move the selected column one place.
+- Fixed: the arrow keys moved or resized the objects of the folded edit-form view there, without anything to see.
+
+## 0.8.1670 – Draft previews: what stopping means
+- Draft preview menu: "Stop all previews" and "Stop preview" explain in a tooltip what they do – the published forms are shown again, only for you, and the drafts stay.
+- Top bar: a gap between "Preview" and the number of previews.
+
+## 0.8.1669 – Design mode: tab order with the keyboard
+- Design mode: Ctrl+Shift+↑ / ↓ move the selected objects one place up / down in the tab order. The tab order numbers show for a moment and the status line names the new place; every press is one Undo step.
+- Design mode: Ctrl+Shift+← / → still change the width by 20 px; the height changes with Shift+↑ / ↓ (5 px) or in the panel.
+
+## 0.8.1668 – Thin keyboard focus on tabs
+- Tabs: the keyboard focus is a thin line inside the tab instead of a wide frame around it.
+
+## 0.8.1667 – Tabs with the keyboard on own pages
+- Ctrl+Shift+← / → select the previous / next tab on nuBuilder Next's own pages too (user, access level, settings and all other pages with tabs), as on form pages. In a list they still turn the page.
+
+## 0.8.1666 – Form rights on phones: more room and a better table
+- Access level → Form rights on phones: name, a ⋮ menu (Clone, Delete, record info) and Save share one row at the top and stay there while you scroll.
+- The search shares one row with a funnel (all filters, with the number of filters set) and + (add one or several forms), so the first form shows much higher on the page.
+- The switch By form / By right / Table stays visible while scrolling.
+- View Table on phones: the names stay on the left while the rights scroll sideways, the columns are narrower, the page scrolls instead of a box inside the page and the column titles stay in view.
+- Fixed: the view Table on phones showed every right twice (a button and a tick box).
+- "Access levels of this form" on phones: the view Table keeps the names on the left as well.
+
+## 0.8.1665 – Form rights on phones: buttons react to a tap
+- Fix: form rights as cards on phones – a tap on a right (*Add*, *Save*, *Clone* …) did nothing unless it hit the upper left corner of
+  the button. The whole button reacts now, on the access level and in the dialogue *Access levels of this form*.
+
+## 0.8.1664 – Form rights as cards on phones
+- Form rights on phones: the access level's tab *Form rights* and the dialogue *Access levels of this form* show cards instead of the wide
+  table. *By form* (*By level*): a summary per row, a tap opens it with big buttons, data mode, form type and remove. *By right*: one
+  right with a switch per row and one for all rows shown. *Table* shows the full table; the browser remembers the choice.
+- Changed rows are marked until you save. The lists for group, data mode and form type are behind a *Filter* button, the chips are in one
+  row, and the list scrolls with the page. The dialogue uses the whole screen on phones. Tablets and computers are unchanged.
+
+## 0.8.1663 – Unsaved changes: easier with the keyboard
+- *Unsaved changes*: *Save* comes first on the left, then *Keep editing*; *Discard changes and leave* is set apart on the right (on phones
+  in a row below).
+- Keyboard in this and in the confirmation dialogues: Tab, Shift+Tab and the arrow keys go round the buttons; the underlined letter
+  selects a button, Enter presses it. The selected button shows its ring from the start. Esc closes the dialogue as before.
+- Enter no longer does harm by accident: where *Save* is not offered, *Keep editing* is selected instead of *Discard*; dangerous questions
+  start on *Cancel*; an Enter key still held down from opening the dialogue is ignored.
+
+## 0.8.1662 – F1 opens the help page of the field
+- Help pages of fields: **F1** in a field with a (?) opens the page of that field, before the page of the tab or form; F1 again or Esc
+  closes the panel and the focus is back in the field. In all other fields F1 works as before.
+- Tab no longer stops at the (?); screen readers read it with the field. It stays a tab stop while the field is switched off.
+
+## 0.8.1661 – Tab skips the icons next to labels
+- Keyboard: Tab goes from field to field. The (i), the key of unique fields and the rename pencil next to a label are no longer tab
+  stops – on nuBuilder Next's own pages, in dialogues and on forms. An (i) without a field of its own (headings, table titles) or whose
+  field is switched off stays reachable with Tab.
+- **Alt+F1** in a field shows its hint, again the next one (unique), Esc closes it. Screen readers read the hint with the field.
+- User form: **F2** in *Code*, *Additional 1* or *Additional 2* renames the title (globeadmin); afterwards the focus is back in the field.
+
+## 0.8.1660 – Projects: taller description field
+- Projects: the *Description* field (new project and tab *Settings*) uses the free height of the window, at most 15 rows and never less
+  than three. A height you drag yourself stays.
+
+## 0.8.1659 – Forgot password: Send link only with a name
+- *Forgot password*: *Send link* is disabled while the field is empty or holds only spaces. An empty request sent anyway shows the form
+  again instead of the message that a link was sent.
+
+## 0.8.1658 – Compatibility check: pages that call Forte's server scripts
+- Compatibility check: new point G14 lists code that calls nuBuilder Forte's own server scripts (`core/nuapi.php`, `core/nurun….php`) or
+  reads `nuSESSION`, also inside the HTML a procedure prints. Includes and upload code (Uppy) are left out – they work.
+- Help, *Porting a nuBuilder Forte external script*: `nuSESSION` is empty in nuBuilder Next; how the buttons of a page printed by a
+  procedure call the form instead (`window.opener.nuSetProperty()`, `nuRunPHPHidden()`, `nuRunPHP()`).
+
+## 0.8.1657 – Access levels of a form: undo and redo before saving
+- *Access levels of this form*: *Undo* and *Redo* at the bottom left (Ctrl+Z, Ctrl+Y) take changes back before saving. Ticking a whole
+  column or switching *Everyone* is one step; the first changed level scrolls into view.
+- Same dialogue: changing only the data mode or the form type of a level now enables *Save* – before, the button stayed off.
+
+## 0.8.1656 – JS errors box closes when Debug results opens
+- Form pages: the *JS errors* box closes when Debug results, another menu or a dialogue opens – it stayed on top and covered them.
+  Messages of the form's own code (`nuMessage()`) stay open as before.
+
+## 0.8.1655 – Debug results panel: delete a single entry
+- Debug results panel (red bug icon in the top bar): the × of an entry deletes just that entry. It shows when the mouse or the
+  keyboard focus is on it, always on touch screens, and only for users with the right to delete Debug results.
+- The panel stays open, the next older entry moves up, the number goes down, and *Undo* brings the entry back.
+
+## 0.8.1654 – Debug results panel: wider, whole message on hover
+- Debug results panel (red bug icon in the top bar): much wider on desktop, so more of each message is visible; phones are unchanged.
+- The mouse on an entry of the panel shows the whole message as a tooltip (up to 1,500 characters).
+
+## 0.8.1653 – New form wizard: cursor in Description
+- New form wizard: the cursor is in the Description field when the wizard opens (computers with a mouse and keyboard; on touch screens
+  nothing gets the focus, so the on-screen keyboard does not pop up). Test: e2e new_form_focus.
+
+## 0.8.1652 – Record check: close the row-details / refresh side channels and the Before Browse temp-table gap
+- Record check ("Records only through the form's list"): closed two ways a record the list hides could still be reached.
+  - The row-details drawer and nuRefreshDisplayObject / nuRefreshSelectObject (the form API's details / refresh actions) now check the
+    record against the list before returning anything – before, they returned a hidden record's sub-form rows and display value by its id.
+    Suggestions while typing are checked the same way. A record the list shows is unaffected.
+  - A form whose list SQL needs a temporary table built in Before Browse (#TABLE_ID#) is now checked correctly: the check runs the form's
+    Before Browse (in an isolated scope, so a save in progress keeps its own state) and then looks for the record. Before, the check threw
+    because the table did not exist and let the record open. A check that still cannot be evaluated logs the reason and opens the record,
+    so a user is never locked out of their own data.
+- Test: e2e record_check_sidechannels (details / refresh / suggest of a hidden record, and the Before Browse temp-table case).
+
+## 0.8.1651 – DeepSource Python report
+- DeepSource Python report (PY-R1000): dev/tcpdf_assemble.py pick() split – allows(rule) gives the test for a caret, tilde or exact
+  rule, rule_low() the lowest version; pick() keeps the highest allowed tag. Same result as before for every rule tried
+  (^8, ^8.84, ^8.84.1, ~8.93.3, ~8.93, ~7, exact tags with and without v).
+
+## 0.8.1650 – DeepSource secrets report
+- DeepSource secrets report: dev/tour/capture.js – the primary key column of the Form with AI example is a constant (PRJ_ID_COL),
+  so the scanner no longer reads `primary_key: '…'` as a credential (the one new finding). The other hits are old texts in
+  CHANGELOG.md / nunext-manifest.json (setup-token.txt, HMAC-SHA256, purgeExpired) – false positives, to be marked in DeepSource.
+
 ## 0.8.1649 – Release gate
 - Release gate (0.8.1647 docs, 0.8.1648 outdated drop-down values; release notes record v0.8.1633 as published)
 

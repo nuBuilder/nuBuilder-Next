@@ -46,5 +46,5 @@ $stFoot = NuFormDraft::canEdit() && !NuImpersonate::readOnly()
 		. NuFormStatus::clientHtml() . '<script src="' . h(nu_asset('assets/js/nuformstatus.js')) . '"></script>'   // maintenance: the dialog before the menu
 	: '';
 // "Access levels of this form" from the column Access levels
-if (NuAcl::can(NuAcl::FORM_ACCESS)) $stFoot .= '<div id="nuFacData" hidden data-csrf="' . h(nu_csrf_token()) . '"></div><script src="' . h(nu_asset('assets/js/nu/nuformaccess.js')) . '"></script>';
+if (NuAcl::can(NuAcl::FORM_ACCESS)) $stFoot .= '<div id="nuFacData" hidden data-csrf="' . h(nu_csrf_token()) . '"></div><script src="' . h(nu_asset('assets/js/nurightscards.js')) . '"></script><script src="' . h(nu_asset('assets/js/nu/nuformaccess.js')) . '"></script>';
 NuListView::page('forms', ['buttons' => $buttons, 'buttons_end' => $toolMenu, 'foot' => $stFoot]);

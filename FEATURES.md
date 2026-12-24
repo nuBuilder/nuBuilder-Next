@@ -20,8 +20,10 @@ page) for how to use it.
   shown with a soft rounded highlight and always scrolled into view.
 - **Export** – every list as print page, CSV or Excel; copy rows straight into Excel or Word.
 - **Print views to suit** – hide columns of a print view and move them by dragging their title; the PDF / Excel export follows the shown columns and their order.
+- **Everything by keyboard** – Tab goes from field to field and skips the icons, Alt+F1 shows a field's hint, F1 its help page, Ctrl+Shift+← / → change tabs, underlined letters answer the questions; new records start in their first field
 - **Comfortable editing** – sub-forms, lookups (a window sized to its list, the current value marked, Clear, keyboard) and file uploads; required and unique fields marked; unsaved changes shown;
   Clone opens an unsaved copy; fields you cannot change look quiet (soft fill, a small lock) but stay fully readable.
+- **Form rights on phones** – the rights of an access level as cards: by form, by right with one switch per row, or the full table
 - **Forms on phones** – fields that can fold away behind one line, HTML objects that grow to their content, a long text in full screen, TinyMCE with one scrolling toolbar row.
 - **Start page** – tiles, favourites, recently used and one search over everything (also Ctrl+K); dashboards with KPI tiles,
   charts and tables.
@@ -164,6 +166,7 @@ page) for how to use it.
 - **Security** – login rate limit, password policy with a leaked-password check, sign-in only from allowed networks, field
   access per user group, records reachable only through a form's list (switchable per form), and a built-in Security check.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).
+- **Registration** – people create their own account from the sign-in page (off by default): by e-mail domain, open or by invitation link; access level per rule, optional approval by notification, expiry date
 - **Encrypted secrets** – stored secrets (2FA, OAuth mail, single sign-on, webhooks, AI keys, SMTP password copy) encrypted with the key of nuconfig.php; the SMTP password can be kept only encrypted; key rotation on the command line.
 - **Recycle bin** – forms can keep deleted records (with their sub-form rows) for n days: Undo right after the delete, a page to look at and restore them.
 - **Tile pages per access level** – users get their own tiles and can personalise them; or, per access level, the Home form opens Users switch between the home form and the tile page (user menu, a button on the tile page); with "Users may choose" each user picks what opens after sign-in.

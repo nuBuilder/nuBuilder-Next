@@ -280,7 +280,7 @@ final class NuAuth
 	/** Expiry of the auto-login request being checked (index.php?…&e=), set by pages/nuautologin.php. */
 	public static int $urlExpires = 0;
 
-	private const NO_NEXT = ['login', 'logout', 'lang', 'twofa', 'forgot', 'reset', 'fa', 'install', 'reauth'];
+	private const NO_NEXT = ['login', 'logout', 'lang', 'twofa', 'forgot', 'signup', 'reset', 'fa', 'install', 'reauth'];
 
 	/** Relative URL to open after the next login (only index.php?p=… of this installation, not the login pages themselves). */
 	public static function setNext(string $url): void

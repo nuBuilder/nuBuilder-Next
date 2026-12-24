@@ -186,7 +186,7 @@ $settingsForm = static function () use ($p, $fv, $fe, $canChange): string {
 	$dis = $canChange ? '' : ' disabled';
 	$err = static fn(string $k) => isset($fe[$k]) ? '<div class="invalid-feedback d-block">' . h($fe[$k]) . '</div>' : '';
 	$inv = static fn(string $k) => isset($fe[$k]) ? ' is-invalid' : '';
-	return '<form method="post" action="' . h(nu_url('projects')) . '" id="prjForm" data-nu-guard class="card shadow-sm"><div class="card-body">' . nu_csrf_field()
+	return '<form method="post" action="' . h(nu_url('projects')) . '" id="prjForm" data-nu-focus-first data-nu-guard class="card shadow-sm"><div class="card-body">' . nu_csrf_field()
 		. '<input type="hidden" name="action" value="save"><input type="hidden" name="project" value="' . h((string)($p['zzzzsys_nunext_project_id'] ?? '')) . '">'
 		. '<div class="row g-3"><div class="col-md-6"><label class="form-label" for="prjName">' . h(t('prj_f_name')) . '</label><input class="form-control'
 			. $inv('name') . '" id="prjName" name="name" maxlength="200" required value="' . h($fv('name')) . '"' . $dis . '>' . $err('name') . '</div>'
@@ -197,7 +197,7 @@ $settingsForm = static function () use ($p, $fv, $fe, $canChange): string {
 		. '<option value="active"' . ($fv('status') !== 'archived' ? ' selected' : '') . '>' . h(t('prj_active')) . '</option><option value="archived"'
 			. ($fv('status') === 'archived' ? ' selected' : '') . '>' . h(t('prj_archived')) . '</option></select></div>'
 		. '<div class="col-12"><label class="form-label" for="prjDesc">' . h(t('prj_f_description'))
-			. '</label><textarea class="form-control" id="prjDesc" name="description" rows="3" maxlength="2000"' . $dis . '>' . h($fv('description'))
+			. '</label><textarea class="form-control" id="prjDesc" name="description" rows="3" data-nu-fill-rows="15" maxlength="2000"' . $dis . '>' . h($fv('description'))
 			. '</textarea></div></div>'
 		. ($canChange ? '<div class="mt-3"><button type="submit" class="btn btn-primary nuBtnSave" data-nu-save id="prjSave"><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button></div>' : '')
 		. '</div></form>';

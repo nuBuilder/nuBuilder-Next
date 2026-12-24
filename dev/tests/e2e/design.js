@@ -4056,6 +4056,17 @@ T.design_subform_new_table = async (s) => {
 		expect(ord0.join() === 'esp_from,esp_price', 'columns: ' + ord0.join());
 		await p.click('#nuDsSfTable th[data-id="esp_price"]'); await p.waitForTimeout(500);
 		expect((await p.textContent('#nuDsPanel .nuDsName')).trim() === 'esp_price', 'click on a column selects it');
+		// ← / → go from title to title and stop at the ends; Ctrl+Shift+← / → move the column; the hidden objects do not move
+		const pnl = async () => (await p.textContent('#nuDsPanel .nuDsName')).trim(), pos = () => p.evaluate(() => document.getElementById('nuw_esp_from').style.cssText + document.getElementById('nuw_esp_price').style.cssText), pos0 = await pos();
+		await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400); expect(await pnl() === 'esp_from', '← : ' + await pnl());
+		expect(await p.evaluate(() => (document.activeElement.dataset || {}).id) === 'esp_from', 'focus on the selected title');
+		await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400); expect(await pnl() === 'esp_from', '← at the start stays');
+		await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400); expect(await pnl() === 'esp_price', '→ : ' + await pnl());
+		await p.keyboard.press('Shift+ArrowRight'); await p.waitForTimeout(900); expect(await pos() === pos0, 'hidden objects moved');
+		await p.keyboard.press('Control+Shift+ArrowLeft'); await p.waitForTimeout(800); await idle(); await p.waitForTimeout(800);
+		expect((await p.$$eval('#nuDsSfTable th.nuDsSfTh', a => a.map(e => e.dataset.id))).join() === 'esp_price,esp_from' && await pnl() === 'esp_price', 'Ctrl+Shift+← moves the column');
+		await p.keyboard.press('Control+Shift+ArrowRight'); await p.waitForTimeout(800); await idle(); await p.waitForTimeout(800);
+		expect((await p.$$eval('#nuDsSfTable th.nuDsSfTh', a => a.map(e => e.dataset.id))).join() === 'esp_from,esp_price', 'Ctrl+Shift+→ moves it back');
 		await p.locator('#nuDsSfTable th[data-id="esp_price"]').dragTo(p.locator('#nuDsSfTable th[data-id="esp_from"]'), { targetPosition: { x: 4, y: 8 } });
 		await p.waitForTimeout(800); await idle(); await p.waitForTimeout(800);
 		expect((await p.$$eval('#nuDsSfTable th.nuDsSfTh', a => a.map(e => e.dataset.id))).join() === 'esp_price,esp_from', 'drag did not change the order');
@@ -4606,6 +4617,8 @@ T.draft_preview_bar = async (s) => {
 		// the pill's Stop on another page: back to that page, nothing previewed
 		await open(p, 'index.php?p=forms');
 		await p.click('#nuPvPill'); await p.waitForTimeout(200);
+		await p.hover('.nuPvMenu .nuPvStopAll'); await p.waitForSelector('.tooltip.show');
+		expect(/drafts and their changes stay/.test(await p.textContent('.tooltip.show')), 'tooltip of Stop all previews');
 		await Promise.all([p.waitForNavigation(), p.click('.nuPvMenu .nuPvItem[data-form="' + A + '"] .nuPvStop')]);
 		expect(/p=forms/.test(p.url()) && await p.locator('#nuPvPill').count() === 0, 'stopped from the pill, back on the list: ' + p.url());
 		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
@@ -4613,4 +4626,40 @@ T.draft_preview_bar = async (s) => {
 		clean();
 		await open(p, 'index.php?p=form&f=' + A + '&draft=alloff');
 	}
+};
+
+// the New form wizard opens with the cursor in Description
+T.new_form_focus = async (s) => {
+	const p = s.ga;
+	await p.goto(BASE + 'index.php?p=builder&new=1&start=wizard'); await p.waitForLoadState('load');
+	await p.waitForTimeout(300);
+	const id = await p.evaluate(() => (document.activeElement || {}).id || '');
+	expect(id === 'nb_desc', 'focus is on "' + id + '" instead of Description');
+};
+
+T.design_order_keys = async (s) => {
+	// Ctrl+Shift+↑ / ↓ in design mode: the selected object goes one place up / down in the tab order; fast presses are queued,
+	// the numbers show for a moment, position and size stay
+	const p = s.ga, F = 'samplecustomer';
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-design-orderkeys.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_event zzzzsys_tab zzzzsys_form zzzzsys_php zzzzsys_nunext_form_history zzzzsys_nunext_form_draft > ' + keep);
+	try {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1&layout=absolute'); await p.waitForSelector('#nuDsRail'); await p.waitForTimeout(700);
+		const order = () => p.evaluate(() => [...document.getElementById('nuw_cus_email').parentElement.children].filter((x) => x.id.indexOf('nuw_') === 0).map((x) => x.id.slice(4)));
+		const rect = () => p.evaluate(() => document.getElementById('nuw_cus_email').style.cssText);
+		await p.click('#nuw_cus_email .nuDesignOverlay', { position: { x: 5, y: 5 } }); await p.waitForTimeout(300);
+		const o0 = await order(), r0 = await rect(), i0 = o0.indexOf('cus_email');
+		expect(i0 >= 2, 'start place: ' + o0);
+		await p.keyboard.press('Control+Shift+ArrowUp'); await p.waitForSelector('.nuDesignOrder');
+		await p.waitForFunction((i) => [...document.getElementById('nuw_cus_email').parentElement.children].filter((x) => x.id.indexOf('nuw_') === 0).findIndex((x) => x.id === 'nuw_cus_email') === i, i0 - 1);
+		expect(/cus_email.*\d/.test(await p.textContent('#nuDsMsg')), 'message: ' + await p.textContent('#nuDsMsg'));
+		await p.keyboard.press('Control+Shift+ArrowUp'); await p.keyboard.press('Control+Shift+ArrowDown'); await p.keyboard.press('Control+Shift+ArrowDown');
+		await p.waitForTimeout(2500);
+		expect((await order()).join() === o0.join(), 'back at its place: ' + await order());
+		expect(await rect() === r0, 'position and size unchanged');
+		await p.waitForTimeout(2600);
+		expect(await p.locator('.nuDesignOrder').count() === 0, 'numbers gone again');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally { execSync('mysql ' + DB + ' < ' + keep); }
 };

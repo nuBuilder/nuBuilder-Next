@@ -50,11 +50,11 @@ if ($runExport) {
 	nu_layout_start(t('dxp_title'), 'home');
 	echo NuListView::crumbs([[t('dxp_title'), nu_url('dataexport')], [$runExport['name']]]);
 	?>
-	<div class="nuTitleBar nuRecHead">
+	<div class="nuTitleBar nuRecHead mb-3">
 		<h1 class="h4 mb-0"><i class="bi bi-file-earmark-arrow-down me-2"></i><?= h($runExport['name']) ?></h1>
 		<div class="d-flex flex-wrap gap-2"><?= nu_back_button('dataexport') ?></div>
 	</div>
-	<form method="post" action="<?= h(nu_url('dataexport', ['run' => $runExport['id']])) ?>" class="card shadow-sm" id="dxpParamForm" data-nu-once>
+	<form method="post" action="<?= h(nu_url('dataexport', ['run' => $runExport['id']])) ?>" class="card shadow-sm" id="dxpParamForm" data-nu-focus-first data-nu-once>
 		<?= nu_csrf_field() ?><input type="hidden" name="action" value="run">
 		<div class="card-body">
 			<p class="small text-body-secondary"><?= h(t('dxp_params_hint')) ?></p>
@@ -165,10 +165,10 @@ nu_layout_start(t('dxp_title'), 'home', ['head' => $head]);
 echo NuListView::crumbs([[t('dxp_title'), nu_url('dataexport')], [$export ? $e['name'] : t('dxp_new')]]);
 $fieldErr = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedback d-block">' . h($errors[$f]) . '</div>' : '';
 ?>
-<form method="post" action="<?= h(nu_url('dataexport', ['id' => $id])) ?>" id="dxpForm" data-nu-guard>
+<form method="post" action="<?= h(nu_url('dataexport', ['id' => $id])) ?>" id="dxpForm" data-nu-focus-first data-nu-guard>
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="datasets" id="dxpDatasets"
 		value="<?= h((string)json_encode($e['datasets'], JSON_UNESCAPED_UNICODE)) ?>">
-	<div class="nuTitleBar nuRecHead">
+	<div class="nuTitleBar nuRecHead mb-3">
 		<h1 class="h4 mb-0"><i class="bi bi-file-earmark-arrow-down me-2"></i><?= h($export ? $e['name'] : t('dxp_new')) ?></h1>
 		<?php if ($export): ?><div class="nuTitleSub small text-body-secondary"><code><?= h($e['code']) ?></code> · <?= h(t('dxp_runs')) ?>: <?= (int)$e['runs'] ?><?= $e['last_run_at'] !== '' ? ' · ' . h(t('dxp_last_run')) . ' ' . h(date(nu_dfmt('d.m.Y H:i'), (int)strtotime($e['last_run_at']))) : '' ?></div><?php endif; ?>
 		<div class="d-flex flex-wrap gap-2">

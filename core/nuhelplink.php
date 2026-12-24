@@ -16,7 +16,7 @@ final class NuHelpLink
 		'users' => 'users', 'user' => 'users', 'userfields' => 'user-fields', 'import' => 'csv-import', 'dataexport' => 'data-export',
 		'access' => 'access', 'accesslevel' => 'access', 'permissions' => 'permissions', 'adminroles' => 'admin-roles',
 		'impersonate' => 'impersonate', 'sessions' => 'sessions', 'security' => 'security-check', 'securitycheck' => 'security-check',
-			'gettingready' => 'getting-ready', 'pwpolicy' => 'password-policy', 'ipaccess' => 'ip-access', 'sso' => 'sso',
+			'gettingready' => 'getting-ready', 'pwpolicy' => 'password-policy', 'ipaccess' => 'ip-access', 'sso' => 'sso', 'signups' => 'signup',
 		'log' => 'log', 'audit' => 'audit-trail', 'recyclebin' => 'recycle-bin', 'audithistory' => 'audit-trail', 'notifications' => 'notifications',
 		'dashboards' => 'dashboards', 'reports' => 'reports', 'report' => 'reports', 'reportdesigner' => 'reports', 'sqlbuilder' => 'sql-builder',
 		'procedures' => 'procedures', 'prompts' => 'prompts', 'email' => 'email', 'mailoauth' => 'email', 'emailtemplates' => 'email-templates',

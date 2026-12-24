@@ -148,7 +148,86 @@ input.form-control[list]:not(.is-invalid):not(.is-valid) {
 [data-bs-theme="dark"] .accRightsFlt .accFltChip.active { background: #0b2a55; border-color: #3d6fb4; color: #9ec5fe; }
 .accRightsFlt .accFltSep { width: 1px; align-self: stretch; background: var(--bs-border-color); margin: 0 .25rem; }
 .accRightsFlt .accFltSel { width: auto; min-width: 7rem; max-width: 10rem; flex: 0 1 auto; }
-@media (max-width: 575.98px) { .accRightsFlt .accFltSep { display: none; } }
+@media (max-width: 575.98px) {
+  .accRightsFlt .accFltSep { display: none; }
+  #accRightsFlt:not(.accOpen), #accAddBody:not(.accOpen) { display: none !important; }
+  .accRightsFlt > label { flex: 1 0 100%; min-width: 0; margin: 0 !important; justify-content: space-between; }
+  .accRightsFlt .accFltSel { flex: 0 0 60%; min-width: 0; max-width: none; }
+  .nu-rights-filter { max-width: none; flex: 1 1 0; }
+  .accHeadTxt { order: 5; }
+  .accHeadTxt:has(> .js-rights-shown[hidden]) { display: none; }
+  .accPhBtn { min-width: 2.5rem; }
+}
+/* the title bar of a record in one row on phones ([data-nu-ph-head], nuapp.js): name · ⋮ · Save */
+@media (max-width: 575.98px) {
+  .nuTitleBar[data-nu-ph-head] { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; }
+  body.nuPhCrumbsOff .nuTitleBar.nuRecHead[data-nu-ph-head] > h1:not(:has(.badge, a, button)) { flex: 1 1 0; min-width: 0; margin: 0 !important; white-space: nowrap !important; }
+  .nuPhHeadTxt { overflow: hidden; text-overflow: ellipsis; }
+  .nuTitleBar[data-nu-ph-head] > div.d-flex:last-child:not(.nuTitleSub) { flex: 0 0 auto; width: auto; margin: 0; flex-wrap: nowrap !important; position: relative; }
+  .nuTitleBar[data-nu-ph-head] .nuPhMore { order: -1; }
+  .nuPhOver { display: none !important; }
+  .nuPhInfoOver { position: absolute; inset-inline-end: 0; bottom: 0; width: 1px; }
+  .nuPhInfoOver > [data-bs-toggle] { visibility: hidden; width: 1px; min-width: 0; padding: 0; overflow: hidden; }
+}
+/* rights tables as cards on phones (nurightscards.js) – the same cells and fields, laid out anew: .nuRc = cards, .nuRcBy = one right at a
+   time; .nuRcOn = card open, .nuRcCur = cell of the chosen right. The labels and buttons it adds are hidden in the table */
+.nuRcBar, .nuRcRights, .nuRcTile, .nuRcOpen { display: none; }
+@media (max-width: 575.98px) {
+  .nuRcBar { display: block; padding: .5rem .75rem; border-bottom: 1px solid var(--bs-border-color); position: sticky; z-index: 6; background: var(--bs-card-bg, var(--bs-body-bg));
+    top: calc(var(--nu-sticky-top, var(--nu-nav-h, 57px)) + var(--nu-sticky-h, 0px)); }
+  .modal .nuRcBar { padding-inline: 0; top: -1rem; background: var(--bs-modal-bg, var(--bs-body-bg)); }
+  .nuRcRights { padding: 0 .75rem .6rem; border-bottom: 1px solid var(--bs-border-color); }
+  .modal .nuRcRights { padding-inline: 0; }
+  .nuRcPick { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; padding-top: .6rem; }
+  .nuRcRights:not([hidden]) { display: block; }
+  .nuRcPickBtn, .nuRc:not(.nuRcBy) .nuRcTile { display: flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .25rem; text-align: center; font-size: .875rem; line-height: 1.2; cursor: pointer;
+    border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); color: var(--bs-secondary-color); background: var(--bs-body-bg); }
+  .nuRcAll { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .6rem; font-weight: 600; min-height: 2.25rem; }
+  .nuRcWrap { max-height: none; overflow: visible; }
+  /* the table itself: names stay on the left, the page scrolls (no box of its own), titles float below the bars (nuapp.js) */
+  .nuRcTblWrap { max-height: none; }
+  .nuRcTbl > thead { position: static; }
+  .nuRcTbl > thead > tr > th { font-size: .75rem; }
+  .nuRcTbl > :is(thead, tbody) > tr > * { padding-inline: .3rem !important; }
+  .nuRcTbl > :is(thead, tbody) > tr > :first-child:not([colspan]) { position: sticky; left: 0; z-index: 2; min-width: 8.5rem; max-width: 8.5rem; padding-inline-start: .6rem !important;
+    background: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: inset -1px 0 0 var(--bs-border-color); overflow-wrap: anywhere; font-size: .8125rem; line-height: 1.3; }
+  .nuRcTbl > tbody > tr > :first-child :is(div, span, small, a) { white-space: normal !important; max-width: 100%; }
+  .nuRcTbl.nuHeadFloat > thead > tr > th:first-child { position: sticky; z-index: 5; }
+  .nuRcTbl .js-form-label { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .nuRc, .nuRc > tbody { display: block; }
+  .nuRc > thead { display: none; }
+  .nuRc > tbody > tr.nuRcRow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; padding: .6rem .75rem; border-bottom: 1px solid var(--bs-border-color); }
+  .modal .nuRc > tbody > tr.nuRcRow { padding-inline: .25rem; }
+  .nuRc > tbody > tr.nuRcRow > td { display: none; border: 0; padding: 0 !important; text-align: start; background: none; box-shadow: none; }
+  .nuRc > tbody > tr.nuRcRow > td.nuRcName { display: block; grid-column: 1 / -1; position: relative; overflow-wrap: anywhere; font-weight: 500; }
+  .nuRc .nuRcOpen { display: flex; justify-content: space-between; gap: .5rem; font-size: .8125rem; font-weight: 400; color: var(--bs-link-color); cursor: pointer; }
+  .nuRc .nuRcOpen::after { content: ""; position: absolute; inset: 0; }
+  .nuRc .nuRcOpen > .bi { font-size: 1rem; color: var(--bs-secondary-color); transition: transform .15s; }
+  .nuRc .nuRcOn .nuRcOpen > .bi { transform: rotate(180deg); }
+  .nuRc .nuAdminRight { position: relative; z-index: 1; }
+  .nuRcChgTxt { color: var(--bs-warning-text-emphasis); font-weight: 600; }
+  .nuRc:not(.nuRcBy) .nuRcOn > td.nuRcR { display: block; grid-column: span 2; position: relative; }
+  .nuRc:not(.nuRcBy) .nuRcOn > td.nuRcGate { grid-column: 1 / -1; }
+  .nuRc:not(.nuRcBy) .nuRcR > input { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0 !important; opacity: 0; z-index: 1; }
+  .nuRcR > input:checked + .nuRcTile, .nuRcPickBtn.active { background: #e7f1ff; border-color: #9ec5fe; color: #0a58ca; font-weight: 600; }
+  [data-bs-theme="dark"] :is(.nuRcR > input:checked + .nuRcTile, .nuRcPickBtn.active) { background: #0b2a55; border-color: #3d6fb4; color: #9ec5fe; }
+  .nuRcR > input:focus-visible + .nuRcTile, .nuRc .nuRcOpen:focus-visible::after, .nuRcPickBtn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+  .nuRcR > input:disabled + .nuRcTile { opacity: .5; }
+  .nuRc:not(.nuRcBy) .nuRcOn > td.nuRcSel { display: block; grid-column: span 3; }
+  .nuRc .nuRcSel::before { content: attr(data-rc-label); display: block; font-size: .75rem; color: var(--bs-secondary-color); }
+  .nuRc .nuRcSel > select { width: 100%; min-width: 0; }
+  .nuRc:not(.nuRcBy) .nuRcOn > td.nuRcEnd, .nuRc .nuRowRemoved > td.nuRcEnd { display: block; grid-column: 1 / -1; }
+  .nuRc .nuRcEnd > :is(a, button)::after { content: attr(title); margin-inline-start: .4rem; }
+  .nuRcBy > tbody > tr.nuRcRow { align-items: center; }
+  .nuRcBy > tbody > tr.nuRcRow > td.nuRcName { grid-column: span 5; padding-inline-end: .5rem !important; }
+  .nuRcBy .nuRcOpen { display: none; }
+  .nuRcBy > tbody > tr.nuRcRow > td.nuRcCur { display: block; text-align: end; }
+  .nuRcBy .nuRcCur > input, .nuRcSwitch.form-check-input { width: 2.9rem !important; height: 1.7rem !important; margin: 0; border-radius: 1rem; background-size: 1.35rem; background-position: .12rem center; background-repeat: no-repeat; flex: none;
+    --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3.4' fill='%23868e96'/%3e%3c/svg%3e"); }
+  .nuRcBy .nuRcCur > input:checked, .nuRcSwitch.form-check-input:checked { background-position: calc(100% - .12rem) center;
+    --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3.4' fill='%23fff'/%3e%3c/svg%3e"); }
+  .nuRcSwitch.form-check-input:indeterminate { background-position: center; }
+}
 /* breathing room at the card edges of tables */
 .card .table > :not(caption) > * > *:first-child { padding-inline-start: 1rem; }
 .card .table > :not(caption) > * > *:last-child { padding-inline-end: 1rem; }
@@ -864,7 +943,8 @@ button.nu-tile { font: inherit; color: inherit; background: var(--bs-card-bg); c
 	cursor: pointer; transition: color .15s ease-in-out, border-color .15s ease-in-out;
 }
 .nav-tabs .nav-link:hover, .nav-tabs .nav-link:focus { background: transparent; color: var(--nu-tab-hover-color); isolation: isolate; border-bottom-color: var(--nu-tab-hover-line); }
-.nav-tabs .nav-link:focus-visible { outline: 2px solid var(--bs-focus-ring-color); outline-offset: -2px; border-radius: .25rem .25rem 0 0; }
+/* keyboard focus: one thin line inside the tab instead of Bootstrap's wide ring around it */
+.nav-tabs .nav-link:focus-visible { outline: 1px solid var(--nu-tab-active); outline-offset: -5px; box-shadow: none; border-radius: .4rem .4rem 0 0; }
 .nav-tabs .nav-link.active, .nav-tabs .nav-item.show .nav-link {
 	background: transparent; color: var(--nu-tab-active-color); font-weight: 500; cursor: default; border-bottom-color: var(--nu-tab-active);
 }
@@ -1121,6 +1201,10 @@ label > .nuMarkUnique, .form-label > .nuMarkUnique { margin-inline-start: .25em;
 .nuLoginOr::before, .nuLoginOr::after { content: ''; flex: 1; border-top: 1px solid var(--bs-border-color); }
 .nuLoginSso { margin-bottom: 1.25rem; }
 .nuLoginSso .nuLoginOr { margin-top: 1.25rem; }
+.nuSuWeb { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.nuSuFields > * { flex: 0 0 100%; max-width: 100%; width: 100%; }
+.suDefault { max-width: 26rem; }
+#suRules td:first-child { width: 45%; }
 .nuLoginPwFold > summary { cursor: pointer; color: var(--bs-link-color); list-style: none; }
 .nuLoginPwFold > summary::-webkit-details-marker { display: none; }
 .nuSsoRedirect { max-width: 640px; }
@@ -1405,8 +1489,14 @@ button.nuDbStar:hover, button.nuDbStar:focus-visible { background: var(--bs-tert
 
 /* Tutorial (pages/nututorial.php) */
 .tutProgress .progress { height: .5rem; }
-.tutIndex .list-group { max-height: calc(100vh - 14rem); overflow-y: auto; }
-@media (max-width: 991.98px) { .tutIndex .list-group { max-height: none; } }
+/* contents: stays beside the lesson and uses the whole height of the window */
+@media (min-width: 992px) {
+  .tutIndex { position: sticky; top: calc(var(--nu-sticky-top, 57px) + var(--nu-sticky-h, 0px) + .75rem); max-height: calc(100vh - var(--nu-sticky-top, 57px) - var(--nu-sticky-h, 0px) - 1.5rem); }
+  .tutIndex .list-group { min-height: 0; overflow-y: auto; }
+}
+.tutIndex :is(.tutChapter, .tutLessonLink) { display: flex; align-items: flex-start; gap: .5rem; }
+.tutIndex .tutTxt { flex: 1 1 0; min-width: 0; }
+.tutIndex .tutAdvIcon { flex: 0 0 auto; padding: .25em .4em; margin-top: .1rem; }
 .tutIndex .tutPart { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); padding-top: .35rem; padding-bottom: .35rem; }
 .tutIndex .tutChapter { font-weight: 600; font-size: .9rem; border-bottom: 0; padding-bottom: .15rem; }
 .tutIndex .tutLessonLink { font-size: .875rem; padding-left: 1.5rem; border-top: 0; }
@@ -1511,12 +1601,20 @@ button.nuDbStar:hover, button.nuDbStar:focus-visible { background: var(--bs-tert
 @media (prefers-reduced-motion: reduce) { .nuBellRing > .bi { animation: none; } }
 /* the debug icon (core/nudebugbell.php): only there while new Debug results exist – red, with the bell's badge and panel */
 .nuDbgBtn { position: relative; }
-.nuDbgPanel { width: min(26rem, calc(100vw - 1rem)); }
+/* two classes: .nuBellPanel (the notification bell) sets a width too */
+.nuBellPanel.nuDbgPanel { width: min(26rem, calc(100vw - 1rem)); }
+@media (min-width: 992px) { .nuBellPanel.nuDbgPanel { width: 46rem; } }
 .nuDbgList { max-height: 22rem; overflow-y: auto; }
 .nuDbgRead, #nuDbgOpen { white-space: nowrap; }
 .nuDbgItem { display: flex; gap: .6rem; padding: .5rem 1rem; border-bottom: 1px solid var(--bs-border-color-translucent); color: var(--bs-body-color); text-decoration: none; }
 .nuDbgItem:hover, .nuDbgItem:focus-visible { background: var(--bs-tertiary-bg); color: var(--bs-body-color); }
 .nuDbgItem.nuDbgNew { background: var(--bs-danger-bg-subtle); }
+.nuDbgRow { position: relative; }
+.nuDbgCanDel .nuDbgItem { padding-right: 3rem; }
+.nuDbgX { position: absolute; right: .6rem; top: 50%; transform: translateY(-50%); width: 2rem; height: 2rem; padding: 0; color: var(--bs-secondary-color); }
+.nuDbgX:hover, .nuDbgX:focus-visible { color: var(--bs-danger-text-emphasis); background: var(--bs-secondary-bg); }
+@media (hover: hover) { .nuDbgRow:not(:hover) .nuDbgX:not(:focus-visible) { opacity: 0; } }
+.nuDbgUndoBar > span { display: block; padding: .4rem 1rem; font-size: .85rem; background: var(--bs-tertiary-bg); border-top: 1px solid var(--bs-border-color-translucent); }
 .nuDbgAt { flex: none; font-size: .8rem; color: var(--bs-secondary-color); font-variant-numeric: tabular-nums; padding-top: .1rem; }
 .nuDbgMain { display: flex; flex-direction: column; min-width: 0; }
 .nuDbgTitle { font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -2294,13 +2392,17 @@ body.nuRecPage main .nuRecHead.mb-3 { margin-bottom: .625rem !important; }
    the oxide-dark skin from the start (form pages load nuapp.css too) */
 [data-bs-theme="dark"] .tox.tox-tinymce, [data-bs-theme="dark"] .tox .tox-edit-area__iframe { background-color: #222f3e; }
 
-/* leave dialog (the owner picked B of the canvas "Unsaved changes dialog"): Discard as a red text link in its own row
-   above Keep editing / Save (left), a line between them; the same on every width */
-#nuLeave .modal-footer.nuLeaveFoot { display: block; padding: .5rem .75rem .75rem; }
-#nuLeave .nuLeaveDiscardRow { padding-bottom: .5rem; margin-bottom: .75rem; border-bottom: 1px solid var(--bs-border-color); }
-#nuLeave .nuLeaveDiscard { color: var(--bs-danger); padding-left: 0; padding-right: 0; text-decoration: none; }
-#nuLeave .nuLeaveDiscard:hover, #nuLeave .nuLeaveDiscard:focus-visible { text-decoration: underline; }
-#nuLeave .nuLeaveActs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+/* leave dialog (the owner picked A of the mockup): Save · Keep editing on the left, Discard as a red text link apart on the right;
+   on phones Discard has a row of its own below them */
+@media (min-width: 576px) { #nuLeave .modal-dialog { max-width: 690px; } }
+#nuLeave .nuLeaveFoot { justify-content: flex-start; gap: .75rem; }
+#nuLeave .nuLeaveFoot > * { margin: 0; }
+#nuLeave .nuLeaveDiscard { color: var(--bs-danger); text-decoration: none; margin-inline-start: auto; }
+#nuLeave .nuLeaveDiscard:hover { text-decoration: underline; }
+@media (max-width: 575.98px) { #nuLeave .nuLeaveDiscard { flex: 1 0 100%; text-align: start; padding-inline: 0; border-radius: 0; border-top: 1px solid var(--bs-border-color); margin-top: .25rem; padding-top: .75rem; } }
+/* dialogues steered with the keyboard (nuapp.js): the button Enter would press shows its ring from the start, however the dialogue was opened */
+.nuKeyDlg .modal-footer .btn:focus { outline: 3px solid var(--bs-primary); outline-offset: 2px; box-shadow: none; }
+.nuKeyLetter { text-underline-offset: 2px; }
 
 /* sticky list titles (nuapp.js): the moved title cells cover the rows below them */
 table.nuHeadFloat > thead > tr > th, table.nuHeadFloat > thead > tr > td { position: relative; z-index: 4; background-color: var(--bs-body-bg); box-shadow: inset 0 -1px 0 var(--bs-border-color), 0 2px 4px -2px rgba(0, 0, 0, .18); }

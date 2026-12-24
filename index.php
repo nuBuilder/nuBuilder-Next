@@ -65,6 +65,8 @@ $routes = [
 	'logout'      => ['public' => true],
 	'twofa'       => ['public' => true],
 	'forgot'      => ['public' => true],
+	'signup'      => ['public' => true],   // registration (pages/nusignup.php)
+	'signups'     => [],                   // registration: settings, requests, invitations (pages/nusignups.php)
 	'reset'       => ['public' => true],
 	'reportfile'  => ['public' => true],   // PDF of a report run through the REST API (token link)
 	'brand'       => ['public' => true],

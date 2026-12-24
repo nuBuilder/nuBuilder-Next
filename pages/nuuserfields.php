@@ -53,7 +53,7 @@ if ($id !== '') {
 	nu_body_class('nuRecPage');
 	nu_layout_start($f ? NuUserFields::label($f) : t('uf_new'), 'users');
 	?>
-	<form method="post" action="<?= h(nu_url('userfields', ['id' => $id])) ?>" id="ufForm" data-nu-guard novalidate>
+	<form method="post" action="<?= h(nu_url('userfields', ['id' => $id])) ?>" id="ufForm" data-nu-focus-first data-nu-guard novalidate>
 		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
 		<div class="nuTitleBar nuRecHead mb-3">
 			<h1 class="h4 mb-0"><i class="bi bi-ui-checks me-2"></i><?= h($f ? NuUserFields::label($f) : t('uf_new')) ?></h1>

@@ -175,7 +175,7 @@
 		var old = document.getElementById('nuFormAccessDlg');
 		if (old) old.remove();
 		var dlg = el('div', 'modal fade'); dlg.id = 'nuFormAccessDlg'; dlg.tabIndex = -1; dlg.setAttribute('aria-labelledby', 'nuFacTitle');
-		var md = el('div', 'modal-dialog modal-xl modal-dialog-scrollable'), mc = el('div', 'modal-content');
+		var md = el('div', 'modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-sm-down'), mc = el('div', 'modal-content');
 		var head = el('div', 'modal-header'), h = el('h2', 'modal-title fs-5', T.fac_title); h.id = 'nuFacTitle';
 		h.appendChild(el('span', 'text-body-secondary fw-normal ms-2', d.form.label));
 		var x = el('button', 'btn-close'); x.type = 'button'; x.setAttribute('data-bs-dismiss', 'modal'); x.setAttribute('aria-label', T.cancel);
@@ -194,9 +194,23 @@
 		var foot = el('div', 'modal-footer');
 		var cancel = el('button', 'btn btn-outline-secondary', T.cancel); cancel.type = 'button'; cancel.setAttribute('data-bs-dismiss', 'modal');
 		var save = el('button', 'btn btn-primary', T.save); save.type = 'button'; save.id = 'nuFacSave';
+		var tool = function (id, icon, text, key) {
+			var b = el('button', {type: 'button', 'class': 'btn btn-outline-secondary', id: id, title: text + ' (' + key + ')', 'aria-label': text});
+			b.appendChild(el('i', {'class': 'bi ' + icon, 'aria-hidden': 'true'})); b.appendChild(el('span', 'd-none d-sm-inline ms-1', text)); b.disabled = true; return b;
+		};
+		var undoB = tool('nuFacUndo', 'bi-arrow-counterclockwise', T.rd_undo, 'Ctrl+Z'), redoB = tool('nuFacRedo', 'bi-arrow-clockwise', T.rd_redo, 'Ctrl+Y');
+		if (d.can_save) { var steps = el('div', 'd-flex gap-2 me-auto'); steps.appendChild(undoB); steps.appendChild(redoB); foot.appendChild(steps); }
 		foot.appendChild(cancel); if (d.can_save) foot.appendChild(save);
 		mc.appendChild(head); mc.appendChild(body); mc.appendChild(foot); md.appendChild(mc); dlg.appendChild(md);
 		document.body.appendChild(dlg);
+		// phones: the table as cards (nurightscards.js)
+		var cards = null, byTr = new Map(rows.map(function (r) { return [r.tr, r]; }));
+		if (window.nuRightsCards && rows.length) cards = window.nuRightsCards(t, {openCol: 'open',
+			text: {by_row: T.rc_by_level, by_right: T.rc_by_right, table: T.lv_phone_table, all: T.rc_all, view: T.rc_view, none: T.rc_none, changed: T.rc_changed, for_all: T.rc_for_all},
+			rows: function () { return rows.map(function (r) { return r.tr; }); },
+			cols: [{key: 'open', label: T.fac_open, all: all, cell: function (tr) { return byTr.get(tr).on; }}].concat(d.rights.map(function (k) {
+				return {key: k, label: T['right_' + k], all: t.querySelector('.nuFacCol[data-col="' + k + '"]'), cell: function (tr) { return byTr.get(tr).boxes[k]; }};
+			}))});
 
 		var evState = function () {
 			if (!ev.checked) return null;
@@ -241,6 +255,7 @@
 			});
 			save.disabled = !changes().length && !evDirty() && !(ev.checked && had < d.levels.length);
 			if (ev.checked) { all.disabled = true; t.querySelectorAll('.nuFacCol').forEach(function (x) { x.disabled = true; }); }
+			if (cards) cards.refresh();
 		}
 		function evDirty() { return JSON.stringify(evState()) !== evStart; }
 		function changes() { return ev.checked ? [] : rows.filter(function (r) { return JSON.stringify(r.state()) !== start[r.l.id]; }); }
@@ -267,6 +282,53 @@
 		ev.addEventListener('change', applyEv);
 		evNew.addEventListener('change', sync);
 		Object.keys(evCb).forEach(function (r) { evCb[r].addEventListener('change', applyEv); });
+		// Undo / Redo before Save: what every control shows after each action of the user – "select all" and Everyone are one step
+		var hist = [], pos = 0;
+		function snap() {
+			var evr = {}; Object.keys(evCb).forEach(function (k) { evr[k] = evCb[k].checked; });
+			return {ev: ev.checked, evNew: evNew.checked, evr: evr, rows: rows.map(function (r) {
+				var b = {}; d.rights.forEach(function (k) { b[k] = r.boxes[k].checked; });
+				return {on: r.on.checked, b: b, dm: r.dm ? r.dm.value : '', ft: r.ft ? r.ft.value : ''};
+			})};
+		}
+		function buttons() { undoB.disabled = pos < 1; redoB.disabled = pos >= hist.length - 1; }
+		function record() {
+			var s = snap();
+			if (JSON.stringify(s) === JSON.stringify(hist[pos])) return;
+			hist = hist.slice(0, pos + 1); hist.push(s); pos++;
+			buttons();
+		}
+		function step(dir) {
+			if (!hist[pos + dir]) return;
+			var from = hist[pos], s = hist[pos += dir];
+			ev.checked = s.ev; evNew.checked = s.evNew;
+			Object.keys(evCb).forEach(function (k) { evCb[k].checked = s.evr[k]; });
+			var changed = rows.filter(function (r, i) {
+				var o = s.rows[i];
+				r.on.checked = o.on; d.rights.forEach(function (k) { r.boxes[k].checked = o.b[k]; });
+				if (r.dm) r.dm.value = o.dm; if (r.ft) r.ft.value = o.ft;
+				return JSON.stringify(o) !== JSON.stringify(from.rows[i]);
+			});
+			applyEv();
+			// show what came back: a filter that hides every changed level is cleared, the first changed one scrolls into view
+			if (changed.length && !changed.some(function (r) { return !r.tr.hidden; })) { q.value = ''; if (gsel) gsel.value = '*'; filter(); }
+			var first = visible().filter(function (r) { return changed.indexOf(r) >= 0; })[0];
+			if (from.ev !== s.ev) evBox.scrollIntoView({block: 'nearest'}); else if (first) first.tr.scrollIntoView({block: 'nearest'});
+			var focus = document.activeElement;
+			buttons();
+			if (focus === undoB && undoB.disabled) redoB.focus(); else if (focus === redoB && redoB.disabled) undoB.focus();
+		}
+		// bubbling changes = the user's own (the ones "select all" sends to the rows do not bubble)
+		body.addEventListener('change', function (e) { if (e.target === q || e.target === gsel) return; sync(); record(); });
+		undoB.addEventListener('click', function () { step(-1); });
+		redoB.addEventListener('click', function () { step(1); });
+		dlg.addEventListener('keydown', function (e) {
+			if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target === q) return;       // the search field keeps its own undo
+			var k = e.key.toLowerCase(), dir = k === 'z' ? (e.shiftKey ? 1 : -1) : (k === 'y' ? 1 : 0);
+			if (!dir) return;
+			e.preventDefault(); e.stopPropagation();
+			if (d.can_save) step(dir);
+		});
 		save.addEventListener('click', function () {
 			var ch = changes(), levels = {}, payload = {f: d.form.id};
 			ch.forEach(function (r) { levels[r.l.id] = r.state(); });
@@ -286,6 +348,7 @@
 		dlg.addEventListener('hidden.bs.modal', function () { dlg.remove(); });
 		filter();
 		applyEv();
+		hist = [snap()];
 		window.nuBs.modal(dlg).show();
 		dlg.addEventListener('shown.bs.modal', function () { q.focus(); }, {once: true});
 	}

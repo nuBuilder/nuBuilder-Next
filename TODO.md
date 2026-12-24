@@ -140,6 +140,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       on – sign-in without a password, also from the user name field; *Confirm with a passkey* before a dangerous action.
 - [ ] **Passkeys behind the reverse proxy**: `$nuConfigBaseURL` set – the origin check uses its host; a wrong one shows "could not be
       checked" (the log says why). Lost device: remove a user's passkey on the user form; `php nucron.php passkeys off <login>`.
+- [ ] **Keyboard and phones** (0.8.1661–0.8.1672) – please verify: Alt+F1 / F1 in fields, Ctrl+Shift+← / → on tabs, Enter and letters in the questions, first field on new records; form rights as cards on a real phone
+- [ ] **Registration** (0.8.1675) – please verify with the real mail server: link, approval by notification, an invitation; decide who may register and the access levels
 - [ ] **Single sign-on with a real provider** (0.8.863, tested only with dev/tests/fakeoidc.py): Microsoft Entra ID (tenant issuer, groups
       as object IDs / app roles), Google Workspace (hd), Keycloak (groups mapper); behind a reverse proxy the redirect URI shown must match
       the address the provider calls ($nuConfigBaseURL); nuBuilder Forte with $nuConfigLogonMode = 'sso' and $nuConfigSsoOnlyExcept:
@@ -152,6 +154,11 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       with an extra access level (Valid until) and IP rules; nuBuilder Forte's shared login from an address that is not allowed.
 - [ ] **Security assessment – not built**: HSTS header over HTTPS, CSP without 'unsafe-inline' / 'unsafe-eval' on form pages, constant-time
       sign-in, SameSite=Strict for the admin area. Re-run the assessment's test kit against the live server (HTTPS, real access levels).
+- [ ] **Record check – please verify** (0.8.1652) – with "Records only through the form's list" on: the row-details drawer and
+      nuRefreshDisplayObject / nuRefreshSelectObject return nothing for a record the list hides (they used to return its sub-form rows /
+      display value by id); a form whose browse SQL needs a Before Browse temp table (#TABLE_ID#) now hides a record the list does not
+      show (the check ran the form's Before Browse and used to pass unchecked when the SQL threw). Open: lookups still build their hash
+      with the record id; a genuinely failing browse SQL still opens the record (logged) so a user is never locked out.
 - [ ] **Handover step 4** (25 Oct 2026): CSV import restrictions (spec 06), nuUpload (03), external DB connections (08) as needed.
 - [ ] **Field data access – open from specs 04 / 07** (0.8.480): rules not copied by form clone / App cloner; report overview "forms ×
       fields × subjects"; logging reads of withheld fields; masked "replace the whole value"; Security check list of ro / hide fields while
@@ -378,7 +385,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Reports with AI** (0.8.1097) – please verify with a real AI chat: a new report from a table (grouping, totals, page numbers), a
       change to an existing report (ids kept – untouched objects stay as they were), the variant with a query written by the AI, the preview
       of a report with a launch form (criteria are empty), Restore on the History tab; on SQL Server the query check is untested.
-- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.0.33 pack (0.8.1604); Roll back to 6 if anything is left out
+- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.1.1 pack (0.8.1673); Roll back to 6 if anything is left out
 - [ ] **Report pictures with TCPDF 7** (0.8.1062): a report with photos (`<img src="/folder/x.jpg">` in an HTML field, an image object with an
       address of the own server) on a server with the TCPDF 7 pack – they were left out before. Pictures from another host stay blocked
       with TCPDF 7 (decision: a setting for further hosts?).

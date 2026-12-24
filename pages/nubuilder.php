@@ -126,7 +126,7 @@ $crumb = '<nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li cla
 					<div class="row g-3 nbStep" data-step="1">
 						<div class="col-sm-7">
 							<label class="form-label" for="nb_desc"><?= h(t('builder_description')) ?> <span class="text-danger">*</span></label>
-							<input class="form-control nbColDesc" id="nb_desc" name="description" required maxlength="300">
+							<input class="form-control nbColDesc" id="nb_desc" name="description" required maxlength="300" data-nu-autofocus>
 						</div>
 						<div class="col-sm-5">
 							<label class="form-label" for="nb_code"><?= h(t('builder_code')) ?> <span class="text-danger">*</span><?= nu_unique_mark(true) ?></label>

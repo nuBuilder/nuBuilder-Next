@@ -141,7 +141,7 @@ echo NuListView::crumbs($crumbs); ?>
 		<?php endif; ?>
 	</div>
 </div>
-<form method="post" action="<?= h(nu_url('helppages', ['id' => $row ? $id : 'new'] + ($isTr && !$row ? ['tr' => $code, 'lang' => $lang] : []))) ?>" id="uhForm" data-nu-guard novalidate
+<form method="post" action="<?= h(nu_url('helppages', ['id' => $row ? $id : 'new'] + ($isTr && !$row ? ['tr' => $code, 'lang' => $lang] : []))) ?>" id="uhForm" data-nu-focus-first data-nu-guard novalidate
 	data-tiny="<?= $tiny ? h(nu_asset($tinyDir . '/tinymce.min.js')) : '' ?>" data-base="<?= h($tinyDir) ?>" data-links="<?= h((string)json_encode($linkList)) ?>"
 	data-ai-url="<?= h(nu_url('helppages')) ?>" data-readonly="<?= $canEdit ? '0' : '1' ?>">
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?php if ($isTr): ?><input type="hidden" name="lang" value="<?= h($lang) ?>"><?php endif; ?>

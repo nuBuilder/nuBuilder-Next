@@ -25,6 +25,8 @@ final class NuSess
 	public const PW_SOON             = 'nu_pw_soon';   // the password expires soon – one notice (NuPwPolicy)
 	public const PW_GA               = 'nu_pw_ga';   // reminder to the globeadmin about the password policy (NuPwPolicy)
 	public const PW_REASON           = 'nu_pw_reason';   // why a password change is forced: leaked / expired (NuPwPolicy, pages/nupassword.php)
+	public const SIGNUP              = 'nu_signup';   // registration: when the form was opened (bots send it at once)
+	public const SIGNUP_LINK         = 'nu_signup_link';   // a new invitation link, shown once
 	public const FORGOT              = 'nu_forgot';   // rate limit of the forgot-password page (pages/nuforgot.php)
 	public const MAIL_REDIRECT       = 'nu_mail_redirect';   // e-mails to the test address on / off for this session (NuMailRedirect)
 	public const IMP                 = 'nu_imp';   // acting as another user {user, mode, back, role …} (NuImpersonate)

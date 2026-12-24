@@ -52,7 +52,8 @@ final class NuLibs
 	 * rec (ticked in the installer), use (upd_libuse_* key), min (lowest safe version, '' = none).
 	 */
 	public const SLOTS = [
-		'tcpdf'           => ['title' => 'TCPDF', 'url' => 'https://github.com/tecnickcom/TCPDF', 'dir' => 'tcpdf', 'web' => false, 'entry' => ['tcpdf.php', 'vendor/tecnickcom/tcpdf/tcpdf.php'], 'rec' => true, 'use' => 'pdf'],
+		'tcpdf'           => ['title' => 'TCPDF', 'url' => 'https://github.com/tecnickcom/TCPDF', 'dir' => 'tcpdf', 'web' => false, 'entry' => ['tcpdf.php', 'vendor/tecnickcom/tcpdf/tcpdf.php'], 'rec' => true, 'use' => 'pdf',
+			'php' => ['7.0' => '8.2.0', '7.1' => '8.3.0']],
 		'phpmailer'       => ['title' => 'PHPMailer', 'url' => 'https://github.com/PHPMailer/PHPMailer', 'dir' => 'phpmailer', 'web' => false, 'entry' => ['PHPMailer.php', 'src/PHPMailer.php'], 'rec' => true, 'use' => 'mail'],
 		'tinymce'         => ['title' => 'TinyMCE', 'url' => 'https://github.com/tinymce/tinymce', 'dir' => 'tinymce', 'web' => true, 'entry' => ['tinymce.min.js'], 'rec' => true, 'use' => 'wysiwyg'],
 		'phpmyadmin'      => ['title' => 'phpMyAdmin', 'url' => 'https://github.com/phpmyadmin/phpmyadmin', 'dir' => 'nudb', 'web' => true, 'entry' => ['index.php'], 'rec' => false, 'use' => 'db', 'db' => 'mysql'],
@@ -83,11 +84,29 @@ final class NuLibs
 		return self::SLOTS[$slot] ?? null;
 	}
 
-	/** The PHP version a slot needs and this server lacks: the error text, '' = fine (PhpSpreadsheet 5 needs 8.2). */
-	public static function phpProblem(string $slot): string
+	/** PHP version of this server (tests set another one). */
+	public static string $phpVersion = PHP_VERSION;
+
+	/**
+	 * The PHP version a library needs ('' = any that nuBuilder Next runs on): SLOTS 'php' – one version, or from which version of the
+	 * library on which PHP – and what the pack itself says ($declared, key php of its manifest / of the index), the higher one.
+	 */
+	public static function phpNeed(string $slot, string $version = '', string $declared = ''): string
 	{
-		$need = (string)(self::SLOTS[$slot]['php'] ?? '');
-		return $need !== '' && version_compare(PHP_VERSION, $need, '<') ? t('lp_err_php', self::SLOTS[$slot]['title'], $need, PHP_VERSION) : '';
+		$need = '';
+		$rule = self::SLOTS[$slot]['php'] ?? '';
+		if (is_string($rule)) $need = $rule;
+		else foreach ($rule as $from => $php) if ($version !== '' && version_compare(self::numeric($version), (string)$from, '>=')) $need = $php;
+		if (preg_match('/^\d+\.\d+(\.\d+)?$/', $declared) && ($need === '' || version_compare($declared, $need, '>'))) $need = $declared;
+		return $need;
+	}
+
+	/** The PHP version a library (version) needs and this server lacks: the error text, '' = fine. */
+	public static function phpProblem(string $slot, string $version = '', string $declared = ''): string
+	{
+		$need = self::phpNeed($slot, $version, $declared);
+		return $need !== '' && version_compare(self::$phpVersion, $need, '<')
+			? t('lp_err_php', self::SLOTS[$slot]['title'] . ($version !== '' ? ' ' . $version : ''), $need, self::$phpVersion) : '';
 	}
 
 	public static function validVersion(string $v): bool
@@ -358,7 +377,7 @@ final class NuLibs
 	{
 		$i = self::inspect($zip, $key);
 		if (!$i['ok']) throw new RuntimeException(implode(' ', $i['errors']) ?: t('lp_err_manifest'));
-		if (($pp = self::phpProblem($i['name'])) !== '') throw new RuntimeException($pp);
+		if (($pp = self::phpProblem($i['name'], $i['version'], (string)($i['manifest']['php'] ?? ''))) !== '') throw new RuntimeException($pp);
 		nu_time_limit(0);
 		$slot = $i['name'];
 		$ver = $i['version'];
@@ -607,7 +626,8 @@ final class NuLibs
 			if (!is_array($l) || !isset(self::SLOTS[(string)($l['name'] ?? '')]) || !self::validVersion((string)($l['version'] ?? ''))
 				|| !self::isPackName((string)($l['file'] ?? '')) || !preg_match('/^[a-f0-9]{64}$/', (string)($l['sha256'] ?? ''))) continue;
 			$out[] = ['name' => (string)$l['name'], 'version' => (string)$l['version'], 'title' => self::SLOTS[(string)$l['name']]['title'],
-				'file' => (string)$l['file'], 'size' => (int)($l['size'] ?? 0), 'sha256' => (string)$l['sha256']];
+				'file' => (string)$l['file'], 'size' => (int)($l['size'] ?? 0), 'sha256' => (string)$l['sha256']]
+				+ (is_string($l['php'] ?? null) && preg_match('/^\d+\.\d+(\.\d+)?$/', $l['php']) ? ['php' => $l['php']] : []);
 		}
 		return $out;
 	}
@@ -694,16 +714,18 @@ final class NuLibs
 		foreach (self::localPacks($installer) as $p) {
 			$slot = $p['name'] !== '' ? $p['name'] : (preg_match('/^nunext-lib-([a-z]+)-/', basename($p['file']), $m) && isset(self::SLOTS[$m[1]]) ? $m[1] : '');
 			if ($slot === '') continue;
-			$out[$slot][] = ['version' => $p['version'], 'where' => 'local', 'file' => $p['file'], 'ok' => $p['ok'], 'errors' => $p['errors'], 'folder' => $p['where']];
+			$out[$slot][] = ['version' => $p['version'], 'where' => 'local', 'file' => $p['file'], 'ok' => $p['ok'], 'errors' => $p['errors'], 'folder' => $p['where'],
+				'php' => (string)($p['manifest']['php'] ?? '')];
 		}
 		foreach (($gh ?? self::ghState())['libs'] as $l) {
 			if (!isset($out[$l['name']])) continue;
 			foreach ($out[$l['name']] as $x) if ($x['ok'] && $x['version'] === $l['version']) continue 2;     // already here
-			$out[$l['name']][] = ['version' => $l['version'], 'where' => 'github', 'entry' => $l, 'ok' => true, 'errors' => []];
+			$out[$l['name']][] = ['version' => $l['version'], 'where' => 'github', 'entry' => $l, 'ok' => true, 'errors' => [], 'php' => (string)($l['php'] ?? '')];
 		}
 		foreach ($out as $slot => &$cands) {                          // a PHP the library does not run on: nothing to install
-			if (($pp = self::phpProblem($slot)) === '') continue;
-			foreach ($cands as &$c) { $c['ok'] = false; $c['errors'] = [$pp]; }
+			foreach ($cands as &$c) {
+				if (($pp = self::phpProblem($slot, (string)$c['version'], $c['php'])) !== '') { $c['ok'] = false; $c['errors'] = [$pp]; }
+			}
 			unset($c);
 		}
 		unset($cands);
@@ -1144,6 +1166,7 @@ final class NuLibs
 		if ($bytes > self::MAX_BYTES) throw new RuntimeException(t('upd_err_size'));
 		$m = ['format' => self::FORMAT, 'name' => $slot, 'version' => $version, 'title' => self::SLOTS[$slot]['title'], 'built' => gmdate('Y-m-d\TH:i:s\Z'),
 			'nunext' => defined('NU_VERSION') ? NU_VERSION : '', 'files' => $list];
+		if (($php = self::sourcePhp($srcDir)) !== '') $m['php'] = $php;
 		$m['signature'] = base64_encode(sodium_crypto_sign_detached(self::payload($m), $sk));
 		if (self::verify(self::payload($m), $m['signature'], $publicKey) !== 'valid') throw new RuntimeException(t('lp_err_key_other'));
 		if (!is_dir($outDir) && !@mkdir($outDir, 0755, true)) throw new RuntimeException(t('lp_err_write', basename($outDir)));
@@ -1165,7 +1188,15 @@ final class NuLibs
 		}
 		$z->close();
 		return ['file' => $zipFile, 'name' => $slot, 'version' => $version, 'files' => count($list), 'bytes' => $bytes, 'size' => (int)filesize($zipFile),
-			'sha256' => (string)hash_file('sha256', $zipFile)];
+			'sha256' => (string)hash_file('sha256', $zipFile)] + ($php !== '' ? ['php' => $php] : []);
+	}
+
+	/** The PHP version a Composer folder needs, from Composer's own check (vendor/composer/platform_check.php); '' = unknown. */
+	public static function sourcePhp(string $srcDir): string
+	{
+		$f = rtrim($srcDir, '/') . '/vendor/composer/platform_check.php';
+		if (!is_file($f) || !preg_match('/PHP_VERSION_ID >= (\d)(\d\d)(\d\d)\b/', (string)file_get_contents($f), $m)) return '';
+		return (int)$m[1] . '.' . (int)$m[2] . '.' . (int)$m[3];
 	}
 
 	/**
@@ -1174,14 +1205,25 @@ final class NuLibs
 	 */
 	public static function buildIndex(array $packs, string $sk, array $keep = []): string
 	{
+		$entry = static fn(array $p): array => ['name' => $p['name'], 'version' => $p['version'], 'title' => self::SLOTS[$p['name']]['title'],
+			'file' => basename((string)($p['file'] ?? '')), 'size' => (int)$p['size'], 'sha256' => (string)$p['sha256']] + (($p['php'] ?? '') !== '' ? ['php' => $p['php']] : []);
 		$libs = [];
-		foreach ($packs as $p) $libs[$p['name']] = ['name' => $p['name'], 'version' => $p['version'], 'title' => self::SLOTS[$p['name']]['title'],
-			'file' => basename((string)($p['file'] ?? '')), 'size' => (int)$p['size'], 'sha256' => (string)$p['sha256']];
-		foreach ($keep as $k) if (!isset($libs[$k['name']]) && isset(self::SLOTS[$k['name']])) $libs[$k['name']] = ['name' => $k['name'], 'version' => $k['version'],
-			'title' => self::SLOTS[$k['name']]['title'], 'file' => $k['file'], 'size' => (int)$k['size'], 'sha256' => $k['sha256']];
+		foreach ($packs as $p) $libs[$p['name']] = [$entry($p)];
+		$kept = [];
+		foreach ($keep as $k) if (isset(self::SLOTS[$k['name']])) $kept[$k['name']][] = $k;
+		foreach ($kept as $slot => $list) {
+			if (!isset($libs[$slot])) { $libs[$slot] = array_map($entry, $list); continue; }
+			// the new version needs a newer PHP than the one before: that one stays in the index for servers that cannot run the new one
+			$new = $libs[$slot][0];
+			$need = self::phpNeed($slot, $new['version'], $new['php'] ?? '');
+			$old = array_filter($list, static fn($k) => self::newer($new['version'], $k['version'])
+				&& version_compare(self::phpNeed($slot, $k['version'], $k['php'] ?? '') ?: '0', $need ?: '0', '<'));
+			usort($old, static fn($a, $b) => self::newer($a['version'], $b['version']) ? -1 : 1);
+			if ($old) $libs[$slot][] = $entry($old[0]);
+		}
 		$order = array_flip(array_keys(self::SLOTS));
 		uksort($libs, static fn($a, $b) => $order[$a] <=> $order[$b]);
-		$libs = array_values($libs);
+		$libs = array_merge(...array_values($libs));
 		$idx = ['format' => self::INDEX_FORMAT, 'built' => gmdate('Y-m-d\TH:i:s\Z'), 'libs' => $libs,
 			'signature' => base64_encode(sodium_crypto_sign_detached(self::indexPayload($libs), $sk))];
 		return (string)json_encode($idx, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";

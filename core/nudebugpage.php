@@ -50,16 +50,7 @@ final class NuDebugPage
 	private static function json(NuDB $db, string $T, string $action): never
 	{
 		if ($action === 'undo') {
-			$rows = $_SESSION[NuSess::DEBUG_UNDO] ?? [];
-			unset($_SESSION[NuSess::DEBUG_UNDO]);
-			$n = 0;
-			foreach (is_array($rows) ? $rows : [] as $r) {
-				if (!is_array($r) || !isset($r['zzzzsys_debug_id'])) continue;
-				if ($db->value("SELECT COUNT(*) FROM $T WHERE zzzzsys_debug_id = ?", [$r['zzzzsys_debug_id']])) continue;   // written again meanwhile
-				$db->insert($T, $r);
-				$n++;
-			}
-			NuLog::write('debug_restored', $T, '', ['rows' => $n]);
+			$n = self::restore($db, $T);
 			nu_json(['ok' => true, 'n' => $n, 'message' => t('debug_restored', $n)]);
 		}
 		if ($action === 'delete_all') {
@@ -69,18 +60,49 @@ final class NuDebugPage
 			if (!$keep && nu_post('force') !== '1') nu_json(['ok' => false, 'confirm' => true, 'message' => t('debug_delete_all_confirm')]);
 			$rows = $keep ? $db->all("SELECT * FROM $T") : [];
 			$n = $db->run("DELETE FROM $T")->rowCount();
+			$undo = self::keep($rows);
+			NuLog::write('debug_deleted', $T, '', ['rows' => $n]);
 		} else {
-			$ids = array_values(array_filter((array)($_POST['ids'] ?? []), static fn($v) => is_string($v) && $v !== ''));
-			$rows = []; $n = 0;
-			foreach (array_chunk(array_slice($ids, 0, 2000), 200) as $chunk) {
-				$in = implode(',', array_fill(0, count($chunk), '?'));
-				$rows = array_merge($rows, $db->all("SELECT * FROM $T WHERE zzzzsys_debug_id IN ($in)", $chunk));
-				$n += $db->run("DELETE FROM $T WHERE zzzzsys_debug_id IN ($in)", $chunk)->rowCount();
-			}
-			$keep = strlen((string)json_encode($rows, JSON_INVALID_UTF8_SUBSTITUTE)) <= self::UNDO_MAX;
+			[$n, $undo] = self::remove($db, $T, (array)($_POST['ids'] ?? []));
 		}
-		if ($keep && $rows) $_SESSION[NuSess::DEBUG_UNDO] = $rows; else unset($_SESSION[NuSess::DEBUG_UNDO]);
-		NuLog::write('debug_deleted', $T, '', ['rows' => $n]);
-		nu_json(['ok' => true, 'n' => $n, 'undo' => $keep && $rows !== [], 'message' => t('debug_deleted', $n)]);
+		nu_json(['ok' => true, 'n' => $n, 'undo' => $undo, 'message' => t('debug_deleted', $n)]);
+	}
+
+	/** Deletes these rows and keeps them for Undo. @param array<mixed> $ids @return array{0: int, 1: bool} deleted rows, Undo possible */
+	public static function remove(NuDB $db, string $T, array $ids, string $via = ''): array
+	{
+		$ids = array_values(array_filter($ids, static fn($v) => is_string($v) && $v !== ''));
+		$rows = []; $n = 0;
+		foreach (array_chunk(array_slice($ids, 0, 2000), 200) as $chunk) {
+			$in = implode(',', array_fill(0, count($chunk), '?'));
+			$rows = array_merge($rows, $db->all("SELECT * FROM $T WHERE zzzzsys_debug_id IN ($in)", $chunk));
+			$n += $db->run("DELETE FROM $T WHERE zzzzsys_debug_id IN ($in)", $chunk)->rowCount();
+		}
+		$undo = self::keep(strlen((string)json_encode($rows, JSON_INVALID_UTF8_SUBSTITUTE)) <= self::UNDO_MAX ? $rows : []);
+		NuLog::write('debug_deleted', $T, '', ['rows' => $n] + ($via !== '' ? ['via' => $via] : []));
+		return [$n, $undo];
+	}
+
+	/** Undo: writes the rows deleted last back. @return int how many */
+	public static function restore(NuDB $db, string $T): int
+	{
+		$rows = $_SESSION[NuSess::DEBUG_UNDO] ?? [];
+		unset($_SESSION[NuSess::DEBUG_UNDO]);
+		$n = 0;
+		foreach (is_array($rows) ? $rows : [] as $r) {
+			if (!is_array($r) || !isset($r['zzzzsys_debug_id'])) continue;
+			if ($db->value("SELECT COUNT(*) FROM $T WHERE zzzzsys_debug_id = ?", [$r['zzzzsys_debug_id']])) continue;   // written again meanwhile
+			$db->insert($T, $r);
+			$n++;
+		}
+		NuLog::write('debug_restored', $T, '', ['rows' => $n]);
+		return $n;
+	}
+
+	/** @param array<mixed> $rows */
+	private static function keep(array $rows): bool
+	{
+		if ($rows) $_SESSION[NuSess::DEBUG_UNDO] = $rows; else unset($_SESSION[NuSess::DEBUG_UNDO]);
+		return $rows !== [];
 	}
 }

@@ -1476,3 +1476,104 @@ T.login_custom_onclick = async (s) => {
 		keep.split('\n').filter(Boolean).forEach((l) => { const i = l.indexOf('='); sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('" + l.slice(0, i) + "', '" + l.slice(i + 1).replace(/'/g, "''") + "')"); });
 	}
 };
+
+// debug icon: wide panel on desktop, the whole message as tooltip of an entry
+T.debug_bell_full = async (s) => {
+	const p = s.ga;
+	const long = 'E2E ' + 'column not found '.repeat(20) + 'THE-END';
+	try {
+		sql("INSERT INTO zzzzsys_debug (zzzzsys_debug_id, deb_message, deb_added) VALUES ('e2e_dbgf', '2026-01-01 10:00:00 - Browse SQL of e2e_full\\n\\n[0] : " + long + "\\n\\n[1] : SELECT second_line', UNIX_TIMESTAMP() + 5)");
+		await open(p, 'index.php?p=home');
+		await p.click('#nuDbgBtn');
+		const row = p.locator('#nuDbg .nuDbgItem', {hasText: 'e2e_full'}).first();
+		await row.waitFor();
+		const title = await row.getAttribute('title') || '';
+		expect(title.includes('THE-END') && title.includes('SELECT second_line'), 'tooltip is not the whole message: ' + title.slice(0, 200));
+		const w = (await p.locator('#nuDbg .nuDbgPanel').boundingBox()).width;
+		expect(w > 700, 'panel only ' + w + ' px wide on desktop');
+		await p.setViewportSize({width: 390, height: 800}); await p.waitForTimeout(300);
+		const fits = await p.evaluate(() => { const b = document.querySelector('#nuDbg .nuDbgPanel').getBoundingClientRect(); return b.width === 0 || (b.left >= 0 && b.right <= innerWidth); });
+		expect(fits, 'panel wider than a phone');
+	} finally {
+		await p.setViewportSize({width: 1280, height: 900});
+		sql("DELETE FROM zzzzsys_debug WHERE zzzzsys_debug_id = 'e2e_dbgf'");
+	}
+};
+
+// debug icon: × of an entry deletes it at once, the panel stays open and offers Undo
+T.debug_bell_delete_one = async (s) => {
+	const p = s.ga;
+	const n = () => +sql("SELECT COUNT(*) FROM zzzzsys_debug WHERE zzzzsys_debug_id LIKE 'e2e_dbo%'").trim();
+	const row = (t) => p.locator('#nuDbg .nuDbgRow', {hasText: t});
+	try {
+		for (const i of [1, 2]) sql("INSERT INTO zzzzsys_debug (zzzzsys_debug_id, deb_message, deb_added) VALUES ('e2e_dbo" + i + "', '2026-01-01 10:00:00 - e2e one " + i + "\\n\\n[0] : text " + i + "', UNIX_TIMESTAMP() + 5)");
+		await open(p, 'index.php?p=home');
+		const before = +(await p.textContent('#nuDbg .nuDbgBadge'));
+		await p.click('#nuDbgBtn');
+		await row('e2e one 1').waitFor();
+		await p.mouse.move(5, 700);
+		await p.evaluate(() => document.activeElement && document.activeElement.blur());
+		const op = () => row('e2e one 1').locator('.nuDbgX').evaluate((x) => getComputedStyle(x).opacity);
+		expect(await op() === '0', '× shown without hover');
+		await row('e2e one 1').hover();
+		expect(await op() === '1', '× not shown on hover');
+		await row('e2e one 1').locator('.nuDbgX').click();
+		await row('e2e one 1').waitFor({state: 'detached'});
+		expect(n() === 1 && await row('e2e one 2').count() === 1, 'wrong rows deleted: ' + n());
+		expect(await p.locator('#nuDbg .nuDbgPanel.show').count() === 1, 'panel closed');
+		expect(+(await p.textContent('#nuDbg .nuDbgBadge')) === before - 1, 'number not lowered');
+		await p.mouse.move(5, 700);
+		expect(await p.$$eval('#nuDbg .nuDbgX', (l) => l.every((x) => getComputedStyle(x).opacity === '0')), 'a × stays visible after a mouse click');
+		await p.click('#nuDbgUndo');
+		await row('e2e one 1').waitFor();
+		expect(n() === 2 && await p.locator('#nuDbgUndo').isHidden(), 'Undo: ' + n());
+	} finally {
+		sql("DELETE FROM zzzzsys_debug WHERE zzzzsys_debug_id LIKE 'e2e_dbo%'");
+	}
+};
+
+// the box "JS errors" of a form page closes when Debug results (or another menu) opens – and the other way round
+T.js_errors_closes = async (s) => {
+	const p = s.ga;
+	const errs = s.ga.errors ? s.ga.errors.length : 0;
+	try {
+		sql("INSERT INTO zzzzsys_debug (zzzzsys_debug_id, deb_message, deb_added) VALUES ('e2e_jse', 'e2e js errors', UNIX_TIMESTAMP() + 5)");
+		await open(p, 'index.php?p=form&f=samplecustomer');
+		await p.evaluate(() => window.dispatchEvent(new ErrorEvent('error', {message: 'e2e test error', lineno: 7})));
+		await p.click('#nuJsErrors');
+		expect(/e2e test error/.test(await p.textContent('#nuMessageDiv')), 'JS errors not shown');
+		await p.click('#nuDbgBtn');
+		await p.waitForSelector('#nuDbg .nuDbgPanel.show');
+		expect(await p.locator('#nuMessageDiv').count() === 0, 'JS errors stays above Debug results');
+		await p.evaluate(() => document.getElementById('nuJsErrors').click());
+		await p.waitForSelector('#nuMessageDiv');
+		expect(await p.locator('#nuDbg .nuDbgPanel.show').count() === 0, 'Debug results stays open behind JS errors');
+		// a message of form code is not touched by a menu
+		await p.evaluate(() => { nuMessage('Title', ['e2e keep']); });
+		await p.click('#nuDbgBtn');
+		await p.waitForSelector('#nuDbg .nuDbgPanel.show');
+		expect(await p.locator('#nuMessageDiv').count() === 1, 'message of form code closed');
+	} finally {
+		if (s.ga.errors) s.ga.errors.length = errs;
+		sql("DELETE FROM zzzzsys_debug WHERE zzzzsys_debug_id = 'e2e_jse'");
+	}
+};
+
+// Projects: the description takes the window's free height, at most 15 rows, at least its own three
+T.project_desc_fill = async (s) => {
+	const p = s.ga;
+	const m = () => p.evaluate(() => { const t = document.getElementById('prjDesc'), c = getComputedStyle(t);
+		return {rows: (t.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / parseFloat(c.lineHeight), over: document.documentElement.scrollHeight - innerHeight}; });
+	try {
+		await p.setViewportSize({width: 1280, height: 1100});
+		await open(p, 'index.php?p=projects&id=new');
+		const tall = await m();
+		expect(tall.rows > 14.8 && tall.rows < 15.2 && tall.over <= 0, 'tall window: ' + JSON.stringify(tall));
+		await p.setViewportSize({width: 1280, height: 620}); await p.waitForTimeout(200);
+		const mid = await m();
+		expect(mid.rows > 3.5 && mid.rows < 14 && mid.over <= 0, 'smaller window: ' + JSON.stringify(mid));
+		await p.setViewportSize({width: 1280, height: 330}); await p.waitForTimeout(200);
+		const low = await m();
+		expect(low.rows > 2.8 && low.rows < 3.3, 'low window keeps three rows: ' + JSON.stringify(low));
+	} finally { await p.setViewportSize({width: 1280, height: 900}); }
+};

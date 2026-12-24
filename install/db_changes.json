@@ -1,6 +1,6 @@
 {
     "format": 1,
-    "version": "0.8.1649",
+    "version": "0.8.1677",
     "steps": [
         {
             "id": "0001-own-tables",
@@ -599,6 +599,22 @@
                     "table": "zzzzsys_user",
                     "kind": "data",
                     "what": "sus_json NUNEXT_CREATED of users without one, from the log's creation entry"
+                }
+            ]
+        },
+        {
+            "id": "0047-signup",
+            "description": "Registration on the sign-in page: requests and invitation links (zzzzsys_nunext_signup, _signup_invite); off until switched on",
+            "changes": [
+                {
+                    "table": "zzzzsys_nunext_signup",
+                    "kind": "table",
+                    "what": "created when missing"
+                },
+                {
+                    "table": "zzzzsys_nunext_signup_invite",
+                    "kind": "table",
+                    "what": "created when missing"
                 }
             ]
         }
@@ -2273,6 +2289,125 @@
             ],
             "index": [
                 "form_id",
+                "expires_at"
+            ]
+        },
+        "zzzzsys_nunext_signup": {
+            "pk": "zzzzsys_nunext_signup_id",
+            "cols": [
+                [
+                    "email",
+                    "text",
+                    "255"
+                ],
+                [
+                    "name",
+                    "text",
+                    "100"
+                ],
+                [
+                    "status",
+                    "text",
+                    "10"
+                ],
+                [
+                    "access_id",
+                    "text",
+                    "25"
+                ],
+                [
+                    "invite_id",
+                    "text",
+                    "25"
+                ],
+                [
+                    "lang",
+                    "text",
+                    "10"
+                ],
+                [
+                    "data",
+                    "longtext"
+                ],
+                [
+                    "pw_hash",
+                    "text",
+                    "255"
+                ],
+                [
+                    "ip",
+                    "text",
+                    "45"
+                ],
+                [
+                    "created_at",
+                    "datetime"
+                ],
+                [
+                    "confirmed_at",
+                    "datetime"
+                ],
+                [
+                    "decided_at",
+                    "datetime"
+                ],
+                [
+                    "decided_by",
+                    "text",
+                    "50"
+                ],
+                [
+                    "user_id",
+                    "text",
+                    "25"
+                ]
+            ],
+            "index": [
+                "status",
+                "created_at"
+            ]
+        },
+        "zzzzsys_nunext_signup_invite": {
+            "pk": "zzzzsys_nunext_signup_invite_id",
+            "cols": [
+                [
+                    "label",
+                    "text",
+                    "100"
+                ],
+                [
+                    "token_hash",
+                    "text",
+                    "64"
+                ],
+                [
+                    "access_id",
+                    "text",
+                    "25"
+                ],
+                [
+                    "expires_at",
+                    "datetime"
+                ],
+                [
+                    "max_uses",
+                    "int"
+                ],
+                [
+                    "uses",
+                    "int"
+                ],
+                [
+                    "created_at",
+                    "datetime"
+                ],
+                [
+                    "created_by",
+                    "text",
+                    "50"
+                ]
+            ],
+            "index": [
                 "expires_at"
             ]
         },

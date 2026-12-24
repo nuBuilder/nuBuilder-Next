@@ -108,6 +108,20 @@ browse_alias
 browse_alias_expr
 new_form_levels
 new_form_steps
+new_form_focus
+debug_bell_full
+debug_bell_delete_one
+js_errors_closes
+form_access_undo
+forte_session_calls
+forgot_empty
+project_desc_fill
+tab_skips_label_icons
+dialog_keys
+rights_cards_phone
+page_tab_keys
+design_order_keys
+record_focus_first
 design_live_gap_menu
 design_attr_editor_save
 design_rights_safe
@@ -470,6 +484,7 @@ list_sort_widths
 proc_editor_fill
 list_cell_one_line
 record_check_form
+record_check_sidechannels
 system_info
 code_search_phone
 code_replace_button
@@ -586,4 +601,5 @@ record_view_no_flicker
 runphp_page
 forum_compat
 labels_no_select
+signup
 logout

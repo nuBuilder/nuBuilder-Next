@@ -45,21 +45,33 @@ def tags(pkg):
     return sorted(found)
 
 
-def pick(pkg, rule):
-    """Highest tag for a caret rule (^8.84 / ^8.84.1), a tilde rule (~8.93.3 = 8.93.x from .3; ~8.93 = 8.x from .93) or the exact tag."""
-    all_tags = tags(pkg)
-    m = re.match(r'^\^(\d+)(?:\.(\d+))?(?:\.(\d+))?$', rule.strip())
-    t = re.match(r'^~(\d+)(?:\.(\d+))?(?:\.(\d+))?$', rule.strip())
+RULE_RE = r'(\d+)(?:\.(\d+))?(?:\.(\d+))?$'
+
+
+def rule_low(m):
+    """Lowest version a caret / tilde rule allows, as a tuple (missing parts = 0)."""
+    return tuple(int(m.group(i) or 0) for i in (1, 2, 3))
+
+
+def allows(rule):
+    """Test for a version tuple: caret rule (^8.84 / ^8.84.1), tilde rule (~8.93.3 = 8.93.x from .3; ~8.93 = 8.x from .93) or the exact tag."""
+    rule = rule.strip()
+    m = re.match(r'^\^' + RULE_RE, rule)
     if m:
-        low = (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0))
-        ok = [t for t in all_tags if t[0] == low[0] and t >= low]
-    elif t:
-        low = (int(t.group(1)), int(t.group(2) or 0), int(t.group(3) or 0))
-        fixed = 2 if t.group(3) is not None else 1   # ~8.93.3 keeps 8.93, ~8.93 keeps 8
-        ok = [v for v in all_tags if v[:fixed] == low[:fixed] and v >= low]
-    else:
-        want = tuple(int(x) for x in rule.strip().lstrip('v').split('.'))
-        ok = [t for t in all_tags if t == want]
+        low = rule_low(m)
+        return lambda v: v[0] == low[0] and v >= low
+    m = re.match(r'^~' + RULE_RE, rule)
+    if m:
+        low = rule_low(m)
+        fixed = 2 if m.group(3) is not None else 1   # ~8.93.3 keeps 8.93, ~8.93 keeps 8
+        return lambda v: v[:fixed] == low[:fixed] and v >= low
+    want = tuple(int(x) for x in rule.lstrip('v').split('.'))
+    return lambda v: v == want
+
+
+def pick(pkg, rule):
+    """Highest tag of a package that the rule allows."""
+    ok = [v for v in tags(pkg) if allows(rule)(v)]
     if not ok:
         sys.exit(f'{pkg}: no tag for "{rule}"')
     return '.'.join(str(x) for x in ok[-1])
@@ -125,6 +137,13 @@ def build_fonts(proj):
     print(f'  fonts from tc-font-mirror {mver}: ' + ', '.join(sorted(os.listdir(os.path.join(fontlib, 'target', 'fonts')))))
 
 
+def min_php(proj):
+    """PHP version Composer asks for in vendor/composer/platform_check.php (80300 = 8.3)."""
+    with open(os.path.join(proj, 'vendor', 'composer', 'platform_check.php'), encoding='utf-8') as f:
+        m = re.search(r'PHP_VERSION_ID >= (\d)(\d\d)\d\d', f.read())
+    return f'{int(m.group(1))}.{int(m.group(2))}' if m else '8.2'
+
+
 def strip_extras(proj, done):
     """Tests, examples and tooling of the libraries are not needed to make PDFs."""
     # tests, examples and tooling of the libraries are not needed to make PDFs
@@ -153,7 +172,7 @@ def main():
         f.write(done['tcpdf'] + '\n')
     with open(os.path.join(proj, 'README-nuBuilder-Next.txt'), 'w', encoding='utf-8') as f:
         f.write('TCPDF ' + done['tcpdf'] + ' for nuBuilder Next - a Composer folder built from the GitHub repositories of tecnickcom\n'
-                '(dev/tcpdf_assemble.py). TCPDF 7 is a facade over tc-lib-pdf and needs PHP 8.2 or newer.\n\n'
+                '(dev/tcpdf_assemble.py). TCPDF 7 is a facade over tc-lib-pdf and needs PHP ' + min_php(proj) + ' or newer.\n\n'
                 + ''.join(f'  {ORG}/{k} {v}\n' for k, v in sorted(done.items())))
     if os.path.exists(out):
         shutil.rmtree(out)

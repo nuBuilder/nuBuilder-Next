@@ -9,7 +9,7 @@ defined('NU_ROOT') || exit;
  */
 final class NuSchema
 {
-	public const VERSION = 38;
+	public const VERSION = 39;
 
 	private const TABLES = [
 		'zzzzsys_nunext_log' => [
@@ -209,6 +209,19 @@ final class NuSchema
 			'cols' => [['form_id', 'text', '25'], ['form_code', 'text', '100'], ['table_name', 'text', '100'], ['record_id', 'text', '100'], ['title', 'text', '300'],
 				['data', 'longtext'], ['sub_rows', 'int'], ['deleted_by', 'text', '25'], ['deleted_by_name', 'text', '100'], ['deleted_at', 'datetime'], ['expires_at', 'datetime']],
 			'index' => ['form_id', 'expires_at'],
+		],
+		'zzzzsys_nunext_signup' => [                              // registration (core/nusignup.php): requests; the link's token is in zzzzsys_nunext_token
+			'pk' => 'zzzzsys_nunext_signup_id',
+			'cols' => [['email', 'text', '255'], ['name', 'text', '100'], ['status', 'text', '10'], ['access_id', 'text', '25'], ['invite_id', 'text', '25'], ['lang', 'text', '10'],
+				['data', 'longtext'], ['pw_hash', 'text', '255'], ['ip', 'text', '45'], ['created_at', 'datetime'], ['confirmed_at', 'datetime'], ['decided_at', 'datetime'],
+				['decided_by', 'text', '50'], ['user_id', 'text', '25']],
+			'index' => ['status', 'created_at'],
+		],
+		'zzzzsys_nunext_signup_invite' => [                       // invitation links: only the hash of the token
+			'pk' => 'zzzzsys_nunext_signup_invite_id',
+			'cols' => [['label', 'text', '100'], ['token_hash', 'text', '64'], ['access_id', 'text', '25'], ['expires_at', 'datetime'], ['max_uses', 'int'], ['uses', 'int'],
+				['created_at', 'datetime'], ['created_by', 'text', '50']],
+			'index' => ['expires_at'],
 		],
 		'zzzzsys_nunext_opened' => [                              // "Last opened" of the code lists (core/nuopened.php): one row per person and object
 			'pk' => 'zzzzsys_nunext_opened_id',

@@ -820,7 +820,7 @@ T.pwa_install = async (s) => {
 		expect(ctl[0] && ctl[1].endsWith(new URL(BASE).pathname), 'worker controls the page, scope = folder: ' + ctl);
 		const cached = await p.evaluate(async () => { const ks = await caches.keys(); const urls = []; for (const k of ks) for (const r of await (await caches.open(k)).keys()) urls.push(r.url); return [ks, urls]; });
 		expect(cached[0].length === 1 && /^nunext-/.test(cached[0][0]), 'one cache: ' + cached[0]);
-		expect(cached[1].some(u => /assets\/css\/nuapp(\.min)?\.css\?v=/.test(u)) && cached[1].some(u => /p=pwa&a=offline/.test(u)), 'static files + offline page cached');
+		expect(cached[1].some(u => /p=pwa&a=offline/.test(u)) && !cached[1].some(u => /assets\/js\//.test(u)), 'only the offline page and its files cached: ' + cached[1]);
 		expect(!cached[1].some(u => /p=home|p=form|p=users/.test(u)), 'no page cached: ' + cached[1].filter(u => /index\.php/.test(u)).join(' '));
 		// offline: a page gives the offline page, not the browser's error
 		await p.context().setOffline(true);

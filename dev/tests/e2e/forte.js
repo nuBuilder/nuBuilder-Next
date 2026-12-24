@@ -2227,3 +2227,31 @@ T.forte_folder_assets = async (s) => {
 		for (const f of Object.values(files)) { try { fs.unlinkSync(f); } catch (x) { /* already gone */ } }
 	}
 };
+
+// Compatibility check G14: HTML printed by a procedure that posts to Forte's core/nuapi.php with nuSESSION; includes, uploads and comments
+// are not listed. The advice works: a page of nuRunPHP runs a procedure through window.opener with a value of its own
+T.forte_session_calls = async (s) => {
+	const b64 = (t) => Buffer.from(t).toString('base64');
+	const proc = (id, code) => sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '" + id + "'; INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_group, sph_php, sph_global) VALUES ('" + id + "', '" + id + "', 'e2e', 'e2e', FROM_BASE64('" + b64(code) + "'), '1')");
+	const p = s.ga;
+	try {
+		proc('e2e_g14a', `echo "<button onclick=\\"$.post('core/nuapi.php', {session_id: window.opener.nuSESSION})\\">x</button>";`);
+		proc('e2e_g14b', `require_once('../core/nuapi.php');\n// nuSESSION\n$x = 1;`);
+		proc('e2e_g14c', `echo "nuUppyCreate({endpoint: 'core/nuapi.php', session_id: window.nuSESSION})";`);
+		await open(p, 'index.php?p=compat');
+		const g = await p.evaluate(() => { const tr = document.querySelector('tr[data-finding="G14"]'); return tr ? tr.textContent.replace(/\s+/g, ' ') : ''; });
+		expect(/e2e_g14a/.test(g) && !/e2e_g14b|e2e_g14c/.test(g), 'G14: ' + g.slice(0, 300));
+		proc('e2e_g14a', `echo "<button id='e2eGo' onclick=\\"window.opener.nuSetProperty('e2e_v','42'); window.opener.nuRunPHPHidden('e2e_g14b')\\">x</button>";`);
+		proc('e2e_g14b', `nuJavaScriptCallback("window.e2eGot = '#e2e_v#|#RECORD_ID#'");`);
+		const cus = sql("SELECT sample_customer_id FROM sample_customer ORDER BY cus_name LIMIT 1").trim();
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus); await p.waitForSelector('#nuSaveButton');
+		const [w] = await Promise.all([p.context().waitForEvent('page'), p.evaluate(() => { nuRunPHP('e2e_g14a'); })]);
+		await w.waitForSelector('#e2eGo'); await w.click('#e2eGo');
+		await p.waitForFunction(() => window.e2eGot, null, {timeout: 8000});
+		const got = await p.evaluate(() => window.e2eGot);
+		expect(got === '42|' + cus, 'procedure through window.opener: ' + got);
+		await w.close();
+	} finally {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id LIKE 'e2e_g14%'");
+	}
+};

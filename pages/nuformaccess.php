@@ -59,7 +59,7 @@ $texts = [];
 foreach (['fac_title', 'fac_intro', 'fac_level', 'fac_open', 'fac_all', 'fac_group', 'fac_groups', 'fac_nogroup', 'fac_search', 'fac_count', 'fac_own',
 	'fac_admin', 'fac_page', 'fac_none', 'access_col_dm', 'access_col_ft', 'access_dm_normal', 'access_dm_noedit', 'access_ft_both', 'access_ft_browse',
 	'access_ft_edit', 'save', 'cancel', 'toggle_all', 'fac_ev', 'fac_ev_hint', 'fac_ev_buttons', 'fac_ev_new', 'fac_ev_new_hint', 'fac_ev_follow', 'fac_ev_admin',
-	'fac_ev_count'] as $k) $texts[$k] = t($k);
+	'fac_ev_count', 'rd_undo', 'rd_redo', 'rc_by_level', 'rc_by_right', 'lv_phone_table', 'rc_all', 'rc_view', 'rc_none', 'rc_changed', 'rc_for_all'] as $k) $texts[$k] = t($k);
 foreach (array_keys(NuAcl::RIGHTS) as $r) $texts['right_' . $r] = t('right_' . $r);
 $out(['ok' => true, 'form' => ['id' => $fid, 'code' => (string)$form['sfo_code'], 'label' => nu_form_label($fid)],
 	'rights' => array_keys(NuAcl::RIGHTS), 'dm' => $hasDm, 'ft' => $hasFt, 'can_save' => $canSave,

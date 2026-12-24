@@ -460,7 +460,13 @@
 		}
 		if (e.key === 'Escape' && sel.length) { select(null, false); return; }
 		if (!sel.length || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) < 0) return;
+		// a sub-form designed as its table (nudesign.js sfKey): the arrows go from title to title, the objects behind it do not move
+		if (document.querySelector('#nuEditForm.nuDsSfCanvasOff') || (e.target && e.target.closest && e.target.closest('#nuDsSfGrid'))) return;
 		e.preventDefault();
+		if (mod(e) && e.shiftKey && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {   // one place up / down in the tab order
+			send({nuDesignerOrder: {ids: sel.map(idOf), dir: e.key === 'ArrowUp' ? -1 : 1, key: true}});
+			return;
+		}
 		var step = e.altKey ? 1 : (mod(e) ? 4 * GRID : GRID);       // Ctrl / ⌘: 20 px, Alt: 1 px
 		var dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
 		var dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;

@@ -15,7 +15,7 @@ final class NuPageNo
 	public const MAP = [
 		'001' => ['home', []], '002' => ['home', ['for' => '*']], '010' => ['help', []], '010.1' => ['help', []], '010.2' => ['help', ['tab' => 'ref']],
 		'020' => ['tutorial', []], '030' => ['setupwizard', []], '050' => ['account', []], '051' => ['security', []], '052' => ['password', []],
-		'090' => ['login', []], '091' => ['twofa', []], '092' => ['forgot', []], '093' => ['reset', []], '094' => ['reauth', []], '095' => ['dbsetup', []],
+		'090' => ['login', []], '091' => ['twofa', []], '092' => ['forgot', []], '093' => ['reset', []], '096' => ['signup', []], '094' => ['reauth', []], '095' => ['dbsetup', []],
 		'100' => ['users', []], '110' => ['access', []], '120' => ['permissions', []], '130' => ['adminroles', []], '140' => ['userfields', []], '150' => ['sessions', []],
 		'200' => ['forms', []], '205' => ['builder', []], '206' => ['formai', []], '210' => ['dataaccess', []], '215' => ['inspect', []],
 		'220' => ['items', []], '230' => ['files', []], '240' => ['formats', []], '250' => ['translations', []], '260' => ['procedures', []],
@@ -30,7 +30,7 @@ final class NuPageNo
 		'600.4' => ['settings', ['s' => 'security']], '600.5' => ['settings', ['s' => 'mail']], '600.6' => ['settings', ['s' => 'data']],
 		'600.7' => ['settings', ['s' => 'logs']], '600.8' => ['settings', ['s' => 'code']], '600.9' => ['settings', ['s' => 'updates']],
 		'610' => ['branding', []], '620' => ['themes', []], '630' => ['securitycheck', []], '630.1' => ['securitycheck', []], '630.2' => ['securitycheck', ['tab' => 'settings']],
-		'635' => ['ipaccess', []], '636' => ['sso', []], '638' => ['pwpolicy', []], '640' => ['globalcode', []], '645' => ['jquery', []], '650' => ['configfile', []],
+		'635' => ['ipaccess', []], '636' => ['sso', []], '637' => ['signups', []], '638' => ['pwpolicy', []], '640' => ['globalcode', []], '645' => ['jquery', []], '650' => ['configfile', []],
 		'660' => ['settings', ['s' => 'forte']],
 		'700' => ['update', []], '700.1' => ['update', []], '700.2' => ['update', ['tab' => 'backups']], '700.3' => ['update', ['tab' => 'history']],
 		'700.4' => ['update', ['tab' => 'libraries']], '700.5' => ['update', ['tab' => 'system']],

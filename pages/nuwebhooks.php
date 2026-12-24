@@ -177,7 +177,7 @@ echo $crumbs([[$title]]); ?>
 		<details class="mt-1"><summary><?= h(t('wh_body')) ?></summary><pre class="mb-0 text-wrap"><?= h((string)$test['body']) ?></pre></details>
 	</div>
 <?php endif; ?>
-<form method="post" action="<?= h(nu_url('webhooks', ['id' => $hook ? $id : 'new'])) ?>" id="whForm" class="card shadow-sm" novalidate data-nu-guard>
+<form method="post" action="<?= h(nu_url('webhooks', ['id' => $hook ? $id : 'new'])) ?>" id="whForm" data-nu-focus-first class="card shadow-sm" novalidate data-nu-guard>
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
 	<div class="card-body"><div class="row g-3">
 		<div class="col-md-8"><label class="form-label" for="whName"><?= h(t('wh_name')) ?></label>

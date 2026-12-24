@@ -6905,7 +6905,13 @@
 			var fid = N.mode === 'browse' && !N.lookup && N.form.redirect ? N.form.redirect : N.form.id;
 			go(function () { return formUrl(fid, '-1', extra); });
 		});
-		$('#nuJsErrors').on('click', function () { nuMessage(M.js_errors || 'JS errors', N.jsErrors.map(esc)); });
+		$('#nuJsErrors').on('click', function () {
+			nuMessage(M.js_errors || 'JS errors', N.jsErrors.map(esc));
+			$('#nuMessageDiv').addClass('nuJsErrMsg');
+		});
+		// the box lies above everything: it closes when a menu or panel of the page (Debug results, bell, ⋮ …) or a dialogue opens
+		document.addEventListener('show.bs.dropdown', function () { $('.nuJsErrMsg').remove(); });
+		document.addEventListener('show.bs.modal', function () { $('.nuJsErrMsg').remove(); });
 		$(document).on('click', '.nuPhAdd', function () { $('#nuAddButton').trigger('click'); });   // phones: Add next to the search
 
 		if (N.mode !== 'edit') { document.documentElement.classList.remove('nuFormTabPending'); nuStore.session.remove('nunext-tab-back'); }   // a list page has no tabs to restore

@@ -126,18 +126,21 @@ nu_layout_start($title, 'home');
 			<div class="card-header fw-semibold d-flex align-items-center"><span class="me-auto"><?= h(t('tut_contents')) ?></span>
 				<a class="small" href="<?= h(nu_url('tutorial')) ?>"><?= h(t('tut_overview')) ?></a></div>
 			<div class="list-group list-group-flush">
-				<?php $lastPart = ''; foreach ($chapters as $c): ?>
+				<?php // "Advanced" as a small icon at the right edge: a word next to a long title wrapped below it
+				$advMark = '<span class="badge tutAdvBadge tutAdvIcon" title="' . h(t('tut_adv_badge')) . '"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i>'
+					. '<span class="visually-hidden"> (' . h(t('tut_adv_badge')) . ')</span></span>';
+				$lastPart = ''; foreach ($chapters as $c): ?>
 					<?php if ($c['part'] !== $lastPart && isset($parts[$c['part']])): $lastPart = $c['part']; ?>
 						<div class="list-group-item tutPart"><?= h(t($parts[$c['part']])) ?></div>
 					<?php endif; ?>
 					<?php $cAdv = !array_filter($c['lessons'], static fn($x) => !$x['advanced']); ?>
-					<div class="list-group-item tutChapter"><?= h($c['title']) ?><?php if ($cAdv): ?> <span class="badge tutAdvBadge ms-1"><?= h(t('tut_adv_badge')) ?></span><?php endif; ?></div>
+					<div class="list-group-item tutChapter"><span class="tutTxt"><?= h($c['title']) ?></span><?= $cAdv ? $advMark : '' ?></div>
 					<?php foreach ($c['lessons'] as $l): $d = $isDone($l['id']); ?>
 						<a class="list-group-item list-group-item-action tutLessonLink<?= $l['id'] === $cur ? ' active' : '' ?>"
 							href="<?= h(nu_url('tutorial', ['l' => $l['id']])) ?>"<?= $l['id'] === $cur ? ' aria-current="page"' : '' ?>>
-							<i class="bi <?= $d ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-tertiary' ?> me-2" aria-hidden="true"></i><?= h($l['title']) ?>
-							<?php if ($l['advanced'] && !$cAdv): ?><span class="badge tutAdvBadge ms-1"><?= h(t('tut_adv_badge')) ?></span><?php endif; ?>
-							<?php if ($d): ?><span class="visually-hidden"> (<?= h(t('tut_done_badge')) ?>)</span><?php endif; ?>
+							<i class="bi <?= $d ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-tertiary' ?>" aria-hidden="true"></i>
+							<span class="tutTxt"><?= h($l['title']) ?><?php if ($d): ?><span class="visually-hidden"> (<?= h(t('tut_done_badge')) ?>)</span><?php endif; ?></span>
+							<?= $l['advanced'] && !$cAdv ? $advMark : '' ?>
 						</a>
 					<?php endforeach; ?>
 				<?php endforeach; ?>
