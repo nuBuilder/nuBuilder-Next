@@ -275,12 +275,15 @@ nu_layout_start(t('nav_email'), 'email', ['head' => NuListView::head(), 'setting
 					</div>
 				</div>
 				<?php $canSave = NuAcl::can(NuAcl::FORM_SETUP, 'save'); // copy / paste as JSON without the password (assets/js/nuemail.js) ?>
-				<div class="card-footer d-flex flex-wrap justify-content-end gap-2">
-					<span id="nuMailClipStatus" class="small me-auto align-self-center" role="status" aria-live="polite"></span>
+				<div class="card-footer d-flex flex-wrap gap-2">
+					<?php if (NuAcl::can(NuAcl::FORM_SETUP)): ?>
+						<button class="btn btn-outline-primary" type="submit" form="nuMailCheckForm" id="nuMailCheckBtn2" title="<?= h(t('mail_chk_tip')) ?>"
+							data-nu-busy="<?= h(t('mail_chk_busy')) ?>"><i class="bi bi-plug me-1"></i><?= h(t('mail_chk_button')) ?></button>
+					<?php endif; ?>
 					<div class="dropdown" id="nuMailXfer"><!-- copy / paste / download as JSON (before: two buttons) -->
 						<button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"
 							id="nuMailXferBtn"><i class="bi bi-arrow-left-right me-1"></i><?= h(t('mail_xfer')) ?></button>
-						<ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nuMailXferBtn">
+						<ul class="dropdown-menu" aria-labelledby="nuMailXferBtn">
 							<li><button type="button" class="dropdown-item" id="nuMailCopy" title="<?= h(t('mail_copy_settings_help')) ?>"
 								data-copied="<?= h(t('mail_copied')) ?>" data-failed="<?= h(t('mail_copy_failed')) ?>"><i class="bi bi-clipboard me-2"></i><?= h(t('mail_copy_settings')) ?></button></li>
 							<?php if ($canSave): ?>
@@ -292,10 +295,7 @@ nu_layout_start(t('nav_email'), 'email', ['head' => NuListView::head(), 'setting
 								data-done="<?= h(t('mail_downloaded')) ?>"><i class="bi bi-download me-2"></i><?= h(t('mail_download_settings')) ?></button></li>
 						</ul>
 					</div>
-					<?php if (NuAcl::can(NuAcl::FORM_SETUP)): ?>
-						<button class="btn btn-outline-primary" type="submit" form="nuMailCheckForm" id="nuMailCheckBtn2" title="<?= h(t('mail_chk_tip')) ?>"
-							data-nu-busy="<?= h(t('mail_chk_busy')) ?>"><i class="bi bi-plug me-1"></i><?= h(t('mail_chk_button')) ?></button>
-					<?php endif; ?>
+					<span id="nuMailClipStatus" class="small align-self-center" role="status" aria-live="polite"></span>
 				</div>
 			</form>
 			<?php if ($canSave): ?>
@@ -362,7 +362,7 @@ nu_layout_start(t('nav_email'), 'email', ['head' => NuListView::head(), 'setting
 					<div class="invalid-feedback"><?= h($errors['mail_redirect_to'] ?? '') ?></div>
 					<div class="form-text"><?= h(t('mredir_to_hint')) ?></div>
 				</div>
-				<?php if ($canSave): ?><div class="card-footer text-end"><button type="submit" class="btn btn-sm btn-primary" id="nuMailRedirSave"><?= h(t('save')) ?></button></div><?php endif; ?>
+				<?php if ($canSave): ?><div class="card-footer"><button type="submit" class="btn btn-sm btn-primary" id="nuMailRedirSave"><?= h(t('save')) ?></button></div><?php endif; ?>
 			</form>
 		</div>
 	</div>
@@ -401,9 +401,9 @@ nu_layout_start(t('nav_email'), 'email', ['head' => NuListView::head(), 'setting
 						</select>
 					</div>
 				</div>
-				<div class="card-footer d-flex justify-content-end align-items-center gap-2">
-					<?= nu_info_tip(t('mail_test_hint'), '', true, '', 'email-settings') ?><?php // what the test does – only as tooltip ?>
+				<div class="card-footer d-flex align-items-center gap-2">
 					<button class="btn btn-primary" type="submit"><i class="bi bi-send me-1"></i><?= h(t('mail_send_test')) ?></button>
+					<?= nu_info_tip(t('mail_test_hint'), '', true, '', 'email-settings') ?><?php // what the test does – only as tooltip ?>
 				</div>
 			</form>
 		</div>

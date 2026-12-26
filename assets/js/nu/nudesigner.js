@@ -254,7 +254,7 @@
 			return;
 		}
 		// flow layouts: find a drop target under the pointer
-		var ghost = null, target = null, side = null, tabTo = null;
+		var ghost = null, target = null, side = null, overTab = null;
 		drag(function (ev) {
 			if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return;
 			if (!moved) {
@@ -268,7 +268,7 @@
 			ghost.style.left = (ev.clientX + 12) + 'px';
 			ghost.style.top = (ev.clientY + 12) + 'px';
 			clearMarks();
-			tabTo = tabUnder(ev, w);
+			overTab = tabUnder(ev, w);
 			var el = document.elementFromPoint(ev.clientX, ev.clientY);
 			var t = el && el.closest ? el.closest('#nuEditForm .nuWrap') : null;
 			if (t && (t === w || w.contains(t) || t.closest('.nuSubformCard'))) t = null;
@@ -283,7 +283,7 @@
 			clearMarks(); markTab(null);
 			w.classList.remove('nuDesignDragging');
 			if (ghost) ghost.remove();
-			if (moved && tabTo) send({nuDesignerTab: {ids: [idOf(w)], tab: tabTo}});
+			if (moved && overTab) send({nuDesignerTab: {ids: [idOf(w)], tab: overTab}});
 			else if (moved && target) send({nuDesignerMove: {id: idOf(w), target: idOf(target), side: side}});
 		});
 	}
@@ -671,9 +671,9 @@
 			g.sort(function (a, b) { return a[pos] - b[pos]; });
 			var gaps = 0, steps = 0;
 			for (var i = 1; i < g.length; i++) { gaps += g[i][pos] - (g[i - 1][pos] + g[i - 1][size]); steps += g[i][pos] - g[i - 1][pos]; }
-			var gap = Math.round(gaps / (g.length - 1)), step = Math.round(steps / (g.length - 1)), at = g[0][pos];
+			var even = Math.round(gaps / (g.length - 1)), step = Math.round(steps / (g.length - 1)), at = g[0][pos];
 			for (var j = 1; j < g.length; j++) {
-				at = gap < 0 ? at + step : at + g[j - 1][size] + gap;
+				at = even < 0 ? at + step : at + g[j - 1][size] + even;
 				g[j].w.style[prop] = at + 'px';
 			}
 		}

@@ -76,7 +76,7 @@ nu_layout_start(t('wiz_title'), 'home', ['head' => nu_ts_head()]);
 			<?php foreach ($steps as $n => $s): ?>
 			<li class="nav-item" role="listitem"><?php if ($n < $i): ?><button type="submit" form="wizForm" name="action" value="go:<?= h($s) ?>" formnovalidate
 				class="nav-link nuWizDone"><i class="bi <?= $stepIcon($n, $s) ?>"></i> <?= h($stepName($n, $s)) ?></button><?php else: ?><span
-				class="nav-link<?= $s === $step ? ' active' : ' disabled' ?>"<?= $s === $step ? ' aria-current="step"' : '' ?>><i class="bi <?= $stepIcon($n, $s) ?>"></i> <?= h($stepName($n, $s)) ?></span><?php endif; ?></li>
+				class="nav-link<?= $s === $step ? ' active' : ' disabled' ?>"<?= $s === $step ? ' aria-current="step"' : ' aria-disabled="true"' ?>><i class="bi <?= $stepIcon($n, $s) ?>"></i> <?= h($stepName($n, $s)) ?></span><?php endif; ?></li>
 			<?php endforeach; ?>
 		</ul>
 		<div class="dropdown nuWizStepMenu">

@@ -45,13 +45,13 @@ if ($id === '') {
 	$st = NuListView::prepare('helppages');
 	nu_layout_start(t('uh_admin_title'), 'home', ['head' => NuListView::head() . nu_ts_head()]);
 	echo NuListView::crumbs([[t('uh_admin_title')]]);
-	$btns = '<a class="btn nuBtnAct" href="' . h(nu_url('userhelp')) . '" id="uhRead"><i class="bi bi-book me-1"></i>' . h(t('uh_read')) . '</a>'
+	$btns = ($canEdit ? '<a class="btn nuAddBtn" href="' . h(nu_url('helppages', ['id' => 'new'])) . '" id="uhNew"><i class="bi bi-plus-lg me-1"></i>' . h(t('add')) . '</a>' : '')
+		. '<a class="btn nuBtnAct" href="' . h(nu_url('userhelp')) . '" id="uhRead"><i class="bi bi-book me-1"></i>' . h(t('uh_read')) . '</a>'
 		. '<div class="dropdown"><button class="btn nuBtnAct dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="uhMore"><i class="bi bi-arrow-down-up me-1"></i>'
 			. h(t('uh_exchange')) . '</button>'
 		. '<ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="' . h(nu_url('helppages', ['export' => '1']))
 			. '" id="uhExport"><i class="bi bi-download me-2"></i>' . h(t('uh_export')) . '</a></li>'
-		. ($canEdit ? '<li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#uhImportDlg" id="uhImportBtn"><i class="bi bi-upload me-2"></i>' . h(t('uh_import')) . '</button></li>' : '') . '</ul></div>'
-		. ($canEdit ? '<a class="btn nuAddBtn" href="' . h(nu_url('helppages', ['id' => 'new'])) . '" id="uhNew"><i class="bi bi-plus-lg me-1"></i>' . h(t('add')) . '</a>' : '');
+		. ($canEdit ? '<li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#uhImportDlg" id="uhImportBtn"><i class="bi bi-upload me-2"></i>' . h(t('uh_import')) . '</button></li>' : '') . '</ul></div>';
 	echo NuListView::card($st, ['title_extra' => NuListView::infoTip(t('uh_admin_tip')), 'buttons' => $btns]);
 	if ($canEdit): ?>
 	<div class="modal fade" id="uhImportDlg" tabindex="-1" aria-labelledby="uhImportTitle"
@@ -114,7 +114,7 @@ $crumbs = [[t('uh_admin_title'), nu_url('helppages')]];
 if ($isTr) $crumbs[] = [(string)$base['title'], nu_url('helppages', ['id' => (string)$base['id']])];
 $crumbs[] = [$title];
 echo NuListView::crumbs($crumbs); ?>
-<div class="nuTitleBar nuRecHead mb-3">
+<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 	<h1 class="h4 mb-0"><i class="bi bi-journal-bookmark me-2"></i><?= h($title) ?><?php if ($isTr): ?> <span class="badge text-bg-info ms-1"><?= h(NU_LANGS[$lang][0] ?? $lang) ?></span><?php endif; ?></h1>
 	<div class="d-flex flex-wrap gap-2">
 		<a class="btn nuBtnAct" href="<?= h($isTr ? nu_url('helppages', ['id' => (string)$base['id']]) : nu_url('helppages')) ?>"><i class="bi bi-arrow-left me-1"></i><?= h(t('back')) ?></a>

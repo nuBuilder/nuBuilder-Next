@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1682');
+define('NU_VERSION', '0.8.1695');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -38,7 +38,7 @@ const NU_AUTOLOAD = [
 		'NuApiFile' => 'core/nuapi.php', 'NuApiClient' => 'core/nuapiclient.php',
 	'NuApiPlayground' => 'core/nuapiplayground.php', 'NuInstall' => 'core/nuinstall.php', 'NuConfigFile' => 'core/nuconfigfile.php',
 		'NuSetupWizard' => 'core/nusetupwizard.php', 'NuPalette' => 'core/nupalette.php', 'NuAdmin' => 'core/nuadmin.php',
-		'NuTutorial' => 'core/nututorial.php', 'NuListView' => 'core/nulistview.php', 'NuListDefs' => 'core/nulistdefs.php',
+		'NuTutorial' => 'core/nututorial.php', 'NuDocLang' => 'core/nudoclang.php', 'NuListView' => 'core/nulistview.php', 'NuListDefs' => 'core/nulistdefs.php',
 		'NuLoginToken' => 'core/nulogintoken.php', 'NuReportApi' => 'core/nureportapi.php', 'NuDemoData' => 'core/nudemodata.php',
 		'NuDbChanges' => 'core/nudbchanges.php', 'NuAudit' => 'core/nuaudit.php', 'NuIncludes' => 'core/nuincludes.php',
 		'NuMailOAuth' => 'core/numailoauth.php', 'NuUserFields' => 'core/nuuserfields.php', 'NuUserDefault' => 'core/nuuserdefault.php',
@@ -739,10 +739,10 @@ function nu_is_post(): bool
 
 // ----------------------------------------------------------------- flash messages
 
-/** $toast: shown as a toast at the top right (closes by itself) instead of an alert at the top of the page. */
-function nu_flash(string $type, string $msg, bool $toast = false): void
+/** $toast: shown as a toast at the top right (closes by itself) instead of an alert at the top of the page. $link: [address, text] after the message. */
+function nu_flash(string $type, string $msg, bool $toast = false, ?array $link = null): void
 {
-	$_SESSION[NuSess::FLASH][] = [$type, $msg, $toast];
+	$_SESSION[NuSess::FLASH][] = [$type, $msg, $toast, $link];
 }
 
 function nu_flashes(): array

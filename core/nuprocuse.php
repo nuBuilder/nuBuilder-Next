@@ -112,7 +112,7 @@ final class NuProcUse
 		}
 		// calls in code
 		try {
-			foreach (NuCodeSearch::sources(['drafts' => false, 'pages' => false]) as $s) {
+			foreach (NuCodeSearch::sources(['drafts' => false, 'pages' => false, 'words' => ['nuRunPHP', 'nuProcedure', 'nuEval']]) as $s) {
 				$code = (string)$s['code'];
 				if (!str_contains($code, 'nuRunPHP') && !str_contains($code, 'nuProcedure') && !str_contains($code, 'nuEval')) continue;
 				if (!preg_match_all(self::CALL_RE, $code, $m)) continue;

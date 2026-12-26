@@ -87,7 +87,7 @@ nu_layout_start($title, 'users', ['head' => $head]);
 		'add' => nu_check('ptype_add') === '1', 'update' => nu_check('ptype_update') === '1']] : NuPermType::of($item ? $id : $cloneId);
 	if (!$item && !$src && !$posted) $pt['settings'] = ['tables' => [], 'add' => true, 'update' => false];
 	?>
-	<div class="nuTitleBar nuRecHead mb-3">
+	<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 		<h1 class="h3 mb-0 d-flex align-items-center gap-2"><i class="bi bi-key"></i><span class="text-break"><?= h($title) ?></span></h1>
 		<div class="d-flex flex-wrap gap-2 align-items-center">
 			<a class="btn nuBtnAct" href="<?= h(nu_url('permissions')) ?>"><i class="bi bi-arrow-left me-1"></i><?= h(t('back')) ?></a>

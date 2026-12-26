@@ -66,6 +66,12 @@ final class NuCompat
 	 */
 	public static function sources(bool $withSystem): array
 	{
+		return NuMemo::get('compat_sources:' . (int)$withSystem, ['zzzzsys_form', 'zzzzsys_object', 'zzzzsys_event', 'zzzzsys_setup', 'zzzzsys_php'],
+			static fn(): array => self::readSources($withSystem));      // every point of the check goes through all code: read once per request
+	}
+
+	private static function readSources(bool $withSystem): array
+	{
 		$db = nu_db();
 		$sys = static fn(string $id) => !$withSystem && str_starts_with($id, 'nu');
 		$out = [];
@@ -77,8 +83,9 @@ final class NuCompat
 		$design = static fn(string $fid, array $x = []): string => $fid === '' ? '' : nu_url('builder', ['f' => $fid] + $x);
 		$cols = static fn(string $t) => $db->tableExists($t) ? $db->columns($t) : [];
 
+		$list = static fn(array $have, array $want): string => implode(', ', array_filter($want, static fn($c) => isset($have[$c])));
 		$fc = $cols('zzzzsys_form');
-		foreach ($db->all('SELECT * FROM zzzzsys_form') as $f) {
+		foreach ($db->all('SELECT ' . $list($fc, ['zzzzsys_form_id', 'sfo_code', 'sfo_javascript', 'sfo_browse_javascript', 'sfo_edit_javascript']) . ' FROM zzzzsys_form') as $f) {
 			if ($sys((string)$f['zzzzsys_form_id'])) continue;
 			foreach (['sfo_javascript' => 'JavaScript', 'sfo_browse_javascript' => 'Browse JS', 'sfo_edit_javascript' => 'Edit JS'] as $c => $lbl) {
 				if (isset($fc[$c])) $add('js', $f['sfo_code'] . ' · ' . $lbl, (string)$f['zzzzsys_form_id'], $f[$c], '', $design((string)$f['zzzzsys_form_id'], ['open' => 'code', 'dsitem' => $c]));
@@ -116,7 +123,7 @@ final class NuCompat
 		if ($db->tableExists('zzzzsys_setup')) $add('js', 'Setup · Header', '', (string)$db->value('SELECT set_header FROM zzzzsys_setup'), '', nu_url('globalcode', ['tab' => 'header']));
 		if ($db->tableExists('zzzzsys_php')) {
 			$pc = $cols('zzzzsys_php');
-			foreach ($db->all('SELECT * FROM zzzzsys_php') as $p) {
+			foreach ($db->all('SELECT ' . $list($pc, ['zzzzsys_php_id', 'sph_code', 'sph_zzzzsys_form_id', 'sph_php', 'sph_javascript']) . ' FROM zzzzsys_php') as $p) {
 				if ($sys((string)$p['zzzzsys_php_id'])) continue;
 				// a procedure (not a form's hook) can be opened from the report
 				$id = (string)$p['zzzzsys_php_id'];

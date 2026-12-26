@@ -22,6 +22,7 @@ final class NuHashFix
 	 */
 	public static function spots(string $code, string $lang): array
 	{
+		if (!preg_match('/#[A-Za-z_][A-Za-z0-9_]*#/', $code)) return [];   // most code holds no variable: nothing to scan
 		$out = [];
 		self::scan($code, $lang, null, "'", $out);
 		usort($out, static fn($a, $b) => $a['pos'] <=> $b['pos']);
@@ -45,6 +46,8 @@ final class NuHashFix
 		$q = '';
 		$from = 0;
 		for ($i = 0; $i < $n; $i++) {
+			$i += strcspn($code, $q !== '' ? '\\' . $q : "'\"`#/-", $i);        // to the next character that matters
+			if ($i >= $n) break;
 			$c = $code[$i];
 			if ($q !== '') {
 				if ($c === '\\' && $q !== '`') { $i++; continue; }

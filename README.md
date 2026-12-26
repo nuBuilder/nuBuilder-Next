@@ -1,4 +1,4 @@
-# nuBuilder Next 0.8.1682 – a modern front end for nuBuilder Forte 4
+# nuBuilder Next 0.8.1695 – a modern front end for nuBuilder Forte 4
 
 **An open-source, low-code platform for building and running web-based database applications – built on nuBuilder Forte 4.**
 
@@ -27,7 +27,7 @@ server needed; the App cloner moves such an installation to MySQL / MariaDB when
 - **Secure by default** – two-step login, passkeys, single sign-on, password policy, audit trail, a built-in security check.
 - **Integration** – REST API for the records of your forms with an OpenAPI description, webhooks, e-mail templates, data import and export.
 - **Managed in the browser** – installer, setup wizard, signed updates with backup and rollback.
-- **For everyone** – phones, tablets and desktops, light and dark mode, eleven languages.
+- **For everyone** – phones, tablets and desktops, light and dark mode, eleven languages (documentation and tutorial included).
 
 The full list: [FEATURES.md](FEATURES.md).
 

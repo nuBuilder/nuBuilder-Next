@@ -311,7 +311,17 @@ final class NuCodeSearch
 		return nu_url('builder', ['f' => $formId] + $extra);
 	}
 
-	/** All sources (unfiltered except the system / drafts / pages switches, which are applied in filter()). @return list<array> */
+	/** Columns of objects that hold code: column => [place, language]. */
+	private const OBJECT_CODE = ['sob_input_javascript' => ['object', 'js'], 'sob_lookup_javascript' => ['object', 'js'], 'sob_lookup_php' => ['object', 'php'],
+		'sob_html_code' => ['object', 'html'], 'sob_html_javascript' => ['object', 'js'], 'sob_calc_formula' => ['object', 'js'], 'sob_run_filter' => ['object', 'text'],
+		'sob_all_style' => ['object', 'css'], 'sob_select_sql' => ['objsql', 'sql'], 'sob_display_sql' => ['objsql', 'sql'], 'sob_all_access_condition' => ['objsql', 'sql']];
+
+	/**
+	 * All sources (unfiltered except the system / drafts / pages switches, which are applied in filter()).
+	 * $s['words']: read only code that contains one of these words (letters / digits) – the database leaves the rest out. The whole
+	 * application takes the more memory the larger it is (0.1 GB with 600 forms): give words where the caller looks for some.
+	 * @return list<array>
+	 */
 	public static function sources(array $s = []): array
 	{
 		$db = nu_db();
@@ -321,31 +331,57 @@ final class NuCodeSearch
 			$c = $colsOf($t);
 			return array_values(array_filter($want, static fn($x) => isset($c[$x])));
 		};
+		$words = preg_grep('/^\w+$/', (array)($s['words'] ?? [])) ?: [];
+		// "(col LIKE '%word%' OR …)" for the columns that exist; '1 = 1' without words
+		$has = static function (array $cols) use ($words): string {
+			if (!$words) return '1 = 1';
+			$or = [];
+			foreach ($cols as $c) foreach ($words as $w) $or[] = $c . " LIKE '" . NuDB::like($w) . "' ESCAPE '!'";
+			return $or ? '(' . implode(' OR ', $or) . ')' : '1 = 0';
+		};
 
 		// ---- forms with their objects, events, list columns and hooks
 		$forms = [];
 		if ($db->tableExists('zzzzsys_form')) {
-			$fc = $pick('zzzzsys_form',
-				['zzzzsys_form_id', 'sfo_code', 'sfo_description', 'sfo_group', 'sfo_type', 'sfo_javascript', 'sfo_browse_javascript', 'sfo_edit_javascript', 'sfo_style', 'sfo_browse_sql', 'sfo_json']);
-			foreach ($db->all('SELECT ' . implode(', ', $fc) . ' FROM zzzzsys_form') as $f) $forms[(string)$f['zzzzsys_form_id']] = ['form' => $f, 'objects' => [], 'events' => [], 'browse' => [], 'php' => []];
+			$code = $pick('zzzzsys_form', ['sfo_javascript', 'sfo_browse_javascript', 'sfo_edit_javascript', 'sfo_style', 'sfo_browse_sql', 'sfo_json']);
+			$name = $pick('zzzzsys_form', ['zzzzsys_form_id', 'sfo_code', 'sfo_description', 'sfo_group', 'sfo_type']);
+			foreach ($db->all('SELECT ' . implode(', ', $words ? $name : array_merge($name, $code)) . ' FROM zzzzsys_form') as $f) {
+				$forms[(string)$f['zzzzsys_form_id']] = ['form' => $f, 'objects' => [], 'events' => [], 'browse' => [], 'php' => []];
+			}
+			if ($words && $code) {
+				foreach ($db->all('SELECT zzzzsys_form_id, ' . implode(', ', $code) . ' FROM zzzzsys_form WHERE ' . $has($code)) as $f) $forms[(string)$f['zzzzsys_form_id']]['form'] += $f;
+			}
 		}
 		$objForm = [];
 		if ($forms && $db->tableExists('zzzzsys_object')) {
-			foreach ($db->all('SELECT * FROM zzzzsys_object') as $o) {
+			$code = $pick('zzzzsys_object', array_keys(self::OBJECT_CODE));
+			// with words: also the objects whose events or After Browse PHP hold one (they name the place)
+			$or = $has($code);
+			if ($words && $db->tableExists('zzzzsys_event')) {
+				$or .= ' OR zzzzsys_object_id IN (SELECT sev_zzzzsys_object_id FROM zzzzsys_event WHERE ' . $has(['sev_javascript']) . ')';
+			}
+			if ($words && $db->tableExists('zzzzsys_php')) {
+				$ab = array_column($db->all("SELECT zzzzsys_php_id AS id FROM zzzzsys_php WHERE zzzzsys_php_id LIKE '%!_AB' ESCAPE '!' AND " . $has(['sph_php'])), 'id');
+				foreach (array_chunk($ab, 200) as $part) {
+					$or .= ' OR zzzzsys_object_id IN (' . implode(', ', array_map(static fn($id) => $db->quote(substr((string)$id, 0, -3)), $part)) . ')';
+				}
+			}
+			$cols = array_merge(['zzzzsys_object_id', 'sob_all_id', 'sob_all_zzzzsys_form_id'], $code);
+			foreach ($db->all('SELECT ' . implode(', ', $cols) . ' FROM zzzzsys_object WHERE ' . $or) as $o) {
 				$fid = (string)$o['sob_all_zzzzsys_form_id'];
 				$objForm[(string)$o['zzzzsys_object_id']] = $fid;
 				if (isset($forms[$fid])) $forms[$fid]['objects'][] = $o;
 			}
 		}
 		if ($forms && $db->tableExists('zzzzsys_event')) {
-			foreach ($db->all('SELECT zzzzsys_event_id, sev_zzzzsys_object_id, sev_event, sev_javascript FROM zzzzsys_event') as $e) {
+			foreach ($db->all('SELECT zzzzsys_event_id, sev_zzzzsys_object_id, sev_event, sev_javascript FROM zzzzsys_event WHERE ' . $has(['sev_javascript'])) as $e) {
 				$fid = $objForm[(string)$e['sev_zzzzsys_object_id']] ?? '';
 				if (isset($forms[$fid])) $forms[$fid]['events'][] = $e;
 			}
 		}
 		if ($forms && $db->tableExists('zzzzsys_browse')) {
 			$bc = $pick('zzzzsys_browse', ['zzzzsys_browse_id', 'sbr_zzzzsys_form_id', 'sbr_title', 'sbr_display', 'sbr_order']);
-			foreach ($db->all('SELECT ' . implode(', ', $bc) . ' FROM zzzzsys_browse') as $b) {
+			foreach ($db->all('SELECT ' . implode(', ', $bc) . ' FROM zzzzsys_browse WHERE ' . $has(['sbr_display'])) as $b) {
 				$fid = (string)$b['sbr_zzzzsys_form_id'];
 				if (isset($forms[$fid])) $forms[$fid]['browse'][] = $b;
 			}
@@ -353,7 +389,7 @@ final class NuCodeSearch
 		$procs = [];
 		if ($db->tableExists('zzzzsys_php')) {
 			$pc = $pick('zzzzsys_php', ['zzzzsys_php_id', 'sph_code', 'sph_description', 'sph_php', 'sph_javascript', 'sph_zzzzsys_form_id']);
-			foreach ($db->all('SELECT ' . implode(', ', $pc) . ' FROM zzzzsys_php') as $p) {
+			foreach ($db->all('SELECT ' . implode(', ', $pc) . ' FROM zzzzsys_php WHERE ' . $has($pick('zzzzsys_php', ['sph_php', 'sph_javascript']))) as $p) {
 				$id = (string)$p['zzzzsys_php_id'];
 				$suf = substr($id, -3);
 				$base = substr($id, 0, -3);
@@ -564,12 +600,9 @@ final class NuCodeSearch
 					'url' => self::designUrl($fid, ['obj' => $base]), 'ck' => '', 'rw' => $rw('zzzzsys_php', 'zzzzsys_php_id', $id, 'sph_php')];
 			}
 		}
-		$fields = ['sob_input_javascript' => ['object', 'js'], 'sob_lookup_javascript' => ['object', 'js'], 'sob_lookup_php' => ['object', 'php'],
-			'sob_html_code' => ['object', 'html'], 'sob_html_javascript' => ['object', 'js'], 'sob_calc_formula' => ['object', 'js'], 'sob_run_filter' => ['object', 'text'],
-			'sob_all_style' => ['object', 'css'], 'sob_select_sql' => ['objsql', 'sql'], 'sob_display_sql' => ['objsql', 'sql'], 'sob_all_access_condition' => ['objsql', 'sql']];
 		foreach ($objects as $o) {
 			$oid = (string)$o['zzzzsys_object_id'];
-			foreach ($fields as $c => [$place, $lang]) {
+			foreach (self::OBJECT_CODE as $c => [$place, $lang]) {
 				if (!isset($o[$c]) || trim((string)$o[$c]) === '') continue;
 				$out[] = $g + ['place' => $place, 'lang' => $lang, 'label' => (string)$o['sob_all_id'] . ' · ' . t('cs_f_' . $c), 'code' => (string)$o[$c],
 					'url' => self::designUrl($fid, ['obj' => $oid]), 'ck' => '', 'rw' => $rw('zzzzsys_object', 'zzzzsys_object_id', $oid, $c)];

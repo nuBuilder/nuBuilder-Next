@@ -607,4 +607,9 @@ size_review_pages
 text_grows
 help_faq
 passkey_offer
+review_sections
+review_dark_select
+review_history_text
+review_side_panes
+help_translated
 logout

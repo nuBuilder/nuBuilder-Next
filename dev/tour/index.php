@@ -38,10 +38,15 @@ $slides = [
 	[['21-projects'], 'Projects', 'Forms, procedures, reports and tables that belong together, with notes and to-dos. A project moves to another installation as one package – development, test, production – or into a folder for git.', ''],
 	[['22-samples'], 'Sample applications', 'Two applications to explore and learn from – a sales sample with every object type and a ticket system with a customer portal – installed, refreshed and removed with one click.', ''],
 	[['23-settings'], 'Settings in one place', 'All settings of the installation in sections with a search: languages, branding and themes, sign-in and security, e-mail, backups, updates, global code and nuBuilder Forte’s own settings.', ''],
-	[['24-security'], 'Security check', 'A list of what to look at on this server – HTTPS, secret key, passwords, two-factor login, IP access, PHP version and more – each with a link to the place to change it.', ''],
-	[['25-phone-a', '25-phone-b'], 'On phones and tablets', 'Every page adapts to the screen: the start page as a list, form lists as cards, forms in one column, menus that fit a thumb.', 'phone'],
-	[['26-dark'], 'Dark mode and themes', 'Light, dark or following the system – per user. Themes set colours, buttons and fields for the whole application or per access level.', 'dark'],
+	[['24-signin'], 'Signing in and registration', 'Password, passkey (fingerprint or face), two-factor codes, one-time links or single sign-on. If you allow it, people create their own account: by e-mail domain, by invitation or with approval – here the settings.', ''],
+	[['25-security'], 'Security check', 'A list of what to look at on this server – HTTPS, secret key, passwords, two-factor login, IP access, PHP version and more – each with a link to the place to change it.', ''],
+	[['26-plugins'], 'Update page and plugins', 'New versions come as signed packages: checked first, backed up, then installed – and rolled back if needed. Plugins add own pages, tiles, rights and tasks in a folder of their own that updates leave alone.', ''],
+	[['27-help'], 'Documentation and answers', 'The complete documentation is part of the application: a guide with three reading levels, a function reference with examples, a tutorial and frequently asked questions. F1 opens the page that fits.', ''],
+	[['28-phone-a', '28-phone-b'], 'On phones and tablets', 'Every page adapts to the screen: the start page as a list, form lists as cards, forms in one column, menus that fit a thumb. It can be installed like an app.', 'phone'],
+	[['29-dark'], 'Dark mode and themes', 'Light, dark or following the system – per user. Themes set colours, buttons and fields for the whole application or per access level.', 'dark'],
 ];
+// chapters: number of the first slide => name (the buttons above the picture)
+$chapters = [1 => 'Start', 6 => 'Working with data', 12 => 'Building', 17 => 'For the team', 22 => 'Administration', 28 => 'Devices and look'];
 $img = static function (string $name): string {
 	$f = __DIR__ . '/img/' . $name . '.webp';
 	return 'img/' . rawurlencode($name) . '.webp' . (is_file($f) ? '?v=' . filemtime($f) : '');
@@ -55,9 +60,9 @@ header('Content-Type: text/html; charset=utf-8');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nuBuilder Next tour</title>
 <style>
-	:root { --bg: #f4f5f8; --card: #fff; --ink: #1d2125; --muted: #5c636a; --line: #dee2e6; --accent: #0d6efd; --warn-bg: #fff3cd; --warn-line: #ffe69c; --warn-ink: #664d03; --shot: #e9ecef; }
+	:root { --bg: #f4f5f8; --card: #fff; --ink: #1d2125; --muted: #5c636a; --line: #dee2e6; --accent: #0d6efd; --on-accent: #fff; --warn-bg: #fff3cd; --warn-line: #ffe69c; --warn-ink: #664d03; --shot: #e9ecef; }
 	@media (prefers-color-scheme: dark) {
-		:root { --bg: #15181b; --card: #212529; --ink: #e9ecef; --muted: #a7b0b8; --line: #373b3e; --accent: #6ea8fe; --warn-bg: #332701; --warn-line: #664d03; --warn-ink: #ffda6a; --shot: #2b3035; }
+		:root { --bg: #15181b; --card: #212529; --ink: #e9ecef; --muted: #a7b0b8; --line: #373b3e; --accent: #6ea8fe; --on-accent: #10233f; --warn-bg: #332701; --warn-line: #664d03; --warn-ink: #ffda6a; --shot: #2b3035; }
 	}
 	* { box-sizing: border-box; }
 	html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -76,9 +81,9 @@ header('Content-Type: text/html; charset=utf-8');
 	.intro .ver { display: block; margin-bottom: 14px; }
 	.intro .alpha { background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink); border-radius: 10px; padding: 12px 14px; font-size: 15px; }
 	.intro .alpha strong { display: block; margin-bottom: 4px; }
-	.intro .go { display: flex; justify-content: flex-end; margin-top: 18px; }
-	.btn { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 18px; background: var(--accent); color: #fff; cursor: pointer; }
-	.btn:focus-visible, .zoom:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+	.intro .go { display: flex; margin-top: 18px; }
+	.btn { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 18px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+	.btn:focus-visible, .bar button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.shot img { cursor: zoom-in; }
 	.lightbox { max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; margin: 0; }
 	.lightbox[open] { display: flex; align-items: center; justify-content: center; }
@@ -88,6 +93,11 @@ header('Content-Type: text/html; charset=utf-8');
 		.lightbox.wide img { max-width: none; max-height: none; width: 200vw; margin: 16px; border-radius: 6px; }
 	}
 	.lightbox .x { position: fixed; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: #111; font-size: 22px; line-height: 1; cursor: pointer; }
+	.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+	.bar button { font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; min-height: 34px; background: var(--card); color: var(--ink); cursor: pointer; white-space: nowrap; }
+	.bar button:hover { border-color: var(--accent); }
+	.bar button[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+	.bar .play { position: sticky; left: 0; z-index: 1; font-weight: 600; border-radius: 8px; min-width: 92px; }
 	.stage { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 	.shot { position: relative; background: var(--shot); display: flex; justify-content: center; align-items: center; gap: 24px; padding: 18px; min-height: 240px; }
 	.shot img { display: block; max-width: 100%; max-height: max(320px, calc(100vh - 300px)); width: auto; height: auto; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.14); border: 1px solid var(--line); }
@@ -112,6 +122,7 @@ header('Content-Type: text/html; charset=utf-8');
 	kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--card); }
 	.slide { display: none; } .slide.on { display: block; }
 	@media (max-width: 640px) {
+		.bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 0 16px 2px; }
 		.shot img { max-height: none; }
 		.shot { padding: 10px; gap: 10px; min-height: 0; }
 		.nav { width: 36px; height: 36px; font-size: 18px; }
@@ -128,6 +139,13 @@ header('Content-Type: text/html; charset=utf-8');
 		<h1>nuBuilder Next – a short tour</h1>
 		<span class="ver"><?= $version !== '' ? 'Screenshots of version <b>' . $h($version) . '</b>' : '' ?><?= $date !== '' ? ' · taken ' . $h($date) : '' ?></span>
 	</header>
+
+	<nav class="bar" aria-label="Chapters">
+		<button type="button" class="play" id="play" aria-pressed="false">▶ Play</button>
+		<?php foreach ($chapters as $first => $name): ?>
+		<button type="button" data-chapter="<?= $first - 1 ?>"><?= $h($name) ?></button>
+		<?php endforeach; ?>
+	</nav>
 
 	<main class="stage" aria-roledescription="carousel" aria-label="Screenshots of nuBuilder Next">
 		<?php foreach ($slides as $i => [$imgs, $title, $text, $kind]): ?>
@@ -155,7 +173,7 @@ header('Content-Type: text/html; charset=utf-8');
 	</nav>
 
 	<footer>
-		<span><kbd>←</kbd> <kbd>→</kbd> or swipe to change slides · <kbd>Home</kbd> <kbd>End</kbd> first / last</span>
+		<span><kbd>←</kbd> <kbd>→</kbd> or swipe to change slides · <kbd>Home</kbd> <kbd>End</kbd> first / last · <kbd>Space</kbd> play / pause</span>
 		<span>Screenshots from a test installation with the sample applications.</span>
 	</footer>
 </div>
@@ -192,24 +210,37 @@ header('Content-Type: text/html; charset=utf-8');
 		var p = document.createElement('button'); p.type = 'button'; p.className = 'nav prev'; p.setAttribute('aria-label', 'Previous slide'); p.textContent = '‹';
 		var x = document.createElement('button'); x.type = 'button'; x.className = 'nav next'; x.setAttribute('aria-label', 'Next slide'); x.textContent = '›';
 		p.disabled = i === 0; x.disabled = i === n - 1;
-		p.addEventListener('click', function () { go(cur - 1, true); });
-		x.addEventListener('click', function () { go(cur + 1, true); });
+		p.addEventListener('click', function () { stop(); go(cur - 1, true); });
+		x.addEventListener('click', function () { stop(); go(cur + 1, true); });
 		shot.appendChild(p); shot.appendChild(x);
 	});
+	// chapters and automatic play (stops at the last slide and as soon as the reader takes over)
+	var chapters = [].slice.call(document.querySelectorAll('[data-chapter]')), play = document.getElementById('play'), timer = 0;
+	function mark() { var on = null; chapters.forEach(function (b) { if (+b.getAttribute('data-chapter') <= cur) on = b; }); chapters.forEach(function (b) { b.setAttribute('aria-current', b === on ? 'true' : 'false'); }); if (on) on.parentNode.scrollLeft = on.offsetLeft - 40; }
+	function stop() { clearInterval(timer); timer = 0; play.setAttribute('aria-pressed', 'false'); play.textContent = '▶ Play'; }
+	function start() {
+		if (cur === n - 1) go(0);
+		timer = setInterval(function () { if (modalOpen()) return; go(cur + 1); if (cur === n - 1) stop(); }, 7000);
+		play.setAttribute('aria-pressed', 'true'); play.textContent = '❚❚ Pause';
+	}
+	play.addEventListener('click', function () { if (timer) stop(); else start(); });
+	chapters.forEach(function (b) { b.addEventListener('click', function () { stop(); go(+b.getAttribute('data-chapter')); }); });
 	function go(i, focus) {
 		i = Math.max(0, Math.min(n - 1, i));
 		if (i === cur) return;
 		slides[cur].classList.remove('on'); slides[cur].hidden = true; thumbs[cur].setAttribute('aria-current', 'false');
-		cur = i;
+		cur = i; mark();
 		slides[cur].classList.add('on'); slides[cur].hidden = false; thumbs[cur].setAttribute('aria-current', 'true');
 		var t = thumbs[cur], box = t.parentNode; box.scrollLeft = t.offsetLeft - (box.clientWidth - t.clientWidth) / 2;   // only sideways – the page itself stays put
 		if (history.replaceState) history.replaceState(null, '', '#s' + (cur + 1));
 		if (focus) { var b = slides[cur].querySelector(cur === n - 1 ? '.nav.prev' : '.nav.next'); if (b && document.activeElement && document.activeElement.classList.contains('nav')) b.focus(); }
 		var nx = slides[cur + 1]; if (nx) nx.querySelectorAll('img[loading=lazy]').forEach(function (im) { im.loading = 'eager'; });
 	}
-	thumbs.forEach(function (b) { b.addEventListener('click', function () { go(+b.getAttribute('data-go')); }); });
+	thumbs.forEach(function (b) { b.addEventListener('click', function () { stop(); go(+b.getAttribute('data-go')); }); });
 	document.addEventListener('keydown', function (e) {
 		if (e.altKey || e.ctrlKey || e.metaKey || modalOpen()) return;
+		if (e.key === ' ' && !/^(BUTTON|IMG|A)$/.test((document.activeElement || {}).tagName || '')) { if (timer) stop(); else start(); e.preventDefault(); return; }
+		if (/^(Arrow|Page|Home|End)/.test(e.key)) stop();
 		if (e.key === 'ArrowRight' || e.key === 'PageDown') { go(cur + 1); e.preventDefault(); }
 		else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { go(cur - 1); e.preventDefault(); }
 		else if (e.key === 'Home') { go(0); e.preventDefault(); }
@@ -220,8 +251,9 @@ header('Content-Type: text/html; charset=utf-8');
 	stage.addEventListener('touchend', function (e) {
 		if (sx === null || modalOpen()) return;
 		var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1));
+		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { stop(); go(cur + (dx < 0 ? 1 : -1)); }
 	});
+	mark();
 	var m = /^#s(\d+)$/.exec(location.hash); if (m) go(+m[1] - 1);
 })();
 </script>

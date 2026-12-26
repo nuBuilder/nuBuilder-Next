@@ -8,6 +8,7 @@ $me     = NuAuth::user();
 $db     = nu_db();
 
 $id      = (string)($_GET['id'] ?? '');
+if ($id === 'new') $id = '';                       // the address of a new record on every other page
 $cloneId = (string)($_GET['clone'] ?? '');
 
 // welcome e-mail preview: the rendered mail for the iframe of the preview dialog – from the session, with a CSP of its own
@@ -199,7 +200,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 		<li class="breadcrumb-item active" aria-current="page"><?= h($title) ?></li>
 	</ol>
 </nav>
-<div class="nuTitleBar nuRecHead mb-3">
+<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 	<h1 class="h3 mb-0 d-flex align-items-center gap-2">
 		<?php $impIcon = $isNew ? '' : NuImpersonate::button($id, (string)$existing['sus_login_name'], nu_url('user', ['id' => $id]), false, true); // globeadmin: "Act as user" as the icon ?>
 		<?= $impIcon !== '' ? $impIcon : '<i class="bi ' . ($isNew ? 'bi-person-plus' : 'bi-person') . '"></i>' ?><?= h($title) ?>

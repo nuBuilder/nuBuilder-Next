@@ -295,12 +295,12 @@ final class NuPwPolicy
 		if (isset($_SESSION[NuSess::PW_SOON])) {
 			$d = (int)$_SESSION[NuSess::PW_SOON];
 			unset($_SESSION[NuSess::PW_SOON]);
-			$_SESSION[NuSess::FLASH][] = ['warning', t('pw_expires_soon', $d), false, [nu_url('password'), t('pw_change_now')]];
+			nu_flash('warning', t('pw_expires_soon', $d), false, [nu_url('password'), t('pw_change_now')]);
 		}
 		if (isset($_SESSION[NuSess::PW_GA])) {
 			$m = (array)$_SESSION[NuSess::PW_GA];
 			unset($_SESSION[NuSess::PW_GA]);
-			$_SESSION[NuSess::FLASH][] = ['warning', implode(' ', $m), false, NuAdmin::can('configfile', 'change') ? [nu_url('configfile'), t('cfg_title')] : null];
+			nu_flash('warning', implode(' ', $m), false, NuAdmin::can('configfile', 'change') ? [nu_url('configfile'), t('cfg_title')] : null);
 		}
 	}
 

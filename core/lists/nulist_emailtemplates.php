@@ -30,7 +30,7 @@ trait NuListEmailTemplates
 				'html' => static fn($r) => (string)($r['emt_form_id'] ?? '') === '' ? '' : (NuAcl::can((string)$r['emt_form_id'])
 					? '<a class="text-decoration-none" href="' . h(nu_url('form', ['f' => (string)$r['emt_form_id']])) . '">' . h((string)($r['sfo_code'] ?? $r['emt_form_id'])) . '</a>' : h((string)($r['sfo_code'] ?? $r['emt_form_id'])))],
 			'subject' => self::col('emt_subject', 't.emt_subject', t('mail_subject'), 'small text-break') + ['html' => static fn($r) => h(mb_strimwidth((string)$r['emt_subject'], 0, 80, '…'))],
-			'to' => self::col('emt_to', 't.emt_to', t('mail_to'), 'small text-break') + ['html' => static fn($r) => h(mb_strimwidth((string)$r['emt_to'], 0, 50, '…'))],
+			'to' => self::col('emt_to', 't.emt_to', t('mail_to'), 'small text-nowrap') + ['html' => static fn($r) => self::cut((string)$r['emt_to'], 30)],
 			'id' => self::idCol('t.zzzzsys_email_template_id'),
 		];
 		$filters = [

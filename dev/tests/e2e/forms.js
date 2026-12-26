@@ -1457,7 +1457,7 @@ T.subform_fit = async (s) => {
 };
 
 T.leave_dialog_order = async () => {
-	// Save · Keep editing on the left, Discard changes = a red text link apart on the right, on phones in a row below
+	// Save · Keep editing on the left, Discard changes = a red text link apart on the right, on phones in a row above
 	for (const w of [1300, 390]) {
 		const p = await login(GA[0], GA[1], { viewport: { width: w, height: 800 } });
 		try {
@@ -1468,7 +1468,7 @@ T.leave_dialog_order = async () => {
 			const r = await p.evaluate(() => Object.fromEntries(['discard', 'stay', 'save'].map(k => [k, document.querySelector('#nuLeave [data-nu-leave="' + k + '"]').getBoundingClientRect()])));
 			const cls = await p.evaluate(() => document.querySelector('#nuLeave [data-nu-leave="discard"]').className);
 			expect(r.save.left < r.stay.left && Math.abs(r.stay.top - r.save.top) < 2, w + ' px: Save, then Keep editing');
-			expect(w < 576 ? r.discard.top >= r.stay.bottom : (r.discard.left > r.stay.right + 20 && Math.abs(r.discard.top - r.save.top) < 4), w + ' px: Discard apart: ' + JSON.stringify(r));
+			expect(w < 576 ? r.discard.bottom <= r.save.top : (r.discard.left > r.stay.right + 20 && Math.abs(r.discard.top - r.save.top) < 4), w + ' px: Discard apart: ' + JSON.stringify(r));
 			expect(/btn-link/.test(cls), 'Discard is a text link: ' + cls);
 			await p.locator('#nuLeave [data-nu-leave="discard"]').click();
 			await p.waitForLoadState('domcontentloaded'); await p.waitForTimeout(300);

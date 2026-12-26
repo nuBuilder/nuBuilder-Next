@@ -397,3 +397,32 @@ T.help_faq = async (s) => {
 	expect(dead[0] > 10 && dead[0] < 30 && !dead[1].length && dead[2] === 0, 'users: ' + JSON.stringify(dead));
 	s.result = JSON.stringify([at, ai, dead]);
 };
+
+T.help_translated = async (s) => {
+	// help, FAQ and tutorial follow the reader's language; links and ids stay, the original is one click away, Arabic runs right to left
+	const p = s.ga;
+	const lang = async (c) => { await open(p, 'index.php?p=lang&l=' + c + '&r=' + encodeURIComponent('p=home')); };
+	try {
+		await lang('de');
+		await open(p, 'index.php?p=help#faq-update-cron');
+		await p.waitForSelector('#faqTopics button');
+		expect(await p.getAttribute('#helpBody', 'lang') === 'de', 'language of the article');
+		const de = await p.textContent('#faq-update-cron > summary');
+		expect(!/Can updates/.test(de) && await p.locator('#faq-update-cron[open]').count() === 1, 'question in German: ' + de);
+		expect(await p.locator('#faq-update-cron a[href="#update-cron"], #faq-update-cron a[href^="#"]').count() > 0, 'links stay');
+		await p.click('#nuDocLangSwitch');
+		await p.waitForLoadState('load');
+		expect(/Can updates/.test(await p.textContent('#faq-update-cron > summary')) && await p.getAttribute('#helpBody', 'lang') === 'en', 'English original');
+		await p.click('#nuDocLangSwitch');
+		await p.waitForLoadState('load');
+		expect(await p.textContent('#faq-update-cron > summary') === de, 'back to the translation');
+		await open(p, 'index.php?p=tutorial&l=welcome');
+		if (await p.locator('#tutChoose_basic').count()) { await p.click('#tutChoose_basic'); await p.waitForLoadState('load'); await open(p, 'index.php?p=tutorial&l=welcome'); }
+		expect(!/There are three tutorials/.test(await p.textContent('#main')), 'tutorial in German');
+		await lang('ar');
+		await open(p, 'index.php?p=help#faq-update-cron');
+		await p.waitForSelector('#faqTopics button');
+		expect(await p.evaluate(() => getComputedStyle(document.querySelector('#faq-update-cron > summary')).direction) === 'rtl', 'Arabic right to left');
+		expect(await p.evaluate(() => getComputedStyle(document.querySelector('#faq-update-cron code')).direction) === 'ltr', 'code left to right');
+	} finally { await lang('en-GB'); }
+};

@@ -67,15 +67,13 @@ if ($id === '') {
 	$lvState = NuListView::prepare('emailtemplates');
 }
 
-nu_layout_start(t('emt_title'), 'email', ['head' => $id !== '' ? nu_ts_head() : NuListView::head()]);
+nu_layout_start(t('emt_title'), 'email', ['head' => $id !== '' ? nu_ts_head() : NuListView::head()] + ($id === '' && NuAcl::can(NuAcl::FORM_SETUP) ? ['settings' => 'mail'] : []));
 ?>
 <?php // a record: the way back to the list as breadcrumb (on phones the "‹ Templates" link of the header) ?>
 <?php if ($id !== '') echo NuListView::crumbs([[t('nav_email'), nu_url('email')], [t('emt_title'), nu_url('emailtemplates')], [$tpl ? (string)$tpl['emt_code'] : t('emt_new')]]); ?>
-<div class="nuTitleBar mb-3">
-	<h1 class="h3 mb-0"><?= h(t('nav_email')) ?></h1>
-	<?php // a record has its own Back (to the list) in its button row – one Back per page ?>
-	<div class="d-flex flex-wrap gap-2 align-items-center"><?= $id === '' ? nu_back_button() : '' ?></div>
-</div>
+<?php // a record has its own Back (to the list) in its button row – one Back per page ?>
+<?php if ($id === ''): ?><?= nu_page_header(t('nav_email'), ['icon' => 'bi-envelope']) ?>
+<?php else: ?><div class="nuTitleBar mb-3"><h1 class="h4 mb-0"><i class="bi bi-envelope me-1" aria-hidden="true"></i><?= h(t('nav_email')) ?></h1></div><?php endif; ?>
 <ul class="nav nav-tabs mb-3">
 	<?php if (NuAcl::can(NuAcl::FORM_SETUP)): ?>
 		<li class="nav-item"><a class="nav-link" href="<?= h(nu_url('email', ['tab' => 'settings'])) ?>"><i class="bi bi-gear me-1"></i><?= h(t('mail_tab_settings')) ?></a></li>

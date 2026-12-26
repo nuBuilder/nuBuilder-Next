@@ -239,7 +239,7 @@ final class NuFnRef
 		if ($titles === null) {
 			$titles = [];
 			foreach (glob(NU_ROOT . '/docs/pages/*.htm') ?: [] as $f) {
-				if (preg_match_all('/<h[23] id="([^"]+)"[^>]*>(.*?)<\/h[23]>/s', (string)file_get_contents($f), $m, PREG_SET_ORDER)) {
+				if (preg_match_all('/<h[23] id="([^"]+)"[^>]*>(.*?)<\/h[23]>/s', NuDocLang::html((string)file_get_contents($f), basename($f), NuDocLang::lang()), $m, PREG_SET_ORDER)) {
 					foreach ($m as $x) $titles[$x[1]] = trim(html_entity_decode(strip_tags($x[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 				}
 			}

@@ -133,11 +133,11 @@ if ($id === '') {
 	nu_layout_start(t('prj_title'), 'home', ['head' => NuListView::head()]);
 	echo NuListView::crumbs([[t('prj_title')]]);
 	$w = NuProject::working();
-	$btns = ($ga ? '<button class="btn nuBtnAct" type="button" data-bs-toggle="modal" data-bs-target="#prjImportDlg" id="prjImportBtn"><i class="bi bi-box-arrow-in-down me-1"></i>'
+	$btns = ($canChange ? '<a class="btn nuAddBtn" href="' . h(nu_url('projects', ['id' => 'new'])) . '" id="prjNew"><i class="bi bi-plus-lg me-1"></i>' . h(t('add')) . '</a>' : '')
+		. ($ga ? '<button class="btn nuBtnAct" type="button" data-bs-toggle="modal" data-bs-target="#prjImportDlg" id="prjImportBtn"><i class="bi bi-box-arrow-in-down me-1"></i>'
 		. h(t('prj_import')) . '</button>'
 		. '<a class="btn nuBtnAct" href="' . h(nu_url('projects', ['export' => NuProjectPackage::APP])) . '" id="prjExportApp" title="' . h(t('prj_export_app_tip'))
-		. '"><i class="bi bi-box-arrow-up me-1"></i>' . h(t('prj_export_app')) . '</a>' : '')
-		. ($canChange ? '<a class="btn nuAddBtn" href="' . h(nu_url('projects', ['id' => 'new'])) . '" id="prjNew"><i class="bi bi-plus-lg me-1"></i>' . h(t('add')) . '</a>' : '');
+		. '"><i class="bi bi-box-arrow-up me-1"></i>' . h(t('prj_export_app')) . '</a>' : '');
 	$above = '';
 	if ($w !== '' && ($wp = NuProject::load($w))) {
 		$above = '<div class="alert alert-primary small py-2 mx-3 mt-3 d-flex flex-wrap gap-2 align-items-center" id="prjWorkingNote"><i class="bi bi-pin-angle-fill"></i><span>'
@@ -182,6 +182,7 @@ $form = $_SESSION[NuSess::PROJECT_FORM] ?? null;
 unset($_SESSION[NuSess::PROJECT_FORM]);
 $fv = static fn(string $k): string => (string)($form['in'][$k] ?? ($p[$k] ?? ''));
 $fe = (array)($form['errors'] ?? []);
+$saveBtn = $canChange ? '<button type="submit" form="prjForm" class="btn nuBtnAct nuBtnSave" data-nu-save id="prjSave"><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button>' : '';
 $settingsForm = static function () use ($p, $fv, $fe, $canChange): string {
 	$dis = $canChange ? '' : ' disabled';
 	$err = static fn(string $k) => isset($fe[$k]) ? '<div class="invalid-feedback d-block">' . h($fe[$k]) . '</div>' : '';
@@ -199,13 +200,12 @@ $settingsForm = static function () use ($p, $fv, $fe, $canChange): string {
 		. '<div class="col-12"><label class="form-label" for="prjDesc">' . h(t('prj_f_description'))
 			. '</label><textarea class="form-control" id="prjDesc" name="description" rows="3" data-nu-fill-rows="15" maxlength="2000"' . $dis . '>' . h($fv('description'))
 			. '</textarea></div></div>'
-		. ($canChange ? '<div class="mt-3"><button type="submit" class="btn btn-primary nuBtnSave" data-nu-save id="prjSave"><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button></div>' : '')
 		. '</div></form>';
 };
 if (!$p) {
 	if (!$canChange) { nu_flash('danger', t('prj_err_rights')); nu_redirect(nu_url('projects')); }
 	nu_layout_start(t('prj_new'), 'home');
-	echo nu_page_header(t('prj_new'), ['icon' => 'bi-kanban', 'crumbs' => [[t('prj_title'), nu_url('projects')]], 'back' => nu_url('projects')]);
+	echo nu_page_header(t('prj_new'), ['icon' => 'bi-kanban', 'crumbs' => [[t('prj_title'), nu_url('projects')]], 'back' => nu_url('projects'), 'buttons' => $saveBtn]);
 	echo $settingsForm();
 	nu_layout_end();
 	return;
@@ -236,7 +236,7 @@ $exportMenu = $canChange ? '<div class="dropdown"><button class="btn nuBtnAct dr
 	. '<li><hr class="dropdown-divider"></li><li><span class="dropdown-item-text small text-body-secondary nuPrjExportTip">' . h(t('prj_export_tip')) . '</span></li></ul></div>' : '';
 nu_layout_start((string)$p['name'], 'home', ['head' => nu_ts_head()]);
 echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t('prj_title'), nu_url('projects')]], 'back' => nu_url('projects'),
-	'sub' => (string)$p['code'] . ((string)$p['status'] === 'archived' ? ' · ' . t('prj_archived') : ''), 'buttons' => $workBtn($p) . $exportMenu]);
+	'sub' => (string)$p['code'] . ((string)$p['status'] === 'archived' ? ' · ' . t('prj_archived') : ''), 'buttons' => ($tab === 'settings' ? $saveBtn : '') . $workBtn($p) . $exportMenu]);
 ?>
 <ul class="nav nav-tabs mb-3" id="prjTabs" role="tablist">
 	<?php foreach ($tabs as $k => [$ic, $lab, $n]): ?>

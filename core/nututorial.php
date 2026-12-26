@@ -5,7 +5,7 @@ defined('NU_ROOT') || exit;
 /**
  * Tutorial: a step-by-step introduction for the globeadmin and users with an admin role – pages/nututorial.php.
  *
- * - Text (English, like the documentation): docs/nunext-tutorial.htm – <article class="tut-chapter"> with <section class="tut-lesson">
+ * - Text (English; translations: NuDocLang): docs/nunext-tutorial.htm – <article class="tut-chapter"> with <section class="tut-lesson">
  *   (see the comment at the top of that file). Lessons a user with an admin role has no right for are left out (data-right).
  * - Progress per reader: the globeadmin in zzzzsys_nunext_setting (id tutorial_ga), other users in their sus_json (NUNEXT_TUTORIAL),
  *   demo users in the session only. {done: [lesson ids], hidden: bool, track: '' | basic | advanced} – "hidden" hides the start page
@@ -56,6 +56,7 @@ final class NuTutorial
 		libxml_use_internal_errors(true);
 		$dom->loadHTML('<?xml encoding="utf-8"?>' . (string)file_get_contents($file), LIBXML_NONET);
 		libxml_clear_errors();
+		NuDocLang::apply($dom, NuDocLang::texts(NuDocLang::lang(), basename(self::FILE)), NuDocLang::lang());
 		$xp = new DOMXPath($dom);
 		self::links($xp);
 		$out = [];

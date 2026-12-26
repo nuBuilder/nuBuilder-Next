@@ -5030,48 +5030,10 @@
 			if (CODE[k]) { codeOpen(k, focus === true && !(k === 'sql' && RUN)); size(); }
 		}
 		// width by the splitter on the left edge: stored per browser, 360 px … 90 % of the window, double-click = default
-		var WKEY = 'nunext-bsq-w', WDEF = 560;
-		function clampW(w) { return Math.round(Math.max(360, Math.min(w, Math.max(360, window.innerWidth * 0.9)))); }
-		function setW(w, save) {
-			w = clampW(w);
-			document.documentElement.style.setProperty('--nu-bsq-w', w + 'px');
-			var sp = pane && pane.querySelector('.nuBsqSplit'); if (sp) sp.setAttribute('aria-valuenow', String(w));
-			if (save) { try { if (w === WDEF) localStorage.removeItem(WKEY); else localStorage.setItem(WKEY, String(w)); } catch (e) { /* no storage */ } }
-			size();
-		}
 		function splitter() {
-			var saved = 0;
-			try { saved = parseInt(localStorage.getItem(WKEY) || '0', 10) || 0; } catch (e) { /* no storage */ }
-			var sp = document.createElement('div');
-			sp.className = 'nuBsqSplit';
-			sp.setAttribute('role', 'separator'); sp.setAttribute('aria-orientation', 'vertical'); sp.tabIndex = 0;
-			sp.setAttribute('aria-valuemin', '360'); sp.setAttribute('aria-label', T.resize || '');
-			if (T.resize) sp.title = T.resize;
-			pane.appendChild(sp);
-			setW(saved || WDEF, false);
-			sp.addEventListener('pointerdown', function (e) {
-				if (e.button !== 0) return;
-				e.preventDefault();
-				try { sp.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
-				document.documentElement.classList.add('nuBsqResizing');
-				var vw = function () { return document.documentElement.clientWidth; };   // without the scroll bar, as the fixed pane
-				var off = vw() - e.clientX - pane.getBoundingClientRect().width;   // where on the splitter it was grabbed
-				var move = function (ev) { setW(vw() - ev.clientX - off, false); };
-				var up = function (ev) {
-					sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up);
-					document.documentElement.classList.remove('nuBsqResizing');
-					setW(vw() - ev.clientX - off, true);
-				};
-				sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
-			});
-			sp.addEventListener('dblclick', function () { setW(WDEF, true); });
-			sp.addEventListener('keydown', function (e) {
-				var w = pane.getBoundingClientRect().width;
-				if (e.key === 'ArrowLeft') { e.preventDefault(); setW(w + 20, true); }
-				else if (e.key === 'ArrowRight') { e.preventDefault(); setW(w - 20, true); }
-				else if (e.key === 'Home') { e.preventDefault(); setW(WDEF, true); }
-			});
+			NuUtil.splitter(pane, {cls: 'nuBsqSplit', label: T.resize, min: 360, max: 0.9, def: 560, store: 'nunext-bsq-w', busy: 'nuBsqResizing', apply: paneWidth});
 		}
+		function paneWidth(w) { document.documentElement.style.setProperty('--nu-bsq-w', w + 'px'); size(); }
 		function open(auto, tab) {
 			if (tab) { nuStore.set(TAB, tab); }
 			if (pane) { if (tab) showTab(tab, true); if (!tab
@@ -5178,7 +5140,7 @@
 	(function () {
 		var C = N.code_pane, btn = document.getElementById('nuEditCodeEdit');
 		if (!C || !btn || !C.items || !C.items.length) return;
-		var T = C.m, pane = null, ED = {}, LAST = 'nunext-ecp-item', WKEY = 'nunext-ecp-w', WDEF = 700;
+		var T = C.m, pane = null, ED = {}, LAST = 'nunext-ecp-item';
 		var MODE = {JS: 'javascript', CSS: 'css', PHP: 'application/x-httpd-php-open', SQL: 'text/x-sql'};
 		var item = function (k) { return C.items.filter(function (x) { return x[0] === k; })[0]; };
 		var val = function (k) { return ED[k] ? ED[k].getValue() : item(k)[4]; };
@@ -5248,38 +5210,9 @@
 			}).catch(function (e) { sb.disabled = false; err.textContent = e.message; err.hidden = false; });
 		}
 		// width by the splitter on the left edge, as the list's pane (own default 700 px and own stored width)
-		function setW(w, keep) {
-			w = Math.round(Math.max(360, Math.min(w, Math.max(360, window.innerWidth * 0.9))));
-			document.documentElement.style.setProperty('--nu-bsq-w', w + 'px');
-			if (keep) { try { if (w === WDEF) localStorage.removeItem(WKEY); else localStorage.setItem(WKEY, String(w)); } catch (e) { /* no storage */ } }
-			size();
-		}
 		function splitter() {
-			var saved = 0;
-			try { saved = parseInt(localStorage.getItem(WKEY) || '0', 10) || 0; } catch (e) { /* no storage */ }
-			var sp = document.createElement('div');
-			sp.className = 'nuBsqSplit'; sp.tabIndex = 0;
-			sp.setAttribute('role', 'separator'); sp.setAttribute('aria-orientation', 'vertical'); sp.setAttribute('aria-label', T.resize || '');
-			if (T.resize) sp.title = T.resize;
-			pane.appendChild(sp);
-			setW(saved || WDEF, false);
-			sp.addEventListener('pointerdown', function (e) {
-				if (e.button !== 0) return;
-				e.preventDefault();
-				try { sp.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
-				document.documentElement.classList.add('nuBsqResizing');
-				var vw = function () { return document.documentElement.clientWidth; }, off = vw() - e.clientX - pane.getBoundingClientRect().width;
-				var move = function (ev) { setW(vw() - ev.clientX - off, false); };
-				var up = function (ev) { sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up);
-					document.documentElement.classList.remove('nuBsqResizing'); setW(vw() - ev.clientX - off, true); };
-				sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
-			});
-			sp.addEventListener('dblclick', function () { setW(WDEF, true); });
-			sp.addEventListener('keydown', function (e) {
-				var w = pane.getBoundingClientRect().width;
-				if (e.key === 'ArrowLeft') { e.preventDefault(); setW(w + 20, true); } else if (e.key === 'ArrowRight') { e.preventDefault(); setW(w - 20,
-					true); } else if (e.key === 'Home') { e.preventDefault(); setW(WDEF, true); }
-			});
+			NuUtil.splitter(pane, {cls: 'nuBsqSplit', label: T.resize, min: 360, max: 0.9, def: 700, store: 'nunext-ecp-w', busy: 'nuBsqResizing',
+				apply: function (w) { document.documentElement.style.setProperty('--nu-bsq-w', w + 'px'); size(); }});
 		}
 		function open() {
 			if (document.getElementById('nuBsqPane')) return;                 // the list's pane is open (a form with both on one page)

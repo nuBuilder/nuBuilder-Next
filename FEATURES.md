@@ -44,6 +44,7 @@ page) for how to use it.
 - **Recently used** – the start page row and the side bar, optionally without the pages that are already favourites.
 - **Secure sign-in** – two-step login (authenticator app or e-mail code), passkeys (phones offer the fingerprint after the first sign-in), single sign-on (OpenID Connect: Microsoft
   Entra ID, Google Workspace, Keycloak …) and *Forgot password* by e-mail.
+- **Documentation, FAQ and tutorial in the reader's language** – translated passage by passage; what is missing or changed is shown in English, the English original is one click away
 - **Eleven languages** – including Arabic (right to left) and regional variants of English and German; themes per access level
   or chosen by the user.
 - Pivot of any form list (Export → Pivot…): rows, columns, values and filters by drag and drop, date grouping (year … day), totals and subtotals, % of row / column / total, heat map, top N, chart, drill down to the records, saved and shared pivots (the samples bring some), CSV / Excel; a run button can show a saved pivot (iframe, popup, new tab)

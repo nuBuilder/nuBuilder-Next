@@ -38,6 +38,7 @@ $kindIn = ($_GET['kind'] ?? '') === 'app' ? 'app' : 'form';
 
 nu_layout_start(t($meta ? 'fai_title_change' : 'fai_title_new'), 'forms', ['head' => nu_ts_head()]);
 ?>
+<?= NuListView::crumbs([[t('nav_forms'), nu_url('forms')], [t($meta ? 'fai_title_change' : 'fai_title_new')]]) ?>
 <div class="nuTitleBar mb-3">
 	<h1 class="h3 mb-0"><i class="bi bi-stars me-2"></i><?= h(t($meta ? 'fai_title_change' : 'fai_title_new')) ?></h1>
 	<?php if ($meta): ?><div class="nuTitleSub text-body-secondary"><?= h($meta->description()) ?> · <code><?= h($meta->code()) ?></code></div><?php endif; ?>

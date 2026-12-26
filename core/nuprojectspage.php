@@ -76,7 +76,7 @@ final class NuProjectsPage
 				if ($gone) nu_flash('info', t('prj_imp_deleted', implode(', ', $gone)));
 				foreach (array_slice($r['errors'], 0, 10) as $e) nu_flash('danger', $e);
 				if ($r['restore'] !== '') {
-					nu_flash('info', t('prj_imp_restore_done', $r['restore']), [nu_url('projects', ['restorefile' => $r['restore']]), t('prj_restore_download')]);
+					nu_flash('info', t('prj_imp_restore_done', $r['restore']), false, [nu_url('projects', ['restorefile' => $r['restore']]), t('prj_restore_download')]);
 				}
 				nu_redirect($r['project'] !== '' ? $back($r['project']) : nu_url('projects'));
 			}

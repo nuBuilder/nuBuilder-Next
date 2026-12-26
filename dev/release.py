@@ -108,6 +108,8 @@ def unit_tests():
 
 def checks(files):
     bad = lint_php(files)
+    code, out = run(['php', 'dev/doclang.php', 'status'])
+    print('  translations of the documentation:\n    ' + out.strip().replace('\n', '\n    '))
     code, out = run(['php', 'dev/check_lang.php'])
     if code != 0:
         bad.append(out)

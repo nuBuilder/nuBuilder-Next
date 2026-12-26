@@ -15,7 +15,7 @@ final class NuRecyclebinPage
 			if ($action === 'restore') {
 				$res = NuRecycle::restore($id);
 				if ($json) { header('Content-Type: application/json; charset=utf-8'); echo json_encode($res, JSON_UNESCAPED_UNICODE); exit; }
-				if ($res['ok']) $_SESSION[NuSess::FLASH][] = ['success', $res['message'], false, [(string)$res['url'], t('rb_open')]];
+				if ($res['ok']) nu_flash('success', $res['message'], false, [(string)$res['url'], t('rb_open')]);
 				else nu_flash('danger', $res['message']);
 				nu_redirect($res['ok'] ? nu_url('recyclebin') : nu_url('recyclebin', ['id' => $id]));
 			}

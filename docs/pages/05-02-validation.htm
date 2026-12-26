@@ -10,7 +10,7 @@
 		<tbody>
 			<tr><td>Required (no blanks)</td><td><code>*</code></td><td>"… cannot be blank."</td></tr>
 			<tr><td>Unique (no duplicates in the table)</td><td>key <i class="bi bi-key"></i> (after the <code>*</code> when also required)</td><td>"… must be unique – this value already exists."</td></tr>
-			<tr><td>Text mask complete (format with the option "complete")</td><td>–</td><td>names the field (and the row of a sub-form)</td></tr>
+			<tr><td>Text mask complete (format with the option "Must be complete")</td><td>–</td><td>names the field (and the row of a sub-form)</td></tr>
 		</tbody>
 	</table>
 	<p>Fields whose posted value is not saved (field data access; read only and hidden while the Security setting is on – see <a href="#security-protect-fields">the rule</a>) are not checked from the post. The markers can be switched off with <code>$nuConfigValidationMarkers</code>.</p>
@@ -24,7 +24,7 @@
 		<li><strong>Only when …</strong>: a second condition – the rule applies only while it holds (e.g. only when the status is "shipped").</li>
 		<li><strong>Error or warning</strong>: an error refuses the save; a warning asks "Save anyway?" and saves after OK.</li>
 		<li><strong>Sub-forms</strong>: a rule can check every row of a sub-form (the message names the row), and <code>COUNT(<em>sub-form</em>)</code> counts the rows of the record, e.g. <code>COUNT(sample_items) &gt;= 1</code>.</li>
-		<li><strong>Only for</strong>: access levels and / or a permission item – the rule then applies only to users who have one of the levels and the item. The globeadmin has no access level: rules limited to levels do not apply to him.</li>
+		<li><strong>Only for</strong>: access levels and / or a permission item – the rule then applies only to users who have one of the levels and the item. The globeadmin has no access level: rules limited to levels do not apply to the globeadmin.</li>
 		<li><strong>Message</strong>: <code>#field#</code> inserts a field's value; the text is translated through the translations of the application like other texts of the form.</li>
 		<li><strong>Test rule</strong> checks a rule against a saved record (the open one, or the newest) before you save it; <strong>Test all</strong> checks every rule.</li>
 	</ul>

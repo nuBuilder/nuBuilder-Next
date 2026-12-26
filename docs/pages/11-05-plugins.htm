@@ -90,6 +90,6 @@ $plugin-&gt;on('record.before_save', fn(array $e) =&gt; str_contains(json_encode
 <li><code>php dev/plugin_sign.php --keygen my-plugins.key</code> once: the secret key into the file (keep it), the public key printed – the installations add it under <em>Trusted signing keys</em>.</li>
 <li><code>php dev/plugin_sign.php plugins/notes my-plugins.key --zip=notes-1.0.0.zip</code> after the last change: hashes and signature into <code>plugin.json</code>, and the package to upload.</li>
 </ol>
-<p>The interface keeps its methods within a plugin API version: new methods may be added, none is changed or removed. A new version is announced (marked as outdated on the update page) before an older one is dropped.</p>
+<p>The interface keeps its methods within a plugin API version: new methods may be added, none is changed or removed. Before an older version is dropped, the update page marks it as outdated.</p>
 </div>
 </section>

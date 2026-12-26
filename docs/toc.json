@@ -1,6 +1,6 @@
 {
  "comment": [
-  "nuBuilder Next documentation (English), shown at index.php?p=help – never link the files directly.",
+  "nuBuilder Next documentation (English; translations: docs/lang/, dev/doclang.php), shown at index.php?p=help – never link the files directly.",
   "One file per page in docs/pages/. Chapters and pages are listed here in reading order; pages/nuhelp.php joins them per tab",
   "(guide = tab Guide, ref = tab Code reference) and numbers them (1, 1.1 …) after filtering, so numbers are never written in the files.",
   "Every file holds exactly one <section id=…> with one <h2 id=…>; sub-sections are <div class=\"doc-sub\"> with an <h3 id=…>.",

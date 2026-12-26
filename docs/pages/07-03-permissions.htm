@@ -18,7 +18,7 @@
 <ul>
 <li><strong>With <code>#USER_PERMISSIONS#</code></strong> (MySQL and SQL Server, shown on the permission item's page): commas around the list, so the first and the last item are found too.
 <pre class="doc-code">WHERE ', #USER_PERMISSIONS#,' LIKE '%, SEE_PRICES,%'</pre></li>
-<li><strong>With <code>#USER_PERMISSIONS#</code></strong> with <code>FIND_IN_SET</code> (MySQL / MariaDB only): <code>REPLACE</code> removes the spaces, otherwise every item after the first is not found.
+<li><strong><code>#USER_PERMISSIONS#</code></strong> with <code>FIND_IN_SET</code> (MySQL / MariaDB only): <code>REPLACE</code> removes the spaces, otherwise every item after the first is not found.
 <pre class="doc-code">WHERE FIND_IN_SET('SEE_PRICES', REPLACE('#USER_PERMISSIONS#', ', ', ',')) &gt; 0</pre></li>
 <li><strong>With the permission tables</strong> (MySQL and SQL Server):
 <pre class="doc-code">WHERE EXISTS (

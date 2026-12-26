@@ -85,7 +85,15 @@ trait NuListProcedures
 	{
 		if ($u['hook'] !== '') return t('prc_use_hook_' . $u['hook']);   // prc_use_hook_form, prc_use_hook_global
 		if (!$u['places']) return '';
-		return $u['forms'] ? t('prc_use_forms_n', count($u['forms'])) : t('prc_use_places_n', count($u['places']));
+		return self::procUseCount($u);
+	}
+
+	/** "3 forms", "1 place" – with a text of its own for one. */
+	private static function procUseCount(array $u): string
+	{
+		$k = $u['forms'] ? 'forms' : 'places';
+		$n = count($u[$k]);
+		return $n === 1 ? t('prc_use_' . $k . '_1') : t('prc_use_' . $k . '_n', $n);   // prc_use_forms_1, prc_use_places_1
 	}
 
 	/** The "Used in" cell: number of forms (≈ when code calls count), a menu with every place. */
@@ -101,7 +109,7 @@ trait NuListProcedures
 			$items .= '<li>' . ($p['url'] !== '' ? '<a class="dropdown-item small" href="' . h($p['url']) . '" target="_blank" rel="noopener">' . $inner . '</a>'
 				: '<span class="dropdown-item-text small">' . $inner . '</span>') . '</li>';
 		}
-		$n = $u['forms'] ? t('prc_use_forms_n', count($u['forms'])) : t('prc_use_places_n', count($u['places']));
+		$n = self::procUseCount($u);
 		$approx = $u['code'] ? '<span class="ms-1 text-body-secondary" title="' . h(t('prc_use_code_tip')) . '">≈</span>' : '';
 		return '<div class="dropdown nuProcUse"><button type="button" class="btn btn-sm btn-link p-0 text-decoration-none align-baseline lh-1" data-bs-toggle="dropdown"'
 			. ' data-bs-popper-config=\'{"strategy":"fixed"}\' aria-expanded="false">' . h($n) . $approx . ' <i class="bi bi-chevron-down small"></i></button>'

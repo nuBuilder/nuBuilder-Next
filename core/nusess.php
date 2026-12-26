@@ -108,6 +108,7 @@ final class NuSess
 	public const HOME_HIDE_UNDO      = 'nu_home_hide_undo';   // last hidden start page tile, for Undo (NuSidebar)
 	public const VIEW_FIRST          = 'nu_view_first';   // forms whose records open in view mode first, demo visitors (NuRecordView)
 	public const TUTORIAL            = 'nu_tutorial';   // tutorial progress of demo visitors (NuTutorial)
+	public const DOC_ENGLISH         = 'nu_doc_english';   // help and tutorial in the English original (NuDocLang)
 	public const IMPORT              = 'nu_import';   // state of a running data import (NuImport)
 	public const PLUGIN_UPLOAD       = 'nu_plg_upload';   // an uploaded plugin package waiting for Install (NuPluginsPage)
 	public const DEBUG_UNDO          = 'nu_debug_undo';   // debug results deleted last, for Undo (NuDebugPage)

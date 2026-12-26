@@ -3,6 +3,9 @@ Grouped by topic (0.8.909, the owner): every point starts with a short **title**
 Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archive.md`.
 
 ## Decisions for the owner
+
+- [ ] **Notifications: sound and phone** – to decide: an optional chime per user for new notifications (also from a background tab on computers)
+      and Web Push through the installable app (HTTPS, cron, iOS 16.4+ with the app on the Home Screen; neutral text on the lock screen by default).
 - [ ] **Hash variables in SQL outside quotes** (0.8.1632, security review) – `WHERE id = #X#` puts an escaped but unquoted value into
   the SQL, so a value from the browser (a property) can add SQL there. Options: A turn on bound parameters by default
   ($nuDevSelectQueryRunParameterised; breaks SQL pieces kept in hash variables – `WHERE #FILTER#` set by nuSetProperty in Before Browse –
@@ -435,7 +438,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Update page, backups and admin tools
 - [ ] **Sort by any column** (0.8.1607) – please verify on the live server: Users → *Newest first*, *Sort by* → Created on a phone; users from before the update got their created date from the log.
-- [ ] **Plugins, please verify** (0.8.1364) – on a live server: upload into plugins/ (folder rights of the web server; with an unwritable folder the copy by FTP), a plugin's REST route through a real API client, a plugin's tables on SQL Server (dropping them with Remove), a fatal PHP error inside a plugin's file (switched off at the end of the request), and a real third-party plugin against the API – which events / hooks are still missing.
+- [ ] **Plugins, please verify** (0.8.1364) – on a live server: upload into plugins/ (folder rights of the web server; with an unwritable folder the copy by FTP), a plugin's tables on SQL Server (dropping them with Remove), a fatal PHP error inside a plugin's file (switched off at the end of the request), and a real third-party plugin against the API – which events / hooks are still missing.
 - [ ] **Dumps with views on a host without CREATE VIEW, please verify** (0.8.1454) – Reset database / installer with a dump holding views as a database user without the right: the check names the views, the import only runs with "Import without these views", their SQL is shown at the end; a backup restore leaves them out and logs their SQL.
 - [ ] **File Manager, please verify** (0.8.1309 / 0.8.1314 / 0.8.1315) – on a phone the toolbar follows the selection; ticking several files no longer unticks the others; the globeadmin starts in the share webroot.
 - [ ] **Installer with a large nuBuilder Forte dump, please verify** (0.8.1397–0.8.1402) – on the live host: Test connection, a complete Forte dump copied into _install/ (Check with spinner – one request, ~35 s for 470 MB here: does the host cut it off?), Install in steps (percent on the button) and the sign-in afterwards; a chosen file selects the dump option.
@@ -558,6 +561,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Compatibility check, please verify** (0.8.1330 / 0.8.1331) – on a Forte database: only open features shown, the supported ones folded; the places link to the right code (design mode part, object events, procedures, Setup header).
 
 ## Documentation
+
+- [ ] **Translated documentation, please verify** (0.8.1685–0.8.1694) – a native speaker reads a few pages, first Russian, Chinese and Arabic:
+      button names as on the screen, natural wording; Arabic right to left with code left to right.
 - [ ] **"Where is it now?" page for Forte users** (0.8.985, proposal C of the older user guide, optional) – every button of Forte's Setup / Builders tabs and Options menu with its place in nuBuilder Next.
 - [ ] **Help reading level** (0.8.884): Help → *Essentials* – read a few chapters you know (Object types, Users, Install): is anything
       hidden that a reader needs, or is a page still too heavy? `python3 -I dev/doc_details.py --list` lists the remaining candidates.

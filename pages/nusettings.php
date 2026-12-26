@@ -13,6 +13,8 @@ $sec = is_string($_GET['s'] ?? null) ? (string)$_GET['s'] : '';
 if ($sec === 'forte') { require __DIR__ . '/nusettings_forte.php'; return; }
 if (!NuSettingsHub::allowed()) NuAdmin::require('settings');          // nothing to open: the usual "no right" page
 $pages = NuSettingsHub::pages();
+// sections that are a page of their own (security, mail, code, configfile): there – links and page numbers name them like the others
+if (!in_array($sec, ['', 'general', 'look', 'users', 'data', 'logs', 'updates'], true) && isset($pages[$sec][0][2])) nu_redirect((string)$pages[$sec][0][2]);
 if (!in_array($sec, ['', 'general', 'look', 'users', 'data', 'logs', 'updates'], true)) $sec = '';
 if ($sec !== '' && !isset($pages[$sec])) NuAdmin::require('settings');
 
@@ -55,16 +57,16 @@ nu_layout_start($title, 'home', ['container' => 'nuContainer', 'settings' => $se
 	'class' => 'nuSetHead',
 	// Compact (the owner picked mockup A): hides the descriptions of the overview cards and the section entries; per device
 	// (localStorage nunext-settings-compact, html.nuSetCompact set by nutheme.js before the first paint, switched by nusettingshub.js)
-	'buttons' => '<div class="form-check form-switch mb-0 d-flex align-items-center gap-2 nuSetCompactSw"><input class="form-check-input mt-0" type="checkbox" role="switch" id="nuSetCompact">'
-		. '<label class="form-check-label small" for="nuSetCompact">' . h(t('sh_compact')) . '</label></div>'
-		. (static function (string $sec, bool $dataSave): string {
+	'buttons' => (static function (string $sec, bool $dataSave): string {
 		$b = static fn(string $form, string $id): string => '<button class="btn nuBtnAct nuBtnSave" type="submit" form="' . $form . '" id="' . $id
 			. '" data-nu-save><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button>';
 		if ($sec === 'data') return $dataSave ? $b('shDataForm', 'shDataSave') : '';
 		if ($sec === 'general') return NuAdmin::can('settings', 'change') ? $b('setLangsForm', 'setLangsSave') : '';
 		if ($sec === 'updates') return NuAdmin::can('update', 'change') ? $b('shGhForm', 'shGhSave') : '';
 		return '';
-	})($sec, $dataSave)]) ?>
+	})($sec, $dataSave)
+		. '<div class="form-check form-switch mb-0 d-flex align-items-center gap-2 nuSetCompactSw"><input class="form-check-input mt-0" type="checkbox" role="switch" id="nuSetCompact">'
+		. '<label class="form-check-label small" for="nuSetCompact">' . h(t('sh_compact')) . '</label></div>']) ?>
 
 <?php if ($sec === ''): // ------------------------------------------------------------------ overview ?>
 <div class="row g-3" id="shOverview">

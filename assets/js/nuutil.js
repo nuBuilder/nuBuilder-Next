@@ -6,6 +6,7 @@
  *   NuUtil.csrf()                                 the form token of the page
  *   NuUtil.post(url, body, opt)                   fetch POST with the token: an object goes as JSON; answers the parsed JSON
  *   NuUtil.toast(text, ok, opt)                   a short message bottom right (ok false = error); opt {box: id, action: [label, fn], ms}
+ *   NuUtil.splitter(host, opt)                    drag handle for the width of a docked panel (mouse, touch, keyboard, stored per browser)
  *   nuStore.get / set / remove(key)               localStorage that never throws (private windows, blocked storage); nuStore.session.* = sessionStorage
  */
 (function () {
@@ -146,7 +147,7 @@
 		return a;
 	}
 
-	window.NuUtil = {el: el, esc: esc, csrf: csrf, get: get, post: post, form: form, copy: copy, save: save, fileName: fileName, toast: toast};
+	window.NuUtil = {el: el, esc: esc, csrf: csrf, get: get, post: post, form: form, copy: copy, save: save, fileName: fileName, toast: toast, splitter: splitter};
 
 	function store(kind) {
 		var s = function () { try { return window[kind]; } catch (e) { return null; } };
@@ -155,6 +156,60 @@
 			set: function (k, v) { try { s().setItem(k, String(v)); return true; } catch (e) { return false; } },
 			remove: function (k) { try { s().removeItem(k); return true; } catch (e) { return false; } }
 		};
+	}
+
+	/**
+	 * Drag handle on the edge of a panel docked at the left or right side of the window: drag it, ← / → (20 px, towards the page = wider),
+	 * Home or a double-click = standard width. The width is kept per browser under opt.store.
+	 *   opt  cls / id     class and id of the handle          label    tooltip and accessible name
+	 *        min, max     smallest width, largest share of the window (0.9 = 90 %)      def   standard width
+	 *        store        localStorage key                    busy     class of <html> while dragging
+	 *        apply(w)     sets the width                       left()   true while the panel is docked at the left side (default: right)
+	 *        parent       where the handle goes (default: the panel)                    wait()  true = do not set a width now (phones)
+	 * Returns {el, set(w, save)}.
+	 */
+	function splitter(host, opt) {
+		var root = document.documentElement;
+		var left = function () { return !!(opt.left && opt.left()); };
+		var sp = el('div', {'class': opt.cls, id: opt.id, role: 'separator', 'aria-orientation': 'vertical', tabindex: '0', 'aria-valuemin': String(opt.min),
+			'aria-label': opt.label || null, title: opt.label || null});
+		(opt.parent || host).appendChild(sp);
+		var limit = function () { return Math.max(opt.min, window.innerWidth * opt.max); };
+		function show(w) { sp.setAttribute('aria-valuenow', String(w)); sp.setAttribute('aria-valuemax', String(Math.round(limit()))); }
+		function set(w, save) {
+			w = Math.round(Math.max(opt.min, Math.min(w, limit())));
+			show(w);
+			if (save) { if (w === opt.def) window.nuStore.remove(opt.store); else window.nuStore.set(opt.store, w); }
+			opt.apply(w);
+			return w;
+		}
+		var saved = parseInt(window.nuStore.get(opt.store, '0'), 10) || 0;
+		if (opt.wait && opt.wait()) show(opt.def); else set(saved || opt.def, false);
+		sp.addEventListener('pointerdown', function (e) {
+			if (e.button !== 0) return;
+			e.preventDefault();
+			try { sp.setPointerCapture(e.pointerId); } catch (x) { /* the pointer is gone already */ }
+			root.classList.add(opt.busy);
+			var r = host.getBoundingClientRect(), l = left(), raf = 0, last = 0;
+			var off = l ? e.clientX - r.right : root.clientWidth - e.clientX - r.width;            // where on the edge it was grabbed
+			var widthAt = function (x) { return l ? x - off - r.left : root.clientWidth - x - off; };   // clientWidth: without the scroll bar
+			var move = function (ev) { last = widthAt(ev.clientX); if (!raf) raf = requestAnimationFrame(function () { raf = 0; set(last, false); }); };
+			var up = function (ev) {
+				['pointermove', 'pointerup', 'pointercancel'].forEach(function (n) { sp.removeEventListener(n, n === 'pointermove' ? move : up); });
+				if (raf) { cancelAnimationFrame(raf); raf = 0; }
+				root.classList.remove(opt.busy);
+				set(widthAt(ev.clientX), true);
+			};
+			sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
+		});
+		sp.addEventListener('dblclick', function () { set(opt.def, true); });
+		sp.addEventListener('keydown', function (e) {
+			var w = host.getBoundingClientRect().width, grow = left() ? 'ArrowRight' : 'ArrowLeft';
+			if (e.key === 'Home') w = opt.def; else if (e.key === grow) w += 20; else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') w -= 20; else return;
+			e.preventDefault();
+			set(w, true);
+		});
+		return {el: sp, set: set};
 	}
 	window.nuStore = store('localStorage');
 	window.nuStore.session = store('sessionStorage');

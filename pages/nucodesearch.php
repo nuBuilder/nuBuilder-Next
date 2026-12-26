@@ -273,7 +273,7 @@ if ($batches): ?>
 		<?php if ($res['hits']): ?>
 		<div class="ms-auto d-flex gap-2">
 			<button type="button" class="btn btn-sm btn-outline-secondary" id="csToggleAll" data-expand="<?= h(t('cs_expand')) ?>" data-collapse="<?= h(t('cs_collapse')) ?>"><?= h(t('cs_collapse')) ?></button>
-			<div class="btn-group btn-group-sm"><span class="btn btn-outline-secondary disabled"><i class="bi bi-download me-1"></i><?= h(t('exp_menu')) ?></span>
+			<div class="input-group input-group-sm w-auto flex-nowrap"><span class="input-group-text"><i class="bi bi-download me-1"></i><?= h(t('exp_menu')) ?></span>
 				<a class="btn btn-outline-secondary" id="csExpCsv" href="<?= h(nu_url('codesearch', $selfQ + ['export' => 'csv'])) ?>">CSV</a>
 				<a class="btn btn-outline-secondary" id="csExpXlsx" href="<?= h(nu_url('codesearch', $selfQ + ['export' => 'xlsx'])) ?>">Excel</a></div>
 		</div>
@@ -297,6 +297,7 @@ if ($batches): ?>
 	<?php if (!$res['hits']): ?><div class="text-body-secondary" id="csNone"><?= h(t('cs_none')) ?></div><?php endif; ?>
 	<div class="csResults" id="csResults">
 	<?php foreach ($res['groups'] as $g): ?>
+		<div class="csGroupBox"><?php // the link stays outside <summary>: a link inside a button cannot be reached by screen readers ?>
 		<details class="card shadow-sm mb-2 csGroup" open data-kind="<?= h($g['kind']) ?>" data-key="<?= h($g['key']) ?>">
 			<summary class="card-header d-flex flex-wrap align-items-center gap-2 csGroupHead">
 				<i class="bi <?= h(NuCodeSearch::KINDS[$g['kind']] ?? 'bi-file-earmark') ?> text-body-secondary" aria-hidden="true"></i>
@@ -305,8 +306,6 @@ if ($batches): ?>
 				<?php if ($g['draft']): ?><span class="badge text-bg-warning csDraftBadge"><?= h(t('cs_draft')) ?></span><?php endif; ?>
 				<?php if ($g['sys']): ?><span class="badge text-bg-secondary">nuBuilder Forte</span><?php endif; ?>
 				<span class="badge rounded-pill text-bg-light border ms-auto csGroupHits"><?= (int)$g['hits'] ?></span>
-				<a class="btn btn-sm btn-outline-secondary py-0 csGroupOpen" href="<?= h((string)$g['url']) ?>" target="_blank"
-					rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i><?= h(t('cs_open')) ?></a>
 			</summary>
 			<div class="card-body p-0">
 			<?php foreach ($g['parts'] as $p): ?>
@@ -337,6 +336,9 @@ if ($batches): ?>
 			<?php endforeach; ?>
 			</div>
 		</details>
+		<a class="btn btn-sm btn-outline-secondary py-0 csGroupOpen" href="<?= h((string)$g['url']) ?>" target="_blank"
+					rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i><?= h(t('cs_open')) ?></a>
+		</div>
 	<?php endforeach; ?>
 	</div>
 	<?php if ($rpOn): ?></form><?php endif; ?>

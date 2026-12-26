@@ -93,7 +93,7 @@ nu_layout_start(t('smp_title'), 'home');
 					<div class="me-auto">
 						<h2 class="h5 mb-1"><i class="bi bi-<?= h($x['icon']) ?> me-2" aria-hidden="true"></i><?= h($x['title']) ?>
 							<?= $set === '' && $out ? str_replace('<span class="badge', '<span id="smpOutdated" class="badge', $badge($s, ' ms-1')) : $badge($s, ' ms-1' . ($s['installed'] && !$out && $set !== '' ? ' smpSetInstalled' : '')) ?></h2>
-						<?php if ($s['installed']): ?><div class="small text-body-secondary"><?= h(t('smp_installed_on', $s['when'])) ?></div><?php endif; ?>
+						<?php if ($s['installed']): ?><div class="small text-body-secondary"><?= h(t('smp_installed_on', ($ts = strtotime((string)$s['when'])) ? date(nu_dfmt('d.m.Y H:i'), $ts) : (string)$s['when'])) ?></div><?php endif; ?>
 					</div>
 					<div class="d-flex flex-wrap gap-2">
 					<?php if (!$s['installed']): ?>

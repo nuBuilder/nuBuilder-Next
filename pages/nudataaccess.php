@@ -101,6 +101,7 @@ $tip = static fn(string $text): string => nu_info_tip($text);
 
 nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 ?>
+<?= NuListView::crumbs([[t('nav_forms'), nu_url('forms')], [$meta->description(), nu_url('builder', ['f' => $meta->id])], [t('da_title')]]) ?>
 <div class="nuTitleBar">
 	<h1 class="h4 mb-0"><i class="bi bi-shield-lock me-2"></i><?= h(t('da_title_form', $meta->description())) ?></h1>
 	<div class="nuTitleSub small text-body-secondary"><?= h($meta->code()) ?><?= $meta->table() !== '' ? ' · ' . h($meta->table()) : '' ?></div>
@@ -126,6 +127,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 		<?php if (!$fields): ?><p class="text-body-secondary"><?= h(t('da_nothing')) ?></p><?php else: ?>
 		<p class="small mb-2" id="daAllEditable"><i class="bi bi-pencil me-1" aria-hidden="true"></i><?= h(t('da_all_editable')) ?></p>
 		<form method="post" action="<?= h($back) ?>" data-nu-guard id="daFieldsForm">
+			<?php if ($canSave): ?><div class="mb-3"><button class="btn nuBtnAct nuBtnSave" type="submit" data-nu-save id="daSaveFields"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button></div><?php endif; ?>
 			<?= nu_csrf_field() ?><input type="hidden" name="action" value="save_fields">
 			<?php foreach ($groups as [$m, $sfId]):
 				$objs = array_filter($fields, static fn($o) => (string)$o['sob_all_zzzzsys_form_id'] === $m->id);
@@ -155,7 +157,6 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 					</details>
 				<?php endforeach; ?>
 			<?php endforeach; ?>
-			<?php if ($canSave): ?><button class="btn nuBtnAct nuBtnSave mt-2" type="submit" data-nu-save id="daSaveFields"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
 		</form>
 		<?php endif; ?>
 	</div>
@@ -165,6 +166,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 		<p class="small text-body-secondary"><?= h(t('da_intro_columns')) ?></p>
 		<?php if (!$browse): ?><p class="text-body-secondary"><?= h(t('da_no_columns')) ?></p><?php else: ?>
 		<form method="post" action="<?= h($back) ?>" data-nu-guard id="daColsForm">
+			<?php if ($canSave): ?><div class="mb-3"><button class="btn nuBtnAct nuBtnSave" type="submit" data-nu-save id="daSaveCols"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button></div><?php endif; ?>
 			<?= nu_csrf_field() ?><input type="hidden" name="action" value="save_columns">
 			<?php foreach ($browse as $bid => $b): $acc = NuBrowseAccess::rules($b); $fo = NuFieldAccess::columnObject($meta, (string)$b['sbr_display']); ?>
 				<details class="daField border rounded mb-2"<?= $acc ? ' open' : '' ?> id="da_c_<?= h($bid) ?>">
@@ -188,7 +190,6 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 					</div>
 				</details>
 			<?php endforeach; ?>
-			<?php if ($canSave): ?><button class="btn nuBtnAct nuBtnSave mt-2" type="submit" data-nu-save id="daSaveCols"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
 		</form>
 		<?php endif; ?>
 	</div>
@@ -205,6 +206,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 		</form>
 		<?php if ($lvl !== ''): ?>
 		<form method="post" action="<?= h($back) ?>" data-nu-guard id="daLevelForm">
+			<?php if ($canSave): ?><div class="mb-3"><button class="btn nuBtnAct nuBtnSave" type="submit" data-nu-save id="daSaveLevel"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button></div><?php endif; ?>
 			<?= nu_csrf_field() ?><input type="hidden" name="action" value="save_level"><input type="hidden" name="level" value="<?= h($lvl) ?>">
 			<div class="table-responsive"><table class="table table-sm align-middle nu-table" data-nu-phcards>
 				<thead><tr><th><?= h(t('da_field')) ?></th><th><?= h(t('da_nub')) ?></th><th><?= h(t('da_level_rule')) ?></th><th><?= h(t('da_other_rules')) ?></th></tr></thead>
@@ -229,7 +231,6 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 				<?php endforeach; ?>
 				</tbody>
 			</table></div>
-			<?php if ($canSave): ?><button class="btn nuBtnAct nuBtnSave" type="submit" data-nu-save id="daSaveLevel"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
 		</form>
 		<?php endif; ?>
 	</div>

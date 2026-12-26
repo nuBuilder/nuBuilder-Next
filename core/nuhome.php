@@ -1802,12 +1802,6 @@ final class NuHome
 		return ($mode !== '' ? $mode : self::defaultStart($u)) === 'form' ? $hf : null;
 	}
 
-	/** @deprecated use landing() – the form a user (not the globeadmin) opens at Home; null = the tile page. */
-	public static function startForm(?array $u): ?string
-	{
-		return !$u || !empty($u['globeadmin']) ? null : self::landing($u);
-	}
-
 	/** Launch form for the globeadmin from $nuConfigGlobeadminHome (id or code); null = this start page ('' / nuhome / unknown form). */
 	public static function globeadminForm(): ?string
 	{

@@ -27,8 +27,7 @@ nu_layout_start(t('sec_title'));
 ?>
 <div class="row justify-content-center">
 	<div class="col-lg-8 col-xl-7">
-		<h1 class="h3 mb-3"><i class="bi bi-shield-lock me-2"></i><?= h(t('sec_title')) ?></h1>
-		<div class="mb-3"><?= nu_back_button() ?></div>
+		<?= nu_page_header(t('sec_title'), ['icon' => 'bi-shield-lock']) ?>
 
 		<div class="alert <?= $required ? 'alert-info' : 'alert-secondary' ?> d-flex gap-2">
 			<i class="bi bi-info-circle mt-1"></i>

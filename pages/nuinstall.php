@@ -449,7 +449,7 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 						<?php if (isset($errors['token'])): ?><div class="text-danger small mb-2"><?= h($errors['token']) ?></div><?php endif; ?>
 					<?php endif; ?>
 				<?php endif; ?>
-				<div class="d-flex justify-content-end mt-3"><button class="btn btn-primary" type="submit"
+				<div class="d-flex mt-3"><button class="btn btn-primary" type="submit"
 					id="insNext"<?= NuInstall::requirementsOk() ? '' : ' disabled' ?>><?= h(t('ins_start')) ?> <i class="bi bi-arrow-right"></i></button></div>
 			</form>
 
@@ -493,10 +493,10 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 					<div class="small mt-3 text-body-secondary"
 						id="insDetect"><i class="bi bi-info-circle me-1"></i><?= h(t('ins_detect_' . $k, $S['detect']['tables'], $S['detect']['forms'], $S['detect']['users'])) ?></div>
 				<?php endif; ?>
-				<div class="d-flex justify-content-between mt-4">
+				<div class="d-flex flex-wrap gap-2 mt-4">
 					<button class="btn btn-outline-secondary" type="submit" name="action" value="back" formnovalidate><i class="bi bi-arrow-left"></i> <?= h(t('ins_back')) ?></button>
-					<div class="d-flex gap-2"><button class="btn btn-outline-primary" type="submit" name="action" value="test" id="insTest"><?= h(t('ins_db_test')) ?></button>
-						<button class="btn btn-primary" type="submit" name="action" value="next" id="insNext"><?= h(t('ins_next')) ?> <i class="bi bi-arrow-right"></i></button></div>
+					<button class="btn btn-primary" type="submit" name="action" value="next" id="insNext"><?= h(t('ins_next')) ?> <i class="bi bi-arrow-right"></i></button>
+					<button class="btn btn-outline-primary" type="submit" name="action" value="test" id="insTest"><?= h(t('ins_db_test')) ?></button>
 				</div>
 			</form>
 
@@ -579,7 +579,7 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 							<label class="form-check-label" for="confirm_other"><?= h(t('ins_confirm_other')) ?></label><?= $fb('confirm_other') ?></div>
 					<?php endif; ?>
 				<?php endif; ?>
-				<div class="d-flex justify-content-between mt-4">
+				<div class="d-flex flex-wrap gap-2 mt-4">
 					<button class="btn btn-outline-secondary" type="submit" name="action" value="back" formnovalidate><i class="bi bi-arrow-left"></i> <?= h(t('ins_back')) ?></button>
 					<button class="btn btn-primary" type="submit" name="action" value="next" id="insNext"><?= h(t('ins_next')) ?> <i class="bi bi-arrow-right"></i></button>
 				</div>
@@ -615,7 +615,7 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 						value="1"<?= $a['twofa'] ? ' checked' : '' ?>><label class="form-check-label" for="twofa"><?= h(t('ins_admin_twofa')) ?></label></div></div>
 					<div class="col-12 small text-body-secondary"><i class="bi bi-info-circle me-1"></i><?= h(t('ins_admin_plain')) ?></div>
 				</div>
-				<div class="d-flex justify-content-between mt-4">
+				<div class="d-flex flex-wrap gap-2 mt-4">
 					<button class="btn btn-outline-secondary" type="submit" name="action" value="back" formnovalidate><i class="bi bi-arrow-left"></i> <?= h(t('ins_back')) ?></button>
 					<button class="btn btn-primary" type="submit" name="action" value="next" id="insNext"><?= h(t('ins_next')) ?> <i class="bi bi-arrow-right"></i></button>
 				</div>
@@ -651,7 +651,7 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 								value="<?= h($lc) ?>"<?= $lsel ? ' checked' : '' ?>><label class="form-check-label" for="lang_<?= h($lc) ?>"><?= h($native) ?></label></div>
 						<?php endforeach; ?></div><?= $fb('langs') ?></fieldset>
 				</div>
-				<div class="d-flex justify-content-between mt-4">
+				<div class="d-flex flex-wrap gap-2 mt-4">
 					<button class="btn btn-outline-secondary" type="submit" name="action" value="back" formnovalidate><i class="bi bi-arrow-left"></i> <?= h(t('ins_back')) ?></button>
 					<button class="btn btn-primary" type="submit" name="action" value="next" id="insNext"><?= h(t('ins_next')) ?> <i class="bi bi-arrow-right"></i></button>
 				</div>
@@ -685,7 +685,7 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 					<button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="rescan" formnovalidate><i class="bi bi-arrow-repeat me-1"></i><?= h(t('ins_libs_rescan')) ?></button>
 					<button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="gh" formnovalidate><i class="bi bi-github me-1"></i><?= h(t('lp_gh_check')) ?></button>
 				</div>
-				<div class="d-flex justify-content-between mt-4">
+				<div class="d-flex flex-wrap gap-2 mt-4">
 					<button class="btn btn-outline-secondary" type="submit" name="action" value="back" formnovalidate><i class="bi bi-arrow-left"></i> <?= h(t('ins_back')) ?></button>
 					<button class="btn btn-primary" type="submit" name="action" value="next" id="insNext"><?= h(t('ins_next')) ?> <i class="bi bi-arrow-right"></i></button>
 				</div>
@@ -715,7 +715,7 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 						id="insSumLibs"><?= h(($S['libs'] ?? []) ? implode(', ', array_map(static fn($x) => NuLibs::SLOTS[$x]['title'], $S['libs'])) : '–') ?></dd>
 					<dt class="col-sm-4"><?= h(t('ins_config_file')) ?></dt><dd class="col-sm-8 text-break"><code><?= h(NuInstall::configPath()) ?></code></dd>
 				</dl>
-				<form method="post" action="<?= h(nu_url('install', ['step' => 'summary'])) ?>" class="d-flex justify-content-between" id="insInstallForm"<?=
+				<form method="post" action="<?= h(nu_url('install', ['step' => 'summary'])) ?>" class="d-flex flex-wrap gap-2" id="insInstallForm"<?=
 					($S['content']['choice'] ?? '') === 'upload' && ($S['db']['type'] ?? '') !== 'sqlsrv' && !empty($S['content']['dump']['file'])
 					? ' data-import-steps="1" data-import-text="' . h(t('ins_import_progress')) . '"' : '' ?>>
 					<?= nu_csrf_field() ?>

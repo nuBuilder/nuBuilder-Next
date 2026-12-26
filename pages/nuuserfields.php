@@ -55,9 +55,9 @@ if ($id !== '') {
 	?>
 	<form method="post" action="<?= h(nu_url('userfields', ['id' => $id])) ?>" id="ufForm" data-nu-focus-first data-nu-guard novalidate>
 		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
-		<div class="nuTitleBar nuRecHead mb-3">
+		<?= NuListView::crumbs([[t('nav_users'), nu_url('users')], [t('uf_title'), nu_url('userfields')], [$f ? NuUserFields::label($f) : t('uf_new')]]) ?>
+		<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 			<h1 class="h4 mb-0"><i class="bi bi-ui-checks me-2"></i><?= h($f ? NuUserFields::label($f) : t('uf_new')) ?></h1>
-			<div class="nuTitleSub text-body-secondary small"><?= h(t('uf_title')) ?></div>
 			<div class="d-flex flex-wrap gap-2"><?= nu_back_button(null, nu_url('userfields')) ?>
 				<?php if ($canChange): ?><button class="btn nuBtnAct nuBtnSave" type="submit" data-nu-save id="ufSave"><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button><?php endif; ?>
 				<?php if ($canChange && $f): ?><button class="btn nuBtnAct nuBtnDel" type="submit" form="ufDelete" id="ufDeleteBtn"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button><?php endif; ?>

@@ -3,7 +3,7 @@ declare(strict_types=1);
 defined('NU_ROOT') || exit;
 
 /*
- * Documentation (English): one file per page in docs/pages/, listed in reading order in docs/toc.json (see the comment there).
+ * Documentation (English, translated passage by passage – core/nudoclang.php): one file per page in docs/pages/, listed in reading order in docs/toc.json (see the comment there).
  * Filtered on the server so every user receives only what is relevant for him.
  *   ?p=help            everything the current user may see (globeadmin: all)
  *   ?p=help&doc=user   globeadmin: preview of the documentation of a user without special rights
@@ -13,6 +13,7 @@ defined('NU_ROOT') || exit;
  * "Show advanced topics" (data-level="advanced") are handled in the browser by assets/js/nuhelp.js.
  */
 
+NuDocLang::choose();
 $u = NuAuth::user();
 $doc = (string)($_GET['doc'] ?? '');
 $admin = NuAdmin::any() && $doc !== 'user';             // globeadmin and users with an admin role
@@ -44,7 +45,12 @@ $source = static function (string $tab) use ($toc): string {
 	$dir = NU_ROOT . '/docs/pages/';
 	$read = static function (string $file, int $level) use ($dir): string {
 		if (!preg_match('/^[A-Za-z0-9._-]+\.htm$/', $file) || !is_file($dir . $file)) return '';
-		return preg_replace('/<section\b/', '<section data-nu-level="' . $level . '"', (string)file_get_contents($dir . $file), 1) ?? '';
+		$html = (string)file_get_contents($dir . $file);
+		$lang = NuDocLang::lang();
+		$tr = NuDocLang::html($html, $file, $lang);
+		// a page without any translation is English text in a page of another language
+		$add = $lang !== 'en' && $tr === $html ? ' lang="en" dir="ltr"' : '';
+		return preg_replace('/<section\b/', '<section data-nu-level="' . $level . '"' . $add, $tr, 1) ?? '';
 	};
 	$src = '';
 	foreach ($toc as $ch) {
@@ -110,7 +116,9 @@ $cached = (static function () use ($toc, $render, $admin, $preview, $dev): Closu
 		$files[] = NU_ROOT . '/docs/pages/' . (string)($ch['file'] ?? '');
 		foreach ((array)($ch['pages'] ?? []) as $pg) $files[] = NU_ROOT . '/docs/pages/' . (string)($pg['file'] ?? '');
 	}
-	$sig = NU_VERSION . '|' . nu_lang_choice();
+	$docLang = NuDocLang::lang();
+	if ($docLang !== 'en') $files[] = NuDocLang::file($docLang, '');
+	$sig = NU_VERSION . '|' . nu_lang_choice() . '|' . $docLang;
 	foreach ($files as $f) $sig .= '|' . basename($f) . ':' . (is_file($f) ? filemtime($f) . ':' . filesize($f) : '-');
 	$stamp = substr(hash('sha256', $sig), 0, 16);
 	$reader = ($admin ? 'a' : ($preview ? 'p' : 'u')) . ($dev ? 'd' : '');
@@ -175,6 +183,7 @@ nu_layout_start(t('help_title'), '');
 	<?php endif; ?></div>
 </div>
 <?= nu_docs_update_notice('docs_newer_help') ?>
+<?= NuDocLang::notice('help', ['doc' => $preview ? 'user' : null]) ?>
 <?php if ($html === ''): ?>
 	<div class="alert alert-warning"><?= h(t('help_missing')) ?></div>
 <?php else: ?>
@@ -219,11 +228,11 @@ nu_layout_start(t('help_title'), '');
 	</aside>
 	<div class="col-lg-9">
 		<div class="alert alert-secondary d-none" id="helpNone"><?= h(t('help_no_match')) ?></div>
-		<div id="helpPaneGuide" role="tabpanel" aria-labelledby="helpTabGuide"<?= $tab === 'ref' ? ' hidden' : '' ?>><article id="helpBody" class="nuHelpBody" lang="en"><?= $html ?></article></div>
+		<div id="helpPaneGuide" role="tabpanel" aria-labelledby="helpTabGuide"<?= $tab === 'ref' ? ' hidden' : '' ?>><article id="helpBody" class="nuHelpBody" lang="<?= h(NuDocLang::lang()) ?>"><?= $html ?></article></div>
 		<?php if ($hasRef): ?>
 		<div id="helpPaneRef" role="tabpanel" aria-labelledby="helpTabRef"<?= $tab === 'ref' ? '' : ' hidden' ?>>
 			<div class="text-body-secondary small py-4" id="helpRefLoading"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span><?= h(t('help_ref_loading')) ?></div>
-			<article id="helpRef" class="nuHelpBody" lang="en" data-src="<?= h(nu_url('help', ['part' => 'ref', 'doc' => $preview ? 'user' : null])) ?>"></article>
+			<article id="helpRef" class="nuHelpBody" lang="<?= h(NuDocLang::lang()) ?>" data-src="<?= h(nu_url('help', ['part' => 'ref', 'doc' => $preview ? 'user' : null])) ?>"></article>
 		</div>
 		<?php endif; ?>
 	</div>

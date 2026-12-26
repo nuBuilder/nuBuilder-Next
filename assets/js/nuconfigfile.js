@@ -78,10 +78,10 @@
 	if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 	// whatever above the editor changes height (warning closed / shown, toolbar wrapping, late styles) moves its top
 	if (window.ResizeObserver) {
-		var ro = new ResizeObserver(later), card = ed.closest('.card');
-		Array.prototype.forEach.call((card || main).children, function (c) { if (c !== ed.parentElement && !c.contains(ed)) ro.observe(c); });
-		var nav = document.querySelector('.nu-navbar'); if (nav) ro.observe(nav);
-		var head = main.querySelector('.nuTitleBar, .nuListHead'); if (head) ro.observe(head);
+		var watch = new ResizeObserver(later), card = ed.closest('.card');
+		Array.prototype.forEach.call((card || main).children, function (c) { if (c !== ed.parentElement && !c.contains(ed)) watch.observe(c); });
+		var nav = document.querySelector('.nu-navbar'); if (nav) watch.observe(nav);
+		var head = main.querySelector('.nuTitleBar, .nuListHead'); if (head) watch.observe(head);
 	}
 	fit();
 	setTimeout(fit, 300);

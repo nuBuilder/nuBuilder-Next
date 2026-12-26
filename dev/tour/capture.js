@@ -1,5 +1,5 @@
 /*
- * Takes the screenshots of the tour (dev/tour/index.php, 26 slides) from a test installation with both sample applications (demo + ticket).
+ * Takes the screenshots of the tour (dev/tour/index.php, 29 slides) from a test installation with both sample applications (demo + ticket).
  *
  *   BASE=http://127.0.0.1:8099/nunext/ DB="-unu -pnu nutest" SITE=<site folder> NODE_PATH=$(npm root -g) node dev/tour/capture.js
  *
@@ -76,7 +76,8 @@ S['01-installer'] = async () => {
 		const p = await ctx();
 		await p.goto(url + 'index.php'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(600);
 		// the test server's PHP build carries a CVE note – show what an up-to-date PHP shows
-		await p.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const hit = []; while (w.nextNode()) if (/CVE-/.test(w.currentNode.nodeValue)) hit.push(w.currentNode); hit.forEach(n => { n.parentNode.textContent = 'ok'; }); });
+		await p.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const hit = []; while (w.nextNode()) if (/CVE-/.test(w.currentNode.nodeValue)) hit.push(w.currentNode); hit.forEach(n => { const li = n.parentNode.closest('.list-group-item'); if (li) li.remove(); });
+			const ok = document.querySelector('#insReqOk summary'); if (ok && hit.length) { const t = document.createTreeWalker(ok, NodeFilter.SHOW_TEXT); while (t.nextNode()) t.currentNode.nodeValue = t.currentNode.nodeValue.replace(/^(\D*)(\d+)/, (m, a, b) => a + (+b + hit.length)); } });
 		await shot(p, '01-installer');
 		await p.context().close();
 	} finally { execSync('rm -rf ' + JSON.stringify(copy)); }
@@ -121,8 +122,11 @@ S['07-totals'] = async (s) => {
 	const p = s.ga;
 	const set = (id, j) => sql(`UPDATE zzzzsys_browse SET sbr_json = '${JSON.stringify({ nunext: j })}' WHERE zzzzsys_browse_id = '${id}'`);
 	set('sample_customer_b5', { total: 'sum' }); set('sample_customer_b3', { filter: true, group: true });
+	const some = "sample_customer WHERE cus_code IN ('C005', 'C008', 'C011', 'C012')";        // eight customers: every group and the grand total fit the picture
+	sql('CREATE TABLE tour_keep AS SELECT * FROM ' + some); sql('DELETE FROM ' + some);
 	await open(p, 'index.php?p=form&f=samplecustomer&per=25');
 	await shot(p, '07-totals');
+	sql('INSERT INTO sample_customer SELECT * FROM tour_keep'); sql('DROP TABLE tour_keep');
 	sql("UPDATE zzzzsys_browse SET sbr_json = NULL WHERE zzzzsys_browse_id IN ('sample_customer_b3', 'sample_customer_b5')");
 };
 
@@ -242,7 +246,7 @@ S['19-audit'] = async (s) => {
 	const save = async () => { await p.click('#nuSaveButton'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(900); };
 	const cus = sql("SELECT sample_customer_id FROM sample_customer WHERE cus_code = 'C003'");
 	await open(p, 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(cus));
-	await p.fill('#cus_phone', '+44 20 7946 0123'); await p.locator('#cus_phone').dispatchEvent('change');
+	await p.fill('#cus_phone', '+1 555 113 2044'); await p.locator('#cus_phone').dispatchEvent('change');
 	await p.fill('#cus_email', 'orders@harbourlane.example'); await p.locator('#cus_email').dispatchEvent('change');
 	await save();
 	const ord = sql('SELECT sample_order_id FROM sample_order ORDER BY 1 LIMIT 1 OFFSET 1');
@@ -283,21 +287,41 @@ S['21-projects'] = async (s) => {
 
 S['22-samples'] = async (s) => { await open(s.ga, 'index.php?p=sample'); await shot(s.ga, '22-samples'); };
 S['23-settings'] = async (s) => { await open(s.ga, 'index.php?p=settings'); await shot(s.ga, '23-settings'); };
-S['24-security'] = async (s) => { await open(s.ga, 'index.php?p=securitycheck'); await shot(s.ga, '24-security'); };
+// registration switched on for one e-mail domain, with a rule – nothing is sent
+S['24-signin'] = async (s) => {
+	const p = s.ga;
+	sql('REPLACE INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES (\'signup\', \'' + JSON.stringify({ on: true, who: 'domains', default_access: 'sample_viewer', rules: [{ domain: 'harbourlane.example', access: 'sample_editor' }], approval: true, mail_to: '', expire_days: 0 }) + '\')');
+	sql("UPDATE zzzzsys_setup SET set_smtp_host = 'mail.example.com', set_smtp_username = 'app', set_smtp_password = 'x', set_smtp_from_address = 'app@example.com'");
+	await open(p, 'index.php?p=signups');
+	await shot(p, '24-signin');
+	sql("UPDATE zzzzsys_setup SET set_smtp_host = '', set_smtp_username = '', set_smtp_password = '', set_smtp_from_address = ''");
+};
+S['25-security'] = async (s) => { await open(s.ga, 'index.php?p=securitycheck'); await shot(s.ga, '25-security'); };
+// the example plugin of the project (dev/plugin-skeleton), switched on for the picture and removed again
+S['26-plugins'] = async (s) => {
+	const dir = SITE ? path.join(SITE, 'plugins', 'example') : '';
+	if (dir && fs.existsSync(dir)) throw new Error('plugins/example exists on the test site');
+	try {
+		if (dir) { fs.cpSync(path.join(__dirname, '../plugin-skeleton'), dir, { recursive: true }); execFileSync('php', ['nucron.php', 'plugins', 'on', 'example'], { cwd: SITE }); }
+		await open(s.ga, 'index.php?p=update&tab=plugins');
+		await shot(s.ga, '26-plugins');
+	} finally { if (dir) fs.rmSync(dir, { recursive: true, force: true }); }
+};
+S['27-help'] = async (s) => { await open(s.ga, 'index.php?p=help'); await s.ga.waitForTimeout(500); await shot(s.ga, '27-help'); };
 
-S['25-phone'] = async () => {
+S['28-phone'] = async () => {
 	const p = await login(GA[0], GA[1], { viewport: PHONE, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 	await open(p, 'index.php?p=home');
-	await shot(p, '25-phone-a');
+	await shot(p, '28-phone-a');
 	await open(p, 'index.php?p=form&f=samplecustomer');
-	await shot(p, '25-phone-b');
+	await shot(p, '28-phone-b');
 	await p.context().close();
 };
 
-S['26-dark'] = async () => {
+S['29-dark'] = async () => {
 	const p = await login(GA[0], GA[1], { dark: true });
 	await open(p, 'index.php?p=form&f=samplecustomer');
-	await shot(p, '26-dark');
+	await shot(p, '29-dark');
 	await p.context().close();
 };
 

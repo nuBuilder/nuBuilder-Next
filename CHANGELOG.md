@@ -3,6 +3,88 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1695 – Release gate
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+- README, to-do list and development notes brought up to date for 0.8.1683–0.8.1694 (review, translated documentation).
+
+## 0.8.1694 – Documentation complete in all languages
+- Documentation in Russian, Chinese and Arabic is now complete: all chapters, the tutorial and the FAQ are available in all ten
+  translated languages. Passages changed later show in English until their translation is updated.
+
+## 0.8.1693 – Documentation complete in Polish
+- The documentation is completely translated into Polish.
+- For development: `CLAUDE.md` holds only the rules, the architecture and the versions since the last gate; the history of all versions is in `dev/HISTORY.md`.
+
+## 0.8.1692 – Documentation complete in Dutch
+- The documentation is completely translated into Dutch.
+- Dutch: the interface uses one form of address and one word each for permission items, the SQL builder and admin roles.
+
+## 0.8.1691 – Documentation complete in Portuguese
+- The documentation is completely translated into Portuguese.
+- English documentation corrected: how an outdated plugin interface is announced, the databases and versions Adminer works with, what the search of the procedures list covers. The German, French, Italian, Spanish and Portuguese texts follow.
+- Portuguese: several buttons and labels of design mode, notifications and undo now use the same words as the rest of the program.
+
+## 0.8.1690 – Documentation complete in Spanish
+- The documentation is completely translated into Spanish.
+- English documentation corrected: the messages of Undo in design mode, the log entry of a failed cron run and the names of two settings. The German, French, Italian and Spanish texts follow.
+- Spanish: passkeys and the path to the e-mail settings have the same name everywhere.
+
+## 0.8.1689 – Documentation complete in Italian
+- The documentation is completely translated into Italian.
+- English documentation corrected: how User Home is opened, names of buttons and tabs (End session, Test mail, Check file), how long the start page hook keeps its result. The translations follow.
+- Links to other pages of the documentation use the same titles as those pages (German, French, Italian).
+- Italian: some interface texts reworded (pivot, safe mode, hash variables in quotes).
+
+## 0.8.1688 – Documentation complete in French
+- The documentation is completely translated into French.
+- English documentation corrected: names of settings and buttons, how a `DEFINER` in an SQL file is treated (it is taken out, not refused), the number of nuBuilder Forte functions that are not included, a garbled note about admin roles. The translations follow.
+- French: hash variables have one name everywhere ("variables de hachage").
+
+## 0.8.1687 – Documentation complete in German, chapters 1 to 3 in all languages
+- The documentation is completely translated into German (German (CH) is made from it).
+- Chapters 1 to 3 are now translated into Chinese and Arabic too, so tutorial, FAQ and these chapters exist in all ten languages. The other chapters are shown in English there until they follow.
+- Outdated or wrong passages of the English documentation are corrected (names of buttons and sections, the default language of an installation, the order of a sentence about access conditions).
+- German: "Zugriffsstufe" is used everywhere for an access level.
+- For development: `php dev/doclang.php move` keeps the translations of passages whose English text was only corrected.
+
+## 0.8.1686 – Documentation chapters 1 to 3 in eight languages
+- The documentation chapters "Overview", "Using nuBuilder Next" and the third chapter are translated into German, French, Italian, Spanish, Portuguese, Dutch, Polish and Russian; the first part of them into Chinese. The rest of Chinese, Arabic and the further chapters follow; until then they are shown in English.
+- The tutorial's help page no longer says that the text is only in English.
+- A few terms of the translated tutorial and FAQ are now the same as in the documentation (Italian, Dutch, Russian).
+- The translations are kept in two files per language instead of one per page, so updates and uploads stay quick.
+
+## 0.8.1685 – Tutorial and FAQ in ten more languages
+- The tutorial (all three tracks) and the FAQ are translated into German, French, Italian, Spanish, Portuguese, Dutch, Polish, Russian, Chinese and Arabic. They follow the language of the interface; German (CH) is made from the German text.
+- English stays the original: a passage that is not translated yet, or whose English text has changed since, is shown in English. A line above the text says so and switches to the English original and back. The rest of the documentation follows chapter by chapter.
+- Links to a question or section, the reading levels, the search and the reader's rights work the same in every language; Arabic runs right to left, code stays left to right.
+- The subtitle of the documentation no longer says "only in English".
+- For development: `dev/doclang.php` (status, export, check, import, prune) and `dev/doclang-guide.md`; the unit tests check that every translation keeps the code, links and tags of its passage.
+
+## 0.8.1684 – Unsaved changes on phones: Discard above the other buttons
+- "Unsaved changes" on phones: *Discard changes and leave* now stands above *Save* and *Keep editing*. Nothing changes on larger screens.
+
+## 0.8.1683 – Review: side panes, speed, consistent pages, new tour
+- Review of the whole program: code, speed, security, accessibility and every page (122) on desktop, tablet and phone, light and dark.
+- Fixed: the side panes (list design, form code, AI assistant of procedures) covered the right part of the page. The page is narrower again
+  while a pane is open, and the pane's toolbar is only as high as its buttons.
+- Fixed: Settings → Sign-in & security, E-mail and Code & includes opened the overview when called by address or page number.
+- Fixed: after importing a project, the message had lost its link to the restore file.
+- Fixed: dark mode – text typed into searchable selects and "No results found" could not be read.
+- Fixed: *user&id=new* opens the form of a new user instead of "record no longer exists".
+- Faster with many forms and procedures: "Used in" of the procedures list, code search, compatibility check, security check and the first page
+  after signing in read only what they need (measured with 600 forms: about half the time, a tenth of the memory).
+- Main buttons on the left everywhere: settings, e-mail, notifications, projects, data access and the installer; + Add comes right after Back in
+  every list.
+- Record pages on phones have a one-line header: name, menu, Save. Page headers show Save next to the title.
+- Cards on phones: values stand next to their label, also when they have several lines.
+- E-mail templates stay inside the settings, with side bar and breadcrumb. Breadcrumbs added to New form with AI, Data access, custom user
+  fields and Security.
+- Update → History shows emphasis and code instead of the marks around them. Procedures: "1 form", "1 place".
+- Permission item: the search text disappears after choosing a user. Sample data: the status stays visible in the selected entry.
+- Tour for the project page: 29 new screenshots (new: registration, plugins, documentation), chapters and automatic play.
+- Under the hood: one shared splitter for all resizable panes, unused code removed, accessibility test for all pages and four screen sizes, new
+  tests for everything above.
+
 ## 0.8.1682 – Release gate
 - Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
 - Tutorial, feature list and to-do list brought up to date for 0.8.1678–0.8.1681 (use of space, FAQ, fingerprint sign-in).

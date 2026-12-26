@@ -67,8 +67,8 @@ contact:       contact_id (key), con_organization_id (foreign key → organizati
 	<h3 id="first-app-subform">6. The contacts as a sub-form of the organisation</h3>
 	<p>A <strong>sub-form</strong> shows the child rows on the parent's form – here the contacts of an organisation – and lets users add, change and delete them there.</p>
 	<ol>
-		<li>Create the form for the rows: <em>New form</em> with type <em>Subform</em> on the table <code>contact</code> (its objects are the columns of the grid; leave out <code>con_organization_id</code>, which is filled automatically).</li>
-		<li>On the organisation form, <em>Add</em> a <em>Sub-form</em> object (for example ID <code>contact_sf</code>, width 900, height 300). Set <em>Subform form</em> to the form of step 1 and <em>Foreign key</em> to <code>con_organization_id</code>; tick <em>Rows can be added</em> / <em>Rows can be deleted</em> as needed and choose the layout <em>Grid</em> (one row per line) or <em>Form</em>.</li>
+		<li>Create the form for the rows: <em>New form</em> with type <em>Sub-form</em> on the table <code>contact</code> (its objects are the columns of the grid; leave out <code>con_organization_id</code>, which is filled automatically).</li>
+		<li>On the organisation form, <em>Add</em> a <em>Sub-form</em> object (for example ID <code>contact_sf</code>, width 900, height 300). Set <em>Sub-form form</em> to the form of step 1 and <em>Foreign key</em> to <code>con_organization_id</code>; tick <em>Rows can be added</em> / <em>Rows can be deleted</em> as needed and choose the layout <em>Grid</em> (one row per line) or <em>Form</em>.</li>
 	</ol>
 	<figure class="doc-figure doc-shot"><img src="assets/img/help/fa-subform.webp" width="1280" height="760" loading="lazy" alt="An order with its items as a sub-form below the order fields"><figcaption>A sub-form: the items of an order as rows on the order's record, with a blank row for the next one and a delete box per row.</figcaption></figure>
 	<p>When the organisation is saved, its new contact rows get its key in <code>con_organization_id</code>. More on using sub-forms: <a href="#subforms">Sub-forms, lookups, files</a>.</p>
@@ -120,7 +120,7 @@ WHERE org_state = '#org_state#'</code></pre>
 	<ul>
 		<li><em>Objects → Add</em>, <em>Fast Form</em> and <em>Arrange Objects</em> are all part of <a href="#design-mode">design mode</a> here: the <em>New form</em> wizard replaces Fast Form, and objects are added, moved and changed on the form itself.</li>
 		<li>nuBuilder Forte's shortcuts: a double-click on a label opened the object, a double-click on a tab title the form's object list, <em>Options → Form Properties</em> the form. Here a right-click on a label or a tab opens its <a href="#label-menu">menu</a> (properties, position, clone, delete), and in <a href="#design-mode">design mode</a> <em>Structure</em> lists the objects and <em>Form</em> holds the form's settings.</li>
-		<li>A sub-form object offers only forms of type <em>Subform</em>; a lookup offers forms of type <em>Browse</em> or <em>Browse and edit</em>.</li>
+		<li>A sub-form object offers only forms of type <em>Sub-form</em>; a lookup offers forms of type <em>Browse</em> or <em>Browse and edit</em>.</li>
 		<li>A report's criteria form needs no table – a <em>Launch</em> form works; nuBuilder Forte's habit of using <code>zzzzsys_setup</code> as the table also works.</li>
 		<li>nuBuilder Forte's line in a report – a text object 1 high with a black background – still prints; the report designer also has a line object.</li>
 		<li>Users need no <code>nurunreport</code> form: their reports are on their start page. Everything stays compatible – the forms, objects and reports are stored in nuBuilder Forte's tables and open in nuBuilder Forte as well.</li>

@@ -214,12 +214,12 @@ if ($tab === 'manage' && $id !== '' && !isset($_GET['receipts'])) {
 	</div>
 	<div class="ntfBar" id="ntfBar">
 		<div class="ntfBarIn">
+			<button type="submit" class="btn btn-primary" name="publish" value="1" id="ntfPublish"
+				data-nu-save><i class="bi <?= $published ? 'bi-floppy' : 'bi-send' ?> me-1"></i><?= h($published ? t('save') : t('ntf_publish')) ?></button>
+			<?php if (!$published): ?><button type="submit" class="btn nuBtnAct" name="publish" value="0" id="ntfDraft"><i class="bi bi-floppy me-1"></i><?= h(t('ntf_save_draft')) ?></button><?php endif; ?>
 			<span class="ntfSum" id="ntfSum" aria-live="polite" data-users="<?= h(t('ntf_sum_users')) ?>" data-now="<?= h(t('ntf_sum_now')) ?>"
 				data-from="<?= h(t('ntf_sum_from')) ?>" data-until="<?= h(t('ntf_sum_until')) ?>" data-confirm="<?= h(t('ntf_f_must_confirm')) ?>"
 				data-all="<?= h(t('ntf_aud_all')) ?>"></span>
-			<?php if (!$published): ?><button type="submit" class="btn nuBtnAct" name="publish" value="0" id="ntfDraft"><i class="bi bi-floppy me-1"></i><?= h(t('ntf_save_draft')) ?></button><?php endif; ?>
-			<button type="submit" class="btn btn-primary" name="publish" value="1" id="ntfPublish"
-				data-nu-save><i class="bi <?= $published ? 'bi-floppy' : 'bi-send' ?> me-1"></i><?= h($published ? t('save') : t('ntf_publish')) ?></button>
 		</div>
 	</div>
 </form>

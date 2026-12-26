@@ -19,7 +19,6 @@ defined('NU_ROOT') || exit;
  */
 final class NuUserDefault
 {
-	public const KEYWORDS = ['today', 'yesterday', 'tomorrow', 'now', 'month_start', 'month_end', 'year_start', 'year_end'];
 	private const DATE_RE = '/^(today|yesterday|tomorrow|now|month_start|month_end|year_start|year_end)\s*(?:([+-])\s*(\d{1,4})\s*([dwmy]))?$/i';
 	private const NEXT_RE = '/^next:(.*)\{(0+|#+)\}(.*)$/s';
 

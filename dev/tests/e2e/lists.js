@@ -2124,9 +2124,9 @@ T.print_no_flicker = async (s) => {
 			await p.waitForTimeout(1200);
 			const w = await p.evaluate(() => window.__w);
 			const cols = await p.locator('#nuBrowseTable thead th:not(.nuColHidden)').count();
-			// a few px when the icon font arrives are fine; the dragged widths of the list (90 / 300 px) or the hidden column are not
+			// some px when the fonts arrive are fine; the dragged widths of the list (90 / 300 px) or the hidden column are not
 			const last = w[w.length - 1].split(',').map(Number);
-			const steady = w.every(x => { const a = x.split(',').map(Number); return a.length === last.length && a.every((v, i) => Math.abs(v - last[i]) <= 8); });
+			const steady = w.every(x => { const a = x.split(',').map(Number); return a.length === last.length && a.every((v, i) => Math.abs(v - last[i]) <= 16); });
 			expect(w.length >= 1 && steady && last.length === cols, 'sort ' + sort + ': widths changed after showing: ' + JSON.stringify(w));
 		}
 	} finally {

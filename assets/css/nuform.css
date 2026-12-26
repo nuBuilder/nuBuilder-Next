@@ -625,10 +625,11 @@ body:not(.nuPrintView) #nuBrowseTable { table-layout: fixed; }
 .nuBsqBody .CodeMirror { height: 100%; }
 .nuBsqFoot { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border-top: 1px solid var(--bs-border-color); flex-wrap: wrap; justify-content: flex-end; }
 .nuBsqFoot .nuBsqHint { flex: 1 1 100%; }
-@media (min-width: 992px) { html.nuBsqOpen main#main { margin-right: min(var(--nu-bsq-w, 560px), 100vw); } }
+@media (min-width: 992px) { html.nuBsqOpen main#main { width: auto; margin-right: min(var(--nu-bsq-w, 560px), 100vw); } }
 /* browse SQL pane tabs: Browse SQL | Columns (settings + columns of the list) */
 .nuBsqHead .nuBsqTabs { border-bottom: 0; margin-bottom: -.5rem; align-self: flex-end; flex-wrap: nowrap; }
 .nuBsqHead .nuBsqTabs .nav-link { padding: .35rem .75rem; white-space: nowrap; }
+.nuBsqPane .nuBsqTools { flex: 0 0 auto; }   /* only as high as its buttons – the editor takes the rest of the pane */
 .nuBsqTools { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; padding: .35rem .75rem; border-bottom: 1px solid var(--bs-border-color); }
 .nuBsqTools:empty, .nuBsqTools[hidden] { display: none; }
 .nuBsqCols { flex: 1 1 auto; min-height: 0; overflow: auto; padding: .5rem .75rem 1rem; }

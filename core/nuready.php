@@ -269,10 +269,10 @@ final class NuReady
 	public static function visible(): bool
 	{
 		if (!self::allowed()) return false;
+		if (!empty($_SESSION[NuSess::GETTING_READY_HIDE])) return false;   // hidden until the next sign-in: no need to work out the points
 		try { if (NuSetupWizard::pending()) return false; } catch (Throwable $ig) { nu_ignored($ig, 'none'); }
 		$sum = self::summary();
 		if (!$sum['open']) return false;
-		if (!empty($_SESSION[NuSess::GETTING_READY_HIDE])) return false;
 		$h = self::state()['hide'];
 		if ($h === null) return true;
 		$back = false;

@@ -4,7 +4,7 @@
 	var sel = document.getElementById('permUsers');
 	if (!sel || !window.TomSelect) return;
 	var ts = new TomSelect(sel, {
-		plugins: ['remove_button', 'checkbox_options'], maxOptions: null, hidePlaceholder: true, closeAfterSelect: false,
+		plugins: ['remove_button', 'checkbox_options'], maxOptions: null, hidePlaceholder: true, closeAfterSelect: false, onItemAdd: function () { this.setTextboxValue(''); this.refreshOptions(false); },
 		searchField: ['text', 'sub'],
 		render: {
 			option: function (d, esc) { return '<div><div>' + esc(d.text) + '</div>' + (d.sub ? '<div class="small text-body-secondary">' + esc(d.sub) + '</div>' : '') + '</div>'; },

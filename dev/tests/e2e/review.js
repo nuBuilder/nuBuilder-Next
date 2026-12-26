@@ -256,7 +256,7 @@ T.ui_review_m = async (s) => {
 		// M4: wide tables as cards with column labels
 		await open(p, 'index.php?p=formats');
 		const lab = await p.evaluate(() => { const td = document.querySelector('#fmtTable tbody td[data-label]:not([data-label=""])'); return td ? [td.getAttribute('data-label'), getComputedStyle(td).display, document.documentElement.scrollWidth <= innerWidth + 1] : null; });
-		expect(lab && lab[0] !== '' && lab[1] === 'block' && lab[2], 'M4: formats table as cards ' + JSON.stringify(lab));
+		expect(lab && lab[0] !== '' && lab[1] === 'flow-root' && lab[2], 'M4: formats table as cards ' + JSON.stringify(lab));
 		// M12: the designers say they need a larger screen
 		await open(p, 'index.php?p=reportdesigner&id=sample_rpt_customers');
 		expect(await vis(p, '.nuBigScreenNote'), 'M12: report designer note on phones');
@@ -1167,4 +1167,64 @@ T.text_grows = async (s) => {
 	expect(h.grid[1] > h.grid[0] + 100, 'grid layout: ' + h.grid);
 	expect(h.absolute[1] === h.absolute[0], 'absolute layout: ' + h.absolute);
 	s.result = JSON.stringify([own, h]);
+};
+
+T.review_sections = async (s) => {
+	// settings sections with a page of their own open that page; the address of a new user works like on every other page
+	const p = s.ga;
+	for (const [sec, route] of [['security', 'securitycheck'], ['mail', 'email'], ['code', 'globalcode']]) {
+		await open(p, 'index.php?p=settings&s=' + sec);
+		expect(new URL(p.url()).searchParams.get('p') === route, 'settings section ' + sec + ' opened ' + p.url());
+	}
+	await open(p, 'index.php?p=user&id=new');
+	expect(await p.locator('#sus_login_name').count() === 1, 'user&id=new shows no form: ' + p.url());
+	// the main button stands next to Back
+	await open(p, 'index.php?p=settings&s=general');
+	const next = await p.evaluate(() => { const b = document.querySelector('.nuPageHead .nuBackBtn, .nuPageHead .btn'); return b && b.nextElementSibling && b.nextElementSibling.id; });
+	expect(next === 'setLangsSave', 'Save is not next to Back: ' + next);
+	await open(p, 'index.php?p=projects&id=new');
+	expect(await p.locator('.nuPageHead #prjSave').count() === 1, 'new project: Save is not in the header');
+	await open(p, 'index.php?p=emailtemplates');
+	expect(await p.locator('.nuSetNav').count() === 1, 'the e-mail templates left the settings frame');
+};
+
+T.review_dark_select = async (s) => {
+	// searchable selects in dark mode: text typed into the field must stand out from its background
+	const p = await login(GA[0], GA[1]);
+	try {
+		await p.evaluate(() => localStorage.setItem('nunext-theme', 'dark'));
+		await p.goto(BASE + 'index.php?p=user&id=' + sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'"));
+		await p.waitForSelector('.ts-wrapper .ts-control input', { state: 'attached' });
+		const lum = await p.evaluate(() => {
+			const l = c => { const m = c.match(/[\d.]+/g).map(Number); return (m[0] * 299 + m[1] * 587 + m[2] * 114) / 1000; };
+			const c = document.querySelector('.ts-wrapper .ts-control');
+			return [l(getComputedStyle(c.querySelector('input')).color), l(getComputedStyle(c).backgroundColor)];
+		});
+		expect(lum[0] - lum[1] > 100, 'typed text is hard to read in dark mode: ' + lum);
+	} finally { await p.context().close(); }
+};
+
+T.review_history_text = async (s) => {
+	// the change history shows emphasis and code, not the marks
+	const p = s.ga;
+	await open(p, 'index.php?p=update&tab=history');
+	const r = await p.evaluate(() => ({ em: document.querySelectorAll('.updHistoryText em, .updHistoryText code').length, raw: [...document.querySelectorAll('.updHistoryText')].filter(e => /`[^`\n]+`/.test(e.textContent)).length }));
+	expect(r.em > 0 && r.raw === 0, 'change history: ' + JSON.stringify(r));
+};
+
+T.review_side_panes = async (s) => {
+	// a docked pane (list design, form code, AI assistant) makes the page narrower instead of covering it; its toolbar is as high as its buttons
+	const p = s.ga, size = p.viewportSize();
+	try {
+		await p.setViewportSize({ width: 1440, height: 900 });
+		const look = (pane) => p.evaluate((q) => { const e = document.querySelector(q), t = e.querySelector('.nuBsqTools:not([hidden])'); return { main: Math.round(document.querySelector('#main').getBoundingClientRect().right), pane: Math.round(e.getBoundingClientRect().left), tools: t ? t.offsetHeight : 0 }; }, pane);
+		await open(p, 'index.php?p=form&f=samplecustomer');
+		await p.keyboard.press('Control+Shift+B'); await p.waitForSelector('#nuBsqPane .nuBsqMode'); await p.waitForTimeout(600);
+		let r = await look('#nuBsqPane');
+		expect(r.main <= r.pane + 1 && r.tools < 110, 'list pane: ' + JSON.stringify(r));
+		await open(p, 'index.php?p=procedures&id=sample_proc_dash');
+		await p.click('#procAiBtn'); await p.waitForSelector('#procAi:not([hidden])'); await p.waitForTimeout(500);
+		r = await look('#procAi');
+		expect(r.main <= r.pane + 1, 'AI pane: ' + JSON.stringify(r));
+	} finally { await p.setViewportSize(size); }
 };

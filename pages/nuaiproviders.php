@@ -64,7 +64,7 @@ foreach (NuAiProvider::KINDS as $k => [$tk, $url, $model]) $kinds[$k] = ['url' =
 nu_body_class('nuRecPage');
 nu_layout_start(t('aip_title'), 'home', ['container' => 'container', 'head' => nu_ts_head()]);
 echo NuListView::crumbs([[t('aip_title'), nu_url('aiproviders')], [$title]]); ?>
-<div class="nuTitleBar nuRecHead mb-3">
+<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 	<h1 class="h4 mb-0"><i class="bi bi-stars me-2"></i><?= h($title) ?></h1>
 	<div class="d-flex flex-wrap gap-2">
 		<a class="btn nuBtnAct" href="<?= h(nu_url('aiproviders')) ?>"><i class="bi bi-arrow-left me-1"></i><?= h(t('back')) ?></a>

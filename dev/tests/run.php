@@ -975,6 +975,34 @@ $pnoBad = array_keys(array_filter(NuPageNo::MAP, static fn($e, $n) => !in_array(
 check('page numbers: every route exists (NuPageNo)', !$pnoBad && count(NuPageNo::MAP) > 60, implode(', ', $pnoBad));
 check('page numbers: parse', NuPageNo::parse('P100') === '100' && NuPageNo::parse(' p 1 ') === '001' && NuPageNo::parse('P700.2') === '700.2' && NuPageNo::parse('100') === null && NuPageNo::parse('P1000') === null);
 
+// translations of the documentation (NuDocLang): every stored passage belongs to its file and keeps code, links and tags
+$tlBad = [];
+$tlP = ['tutorial.json' => [], 'pages.json' => []];
+foreach (array_merge([NU_ROOT . '/docs/nunext-tutorial.htm'], glob(NU_ROOT . '/docs/pages/*.htm') ?: []) as $f) {
+	foreach (NuDocLang::passages(NuDocLang::dom((string)file_get_contents($f))) as $p) $tlP[basename(NuDocLang::file('de', basename($f)))][$p['key']] = [$p['src'], isset($p['attr'])];
+}
+foreach (glob(NU_ROOT . '/docs/lang/*/*.json') ?: [] as $f) {
+	$tlName = basename(dirname($f)) . '/' . basename($f);
+	$tlT = json_decode((string)file_get_contents($f), true);
+	if (!is_array($tlT) || !isset($tlP[basename($f)])) { $tlBad[] = "$tlName: not a translation file"; continue; }
+	foreach ($tlT as $k => $v) {
+		if (!isset($tlP[basename($f)][$k])) continue;   // its English text has changed since: shown in English until it is translated again
+		$x = NuDocLang::problem($tlP[basename($f)][$k][0], (string)$v, $tlP[basename($f)][$k][1]);
+		if ($x !== '') $tlBad[] = "$tlName $k: $x";
+	}
+}
+check('documentation translations: code, links and tags as in the English text', !$tlBad, implode('; ', array_slice($tlBad, 0, 5)));
+$tlDoc = '<section id="s"><h3 id="x">Hello</h3><p>Click <a href="#y">Save &amp; go</a> or <code>a &lt; b</code>.</p><ul><li>One<ul><li>Two</li></ul></li></ul><pre>keep</pre></section>';
+$tlPs = NuDocLang::passages(NuDocLang::dom($tlDoc));
+check('NuDocLang: passages', array_column($tlPs, 'src') === ['Hello', 'Click <a1>Save &amp; go</a1> or `a &lt; b`.', 'One', 'Two'], json_encode(array_column($tlPs, 'src')));
+$tlD = NuDocLang::dom($tlDoc);
+NuDocLang::apply($tlD, [$tlPs[0]['key'] => 'Salut', $tlPs[1]['key'] => '`a &lt; b` ou <a1>Enregistrer</a1>.', $tlPs[3]['key'] => 'Deux'], 'fr');
+$tlH = (string)$tlD->saveHTML($tlD->getElementsByTagName('section')->item(0));
+check('NuDocLang: translation put in, the rest marked as English', str_contains($tlH, '<h3 id="x">Salut</h3>') && str_contains($tlH, '<p><code dir="ltr">a &lt; b</code> ou <a href="#y">Enregistrer</a>.</p>')
+	&& str_contains($tlH, '<li lang="en" dir="ltr">One<ul><li>Deux</li></ul></li>') && str_contains($tlH, '<pre>keep</pre>'), $tlH);
+check('NuDocLang: problems found', NuDocLang::problem('a `b` <em>c</em>', 'x `b` <em>y</em>') === '' && NuDocLang::problem('a `b`', 'a `c`') !== '' && NuDocLang::problem('<em>c</em>', 'c') !== ''
+	&& NuDocLang::problem('a <em>b</em>', 'a </em>b<em>') !== '' && NuDocLang::problem('%s of %s', '%s', true) !== '');
+
 // function reference of the Help page (0.8.399): every function of the code is documented, and nothing that is gone
 $ref = NuFnRef::load();
 check('fnref: docs/nunext-functions.json is valid', isset($ref['php']['items'], $ref['js']['items']) && count($ref['php']['items']) > 150 && count($ref['js']['items']) > 300);
@@ -1922,6 +1950,11 @@ $cbJs = NuPhp::$js;
 nuJavaScriptCallback('last();');
 check('nuJavaScriptCallback replaces the earlier callback', $cbJs === ['first();', 'a();', 'b();', 'done();'] && NuPhp::$js === ['first();', 'a();', 'b();', 'last();']);
 NuPhp::reset();
+
+// the change history: `code`, **bold** and *names*; plain asterisks and bullets stay
+$chg = NuUpdate::changeHtml("- *Save* and `a*b` and **bold**\n* a bullet 2 * 3 * 4 <i>x</i>");
+check('changeHtml inline marks', str_contains($chg, '<em>Save</em>') && str_contains($chg, '<strong>bold</strong>') && str_contains($chg, '2 * 3 * 4 &lt;i&gt;'), $chg);
+check('changeHtml keeps code', str_contains($chg, '<code>a*b</code>'), $chg);
 
 @unlink($cfg);
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";

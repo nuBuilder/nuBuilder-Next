@@ -15,6 +15,7 @@ if (!NuTutorial::allowed()) {
 	nu_fatal(t('err_forbidden'), t('err_forbidden_hint'), true);
 }
 
+NuDocLang::choose();
 $order = NuTutorial::order();
 $ids = array_keys($order);
 $all = NuTutorial::allLessons();                        // every lesson the reader may see: id => advanced | forte (advanced ⊇ basic)
@@ -85,7 +86,7 @@ nu_layout_start($title, 'home');
 	</div>
 </div>
 <?= nu_docs_update_notice('docs_newer_tutorial') ?>
-<?php if (nu_lang() !== 'en'): ?><div class="small text-body-secondary mb-2"><i class="bi bi-translate me-1"></i><?= h(t('tut_english')) ?></div><?php endif; ?>
+<?= NuDocLang::notice('tutorial', ['l' => $lesson ? $lesson['id'] : null]) ?>
 
 <?php if ($choose):
 	$nB = count(NuTutorial::order('basic')); $nA = count(NuTutorial::order('advanced')); $nF = count(NuTutorial::order('forte')); ?>

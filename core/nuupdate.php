@@ -891,7 +891,10 @@ final class NuUpdate
 			if (preg_match('/^#{2,4}\s+(.+)$/', $line, $m)) $html .= '<div class="fw-semibold mt-2">' . h($m[1]) . '</div>'; // ### heading (older entries)
 			else $html .= '<div>' . h($line) . '</div>';
 		}
-		return (string)preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', str_replace('<div></div>', '<div class="mt-2"></div>', $html));
+		// inline Markdown of the changelog: `code`, **bold**, *names of the interface*
+		$html = (string)preg_replace('/`([^`<>]+)`/', '<code>$1</code>', $html);
+		$html = (string)preg_replace('/(?<![*\w])\*(?![*\s])([^*<>\n]+?)(?<![\s*])\*(?![*\w])/u', '<em>$1</em>', (string)preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $html));
+		return str_replace('<div></div>', '<div class="mt-2"></div>', $html);
 	}
 
 	/** The "what's new" entries of a manifest that are newer than $from. */

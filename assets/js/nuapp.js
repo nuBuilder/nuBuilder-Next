@@ -2745,8 +2745,8 @@ window.nuPageNoGo = function (value) {
 			order.forEach(function (k, i) { v[k] = +p[i]; });
 			if (v.Y < 100) v.Y += 2000;
 		}
-		var dt = new Date(v.Y, v.m - 1, v.d);
-		if (v.Y < 1000 || dt.getFullYear() !== v.Y || dt.getMonth() !== v.m - 1 || dt.getDate() !== v.d) return null;
+		var day = new Date(v.Y, v.m - 1, v.d);
+		if (v.Y < 1000 || day.getFullYear() !== v.Y || day.getMonth() !== v.m - 1 || day.getDate() !== v.d) return null;
 		return v.Y + '-' + pad(v.m) + '-' + pad(v.d);
 	};
 	function enhance(inp) {

@@ -4354,47 +4354,16 @@
 
 	// width of the properties panel: drag its left edge (or ← / → on it), double-click / Home = standard width; stored per browser,
 	// 320 px … 60 % of the window. From about 620 px the sections flow into two columns (nudesign.css). Wide screens only.
-	var PANEL_W_STORE = 'nunext-ds-panel-w', PW_DEF = 340;
-	function panelW(w, save) {
-		w = Math.round(Math.max(320, Math.min(w, Math.max(320, window.innerWidth * 0.6))));
-		document.body.style.setProperty('--nu-ds-panel', w + 'px');
-		var sp = document.getElementById('nuDsSplit'); if (sp) sp.setAttribute('aria-valuenow', String(w));
-		if (save) { if (w === PW_DEF) nuStore.remove(PANEL_W_STORE); else nuStore.set(PANEL_W_STORE, String(w)); }   // set(null) would store the text "null"
-		window.dispatchEvent(new Event('resize'));              // the selection marks of the objects follow the narrower form
-		return w;
-	}
+	var PANEL_W = 340, panelSplit = null;
 	function panelSplitter() {
-		var sp = el('div', {'class': 'nuDsSplit', id: 'nuDsSplit', role: 'separator', 'aria-orientation': 'vertical', tabindex: '0',
-			'aria-valuemin': '320', 'aria-label': t('ds_panel_resize'), title: t('ds_panel_resize')});
-		document.body.appendChild(sp);
-		var saved = parseInt(nuStore.get(PANEL_W_STORE) || '0', 10) || 0;
-		if (saved && !phone.matches) panelW(saved, false);
-		sp.addEventListener('pointerdown', function (e) {
-			if (e.button !== 0) return;
-			e.preventDefault();
-			try { sp.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
-			document.documentElement.classList.add('nuDsResizing');
-			var vw = function () { return document.documentElement.clientWidth; };
-			var r0 = panel.getBoundingClientRect(), left = dockSide() === 'left';
-			var off = left ? e.clientX - r0.right : vw() - e.clientX - r0.width;   // where on the edge it was grabbed
-			var widthAt = function (x) { return left ? x - off - r0.left : vw() - x - off; };   // docked left: the right edge moves
-			var raf = 0, last = 0;
-			var move = function (ev) { last = widthAt(ev.clientX); if (!raf) raf = requestAnimationFrame(function () { raf = 0; panelW(last, false); }); };
-			var up = function (ev) {
-				sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up);
-				document.documentElement.classList.remove('nuDsResizing');
-				panelW(widthAt(ev.clientX), true);
-			};
-			sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
-		});
-		sp.addEventListener('dblclick', function () { panelW(PW_DEF, true); });
-		sp.addEventListener('keydown', function (e) {
-			var w = panel.getBoundingClientRect().width, grow = dockSide() === 'left' ? 'ArrowRight' : 'ArrowLeft';   // towards the form = wider
-			if (e.key === grow) { e.preventDefault(); panelW(w + 20, true); }
-			else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); panelW(w - 20, true); }
-			else if (e.key === 'Home') { e.preventDefault(); panelW(PW_DEF, true); }
-		});
+		panelSplit = NuUtil.splitter(panel, {cls: 'nuDsSplit', id: 'nuDsSplit', label: t('ds_panel_resize'), parent: document.body, min: 320, max: 0.6, def: PANEL_W,
+			store: 'nunext-ds-panel-w', busy: 'nuDsResizing', left: function () { return dockSide() === 'left'; }, wait: function () { return phone.matches; },
+			apply: function (w) {
+				document.body.style.setProperty('--nu-ds-panel', w + 'px');
+				window.dispatchEvent(new Event('resize'));          // the selection marks of the objects follow the narrower form
+			}});
 	}
+
 
 	// ------------------------------------------------------------------ dock: the panel on the right (default) or the left (the owner: Option A –
 	// rail | panel | form); the buttons in the panel head, its menu, Ctrl+Alt+← / →, or dragging the head to an edge. Stored per browser
@@ -4431,7 +4400,7 @@
 					item('left', 'bi-layout-sidebar', t('ds_dock_left'), k[0], function () { dock('left', true); }),
 					item('right', 'bi-layout-sidebar-reverse', t('ds_dock_right'), k[1], function () { dock('right', true); }),
 					el('li', {}, [el('hr', {'class': 'dropdown-divider'})]),
-					item('width', 'bi-arrows', t('ds_dock_reset'), '', function () { panelW(PW_DEF, true); })])])]);
+					item('width', 'bi-arrows', t('ds_dock_reset'), '', function () { panelSplit.set(PANEL_W, true); })])])]);
 	}
 	// drag the panel by its head: drop zones at both edges; letting go outside them (or Esc) puts it back
 	function dockDrag() {
