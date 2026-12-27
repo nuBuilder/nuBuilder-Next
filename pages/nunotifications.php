@@ -297,14 +297,26 @@ if ($tab === 'manage') {
 	if ($canSet) {
 		$opts = '';
 		foreach ([0, 30, 90, 180, 365, 730] as $d) $opts .= '<option value="' . $d . '"' . ($d === $keep ? ' selected' : '') . '>' . h($d ? t('aud_keep_days', $d) : t('aud_keep_ever')) . '</option>';
-		$settings = '<div class="collapse" id="ntfSettings"><div class="card shadow-sm mb-3"><form method="post" class="p-3 bg-body-tertiary d-flex flex-wrap align-items-end gap-3">'
+		$ps = NuPush::settings();
+		$sw = static fn(string $n, string $l, string $tip, bool $on, bool $dis = false): string => '<div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" role="switch" name="' . $n
+			. '" value="1" id="ntf_' . $n . '"' . ($on ? ' checked' : '') . ($dis ? ' disabled' : '') . '><label class="form-check-label" for="ntf_' . $n . '">' . h(t($l)) . '</label>' . NuListView::infoTip(t($tip)) . '</div>';
+		$why = NuPush::missing();
+		$notes = $why !== '' ? [$why] : [];
+		if ($why === '' && $ps['on']) {
+			if (!str_starts_with(NuSecurity::mailBaseUrl() ?: nu_base_url(), 'https://')) $notes[] = t('push_no_https');
+			if ((NuHousekeeping::lastCron() ?? 0) < time() - 3600) $notes[] = t('push_no_cron');
+		}
+		$pushSet = '<div>' . $sw('push', 'push_f_on', 'push_f_on_tip', $ps['on'] && $why === '', $why !== '') . $sw('push_title', 'push_f_title', 'push_f_title_tip', $ps['title'], $why !== '')
+			. implode('', array_map(static fn(string $x): string => '<div class="small text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1"></i>' . h($x) . '</div>', $notes)) . '</div>';
+		$settings = '<div class="collapse' . (isset($_GET['settings']) ? ' show' : '') . '" id="ntfSettings"><div class="card shadow-sm mb-3"><form method="post" class="p-3 bg-body-tertiary d-flex flex-wrap align-items-end gap-3">'
 			. nu_csrf_field() . '<input type="hidden" name="action" value="settings">'
 			. '<div><label class="form-label small mb-1" for="ntf_keep">' . h(t('ntf_keep')) . '</label>' . NuListView::infoTip(t('ntf_keep_tip'))
 			. '<select class="form-select form-select-sm" name="keep_days" id="ntf_keep">' . $opts . '</select></div>'
+			. $pushSet
 			. '<button type="submit" class="btn btn-sm nuBtnAct nuBtnSave"><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button></form></div></div>';
 	}
 	$buttons = ($canSend ? '<a class="btn nuAddBtn" href="' . h(nu_url('notifications', ['id' => 'new'])) . '" id="ntfNew"><i class="bi bi-plus-lg me-1"></i>' . h(t('ntf_new')) . '</a>' : '')
-		. ($canSet ? '<button class="btn btn-outline-secondary nuToolBtn" type="button" data-bs-toggle="collapse" data-bs-target="#ntfSettings" aria-expanded="false" aria-controls="ntfSettings" id="ntfSettingsBtn" title="'
+		. ($canSet ? '<button class="btn btn-outline-secondary nuToolBtn" type="button" data-bs-toggle="collapse" data-bs-target="#ntfSettings" aria-expanded="' . (isset($_GET['settings']) ? 'true' : 'false') . '" aria-controls="ntfSettings" id="ntfSettingsBtn" title="'
 			. h(t('aud_settings')) . '" aria-label="' . h(t('aud_settings'))
 			. '"><i class="bi bi-gear me-sm-1" aria-hidden="true"></i><span class="d-none d-sm-inline">' . h(t('aud_settings')) . '</span></button>' : '');
 	NuListView::page('notifications', ['before' => $tabs . $settings, 'active' => 'notifications', 'title_extra' => NuListView::infoTip(t('ntf_manage_hint')), 'buttons' => $buttons]);
@@ -324,6 +336,7 @@ echo $tabs;
 		<h1 class="h5 mb-0 fw-semibold d-inline-flex align-items-center gap-1"><?= h(t('ntf_mine')) ?><?= NuListView::infoTip(t('ntf_mine_hint')) ?></h1>
 		<div class="d-flex flex-wrap gap-2">
 			<?= nu_back_button() ?>
+			<button class="btn btn-outline-secondary" type="button" data-nu-bell-set id="ntfDevice"><i class="bi bi-volume-up me-1"></i><?= h(t('push_title')) ?></button>
 			<?php if ($unread): ?><form method="post"><?= nu_csrf_field() ?><input type="hidden" name="action"
 				value="readall"><button class="btn btn-outline-secondary" type="submit"
 				id="ntfReadAll"><i class="bi bi-envelope-open me-1"></i><?= h(t('ntf_mark_all')) ?></button></form><?php endif; ?>

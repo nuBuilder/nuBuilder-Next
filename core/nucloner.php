@@ -17,6 +17,8 @@ defined('NU_ROOT') || exit;
  *   - into an existing form: new tabs after its own, object ids that exist there get a suffix (_2, _3 …) – reported;
  *   - object PHP keeps its code (nuBuilder's cloner lost it), events / PHP / select rows follow the new object ids;
  *   - optional: copy the rights of the access levels for the cloned forms;
+ *   - what the form uses can go along (core/nuclonerrefs.php): tables as SQL (structure or structure + data) or – in this database – a copy
+ *     of the form's own table that the new form then uses; procedures, lookup forms, reports and e-mail templates;
  *   - the dump has a header, comments per table, NULL for empty columns, and runs on MySQL / MariaDB, MSSQL and SQLite
  *     (REPLACE INTO only for MySQL / SQLite); the result lists how many rows were copied per table.
  */
@@ -27,6 +29,14 @@ final class NuCloner
 	/** Form PHP / object PHP: <form or object id>_<event> */
 	private const HOOK_RE = '/^[A-Z]{2,3}$/';
 
+	/** Events of form / object PHP and what the pages call them. */
+	public const EVENTS = ['BB' => 'Before Browse', 'BE' => 'Before Edit', 'BS' => 'Before Save', 'AS' => 'After Save', 'BD' => 'Before Delete', 'AD' => 'After Delete', 'AB' => 'After Browse'];
+
+	private const CODE_COLUMNS = [
+		'zzzzsys_form' => ['sfo_javascript', 'sfo_browse_javascript', 'sfo_edit_javascript'], 'zzzzsys_event' => ['sev_javascript'],
+		'zzzzsys_object' => ['sob_html_code', 'sob_html_javascript', 'sob_input_javascript', 'sob_lookup_javascript'], 'zzzzsys_php' => ['sph_php', 'sph_javascript'],
+	];
+
 	private NuDB $db;
 	private array $o;
 	private array $sql = [];
@@ -36,6 +46,19 @@ final class NuCloner
 	private array $cloned = [];          // source form id => new form id (subforms used twice)
 	private bool $hasSelect;
 	private string $lastTable = '';
+	private array $refs;                 // the choices for tables and items (NuClonerRefs::options)
+	private array $tableMap = [];        // this database: old table => its copy
+	private array $itemIds = [];         // kind => source id => id of the copy
+	private array $itemCodes = [];       // procedures and reports in code: old id / code => new code
+	private bool $keep = false;          // writing something that keeps its ids and codes (dump: a procedure, lookup form …)
+	private string $guard = '';          // … only where it is missing: the condition of its INSERTs
+	private array $links = [];           // dump: objects pointing to such things [object id, column, kind, id]
+	private array $place = ['', ''];     // form and object being copied (for the notes about table names in code)
+	private array $mentions = [];
+	private array $items = [];           // kind => ids ticked for this job
+	private array $kept = [];            // dump: forms written with their own ids
+	private array $last = [];            // dump: the row of a guarded form, written after its other rows
+	private array $tableRows = [];       // table => records written or copied
 
 	/**
 	 * Options: source, dest ('' = new form), code, description, tabs (tab ids, [] = all), objects, subforms (bool), subform_ids
@@ -45,7 +68,8 @@ final class NuCloner
 	{
 		$this->db = $db;
 		$this->o  = $options + ['dest' => '', 'code' => '', 'description' => '', 'tabs' => [], 'objects' => true, 'subforms' => false, 'subform_ids' => [],
-			'iframes' => false, 'iframe_ids' => [], 'access' => false, 'dump' => false, 'new_pks' => true, 'replace' => false, 'notes' => '', 'target' => ''];
+			'iframes' => false, 'iframe_ids' => [], 'access' => false, 'dump' => false, 'new_pks' => true, 'replace' => false, 'notes' => '', 'target' => '', 'refs' => []];
+		$this->refs = NuClonerRefs::options($this->o['refs']);
 		if (!$this->o['dump']) { $this->o['new_pks'] = true; $this->o['replace'] = false; }   // keeping keys would collide with the source
 		// SQL of the dump: for MySQL / MariaDB or for SQL Server – default the database this runs on
 		$this->o['target'] = in_array($this->o['target'], ['mysql', 'sqlsrv'], true) ? $this->o['target'] : ($db->type === 'sqlsrv' ? 'sqlsrv' : 'mysql');
@@ -114,7 +138,7 @@ final class NuCloner
 
 	// ================================================================== run
 
-	/** @return array{form_id: string, code: string, sql: ?string, counts: array, renamed: array, warnings: array} */
+	/** @return array{form_id: string, code: string, sql: ?string, counts: array, tables: array<string, int>, copies: array<string, string>, renamed: array, warnings: array} */
 	public function run(): array
 	{
 		$src = (string)$this->o['source'];
@@ -130,8 +154,11 @@ final class NuCloner
 			$this->o['code'] = $code;
 		}
 
+		$this->prepareItems();
+		if (!$this->o['dump']) $this->copyTables($src, $dest);          // creating a table ends a transaction in MySQL: before it
+
 		$work = function () use ($src, $dest): string {
-			if ($this->o['dump']) $this->header($src);
+			if ($this->o['dump']) { $this->header($src); $this->dumpTables(); }
 			if ($dest === '') {
 				$f2 = $this->cloneForm($src, $this->o['code'] !== '' ? (string)$this->o['code'] : null, trim((string)$this->o['description']) ?: null);
 				$tabMap = $this->cloneTabs($src, $f2, $this->o['tabs'], '', 0);
@@ -145,35 +172,51 @@ final class NuCloner
 				$this->followForms($objMap, 'subform', 'sob_subform_zzzzsys_form_id', (bool)$this->o['subforms'], (array)$this->o['subform_ids']);
 				$this->followForms($objMap, 'run', 'sob_run_zzzzsys_form_id', (bool)$this->o['iframes'], (array)$this->o['iframe_ids']);
 			}
+			$this->cloneItems();
 			if ($this->o['access']) $this->cloneAccess();
 			return $f2;
 		};
-		$f2 = $this->o['dump'] ? $work() : $this->db->transaction(static fn() => $work());
+		try {
+			$f2 = $this->o['dump'] ? $work() : $this->db->transaction(static fn() => $work());
+		} catch (Throwable $e) {
+			$this->dropCopies();
+			throw $e;
+		}
+		foreach ($this->mentions as $t => $where) $this->warnings[] = t('clr_warn_code', $t, implode(', ', array_slice(array_keys($where), 0, 12)) . (count($where) > 12 ? ' …' : ''));
 
 		if (!$this->o['dump']) {                // after the commit: a problem here must not report the clone as failed
 			try { NuFormHistory::snapshot($f2, 'cloned from ' . $f1['sfo_code']); } catch (Throwable $e) { error_log('nuBuilder Next cloner history: ' . $e->getMessage()); }
-			NuLog::write('form_cloned', 'zzzzsys_form', $f2, ['from' => (string)$f1['sfo_code'], 'counts' => $this->counts]);
+			NuLog::write('form_cloned', 'zzzzsys_form', $f2, ['from' => (string)$f1['sfo_code'], 'counts' => $this->counts] + ($this->tableMap ? ['tables' => $this->tableMap] : []));
+		} else {
+			NuLog::write('form_sql_created', 'zzzzsys_form', $src, ['form' => (string)$f1['sfo_code'], 'tables' => $this->tableRows]);
 		}
 		$code = (string)($this->db->value('SELECT sfo_code FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$f2]) ?? $this->o['code']);
 		return ['form_id' => $f2, 'code' => $code !== '' ? $code : (string)$this->o['code'], 'sql' => $this->o['dump'] ? implode("\n", $this->sql) . "\n" : null,
-			'counts' => $this->counts, 'renamed' => $this->renamed, 'warnings' => $this->warnings];
+			'counts' => $this->counts, 'tables' => $this->tableRows, 'copies' => $this->tableMap, 'renamed' => $this->renamed, 'warnings' => $this->warnings];
 	}
 
 	/** LIKE pattern "<id>_…" (use with ESCAPE '!'). */
 	private static function prefix(string $id): string { return str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $id) . '!_%'; }
 
-	private function pk(string $old): string { return $this->o['new_pks'] ? nu_id() : $old; }
+	private function pk(string $old): string { return $this->o['new_pks'] && !$this->keep ? nu_id() : $old; }
 
 	/** Insert (or add to the dump). $label: comment above the first row of a table. */
 	private function write(string $table, array $row, string $label = ''): void
 	{
 		$this->counts[$table] = ($this->counts[$table] ?? 0) + 1;
+		$row = $this->point($table, $row);
 		if (!$this->o['dump']) { $this->db->insert($table, $row); return; }
 		if ($this->lastTable !== $table . $label) {
 			$this->sql[] = "\n-- " . $table . ($label !== '' ? ': ' . $label : '');
 			$this->lastTable = $table . $label;
 		}
 		$vals = array_map(fn($v) => $v === null ? 'NULL' : (is_int($v) || is_float($v) ? (string)$v : self::literal((string)$v, $this->o['target'])), array_values($row));
+		if ($this->guard !== '') {                       // only where it is missing – INSERT … SELECT … WHERE NOT EXISTS
+			$this->sql[] = 'INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') SELECT ' . implode(', ', $vals)
+				. ($this->o['target'] === 'sqlsrv' ? '' : ' FROM DUAL') . ' WHERE ' . $this->guard . ';';
+			return;
+		}
+		if ($this->keep) $this->sql[] = 'DELETE FROM ' . $table . ' WHERE ' . $table . '_id = ' . self::literal((string)$row[$table . '_id'], $this->o['target']) . ';';
 		$this->sql[] = ($this->o['replace'] ? 'REPLACE INTO ' : 'INSERT INTO ') . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', $vals) . ');';
 	}
 
@@ -197,6 +240,7 @@ final class NuCloner
 		$this->sql[] = '-- Form: ' . $f['sfo_code'] . ' – ' . $f['sfo_description'] . ' · table ' . $f['sfo_table'] . ' · type ' . $f['sfo_type'];
 		$this->sql[] = '-- New primary keys: ' . ($this->o['new_pks'] ? 'yes' : 'no (same ids as the source)');
 		if (trim((string)$this->o['notes']) !== '') foreach (preg_split('/\R/', trim((string)$this->o['notes'])) as $l) $this->sql[] = '-- Notes: ' . $l;
+		if ($this->o['target'] === 'mysql') $this->sql[] = "\nSET NAMES utf8mb4;";          // a client with another default would damage accents and dashes
 	}
 
 	// ------------------------------------------------------------------ form, tabs, browse, PHP, selects
@@ -205,11 +249,12 @@ final class NuCloner
 	{
 		if (isset($this->cloned[$f1])) return $this->cloned[$f1];
 		$row = $this->db->one('SELECT * FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$f1]);
-		$f2  = $this->pk($f1);
+		$f2  = $this->itemIds['form'][$f1] ?? $this->pk($f1);
 		$row['zzzzsys_form_id'] = $f2;
-		if ($this->o['new_pks']) $row['sfo_code'] = $code ?? self::freeCode($this->db, (string)$row['sfo_code']);
+		$this->place = [(string)$row['sfo_code'], ''];
+		if ($this->o['new_pks'] && !$this->keep) $row['sfo_code'] = $code ?? self::freeCode($this->db, (string)$row['sfo_code']);
 		if ($description !== null) $row['sfo_description'] = $description;
-		$this->write('zzzzsys_form', $row, (string)$row['sfo_code']);
+		if ($this->guard === '') $this->write('zzzzsys_form', $row, (string)$row['sfo_code']); else $this->last = $row;   // its other rows first: they ask whether it exists
 		$this->cloned[$f1] = $f2;
 		// page form: its settings row goes along, the files do not
 		if ((string)$row['sfo_type'] === 'page' && $this->db->tableExists(NuPage::TABLE)
@@ -238,7 +283,7 @@ final class NuCloner
 			$ev = substr((string)$p['zzzzsys_php_id'], strlen($old) + 1);
 			if (!preg_match(self::HOOK_RE, $ev)) continue;
 			$p['zzzzsys_php_id'] = $new . '_' . $ev;
-			if ((string)$p['sph_code'] === $old . '_' . $ev || $this->o['new_pks']) $p['sph_code'] = $new . '_' . $ev;
+			if ((string)$p['sph_code'] === $old . '_' . $ev || ($this->o['new_pks'] && !$this->keep)) $p['sph_code'] = $new . '_' . $ev;
 			$this->write('zzzzsys_php', $p);
 		}
 	}
@@ -302,6 +347,7 @@ final class NuCloner
 				$this->renamed[] = [$field, $o['sob_all_id']];
 			}
 			$taken[strtolower((string)$o['sob_all_id'])] = true;
+			$this->place[1] = $field;
 			$this->write('zzzzsys_object', $o);
 			foreach ($this->db->all('SELECT * FROM zzzzsys_event WHERE sev_zzzzsys_object_id = ?', [$oldId]) as $e) {
 				$e['zzzzsys_event_id'] = $this->pk((string)$e['zzzzsys_event_id']);
@@ -310,6 +356,7 @@ final class NuCloner
 			}
 			$this->cloneHooks($oldId, $new);
 			$this->cloneSelects($oldId, $new);
+			$this->place[1] = '';
 			$out[$new] = $src;
 		}
 		if ($skipped) $this->warnings[] = t('cl_warn_skipped', $skipped);
@@ -349,11 +396,294 @@ final class NuCloner
 	private function cloneAccess(): void
 	{
 		foreach ($this->cloned as $old => $new) {
+			if (isset($this->kept[$old])) continue;                 // written with the form itself
 			foreach ($this->db->all('SELECT * FROM zzzzsys_access_form WHERE slf_zzzzsys_form_id = ?', [$old]) as $r) {
 				$r['zzzzsys_access_form_id'] = $this->pk((string)$r['zzzzsys_access_form_id']);
 				$r['slf_zzzzsys_form_id'] = $new;
 				$this->write('zzzzsys_access_form', $r);
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ what the form uses: tables, procedures, lookup forms …
+
+	/** The ticked items of this job: kind => ids that exist. */
+	private function picked(): array
+	{
+		$out = array_fill_keys(NuClonerRefs::KINDS, []);
+		foreach ($this->refs['items'][$this->o['dump'] ? 'dump' : 'clone'] as $k => $on) {
+			$p = $on ? NuClonerRefs::key((string)$k) : null;
+			if (!$p) continue;
+			[$tb, $pk] = NuClonerRefs::SOURCES[$p[0]];
+			if (!$this->db->tableExists($tb) || !$this->db->value("SELECT COUNT(*) FROM $tb WHERE $pk = ?", [$p[1]])) continue;
+			if ($p[0] === 'form' && ($p[1] === (string)$this->o['source'] || self::cloneable($this->db, $p[1]) !== null)) continue;
+			$out[$p[0]][] = $p[1];
+		}
+		return $out;
+	}
+
+	/** In this database every copy gets a new id and code – known before the first row is written, so all rows point to the copies. */
+	private function prepareItems(): void
+	{
+		$this->items = $this->picked();
+		if ($this->o['dump']) return;
+		foreach ($this->items as $kind => $ids) {
+			[$tb, , $code] = NuClonerRefs::SOURCES[$kind];
+			foreach ($ids as $id) {
+				$this->itemIds[$kind][$id] = nu_id();
+				if ($kind !== 'procedure' && $kind !== 'report') continue;
+				$old = NuClonerRefs::codeOf($this->db, $kind, $id);
+				$new = NuClonerRefs::freeCode($this->db, $tb, $code, $old);
+				$this->itemCodes[$kind][$id] = $this->itemCodes[$kind][$old] = $new;
+			}
+		}
+	}
+
+	/** Copies of the form's own tables (and those of the sub-forms copied with it). */
+	private function copyTables(string $src, string $dest): void
+	{
+		$own = [];
+		foreach ($this->copiedForms($src, $dest) as $f) {
+			$t = (string)$this->db->value('SELECT sfo_table FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$f]);
+			if ($t !== '') $own[strtolower($t)] = true;
+		}
+		$plan = []; $names = [];
+		foreach ($this->refs['copy'] as $old => $c) {
+			if ($c['mode'] === 'keep' || !isset($own[strtolower((string)$old)]) || !NuClonerRefs::allowedTable((string)$old)) continue;
+			$new = $c['name'] !== '' ? $c['name'] : NuClonerRefs::freeTable($this->db, (string)$old);
+			$bad = isset($names[strtolower($new)]) ? t('clr_err_exists', $new) : NuClonerRefs::nameProblem($this->db, $new);
+			if ($bad !== '') throw new RuntimeException($bad);
+			$names[strtolower($new)] = true;
+			$plan[(string)$old] = [$new, $c['mode'] === 'data'];
+		}
+		try {
+			foreach ($plan as $old => [$new, $data]) {
+				$this->tableMap[$old] = $new;
+				$this->tableRows[$new] = NuClonerRefs::copyTable($this->db, (string)$old, $new, $data);
+			}
+		} catch (Throwable $e) {
+			$this->dropCopies();
+			throw $e;
+		}
+	}
+
+	/** The source form and the sub-forms / iframe forms that are copied with it. @return list<string> */
+	private function copiedForms(string $src, string $dest): array
+	{
+		$out = $dest === '' ? [$src] : [];
+		$info = $this->o['objects'] ? self::info($this->db, $src) : null;
+		foreach ([['subforms', 'subform_ids'], ['iframes', 'iframe_ids']] as [$key, $ids]) {
+			if (!$info || !$this->o[$key]) continue;
+			foreach ($info[$key] as $o) {
+				if ($this->o['tabs'] && !in_array($o['tab'], $this->o['tabs'], true)) continue;
+				if (!$this->o[$ids] || in_array($o['id'], $this->o[$ids], true)) $out[] = $o['form'];
+			}
+		}
+		return array_values(array_unique($out));
+	}
+
+	/** After an error: the tables made for this copy go again (only ones that did not exist before). */
+	private function dropCopies(): void
+	{
+		foreach ($this->tableMap as $new) {
+			try { $this->db->exec($this->db->dropTableSql($new)); } catch (Throwable $ig) { nu_ignored($ig, 'table of a failed copy'); }
+		}
+		$this->tableMap = [];
+	}
+
+	private function dumpTables(): void
+	{
+		$tables = array_filter($this->refs['tables'], static fn($m) => $m !== 'none');
+		if (!$tables) return;
+		if (!NuClonerRefs::sameKind($this->db, $this->o['target'])) { $this->warnings[] = t('clr_other_kind'); return; }
+		$d = NuClonerRefs::dump($this->db, $tables, $this->refs['overwrite']);
+		array_push($this->sql, ...$d['sql']);
+		array_push($this->warnings, ...$d['warnings']);
+		$this->tableRows = $d['rows'];
+	}
+
+	/** Procedures, lookup forms, reports and e-mail templates: copies here, or SQL that adds them where they are missing. */
+	private function cloneItems(): void
+	{
+		foreach ($this->items['form'] as $id) $this->item('form', $id, function () use ($id): void { $this->wholeForm($id); });
+		foreach ($this->items['procedure'] as $id) {
+			$this->item('procedure', $id, function () use ($id): void {
+				$p = $this->db->one('SELECT * FROM zzzzsys_php WHERE zzzzsys_php_id = ?', [$id]);
+				$p['sph_zzzzsys_form_id'] = $this->cloned[(string)$p['sph_zzzzsys_form_id']] ?? $p['sph_zzzzsys_form_id'];
+				$this->itemRights('zzzzsys_access_php', 'slp_zzzzsys_php_id', $id, $this->itemIds['procedure'][$id] ?? $id);
+				$this->itemRow('procedure', $id, $p);
+			});
+		}
+		foreach ($this->items['report'] as $id) {
+			$this->item('report', $id, function () use ($id): void {
+				$r = $this->db->one('SELECT * FROM zzzzsys_report WHERE zzzzsys_report_id = ?', [$id]);
+				$r['sre_zzzzsys_form_id'] = $this->cloned[(string)$r['sre_zzzzsys_form_id']] ?? $r['sre_zzzzsys_form_id'];
+				$r['sre_zzzzsys_php_id'] = $this->reportSource((string)$r['sre_zzzzsys_php_id']);
+				$this->itemRights('zzzzsys_access_report', 'sre_zzzzsys_report_id', $id, $this->itemIds['report'][$id] ?? $id);
+				$this->itemRow('report', $id, $r);
+			});
+		}
+		foreach ($this->items['emailtemplate'] as $id) {
+			$this->item('emailtemplate', $id, function () use ($id): void {
+				$e = $this->db->one('SELECT * FROM zzzzsys_email_template WHERE zzzzsys_email_template_id = ?', [$id]);
+				$e['emt_form_id'] = $this->cloned[(string)$e['emt_form_id']] ?? $e['emt_form_id'];
+				$this->itemRow('emailtemplate', $id, $e);
+			});
+		}
+		$this->linkByCode();
+	}
+
+	/** One item: as it is in the dump (guarded, or replacing what exists there), as a copy in this database. */
+	private function item(string $kind, string $id, callable $write): void
+	{
+		if (!$this->o['dump']) { $this->place = [NuClonerRefs::codeOf($this->db, $kind, $id), '']; $write(); return; }
+		if ($kind === 'form' && isset($this->cloned[$id])) return;            // copied as a sub-form already
+		[$tb, $pk, $code] = NuClonerRefs::SOURCES[$kind];
+		$c = NuClonerRefs::codeOf($this->db, $kind, $id);
+		$lit = fn(string $v): string => self::literal($v, $this->o['target']);
+		$same = $pk . ' = ' . $lit($id) . ($kind === 'emailtemplate' ? '' : ' OR ' . $code . ' = ' . $lit($c));   // templates: one code per language
+		$this->keep = true;
+		$this->lastTable = '';
+		$this->sql[] = "\n-- " . $kind . ' ' . $c . ' – ' . ($this->refs['overwrite'] ? 'REPLACES an existing one' : 'only where it is missing');
+		if ($this->refs['overwrite']) {
+			if ($kind === 'form') {
+				$this->sql[] = 'DELETE FROM zzzzsys_event WHERE sev_zzzzsys_object_id IN (SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ' . $lit($id) . ');';
+				foreach (['zzzzsys_object' => 'sob_all_zzzzsys_form_id', 'zzzzsys_tab' => 'syt_zzzzsys_form_id', 'zzzzsys_browse' => 'sbr_zzzzsys_form_id'] as $t => $col) {
+					$this->sql[] = 'DELETE FROM ' . $t . ' WHERE ' . $col . ' = ' . $lit($id) . ';';
+				}
+			}
+			$this->sql[] = 'DELETE FROM ' . $tb . ' WHERE ' . $same . ';';
+		} else {
+			$this->guard = 'NOT EXISTS (SELECT 1 FROM ' . $tb . ' WHERE ' . $same . ')';
+		}
+		try { $write(); } finally { $this->keep = false; $this->guard = ''; }
+	}
+
+	/** A lookup (or other) form with everything that belongs to it. */
+	private function wholeForm(string $id): void
+	{
+		if (isset($this->cloned[$id])) return;
+		if ($this->keep) $this->kept[$id] = true;
+		$copy = $this->cloneForm($id, null, null);
+		$this->cloneObjects($id, $copy, $this->cloneTabs($id, $copy, [], '', 0), false);
+		if ($this->keep) $this->itemRights('zzzzsys_access_form', 'slf_zzzzsys_form_id', $id, $copy);
+		if ($this->last) { $row = $this->last; $this->last = []; $this->write('zzzzsys_form', $row, (string)$row['sfo_code']); }
+	}
+
+	private function itemRow(string $kind, string $id, array $row): void
+	{
+		[$tb, $pk, $code] = NuClonerRefs::SOURCES[$kind];
+		if (!$this->o['dump']) {
+			$row[$pk] = $this->itemIds[$kind][$id];
+			$row[$code] = $this->itemCodes[$kind][$id] ?? NuClonerRefs::freeCode($this->db, $tb, $code, (string)$row[$code]);
+		}
+		$this->write($tb, $row, (string)$row[$code]);
+	}
+
+	/** Rights of the access levels on an item (option "Copy access level rights"). */
+	private function itemRights(string $table, string $col, string $old, string $new): void
+	{
+		if (!$this->o['access']) return;
+		foreach ($this->db->all("SELECT * FROM $table WHERE $col = ?", [$old]) as $r) {
+			$r[$table . '_id'] = $this->pk((string)$r[$table . '_id']);
+			$r[$col] = $new;
+			$this->write($table, $r);
+		}
+	}
+
+	/** Source of a report: a table, a procedure, or an SQL builder query, which goes along. */
+	private function reportSource(string $src): string
+	{
+		if (!preg_match('/^(TABLE|SQL|PROCEDURE):(.+)$/', $src, $m)) $m = [$src, '', $src];
+		$pre = $m[1] === '' ? '' : $m[1] . ':';
+		if ($m[1] === 'TABLE') return $pre . ($this->tableMap[$m[2]] ?? $m[2]);
+		if (isset($this->itemIds['procedure'][$m[2]])) return $pre . $this->itemIds['procedure'][$m[2]];
+		if ($m[1] === 'PROCEDURE' || !$this->hasSelect || !($s = $this->db->one('SELECT * FROM zzzzsys_select WHERE zzzzsys_select_id = ?', [$m[2]]))) return $src;
+		if ($this->o['dump']) {                     // its own guard: the query may exist where the report does not
+			$guard = $this->guard;
+			if ($guard !== '') $this->guard = 'NOT EXISTS (SELECT 1 FROM zzzzsys_select WHERE zzzzsys_select_id = ' . self::literal($m[2], $this->o['target']) . ')';
+			else $this->sql[] = 'DELETE FROM zzzzsys_select_clause WHERE ssc_zzzzsys_select_id = ' . self::literal($m[2], $this->o['target']) . ';';
+			$new = $m[2];
+		} elseif (!$this->tableMap) {
+			return $src;                             // the same query on the same tables: shared
+		} else {
+			$new = $s['zzzzsys_select_id'] = nu_id();
+			if ((string)($s['sse_code'] ?? '') !== '') $s['sse_code'] = NuClonerRefs::freeCode($this->db, 'zzzzsys_select', 'sse_code', (string)$s['sse_code']);
+		}
+		foreach ($this->db->all('SELECT * FROM zzzzsys_select_clause WHERE ssc_zzzzsys_select_id = ?', [$m[2]]) as $c) {
+			$c['zzzzsys_select_clause_id'] = $this->pk((string)$c['zzzzsys_select_clause_id']);
+			$c['ssc_zzzzsys_select_id'] = $new;
+			$this->write('zzzzsys_select_clause', $c);
+		}
+		$this->write('zzzzsys_select', $s);
+		if (isset($guard)) $this->guard = $guard;
+		return $pre . $new;
+	}
+
+	/** Dump: where the other database has a procedure, report or form of the same code under another id, the new objects use that one. */
+	private function linkByCode(): void
+	{
+		if (!$this->links) return;
+		$this->sql[] = "\n-- zzzzsys_object: things that exist there under another id";
+		foreach ($this->links as [$obj, $col, $kind, $id]) {
+			[$tb, $pk, $code] = NuClonerRefs::SOURCES[$kind];
+			$lit = fn(string $v): string => self::literal($v, $this->o['target']);
+			$by = "FROM $tb WHERE $code = " . $lit(NuClonerRefs::codeOf($this->db, $kind, $id));
+			$this->sql[] = "UPDATE zzzzsys_object SET $col = (SELECT MIN($pk) $by) WHERE zzzzsys_object_id = " . $lit($obj)
+				. " AND NOT EXISTS (SELECT 1 FROM $tb WHERE $pk = " . $lit($id) . ") AND EXISTS (SELECT 1 $by);";
+		}
+	}
+
+	/** A row before it is written: references to copied items, calls in code, and the names of copied tables. */
+	private function point(string $table, array $row): array
+	{
+		if ($table === 'zzzzsys_object') {
+			$type = (string)$row['sob_all_type'];
+			$run = ['P' => 'procedure', 'R' => 'report'][strtoupper(trim((string)($row['sob_run_type'] ?? '')))] ?? 'form';
+			foreach (['sob_lookup_zzzzsys_form_id' => ['lookup', 'form'], 'sob_subform_zzzzsys_form_id' => ['subform', 'form'], 'sob_run_zzzzsys_form_id' => ['run', $run],
+				'sob_select_procedure' => ['', 'procedure'], 'sob_display_procedure' => ['', 'procedure'], 'sob_lookup_php' => ['', 'procedure']] as $col => [$only, $kind]) {
+				$v = (string)($row[$col] ?? '');
+				if ($v === '' || ($only !== '' && $only !== $type)) continue;
+				if (isset($this->itemIds[$kind][$v])) $row[$col] = $this->itemIds[$kind][$v];
+				elseif ($kind === 'procedure' && isset($this->itemCodes[$kind][$v])) $row[$col] = $this->itemCodes[$kind][$v];
+				elseif ($this->o['dump'] && !$this->keep && in_array($v, $this->items[$kind], true)) $this->links[] = [(string)$row['zzzzsys_object_id'], $col, $kind, $v];
+			}
+		}
+		foreach (self::CODE_COLUMNS[$table] ?? [] as $col) {
+			if ((string)($row[$col] ?? '') === '') continue;
+			$row[$col] = self::recode((string)$row[$col], $this->itemCodes);
+			foreach ($this->tableMap as $old => $new) {
+				if (!preg_match('/(?<![\w$])' . preg_quote((string)$old, '/') . '(?![\w$])/i', (string)$row[$col])) continue;
+				$ev = $table === 'zzzzsys_php' ? (self::EVENTS[substr((string)$row['zzzzsys_php_id'], -2)] ?? 'PHP') : 'JavaScript';
+				$this->mentions[(string)$old][implode(' · ', array_filter([$this->place[0], $this->place[1], $ev]))] = true;
+			}
+		}
+		if (!$this->tableMap) return $row;
+		$is = array_change_key_case($this->tableMap, CASE_LOWER);
+		foreach (['zzzzsys_form' => ['sfo_table'], 'zzzzsys_object' => ['sob_all_table', 'sob_subform_table', 'sob_lookup_table']][$table] ?? [] as $col) {
+			$v = strtolower((string)($row[$col] ?? ''));
+			if (isset($is[$v])) $row[$col] = $is[$v];
+		}
+		$sql = fn(string $v): string => NuClonerRefs::renameTables($v, $this->tableMap);
+		foreach (['zzzzsys_form' => ['sfo_browse_sql'], 'zzzzsys_browse' => ['sbr_display'], 'zzzzsys_object' => ['sob_select_sql', 'sob_display_sql'], 'zzzzsys_select' => ['sse_sql'],
+			'zzzzsys_select_clause' => ['ssc_field']][$table] ?? [] as $col) {
+			if ((string)($row[$col] ?? '') !== '') $row[$col] = $sql((string)$row[$col]);
+		}
+		foreach (['zzzzsys_form' => 'sfo_json', 'zzzzsys_object' => 'sob_all_json', 'zzzzsys_select' => 'sse_json'] as $t => $col) {
+			if ($t !== $table || (string)($row[$col] ?? '') === '') continue;
+			$row[$col] = NuClonerRefs::mapJson((string)$row[$col], static fn(string $v): string => $table === 'zzzzsys_select' && isset($is[strtolower($v)]) ? $is[strtolower($v)]
+				: (preg_match('/\bFROM\b/i', $v) ? $sql($v) : $v));
+		}
+		return $row;
+	}
+
+	/** Calls like nuRunPHPHidden('code') / nuRunReport('code') with the codes of the copies. Public for the tests. */
+	public static function recode(string $code, array $codes): string
+	{
+		if (!$codes) return $code;
+		return (string)preg_replace_callback('~\b(nuRunPHP\w*|nuRunProcedure|nuProcedure|nuEval|nuRunReport\w*)(\s*\(\s*)([\'"])([^\'"\r\n]{1,120})\3~', static function (array $m) use ($codes): string {
+			$new = $codes[str_starts_with($m[1], 'nuRunReport') ? 'report' : 'procedure'][$m[4]] ?? null;
+			return $new === null ? $m[0] : $m[1] . $m[2] . $m[3] . $new . $m[3];
+		}, $code);
 	}
 }

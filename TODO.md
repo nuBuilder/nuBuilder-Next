@@ -4,8 +4,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Decisions for the owner
 
-- [ ] **Notifications: sound and phone** – to decide: an optional chime per user for new notifications (also from a background tab on computers)
-      and Web Push through the installable app (HTTPS, cron, iOS 16.4+ with the app on the Home Screen; neutral text on the lock screen by default).
+- [ ] **Globeadmin sign-in on localhost without a password** – options: 1 button on the sign-in page (recommended) · 2 fully automatic ·
+      3 auto-login link also for the globeadmin. Only with a variable in nuconfig.php (never in the database) and developer mode, browser and
+      server on the same computer, address localhost / 127.0.0.1, no sign of a proxy; logged, red in the security check otherwise.
 - [ ] **Hash variables in SQL outside quotes** (0.8.1632, security review) – `WHERE id = #X#` puts an escaped but unquoted value into
   the SQL, so a value from the browser (a property) can add SQL there. Options: A turn on bound parameters by default
   ($nuDevSelectQueryRunParameterised; breaks SQL pieces kept in hash variables – `WHERE #FILTER#` set by nuSetProperty in Before Browse –
@@ -52,7 +53,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       user import, Adminer through nudbadmin.php, the SQL builder list ('SQL:' + id).
 - [ ] **ORDER BY fix** (0.8.792): browse lists, sub-forms and data exports on the owner's SQL Server Express.
 - [ ] **Compatibility check card "SQL that SQL Server does not understand"** (0.8.791) on the owner's forms.
-- [ ] **Form cloner dump for SQL Server** (0.8.794): the N'…' dump run in SSMS.
+- [ ] **Form cloner dump for SQL Server** (0.8.794 / 0.8.1696): the N'…' dump run in SSMS – also with tables (structure, data, identity
+      columns, a view), procedures and a lookup form; a clone with a copy of its table on SQL Server.
 - [ ] **Fresh installation with the language choice** (0.8.790) on SQL Server.
 - [ ] **CI job mssql** (0.8.889 / 0.8.903): check the next Actions run – sample application installed, every self-test check ok (report
       skipped: no TCPDF there), no PHP messages.
@@ -96,6 +98,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Session lock given up for long reads** (0.8.1341) – please verify on the live server (PHP-FPM / Apache; the test site's PHP server
       answers one request at a time): a dashboard with several widgets fills side by side; while a large report or an Excel export is being
       built, another tab of the same user keeps working; the report of a procedure and Save / E-mail of a report behave as before.
+- [ ] **Sound and phone notifications, please verify** (0.8.1697) – on the live server with https://: an Android phone, an iPhone from the Home Screen,
+      a computer; *Send a test*, a scheduled one with cron, sign out / in, two users on one device; hosts whose firewall blocks the push services.
 - [ ] **Bell without a request after each page load** (0.8.1341) – a new notification still shows at once on the next page and within a
       minute on an open page; "must confirm" ones open their dialogue right after signing in.
 - [ ] **CI on PHP 8.5 / 8.6** (0.8.1515 / 0.8.1516) – the rows 8.5 and 8.6 run the installer wizard and the browser tests of dev/tests/e2e/php-new.txt, and 8.6 is no longer a nightly row (a failure turns the run red): check their first run.

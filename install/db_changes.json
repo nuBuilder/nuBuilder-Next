@@ -1,6 +1,6 @@
 {
     "format": 1,
-    "version": "0.8.1695",
+    "version": "0.8.1698",
     "steps": [
         {
             "id": "0001-own-tables",
@@ -615,6 +615,22 @@
                     "table": "zzzzsys_nunext_signup_invite",
                     "kind": "table",
                     "what": "created when missing"
+                }
+            ]
+        },
+        {
+            "id": "0048-push",
+            "description": "Notifications on phones and computers while closed (zzzzsys_nunext_push); off until switched on",
+            "changes": [
+                {
+                    "table": "zzzzsys_nunext_push",
+                    "kind": "table",
+                    "what": "created when missing"
+                },
+                {
+                    "table": "zzzzsys_nunext_notification",
+                    "kind": "column",
+                    "what": "sent_push_at added"
                 }
             ]
         }
@@ -1471,6 +1487,10 @@
                     "datetime"
                 ],
                 [
+                    "sent_push_at",
+                    "datetime"
+                ],
+                [
                     "status",
                     "text",
                     "10"
@@ -1863,6 +1883,53 @@
                 ],
                 [
                     "last_used_at",
+                    "datetime"
+                ]
+            ],
+            "index": [
+                "user_id"
+            ]
+        },
+        "zzzzsys_nunext_push": {
+            "pk": "zzzzsys_nunext_push_id",
+            "cols": [
+                [
+                    "user_id",
+                    "text",
+                    "25"
+                ],
+                [
+                    "endpoint",
+                    "text",
+                    "1000"
+                ],
+                [
+                    "p256dh",
+                    "text",
+                    "100"
+                ],
+                [
+                    "auth",
+                    "text",
+                    "40"
+                ],
+                [
+                    "scope",
+                    "text",
+                    "10"
+                ],
+                [
+                    "lang",
+                    "text",
+                    "10"
+                ],
+                [
+                    "device",
+                    "text",
+                    "100"
+                ],
+                [
+                    "created_at",
                     "datetime"
                 ]
             ],

@@ -31,6 +31,8 @@ page) for how to use it.
   charts and tables.
 - **Notification centre** – a bell with unread messages, optionally also by e-mail; on wide screens the editor shows everything at once
   with a live preview of the notification and a summary of who gets it.
+- **Notifications on phones and with a sound** – an optional chime for new notifications, and messages on phones and computers even while
+  nuBuilder Next is closed (Web Push, encrypted; a neutral text on the lock screen unless allowed otherwise).
 - **Approvals in the bell** – form code sends a notification with buttons (Approve / Reject, optional comment); the first answer
   runs a procedure and settles it for everyone, one open notification per record (ref).
 - **Keyboard shortcuts** for save, clone, delete, search, print and more; *Back* returns to the page you came from; success messages close by themselves, warnings stay.
@@ -157,7 +159,8 @@ page) for how to use it.
   (one folder per form / procedure / report, code in files of its own, the same database gives the same files) and import it on
   another installation – parts that exist only on the target are listed and deleted only when chosen; the environment label tells
   the installations apart.
-- **Cloners** – copy a single form or the whole application.
+- **Cloners** – copy a single form or the whole application; the Form cloner finds the tables, procedures, lookup forms, reports and e-mail
+  templates a form uses and takes them along (each table with or without data), or gives the copy a table of its own.
 - **Sample applications** – a sales application and a ticket system for a support desk (with its project and help pages
   for its users per role), both built to learn from; the Sample data page shows what changed in each sample version.
 

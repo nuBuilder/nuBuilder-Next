@@ -60,6 +60,7 @@ return [
 	'page_settings_tip' => 'Configuration of the app (lists, colors, limits), read with $nu->setting(\'key\'). No secrets here – they go into secrets.php in the page folder.',
 	'page_sample_lists' => 'Lists and colors',
 	'pk_js_cancel' => 'Canceled or timed out – nothing was changed.',
+	'push_ios' => 'On iPhone and iPad (iOS 16.4 or later): in Safari tap the Share button, then "Add to Home Screen". Open nuBuilder Next from there and come back to this dialog.',
 	'ntf_f_format_tip' => 'On: an editor for bold, italic, lists and links. Other HTML is removed when saving (no colors, fonts, images or scripts). Off: plain text.',
 	'ntf_opt_confirm_d' => 'Shown as a dialog until the user clicks “Got it”',
 	'ntf_f_must_confirm_tip' => 'Shown as a dialog on the next page the recipient opens, until "Got it" is clicked; the time is recorded. Always uses the fixed list.',

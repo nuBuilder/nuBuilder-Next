@@ -7,6 +7,7 @@ defined('NU_ROOT') || exit;
  *   ?p=pwa&a=manifest   manifest (name / colours from Branding; shortcuts = the signed-in user's favourites)
  *   ?p=pwa&a=icon&s=192|512|180&m=1   icon (own logo of Branding when "Use as browser icon" is on, else nuBuilder Next's)
  *   ?p=pwa&a=sw         service worker – scope = the installation's folder; answers only while offline (offline page), caches only that page and its files
+ *                       and shows the notifications the server pushes (core/nupush.php)
  *   ?p=pwa&a=offline    page shown when the server cannot be reached (cached by the worker)
  * Switch: Branding → "Installable app" (key pwa, default on). Off = no manifest, and the worker removes itself.
  */
@@ -125,7 +126,7 @@ final class NuPwa
 		$offline = nu_url('pwa', ['a' => 'offline', 'v' => $v]);
 		$pre = [$offline, nu_asset('assets/css/nuoffline.css'), nu_asset('assets/img/favicon.svg')];
 		$on = self::enabled() ? 'true' : 'false';
-		$cfg = json_encode(['v' => $v, 'offline' => $offline, 'pre' => $pre], JSON_UNESCAPED_SLASHES);
+		$cfg = json_encode(['v' => $v, 'offline' => $offline, 'pre' => $pre, 'name' => self::name(), 'icon' => nu_url('pwa', ['a' => 'icon', 's' => 192, 'v' => $v])], JSON_UNESCAPED_SLASHES);
 		return <<<JS
 /* nuBuilder Next service worker – installs the app and shows the offline page; online everything comes from the server and the browser's cache */
 'use strict';
@@ -139,6 +140,18 @@ self.addEventListener('activate', function (e) {
 	e.waitUntil(caches.keys().then(function (ks) {
 		return Promise.all(ks.filter(function (k) { return k.indexOf('nunext-') === 0 && (k !== NAME || !ON); }).map(function (k) { return caches.delete(k); }));
 	}).then(function () { return ON ? self.clients.claim() : self.registration.unregister(); }));
+});
+// A notification from the server (core/nupush.php). Every message must show something – browsers end the subscription otherwise.
+self.addEventListener('push', function (e) {
+	var d = {};
+	try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
+	e.waitUntil(self.registration.showNotification(d.t || C.name, {body: d.b || '', icon: abs(C.icon), tag: d.id || 'nunext', data: {u: d.u || 'index.php?p=notifications'}}));
+});
+self.addEventListener('notificationclick', function (e) {
+	e.notification.close();
+	var u = abs((e.notification.data || {}).u || 'index.php?p=notifications');
+	if (u.indexOf(BASE) !== 0) u = abs('index.php?p=notifications');
+	e.waitUntil(self.clients.openWindow(u));              // a window of its own: the open one may hold a form that is not saved
 });
 // Online the worker answers nothing: pages come from the server, and scripts / styles with ?v= from the browser's own cache (kept for a year).
 // A script handed out by the worker was lost now and then (net::ERR_ABORTED) – the page then stood there without its scripts. Offline:

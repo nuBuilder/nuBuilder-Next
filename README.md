@@ -1,4 +1,4 @@
-# nuBuilder Next 0.8.1695 – a modern front end for nuBuilder Forte 4
+# nuBuilder Next 0.8.1698 – a modern front end for nuBuilder Forte 4
 
 **An open-source, low-code platform for building and running web-based database applications – built on nuBuilder Forte 4.**
 

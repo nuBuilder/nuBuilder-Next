@@ -490,7 +490,7 @@ final class NuDB
 		$rows = match ($this->type) {
 			'mysql'  => $this->all('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()'),
 			'sqlsrv' => $this->all('SELECT TABLE_NAME AS t FROM INFORMATION_SCHEMA.TABLES'),
-			default  => $this->all("SELECT name AS t FROM sqlite_master WHERE type = 'table'"),
+			default  => $this->all("SELECT name AS t FROM sqlite_master WHERE type IN ('table', 'view')"),
 		};
 		return array_map(static fn($r) => (string)($r['t'] ?? $r['T'] ?? reset($r)), $rows);
 	}

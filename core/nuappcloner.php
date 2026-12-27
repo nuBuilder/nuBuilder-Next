@@ -167,7 +167,7 @@ final class NuAppCloner
 		// a test copy sends no e-mail to real recipients: every e-mail goes to the test address (core/numailredirect.php) – not when
 		// moving this installation to MySQL (the same installation), not for a dry run or an SQL file
 		if (!$this->o['dry'] && !$this->o['export'] && empty($this->o['move'])) {
-			try { NuMailRedirect::markCopy($this->targetDb()); $this->say(t('ac_mail_redirect'), 'info'); }
+			try { NuMailRedirect::markCopy($this->targetDb()); NuPush::markCopy($this->targetDb()); $this->say(t('ac_mail_redirect'), 'info'); }
 			catch (Throwable $e) { $this->warn(t('ac_mail_redirect_failed', $e->getMessage())); }
 		}
 
@@ -920,33 +920,52 @@ final class NuAppCloner
 		return array_merge(['CREATE TABLE ' . self::b($tb) . " (\n\t" . implode(",\n\t", $lines) . "\n)"], $after);
 	}
 
+	/**
+	 * CREATE TABLE + CREATE INDEX statements of a table of a SQL Server database, read from its catalog. $new: the same table under
+	 * another name – constraint names are unique per schema there, so they get new ones. $skipped(index, kind): not copied (columnstore …).
+	 * @return list<string>
+	 */
+	public static function msDefinition(PDO $s, string $tb, string $collation, string $new = '', ?callable $skipped = null): array
+	{
+		$oid = $s->query('SELECT OBJECT_ID(' . self::nq(self::b($tb)) . ')')->fetchColumn();
+		$cols = $s->query("SELECT c.name, CASE WHEN ty.is_user_defined = 0 THEN ty.name ELSE TYPE_NAME(ty.system_type_id) END AS type_name, c.max_length, c.precision, c.scale,
+				c.is_nullable, c.is_identity, c.collation_name, CAST(ic.seed_value AS nvarchar(40)) AS seed, CAST(ic.increment_value AS nvarchar(40)) AS incr,
+				cc.definition AS computed, cc.is_persisted, dc.name AS def_name, dc.definition AS def_value
+			FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+			LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+			LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+			LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+			WHERE c.object_id = " . (int)$oid . ' ORDER BY c.column_id')->fetchAll(PDO::FETCH_ASSOC);
+		$idx = [];
+		foreach ($s->query('SELECT index_id, name, type_desc, is_primary_key, is_unique_constraint, is_unique, filter_definition FROM sys.indexes
+			WHERE object_id = ' . (int)$oid . ' AND type > 0 AND is_hypothetical = 0 ORDER BY index_id')->fetchAll(PDO::FETCH_ASSOC) as $i) {
+			if (!in_array($i['type_desc'], ['CLUSTERED', 'NONCLUSTERED'], true)) { if ($skipped) $skipped((string)$i['name'], (string)$i['type_desc']); continue; }
+			$idx[(int)$i['index_id']] = $i + ['cols' => [], 'incl' => []];
+		}
+		foreach ($s->query('SELECT ic.index_id, c.name, ic.is_descending_key, ic.is_included_column FROM sys.index_columns ic
+			JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+			WHERE ic.object_id = ' . (int)$oid . ' ORDER BY ic.index_id, ic.key_ordinal, ic.index_column_id')->fetchAll(PDO::FETCH_NUM) as [$iid, $cn, $desc, $incl]) {
+			if (!isset($idx[(int)$iid])) continue;
+			if ((int)$incl) $idx[(int)$iid]['incl'][] = [$cn, false]; else $idx[(int)$iid]['cols'][] = [$cn, (int)$desc === 1];
+		}
+		$checks = $s->query('SELECT name, definition FROM sys.check_constraints WHERE parent_object_id = ' . (int)$oid . ' ORDER BY name')->fetchAll(PDO::FETCH_NUM);
+		if ($new !== '') {
+			$x = '_' . substr(nu_id(), -6);
+			foreach ($cols as &$c) if ((string)$c['def_name'] !== '') $c['def_name'] = substr((string)$c['def_name'], 0, 100) . $x;
+			unset($c);
+			foreach ($idx as &$i) $i['name'] = substr((string)$i['name'], 0, 100) . $x;
+			unset($i);
+			foreach ($checks as &$k) $k[0] = substr((string)$k[0], 0, 100) . $x;
+			unset($k);
+		}
+		return self::msTableSql($new !== '' ? $new : $tb, $cols, array_values($idx), $checks, $collation);
+	}
+
 	private function createTablesMs(array $tables): void
 	{
 		$n = 0;
 		foreach ($tables as $tb) {
-			$oid = $this->s->query('SELECT OBJECT_ID(' . self::nq(self::b($tb)) . ')')->fetchColumn();
-			$cols = $this->s->query("SELECT c.name, CASE WHEN ty.is_user_defined = 0 THEN ty.name ELSE TYPE_NAME(ty.system_type_id) END AS type_name, c.max_length, c.precision, c.scale,
-					c.is_nullable, c.is_identity, c.collation_name, CAST(ic.seed_value AS nvarchar(40)) AS seed, CAST(ic.increment_value AS nvarchar(40)) AS incr,
-					cc.definition AS computed, cc.is_persisted, dc.name AS def_name, dc.definition AS def_value
-				FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id
-				LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
-				LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
-				LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
-				WHERE c.object_id = " . (int)$oid . ' ORDER BY c.column_id')->fetchAll(PDO::FETCH_ASSOC);
-			$idx = [];
-			foreach ($this->s->query('SELECT index_id, name, type_desc, is_primary_key, is_unique_constraint, is_unique, filter_definition FROM sys.indexes
-				WHERE object_id = ' . (int)$oid . ' AND type > 0 AND is_hypothetical = 0 ORDER BY index_id')->fetchAll(PDO::FETCH_ASSOC) as $i) {
-				if (!in_array($i['type_desc'], ['CLUSTERED', 'NONCLUSTERED'], true)) { $this->warn(t('ac_index_skipped', $i['name'], $tb, $i['type_desc'])); continue; }
-				$idx[(int)$i['index_id']] = $i + ['cols' => [], 'incl' => []];
-			}
-			foreach ($this->s->query('SELECT ic.index_id, c.name, ic.is_descending_key, ic.is_included_column FROM sys.index_columns ic
-				JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-				WHERE ic.object_id = ' . (int)$oid . ' ORDER BY ic.index_id, ic.key_ordinal, ic.index_column_id')->fetchAll(PDO::FETCH_NUM) as [$iid, $cn, $desc, $incl]) {
-				if (!isset($idx[(int)$iid])) continue;
-				if ((int)$incl) $idx[(int)$iid]['incl'][] = [$cn, false]; else $idx[(int)$iid]['cols'][] = [$cn, (int)$desc === 1];
-			}
-			$checks = $this->s->query('SELECT name, definition FROM sys.check_constraints WHERE parent_object_id = ' . (int)$oid . ' ORDER BY name')->fetchAll(PDO::FETCH_NUM);
-			$stmts = self::msTableSql($tb, $cols, array_values($idx), $checks, $this->srcCollation);
+			$stmts = self::msDefinition($this->s, $tb, $this->srcCollation, '', fn(string $ix, string $kind) => $this->warn(t('ac_index_skipped', $ix, $tb, $kind)));
 			if ($this->o['export']) {
 				$this->emit("\nIF OBJECT_ID(" . self::nq(self::b($tb)) . ", N'U') IS NOT NULL DROP TABLE " . self::b($tb) . ";\nGO\n");
 			} elseif (!$this->o['dry'] && $this->o['db_mode'] === 'add' && $this->t->query('SELECT OBJECT_ID(' . self::nq(self::b($tb)) . ", N'U')")->fetchColumn() !== null) {

@@ -9,7 +9,7 @@ defined('NU_ROOT') || exit;
  */
 final class NuSchema
 {
-	public const VERSION = 39;
+	public const VERSION = 40;
 
 	private const TABLES = [
 		'zzzzsys_nunext_log' => [
@@ -121,7 +121,7 @@ final class NuSchema
 			'pk' => 'zzzzsys_nunext_notification_id',
 			'cols' => [['title', 'text', '200'], ['body', 'text', '4000'], ['format', 'text', '10'], ['level', 'text', '10'], ['link', 'text', '1000'], ['audience', 'text', '4000'],
 				['mode', 'text', '10'], ['publish_at', 'datetime'], ['expires_at', 'datetime'], ['pinned', 'text', '1'], ['must_confirm', 'text', '1'], ['email', 'text', '1'],
-				['sent_mail_at', 'datetime'], ['status', 'text', '10'], ['created_at', 'datetime'], ['created_by', 'text', '50'], ['created_by_id', 'text', '25'], ['updated_at', 'datetime'],
+				['sent_mail_at', 'datetime'], ['sent_push_at', 'datetime'], ['status', 'text', '10'], ['created_at', 'datetime'], ['created_by', 'text', '50'], ['created_by_id', 'text', '25'], ['updated_at', 'datetime'],
 				// from form code (nuNextNotify): ref = one open notification per thing, actions = buttons that run a procedure, done_* = who settled it
 				['ref', 'text', '200'], ['actions', 'text', '4000'], ['done_at', 'datetime'], ['done_by', 'text', '50'], ['done_by_id', 'text', '25'],
 				['done_action', 'text', '60'], ['done_comment', 'text', '1000']],
@@ -161,6 +161,12 @@ final class NuSchema
 			'cols' => [['user_id', 'text', '25'], ['cred_id', 'text', '1400'], ['public_key', 'longtext'], ['alg', 'int'], ['sign_count', 'bigint'],
 				['user_handle', 'text', '100'], ['name', 'text', '100'], ['aaguid', 'text', '36'], ['transports', 'text', '100'], ['backed_up', 'text', '1'],
 				['created_at', 'datetime'], ['last_used_at', 'datetime']],
+			'index' => ['user_id'],
+		],
+		'zzzzsys_nunext_push' => [                                // devices that get notifications while closed (core/nupush.php): pk = sha256 of the address
+			'pk' => 'zzzzsys_nunext_push_id',
+			'cols' => [['user_id', 'text', '25'], ['endpoint', 'text', '1000'], ['p256dh', 'text', '100'], ['auth', 'text', '40'], ['scope', 'text', '10'],
+				['lang', 'text', '10'], ['device', 'text', '100'], ['created_at', 'datetime']],
 			'index' => ['user_id'],
 		],
 		'zzzzsys_nunext_permission_type' => [                     // types of permission items (core/nupermtype.php): pk = zzzzsys_permission_item_id
@@ -346,7 +352,7 @@ final class NuSchema
 		return self::TABLES;
 	}
 
-	private const HASH_PK = ['zzzzsys_nunext_token', 'zzzzsys_nunext_session', 'zzzzsys_nunext_api_token', 'zzzzsys_nunext_api_rate', 'zzzzsys_nunext_passkey'];
+	private const HASH_PK = ['zzzzsys_nunext_token', 'zzzzsys_nunext_session', 'zzzzsys_nunext_api_token', 'zzzzsys_nunext_api_rate', 'zzzzsys_nunext_passkey', 'zzzzsys_nunext_push'];
 
 	/**
 	 * Indexes added after a table existed (step 0031 and every create()): single columns of TABLES 'index' that are missing, and the

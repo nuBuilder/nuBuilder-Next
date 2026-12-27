@@ -1035,6 +1035,11 @@ th[aria-sort="descending"] .inspSortBtn::after, th[aria-sort="descending"] .user
 /* form cloner */
 .nuClList { min-height: 6rem; max-height: 14rem; overflow-y: auto; }
 .nuClSql { resize: vertical; }
+.nuClrRow { display: flex; align-items: flex-start; gap: .75rem; padding: .4rem 0; border-top: 1px solid var(--bs-border-color-translucent); }
+.nuClrRow:first-child { border-top: 0; }
+.nuClrName { flex: 1 1 auto; min-width: 0; }
+.nuClrPick { flex: 0 0 17rem; }
+@media (max-width: 575.98px) { .nuClrRow:has(> .nuClrPick) { flex-direction: column; gap: .35rem; } .nuClrPick { flex-basis: auto; width: 100%; } }
 
 /* app cloner */
 .nuAcTables { max-height: 22rem; overflow-y: auto; }

@@ -3,6 +3,35 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1698 – Release gate
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+- Documentation of the Form cloner and of *Sound and phone* translated into all ten languages.
+- Tests: a test that fails only because the headless browser lost a navigation runs once more and is reported as repeated; every other failure stops the release as before.
+
+## 0.8.1697 – Notifications: sound and phone
+- Notifications: *Sound and phone* (in the bell's panel and on *My notifications*) sets how each device tells about new notifications – off,
+  important ones only (level Warning or Important, or to be confirmed) or all.
+- Sound: a short chime while nuBuilder Next is open, on computers also in a background tab, once however many tabs are open. Off by default.
+- Notifications on phones and computers while nuBuilder Next is closed (Web Push). Off until switched on under Notifications → Manage →
+  Settings; every user then allows it on their own devices. Needs https://; on iPhone and iPad (iOS 16.4) nuBuilder Next must be on the Home Screen.
+- The lock screen shows "You have a new notification"; title and text only when the settings allow it. The messages are encrypted, and only the
+  push services of the browser makers are contacted.
+- Users see and remove their devices; signing out pauses a device. Scheduled notifications go out with nucron.php.
+- A copy made with the App cloner sends nothing to the devices of real users.
+
+## 0.8.1696 – Form cloner takes tables and procedures along
+- Form cloner: the new card *Tables, procedures and more* lists what a form uses besides itself, and why – tables, procedures (also those they
+  call), lookup and other forms, reports and e-mail templates. What code puts together while it runs can be added by hand.
+- SQL for another database: each table can be left out, written with its structure or with structure and data (or all at once); procedures,
+  lookup forms, reports and templates go along when ticked. What exists there already stays, unless *Replace what exists there* is ticked.
+- Cloning in this database: the copy can get a table of its own, empty or with the data (also for sub-forms copied along). Lists, selects and
+  settings of the copy use the new table; places in PHP and JavaScript that name the old table are listed for checking.
+- Procedures, lookup forms, reports and templates can be copied with a new code; the copied form then calls the copies.
+- These choices are kept with saved settings. Settings saved before, or in nuBuilder Forte, work as they did.
+- Fixed: SQL created for MySQL now names its character set – accents and dashes could be damaged when a program imported it with another one.
+- Fixed: on SQLite, views were missing where nuBuilder Next looks up its tables.
+- The main button of the Form cloner is on the left.
+
 ## 0.8.1695 – Release gate
 - Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
 - README, to-do list and development notes brought up to date for 0.8.1683–0.8.1694 (review, translated documentation).

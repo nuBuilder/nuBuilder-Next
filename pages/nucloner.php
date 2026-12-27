@@ -22,6 +22,14 @@ if (isset($_GET['info'])) {
 	exit(json_encode($info ?? ['error' => t('cl_err_source')], JSON_UNESCAPED_UNICODE));
 }
 
+// what the form (and the sub-forms ticked on the page) uses: tables, procedures, lookup forms … – ?p=cloner&refs=<form>
+if (isset($_GET['refs'])) {
+	$f = (string)$_GET['refs'];
+	if (($why = NuCloner::cloneable($db, $f)) !== null) nu_json(['error' => $why]);
+	$list = static fn(string $k): array => array_slice(array_values(array_filter(array_map('strval', (array)($_GET[$k] ?? [])), static fn($v) => $v !== '')), 0, 300);
+	nu_json(NuClonerRefs::find($db, $f, $list('follow'), $list('extra')));
+}
+
 NuClonerConfig::ensureTable();
 $CT = NuClonerConfig::TABLE;
 $id = (string)($_GET['id'] ?? '');
@@ -38,7 +46,7 @@ $listMode = $id === '' && !isset($_GET['f']) && !nu_is_post();
 
 $def = ['source' => (string)($_GET['f'] ?? ''), 'dest_mode' => 'new', 'dest' => '', 'code' => '', 'description' => '', 'tabs' => [], 'objects' => true,
 	'subforms' => false, 'subform_ids' => [], 'iframes' => false, 'iframe_ids' => [], 'access' => false, 'dump' => true, 'keep_pks' => false,
-		'replace' => false, 'notes' => '', 'target' => $db->type === 'sqlsrv' ? 'sqlsrv' : 'mysql'];   // dump: ticked by default
+		'replace' => false, 'notes' => '', 'refs' => null, 'target' => $db->type === 'sqlsrv' ? 'sqlsrv' : 'mysql'];   // dump: ticked by default
 ['in' => $in, 'row' => $row, 'src' => $src]
 	= NuClonerPage::post(get_defined_vars());   // the POST actions (code review R7, nuclonerpage.php)
 $errors = [];
@@ -68,7 +76,7 @@ if ($action === 'run') {
 			'source' => $in['source'], 'dest' => $in['dest_mode'] === 'existing' ? $in['dest'] : '', 'code' => $in['code'], 'description' => $in['description'],
 			'tabs' => $in['tabs'], 'objects' => $in['objects'], 'subforms' => $in['subforms'], 'subform_ids' => $in['subform_ids'],
 			'iframes' => $in['iframes'], 'iframe_ids' => $in['iframe_ids'], 'access' => $in['access'],
-			'dump' => $in['dump'], 'new_pks' => !$in['keep_pks'], 'replace' => $in['replace'], 'notes' => $in['notes'], 'target' => $in['target'] ?? '',
+			'dump' => $in['dump'], 'new_pks' => !$in['keep_pks'], 'replace' => $in['replace'], 'notes' => $in['notes'], 'target' => $in['target'] ?? '', 'refs' => $in['refs'] ?? [],
 		]))->run();
 		if (!$result['sql']) $in['code'] = '';   // the next clone gets a new suggestion
 	} catch (Throwable $e) {
@@ -97,10 +105,36 @@ $options = static function (string $selected, bool $withSystem = true) use ($for
 	return $out;
 };
 $tableLabels = ['zzzzsys_form' => t('cl_t_form'), 'zzzzsys_tab' => t('cl_t_tab'), 'zzzzsys_browse' => t('cl_t_browse'), 'zzzzsys_object' => t('cl_t_object'),
-	'zzzzsys_event' => t('cl_t_event'), 'zzzzsys_php' => t('cl_t_php'), 'zzzzsys_select' => t('cl_t_select'), 'zzzzsys_select_clause' => t('cl_t_select'), 'zzzzsys_access_form' => t('cl_t_access')];
+	'zzzzsys_event' => t('cl_t_event'), 'zzzzsys_php' => t('cl_t_php'), 'zzzzsys_select' => t('cl_t_select'), 'zzzzsys_select_clause' => t('cl_t_select'), 'zzzzsys_access_form' => t('cl_t_access'),
+	'zzzzsys_access_php' => t('cl_t_access'), 'zzzzsys_access_report' => t('cl_t_access'), 'zzzzsys_report' => t('nav_reports'), 'zzzzsys_email_template' => t('clr_g_emailtemplate')];
 
 nu_layout_start(t('cl_title'), 'forms', ['head' => nu_ts_head()]);
 $tip = static fn(string $text) => nu_info_tip($text);
+$clrTexts = [];                                              // texts of assets/js/nucloner.js
+foreach (['none', 'structure', 'data', 'keep', 'copy_empty', 'copy_data', 'records', 'view', 'set_all', 'new_name', 'nothing', 'all', 'data_note', 'no_own', 'remove', 'why_hand'] as $k) $clrTexts[$k] = t('clr_' . $k);
+// things that can be added by hand (a name built at run time is not found)
+$clrAdd = static function () use ($db, $forms): string {
+	$groups = ['table' => [], 'procedure' => [], 'form' => [], 'report' => [], 'emailtemplate' => []];
+	foreach (NuAppCloner::objects($db) as $o) if ($o['type'] !== 'SEQUENCE' && NuClonerRefs::allowedTable($o['name'])) $groups['table'][$o['name']] = $o['name'];
+	foreach (NuClonerRefs::KINDS as $kind) {
+		[$tb, $pk, $code, $label] = NuClonerRefs::SOURCES[$kind];
+		if (!$db->tableExists($tb)) continue;
+		foreach ($db->all("SELECT $pk AS id, $code AS c, $label AS l FROM $tb ORDER BY $code") as $r) {
+			$rid = (string)$r['id'];
+			if ($kind === 'form' ? !isset($forms[$rid]) || $forms[$rid]['system'] : str_starts_with($rid, 'nu') && $kind !== 'emailtemplate') continue;
+			if ($kind === 'procedure' && in_array(substr($rid, -3), NuProcedure::HOOKS, true)) continue;
+			$groups[$kind][$rid] = trim($r['c'] . ' – ' . $r['l'], ' –');
+		}
+	}
+	$out = '';
+	foreach ($groups as $kind => $list) {
+		if (!$list) continue;
+		$out .= '<optgroup label="' . h(t('clr_g_' . $kind)) . '">';
+		foreach ($list as $id => $l) $out .= '<option value="' . h($kind . '|' . $id) . '">' . h($l) . '</option>';
+		$out .= '</optgroup>';
+	}
+	return $out;
+};
 $heading = $row ? nu_form_label((string)$row['clo_form_source']) : t('cl_new_settings');
 ?>
 <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a href="<?= h(nu_url('forms')) ?>"><?= h(t('nav_forms')) ?></a></li>
@@ -166,6 +200,7 @@ endif; ?>
 	<div class="alert alert-success">
 		<div class="fw-semibold mb-1"><i class="bi bi-check-circle me-2"></i><?= h(t('cl_done', $result['code'])) ?></div>
 		<div class="small mb-2"><?= h(implode(' · ', array_map(static fn($t, $n) => ($tableLabels[$t] ?? $t) . ': ' . $n, array_keys($result['counts']), $result['counts']))) ?></div>
+		<?php foreach ($result['copies'] as $a => $b): ?><div class="small"><i class="bi bi-table me-1"></i><?= h(t('clr_copied', $a, $b, $result['tables'][$b] ?? 0)) ?></div><?php endforeach; ?>
 		<?php foreach (array_slice($result['renamed'], 0, 3) as [$a, $b]): ?><div class="small"><i class="bi bi-arrow-right-short"></i><?= h(t('cl_renamed', $a, $b)) ?></div><?php endforeach; ?>
 		<?php if (count($result['renamed']) > 3): ?>
 			<details class="small"><summary><?= h(t('cl_renamed_more', count($result['renamed']) - 3)) ?></summary>
@@ -184,6 +219,9 @@ endif; ?>
 	id="clForm"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> data-nu-guard
 	data-info-url="<?= h(nu_url('cloner', ['info' => '__ID__'])) ?>"
 	  data-sel-tabs="<?= h(json_encode($in['tabs'])) ?>" data-sel-sub="<?= h(json_encode($in['subform_ids'])) ?>" data-sel-ifr="<?= h(json_encode($in['iframe_ids'])) ?>"
+	  data-refs="<?= h(json_encode($in['refs'], JSON_UNESCAPED_UNICODE | JSON_FORCE_OBJECT)) ?>" data-refs-url="<?= h(nu_url('cloner', ['refs' => '__ID__'])) ?>"
+	  data-kind="<?= $db->type === 'sqlsrv' ? 'sqlsrv' : 'mysql' ?>"
+	  data-other="<?= h(t('clr_other_kind')) ?>" data-texts="<?= h(json_encode($clrTexts, JSON_UNESCAPED_UNICODE)) ?>"
 	  data-posted="<?= nu_is_post() || $row || $src ? '1' : '0' ?>" data-copy="<?= h(t('cl_copy')) ?>" data-objects="<?= h(t('cl_objects_n')) ?>" data-none="<?= h(t('cl_none')) ?>">
 	<?= nu_csrf_field() ?>
 	<div class="nuTitleBar mb-3">
@@ -252,6 +290,39 @@ endif; ?>
 					</div>
 				</div>
 			</div>
+
+			<div class="card shadow-sm mb-3" id="clRefs" hidden>
+				<div class="card-header fw-semibold"><?= h(t('clr_title')) ?><?= nu_info_tip(t('clr_tip'), 'ms-1', true, '', 'cloner') ?></div>
+				<div class="card-body">
+					<input type="hidden" name="refs" id="clRefsValue" value="">
+					<section class="mb-3" id="clrTables" aria-labelledby="clrTablesH">
+						<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+							<h2 class="h6 mb-0" id="clrTablesH"><?= h(t('clr_g_table')) ?></h2>
+							<label class="small text-body-secondary" for="clrSetAll" id="clrSetAllL"><?= h(t('clr_set_all')) ?></label>
+							<select class="form-select form-select-sm w-auto" id="clrSetAll"></select>
+						</div>
+						<div id="clrTableList"></div>
+						<div class="form-text" id="clrTableNote" aria-live="polite"></div>
+					</section>
+					<?php foreach (['procedure', 'form', 'report', 'emailtemplate'] as $kind): ?>
+					<section class="mb-3" data-clr-kind="<?= h($kind) ?>" hidden>
+						<div class="d-flex align-items-center gap-3 mb-1">
+							<h2 class="h6 mb-0"><?= h(t('clr_g_' . $kind)) ?></h2>
+							<label class="form-check small mb-0"><input class="form-check-input" type="checkbox" data-clr-all> <span class="form-check-label"><?= h(t('clr_all')) ?></span></label>
+						</div>
+						<div data-clr-list></div>
+					</section>
+					<?php endforeach; ?>
+					<div class="small text-body-secondary mb-3" id="clrCloneNote"><?= h(t('clr_shared_note')) ?></div>
+					<label class="form-label small mb-1" for="clrAdd"><?= h(t('clr_add')) ?></label><?= $tip(t('clr_add_tip')) ?>
+					<select class="form-select nuListTomSelect" id="clrAdd"><option value=""><?= h(t('please_select')) ?></option><?= $clrAdd() ?></select>
+					<div class="mt-3" id="clrOverwriteWrap">
+						<label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="clrOverwrite"> <span
+							class="form-check-label"><?= h(t('clr_overwrite')) ?></span></label>
+						<div class="alert alert-warning small py-2 mt-2 mb-0" id="clrOverwriteWarn" hidden><?= h(t('clr_overwrite_warn')) ?></div>
+					</div>
+				</div>
+			</div>
 		</div>
 
 		<div class="col-xl-5">
@@ -280,7 +351,7 @@ endif; ?>
 						<textarea class="form-control form-control-sm" id="clNotes" name="notes" rows="2"><?= h($in['notes']) ?></textarea>
 					</div>
 				</div>
-				<div class="card-footer d-flex justify-content-end">
+				<div class="card-footer">
 					<button class="btn btn-primary" type="submit" name="action" value="run" id="clRun" data-label-clone="<?= h(t('cl_run')) ?>"
 						data-label-dump="<?= h(t('cl_run_dump')) ?>"><i class="bi bi-files me-1"></i><span><?= h(t('cl_run')) ?></span></button>
 				</div>
@@ -299,6 +370,9 @@ endif; ?>
 		<button type="button" class="btn btn-sm btn-outline-secondary" id="clDownloadSql"
 			data-name="<?= h(preg_replace('/[^A-Za-z0-9_-]+/', '_', $result['code'] ?: 'form') . '_clone.sql') ?>"><i class="bi bi-download me-1"></i><?= h(t('cl_download')) ?></button>
 	</div>
+	<?php foreach ($result['warnings'] as $w): ?><div class="small text-warning-emphasis px-3 pt-2"><i class="bi bi-exclamation-triangle me-1"></i><?= h($w) ?></div><?php endforeach; ?>
+	<?php $clData = array_filter($result['tables']); if ($clData): ?><div class="small px-3 pt-2" id="clDataNote"><i
+		class="bi bi-shield-exclamation me-1"></i><?= h(t('clr_data_in', array_sum($clData), implode(', ', array_keys($clData)))) ?></div><?php endif; ?>
 	<textarea class="form-control font-monospace small border-0 rounded-0 nuClSql" id="clSql" rows="18" readonly spellcheck="false"><?= h($result['sql']) ?></textarea>
 </div>
 <?php endif;

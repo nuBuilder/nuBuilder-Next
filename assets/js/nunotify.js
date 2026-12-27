@@ -1,6 +1,6 @@
 /* global nuBs */
 /* Notification centre – the bell in the top bar (core/nulayout.php nu_bell(), pages/nunotifyapi.php, core/nunotify.php).
-   Checks every data-poll seconds (not while the tab is in the background; at once when it comes back; right after the page load only
+   Checks every data-poll seconds (in the background only when a sound is wanted; at once when the tab comes back; right after the page load only
    when the server's count names something new – data-ids / data-confirm), red badge = unread,
    the panel lists the latest notifications (mark read / unread, hide, open the link), a toast for new ones, and a dialog for
    notifications that must be confirmed ("Got it"). */
@@ -191,6 +191,8 @@
 		if (!d || !d.ok) return;
 		last = d;
 		setBadge(d.unread || 0);
+		ring(d);
+		if (document.hidden) return;                      // the short message and the dialogue wait until somebody looks
 		if (box.querySelector('.dropdown-menu.show')) render(d);
 		var known = seen();
 		var ids = d.unread_ids || [];
@@ -205,8 +207,68 @@
 		if (d.confirm && d.confirm.length) confirmDialog(d.confirm[0]);
 	}
 
+	// ---- sound (this browser: nunext.ntfSound = '' | important | all – assets/js/nunotifyset.js)
+	var ctx = null;
+	function audio() {
+		var A = window.AudioContext || window.webkitAudioContext;
+		if (!ctx && A) { try { ctx = new A(); } catch (e) { ctx = null; } }
+		return ctx;
+	}
+	/* Two soft tones. Resolves true when it was heard: browsers keep a page silent until the user has clicked or typed something in it. */
+	function chime() {
+		var c = audio();
+		if (!c) return Promise.resolve(false);
+		var ready = c.state === 'suspended' ? Promise.race([c.resume().catch(function () { /* not allowed yet */ }), new Promise(function (r) { window.setTimeout(r, 400); })]) : Promise.resolve();
+		return ready.then(function () {
+			if (c.state !== 'running') return false;
+			[[880, 0], [1174.7, 0.16]].forEach(function (n) {
+				var o = c.createOscillator(), g = c.createGain(), at = c.currentTime + n[1];
+				o.type = 'sine'; o.frequency.value = n[0];
+				g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.25, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
+				o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + 0.75);
+			});
+			return true;
+		});
+	}
+	function sound() { return nuStore.get('nunext.ntfSound', ''); }
+	// Once per notification, however many tabs are open: the ids that rang are kept for the whole browser
+	function ring(d) {
+		var ids = d.unread_ids || [], rung = null;
+		try { rung = JSON.parse(nuStore.get('nunext.ntfRung', 'null')); } catch (e) { rung = null; }
+		var user = box.getAttribute('data-user'), known = rung && rung.u === user ? rung.i : null;
+		var fresh = known ? ids.filter(function (i) { return known.indexOf(i) < 0; }) : [];
+		if (known && !fresh.length) return;
+		nuStore.set('nunext.ntfRung', JSON.stringify({u: user, i: (known || []).concat(known ? fresh : ids).slice(-200)}));
+		var want = sound();
+		if (!want || !fresh.length) return;
+		if ((d.items || []).some(function (it) { return fresh.indexOf(it.id) >= 0 && (want === 'all' || it.important); })) chime();
+	}
+	function unlock() { if (sound()) { var c = audio(); if (c && c.state === 'suspended') c.resume().catch(function () { /* later */ }); } }
+	document.addEventListener('pointerdown', unlock, {once: true, capture: true});
+	document.addEventListener('keydown', unlock, {once: true, capture: true});
+
+	// ---- "Sound and phone": the dialogue and everything about push is loaded when it is needed
+	function withSet(fn) {
+		if (window.nuNotifySet) { fn(window.nuNotifySet); return; }
+		var s = document.createElement('script');
+		s.src = box.getAttribute('data-set');
+		s.onload = function () { if (window.nuNotifySet) fn(window.nuNotifySet); };
+		document.head.appendChild(s);
+	}
+	window.nuBell = {url: url, csrf: csrf, user: box.getAttribute('data-user'), chime: chime, sound: sound};
+	document.addEventListener('click', function (e) {
+		if (!e.target.closest('#nuBellSet, [data-nu-bell-set]')) return;
+		nuBs.dropdown(btn).hide();
+		withSet(function (x) { x.open(); });
+	});
+	// This device gets messages for the user who switched them on: registered again after signing in and once a day (the browser may
+	// have changed the address), and ended when somebody else signs in here.
+	var mine = null;
+	try { mine = JSON.parse(nuStore.get('nunext.push', 'null')); } catch (e) { mine = null; }
+	if (mine && (mine.u !== box.getAttribute('data-user') || !box.hasAttribute('data-push') || Date.now() - (mine.at || 0) > 86400000)) withSet(function (x) { x.renew(mine); });
+
 	function check() {
-		if (busy || document.hidden) return;
+		if (busy || (document.hidden && !sound())) return;
 		busy = true;
 		request(null).then(apply).catch(function () { /* offline – next time */ }).then(function () { busy = false; });
 	}
@@ -224,7 +286,7 @@
 	var first = [];
 	try { first = JSON.parse(box.getAttribute('data-ids') || '[]'); } catch (e) { first = []; }
 	var known0 = seen();
-	if (known0 === null) seen(first);                     // first page of this browser session: nothing to announce for what is already there
+	if (known0 === null) { seen(first); ring({unread_ids: first}); }                     // first page of this browser session: nothing to announce for what is already there
 	if (box.hasAttribute('data-confirm') || !box.hasAttribute('data-ids') || (known0 !== null && first.some(function (i) { return known0.indexOf(i) < 0; }))) check();
 	timer = window.setInterval(check, poll);
 })();

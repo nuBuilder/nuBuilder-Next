@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1695');
+define('NU_VERSION', '0.8.1698');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -45,7 +45,7 @@ const NU_AUTOLOAD = [
 		'NuUserAccess' => 'core/nuuseraccess.php', 'NuUpload' => 'core/nuupload.php', 'NuCustomCode' => 'core/nucustomcode.php',
 		'NuCodeTemplates' => 'core/nucodetemplates.php', 'NuHelpLink' => 'core/nuhelplink.php', 'NuSidebar' => 'core/nusidebar.php',
 		'NuFormInfo' => 'core/form/nuforminfo.php', 'NuColumnChange' => 'core/form/nucolumnchange.php', 'NuDesign' => 'core/form/nudesign.php',
-		'NuDbReset' => 'core/nudbreset.php', 'NuDbState' => 'core/nudbstate.php', 'NuTheme' => 'core/nutheme.php', 'NuNotify' => 'core/nunotify.php',
+		'NuDbReset' => 'core/nudbreset.php', 'NuDbState' => 'core/nudbstate.php', 'NuTheme' => 'core/nutheme.php', 'NuNotify' => 'core/nunotify.php', 'NuPush' => 'core/nupush.php',
 		'NuSelfTest' => 'core/nuselftest.php', 'NuUserLabel' => 'core/nuuserlabel.php', 'NuPageNo' => 'core/nupageno.php',
 	// the system lists, one trait per list (code review L3)
 	'NuListUsers' => 'core/lists/nulist_users.php', 'NuListAccess' => 'core/lists/nulist_access.php', 'NuListForms' => 'core/lists/nulist_forms.php',
@@ -101,7 +101,7 @@ const NU_AUTOLOAD = [
 	'NuPermission' => 'core/nupermission.php', 'NuAppCloner' => 'core/nuappcloner.php', 'NuAppClonerConfig' => 'core/nuappclonerconfig.php',
 		'NuClonerConfig' => 'core/nuclonerconfig.php', 'NuSqlDump' => 'core/nusqldump.php', 'NuSqlImport' => 'core/nusqlimport.php',
 		'NuProject' => 'core/nuproject.php', 'NuCodeSearch' => 'core/nucodesearch.php', 'NuHashFix' => 'core/nuhashfix.php', 'NuHashfixPage' => 'core/nuhashfixpage.php', 'NuProjectPackage' => 'core/nuprojectpackage.php', 'NuAppFolder' => 'core/nuappfolder.php', 'NuPackageParts' => 'core/nupackageparts.php',
-	'NuInspect' => 'core/nuinspect.php', 'NuCloner' => 'core/nucloner.php', 'NuFormHistory' => 'core/form/nuhistory.php',
+	'NuInspect' => 'core/nuinspect.php', 'NuCloner' => 'core/nucloner.php', 'NuClonerRefs' => 'core/nuclonerrefs.php', 'NuFormHistory' => 'core/form/nuhistory.php',
 		'NuFormSnapshot' => 'core/form/nusnapshot.php', 'NuFormDraft' => 'core/form/nuformdraft.php',
 	'NuDraftRevException' => 'core/form/nuformdraft.php', 'NuDraftStore' => 'core/form/nuformstore.php',
 	'NuOpened' => 'core/nuopened.php', 'NuCronRun' => 'core/nucronrun.php', 'NuPwa' => 'core/nupwa.php', 'NuPageWidth' => 'core/nupagewidth.php',

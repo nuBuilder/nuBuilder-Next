@@ -60,6 +60,7 @@ final class NuHousekeeping
 		$step('userhelp_images', static fn() => NuUserHelp::purgeImages());   // pictures of help pages no page uses
 		$step('project_tasks', static fn() => NuProject::dueHousekeeping());   // to-dos of projects due today or earlier: one notification each
 		$step('notifications', static fn() => NuNotify::housekeeping());   // due e-mails of scheduled notifications, old ones deleted               // audit trail beyond "Keep"
+		$step('push', static function (): int { NuPush::purgeOrphans(); return NuPush::sendDue(); });   // scheduled notifications to phones; devices of deleted users
 		$step('ai_calls', static fn() => NuAiProvider::purge());            // usage rows of AI requests older than 400 days
 		$step('recycle', static fn() => NuRecycle::purge());                // recycle bin entries past their date
 		$step('signup', static fn() => NuSignup::purge());                  // registrations nobody confirmed, old decided ones, ended invitations

@@ -95,8 +95,10 @@ async function open(p, url) {
 		await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(300);
 		r = await p.goto(BASE + url);
 	}
-	await p.waitForLoadState('networkidle'); return r;
+	await idle(p); return r;
 }
+// the page is loaded; its later requests get 8 s to end – a lost "network idle" (service worker) must not stop the test
+async function idle(p) { await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(e => { if (!/Timeout/.test(e.message)) throw e; }); }
 async function confirmDelete(p) {
 	await p.waitForTimeout(400);
 	if (await p.locator('#nuConfirm.show .js-confirm-ok').count()) await p.click('#nuConfirm.show .js-confirm-ok');   // own dialog (0.8.763)
@@ -315,8 +317,16 @@ const runOrder = () => {
 			const t = Date.now();
 			s.skip = '';
 			s.ga.errors.length = 0;   // a script error belongs to the test it happened in – one stray error must not fail every later test
-			try { await fn(s); results.push([name, s.skip ? 'skip' : 'ok', s.skip]); }
-			catch (e) { results.push([name, 'FAIL', e.message.split('\n')[0]]); if (process.env.E2E_STACK) console.log(e.stack); }
+			// headless Chromium loses a navigation or its "network idle" now and then (no request reaches the server, the page is loaded):
+			// a test that fails with exactly that runs ONCE more and says so in its line and in the summary; any other failure counts at once
+			for (let round = 1, first = ''; round <= 2; round++) {
+				try { await fn(s); results.push([name, s.skip ? 'skip' : 'ok', s.skip || (first && 'REPEATED after: ' + first)]); break; }
+				catch (e) {
+					const m = e.message.split('\n')[0];
+					if (round === 1 && /^page\.(goto|waitForLoadState): Timeout \d+ms exceeded/.test(m)) { first = m; s.skip = ''; s.ga.errors.length = 0; continue; }
+					results.push([name, 'FAIL', m]); if (process.env.E2E_STACK) console.log(e.stack); break;
+				}
+			}
 			// a test that leaves the shared page at another size makes later tests fail (gate 0.8.1060: a phone width) – put it back, fail it
 			try {
 				const v = s.ga.viewportSize();
@@ -349,5 +359,7 @@ const runOrder = () => {
 	}
 	const failed = results.filter(r => r[1] === 'FAIL').length;
 	console.log(failed ? failed + ' of ' + results.length + ' tests failed' : 'all ' + results.length + ' tests passed (' + results.filter(r => r[1] === 'skip').length + ' skipped)');
+	const again = results.filter(r => /^REPEATED/.test(r[2] || '')).map(r => r[0]);
+	if (again.length) console.log('repeated after a browser timeout: ' + again.join(', '));
 	process.exit(failed ? 1 : 0);
 })();

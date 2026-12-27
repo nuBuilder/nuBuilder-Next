@@ -18,6 +18,7 @@ final class NuClonerPage
 				'iframes' => !empty($_POST['iframes']), 'iframe_ids' => array_map('strval', (array)($_POST['iframe_ids'] ?? [])),
 				'access' => !empty($_POST['access']), 'dump' => !empty($_POST['dump']), 'keep_pks' => !empty($_POST['keep_pks']), 'replace' => !empty($_POST['replace']),
 				'notes' => (string)($_POST['notes'] ?? ''), 'target' => nu_post('target') === 'sqlsrv' ? 'sqlsrv' : 'mysql',
+				'refs' => NuClonerRefs::options((string)($_POST['refs'] ?? '')),
 			];
 		} else {
 			$in = $row || $src ? NuClonerConfig::toInput($row ?? $src, $def) : $def;

@@ -189,19 +189,23 @@ final class NuProjectPackage
 		return $pkg;
 	}
 
+	/** CREATE statement of a table or view as MySQL writes it (not on SQL Server). @return array{0: bool, 1: string} [is a view, SQL] */
+	public static function createSql(string $name): array
+	{
+		$db = nu_db();
+		$isView = (string)$db->value('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [$name]) === 'VIEW';
+		if ($db->type === 'sqlite') return [$isView, NuSqlite::mysqlCreate($db, $name)];   // written as MySQL's: it also goes to a MySQL installation
+		$row = $db->pdo()->query(($isView ? 'SHOW CREATE VIEW ' : 'SHOW CREATE TABLE ') . '`' . str_replace('`', '``', $name) . '`')->fetch(PDO::FETCH_NUM);
+		return [$isView, self::noDefiner((string)($row[1] ?? ''))];
+	}
+
 	/** One table / view: CREATE statement (MySQL's), column names and – with $withData – its rows. null on SQL Server. */
 	private static function tableExport(string $name, bool $withData): ?array
 	{
 		$db = nu_db();
 		if ($db->type === 'sqlsrv') return null;
 		$q = '`' . str_replace('`', '``', $name) . '`';
-		$isView = (string)$db->value('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [$name]) === 'VIEW';
-		if ($db->type === 'sqlite') {
-			$create = NuSqlite::mysqlCreate($db, $name);         // written as MySQL's: the package also goes to a MySQL installation
-		} else {
-			$row = $db->pdo()->query(($isView ? 'SHOW CREATE VIEW ' : 'SHOW CREATE TABLE ') . $q)->fetch(PDO::FETCH_NUM);
-			$create = self::noDefiner((string)($row[1] ?? ''));
-		}
+		[$isView, $create] = self::createSql($name);
 		if ($create === '') return null;
 		$t = ['name' => $name, 'type' => $isView ? 'view' : 'table', 'create' => $create];
 		if ($withData && !$isView) {

@@ -1957,5 +1957,45 @@ check('changeHtml inline marks', str_contains($chg, '<em>Save</em>') && str_cont
 check('changeHtml keeps code', str_contains($chg, '<code>a*b</code>'), $chg);
 
 @unlink($cfg);
+// Form cloner: tables renamed in SQL (FROM, JOIN, commas, qualifiers) – not in texts, comments, aliases or columns of the same name
+$ren = static fn(string $q): string => NuClonerRefs::renameTables($q, ['Customer' => 'cus2', 'orders' => 'ord2']);
+foreach ([
+	['SELECT * FROM customer', 'SELECT * FROM cus2'],
+	['SELECT customer.name, `customer`.`id` FROM `customer` WHERE customer.name <> \'customer\'', 'SELECT cus2.name, `cus2`.`id` FROM `cus2` WHERE cus2.name <> \'customer\''],
+	['SELECT c.name FROM customer c JOIN orders AS o ON o.customer = c.id', 'SELECT c.name FROM cus2 c JOIN ord2 AS o ON o.customer = c.id'],
+	['SELECT customer.x FROM customer AS customer', 'SELECT customer.x FROM cus2 AS customer'],
+	['SELECT customer FROM x, orders WHERE a IN (SELECT id FROM customer) -- customer', 'SELECT customer FROM x, ord2 WHERE a IN (SELECT id FROM cus2) -- customer'],
+	['SELECT 1 FROM (SELECT * FROM orders) customer WHERE customer.a = 1', 'SELECT 1 FROM (SELECT * FROM ord2) customer WHERE customer.a = 1'],
+	['SELECT * FROM db.customer LEFT JOIN customer_old ON 1 = 1', 'SELECT * FROM db.cus2 LEFT JOIN customer_old ON 1 = 1'],
+	["SELECT * FROM [customer] WHERE f = '#customer#' AND CONCAT(orders.a, customer.b) = 1", "SELECT * FROM [cus2] WHERE f = '#customer#' AND CONCAT(ord2.a, cus2.b) = 1"],
+	['customer.name', 'cus2.name'], ['name', 'name'], ['customer', 'customer'],
+] as [$from, $want]) check('NuClonerRefs::renameTables: ' . $from, $ren($from) === $want, $ren($from));
+check('NuCloner::recode: calls by code and id, not other texts', NuCloner::recode("nuRunPHPHidden('calc'); nuRunReport(\"rep\"); nuProcedure( 'p1' ); x = 'calc'; nuRunReport('calc')",
+	['procedure' => ['calc' => 'calc_clone_1', 'p1' => 'calc_clone_1'], 'report' => ['rep' => 'rep_clone_1']])
+	=== "nuRunPHPHidden('calc_clone_1'); nuRunReport(\"rep_clone_1\"); nuProcedure( 'calc_clone_1' ); x = 'calc'; nuRunReport('calc')");
+$clo = NuClonerRefs::options('{"tables":{"a":"data","b":"drop"},"copy":{"a":{"mode":"empty","name":" n "},"b":{"mode":"x"}},"items":{"dump":{"procedure|1":true,"user|1":true}},"extra":["table|x","zz|y","table|x"]}');
+check('NuClonerRefs::options: only known choices', $clo['tables'] === ['a' => 'data'] && $clo['copy'] === ['a' => ['mode' => 'empty', 'name' => 'n']]
+	&& $clo['items'] === ['dump' => ['procedure|1' => true], 'clone' => []] && $clo['extra'] === ['table|x'] && $clo['overwrite'] === false);
+check('NuClonerRefs::allowedTable: no system tables', !NuClonerRefs::allowedTable('zzzzsys_user') && !NuClonerRefs::allowedTable('ZZZZSYS_session') && NuClonerRefs::allowedTable('customer'));
+check('NuClonerRefs::mapJson keeps what it does not change', NuClonerRefs::mapJson('{"a":{},"b":[],"n":1.0,"s":"x"}', static fn(string $v): string => $v) === '{"a":{},"b":[],"n":1.0,"s":"x"}'
+	&& NuClonerRefs::mapJson('{"a":{},"s":["x"]}', static fn(string $v): string => $v . '2') === '{"a":{},"s":["x2"]}');
+
+
+// Web Push (core/nupush.php): the example of RFC 8291, appendix A – same keys and salt, same bytes
+$b64d = static fn(string $x): string => NuSso::b64urlDecode($x);
+$asPub = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8';
+$sec1 = "\x30\x77\x02\x01\x01\x04\x20" . $b64d('yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw') . hex2bin('a00a06082a8648ce3d030107a144034200') . $b64d($asPub);
+$rfcPem = "-----BEGIN EC PRIVATE KEY-----\n" . chunk_split(base64_encode($sec1), 64, "\n") . "-----END EC PRIVATE KEY-----\n";
+$rfc = NuPush::encrypt('When I grow up, I want to be a watermelon', 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', 'BTBZMqHH6r4Tts7J_aSIgg', $rfcPem, $b64d('DGv6ra1nlYgDCS1FRnbzlw'));
+check('NuPush::encrypt: the example of RFC 8291', NuSso::b64url($rfc) === 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN', NuSso::b64url($rfc));
+$sigOk = true;
+for ($i = 0; $i < 40; $i++) { [, $pk] = NuPush::newKeys(); openssl_sign("m$i", $der, $pk, OPENSSL_ALGO_SHA256); if (strlen(NuPush::rawSignature($der)) !== 64) $sigOk = false; }
+check('NuPush::rawSignature: always 64 bytes', $sigOk && NuPush::rawSignature(hex2bin('3006020101020102')) === str_repeat("\0", 31) . "\1" . str_repeat("\0", 31) . "\2");
+foreach (['https://fcm.googleapis.com/fcm/send/abc' => true, 'https://updates.push.services.mozilla.com/wpush/v2/x' => true, 'https://web.push.apple.com/Q' => true, 'https://db5p.notify.windows.com/w/?token=x' => true,
+	'http://fcm.googleapis.com/x' => false, 'https://fcm.googleapis.com.evil.com/x' => false, 'https://evil.com/fcm.googleapis.com' => false, 'https://u:p@fcm.googleapis.com/x' => false,
+	'https://fcm.googleapis.com:8443/x' => false, 'https://127.0.0.1/x' => false, 'https://evilpush.apple.com/x' => false] as $url => $want) check('NuPush::validEndpoint ' . $url, NuPush::validEndpoint($url) === $want);
+check('NuPush::important', NuPush::important(['level' => 'warning', 'must_confirm' => '0']) && NuPush::important(['level' => 'info', 'must_confirm' => '1']) && !NuPush::important(['level' => 'success', 'must_confirm' => '0']));
+
+
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

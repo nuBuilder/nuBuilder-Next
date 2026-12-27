@@ -19,7 +19,7 @@ defined('NU_ROOT') || exit;
 final class NuSecret
 {
 	public const SMTP_SETTING = 'smtp_secret';
-	private const PLACES = ['totp', 'mail_oauth', 'sso', 'webhook', 'ai', 'smtp'];
+	private const PLACES = ['totp', 'mail_oauth', 'sso', 'webhook', 'ai', 'smtp', 'push'];
 
 	public static function key(): string
 	{
@@ -131,6 +131,7 @@ final class NuSecret
 			foreach ($db->all('SELECT ' . NuWebhook::T . '_id AS i, secret AS v FROM ' . NuWebhook::T) as $r) $add('webhook', (string)$r['i'], 'webhook|', $r['v']);
 		if ($db->tableExists(NuAiProvider::T))
 			foreach ($db->all('SELECT ' . NuAiProvider::T . '_id AS i, api_key AS v FROM ' . NuAiProvider::T) as $r) $add('ai', (string)$r['i'], 'ai|', $r['v']);
+		$add('push', 'priv', 'push|', self::settingJson(NuPush::SETTING)['priv'] ?? '');
 		$add('smtp', 'pw', 'smtp|', self::smtp()['pw']);
 		return $out;
 	}
@@ -213,6 +214,7 @@ final class NuSecret
 					case 'ai': $db->update(NuAiProvider::T, ['api_key' => $v], NuAiProvider::T . '_id', $it['ref']); break;
 					case 'mail_oauth': $json[NuMailOAuth::SETTING][$it['ref']] = $v; break;
 					case 'sso': $json[NuSso::KEY][$it['ref']] = $v; break;
+					case 'push': $json[NuPush::SETTING][$it['ref']] = $v; break;
 					case 'smtp': $json[self::SMTP_SETTING][$it['ref']] = $v; break;
 				}
 			}

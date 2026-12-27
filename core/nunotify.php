@@ -295,7 +295,7 @@ final class NuNotify
 			'body' => self::bodyHtml((string)$r['body'], (string)($r['format'] ?? '')),
 			'text' => self::bodyText((string)$r['body'], (string)($r['format'] ?? '')),
 			'level' => (string)$r['level'], 'icon' => self::LEVELS[$r['level']] ?? 'bi-info-circle', 'link' => self::safeLink((string)$r['link']), 'pinned' => (string)$r['pinned'] === '1',
-			'confirm' => (string)$r['must_confirm'] === '1', 'at' => (string)($r['publish_at'] ?: $r['created_at']), 'ago' => self::ago((string)($r['publish_at'] ?: $r['created_at'])),
+			'confirm' => (string)$r['must_confirm'] === '1', 'important' => NuPush::important($r), 'at' => (string)($r['publish_at'] ?: $r['created_at']), 'ago' => self::ago((string)($r['publish_at'] ?: $r['created_at'])),
 			'read' => (string)$r['read_at'] !== '', 'hidden' => (string)$r['hidden_at'] !== '', 'confirmed' => (string)$r['confirmed_at'] !== '', 'by' => (string)$r['created_by'],
 			'actions' => (string)($r['status'] ?? 'published') === 'published' ? array_map(static fn(array $b, int $i) => ['i' => $i, 'label' => (string)$b['label'],
 				'style' => (string)$b['style'], 'comment' => !empty($b['comment']), 'required' => !empty($b['comment_required'])], $l = self::actionsOf($r)['list'], array_keys($l)) : []];
@@ -659,6 +659,7 @@ final class NuNotify
 			}
 		}
 		if ((string)$n['email'] === '1' && (string)$n['sent_mail_at'] === '' && ((string)$n['publish_at'] === '' || $n['publish_at'] <= self::now())) self::mail($n);
+		NuPush::later();
 	}
 
 	public static function setStatus(string $id, string $status): bool
@@ -718,12 +719,13 @@ final class NuNotify
 		return ['keep_days' => max(0, (int)((is_array($d) ? $d : [])['keep_days'] ?? 180))];
 	}
 
-	public static function saveSettings(int $keepDays): void
+	public static function saveSettings(int $keepDays, ?bool $push = null, bool $pushTitle = false): void
 	{
 		NuSchema::ensure();
 		$db = nu_db();
 		$row = ['setting_value' => json_encode(['keep_days' => max(0, min(3650, $keepDays))]), 'updated_at' => self::now(), 'updated_by' => (string)(NuAuth::user()['login'] ?? '')];
 		nu_setting_save(self::SETTING, $row, $db);
+		if ($push !== null) NuPush::save($push, $pushTitle);
 	}
 
 	/** Housekeeping: e-mails of scheduled notifications that are due; notifications older than "keep" (by expiry or publishing). */

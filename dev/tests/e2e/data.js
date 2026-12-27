@@ -911,3 +911,128 @@ T.app_cloner_move = async (s) => {
 		for (const f of [dbCopy, dbCopy + '-wal', dbCopy + '-shm']) fs.rmSync(f, { force: true });
 	}
 };
+
+// Form cloner: tables, procedures and other things the form uses – as SQL (run in a second database) and as copies in this database
+T.cloner_refs = async (s) => {
+	const p = s.ga, second = 'nutest_cl';
+	const run = async () => { await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('#clRun')]); await p.waitForSelector('#clrTableList [data-table="sample_order"]'); };
+	const pick = (t, v) => p.selectOption(`#clrTableList [data-table="${t}"] select`, v);
+	const drop = () => sql("DROP TABLE IF EXISTS sample_order_e2e, sample_order_item_e2e, e2e_clr_view");
+	const src = sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'sample_order'").trim();
+	drop();
+	sql("INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_php, sph_zzzzsys_form_id) VALUES ('e2e_clr_a', 'e2e_clr_a', 'E2E a', \"nuRunPHPHidden('e2e_clr_b');\", ''), ('e2e_clr_b', 'e2e_clr_b', 'E2E b', \"$s = nuRunQuery('SELECT * FROM e2e_clr_view');\", '')");
+	sql("DROP VIEW IF EXISTS e2e_clr_view");
+	sql("CREATE VIEW e2e_clr_view AS SELECT cus_name FROM sample_customer");
+	const js = sql(`SELECT COALESCE(sfo_edit_javascript, '') FROM zzzzsys_form WHERE zzzzsys_form_id = '${src}'`);
+	sql(`UPDATE zzzzsys_form SET sfo_edit_javascript = CONCAT(COALESCE(sfo_edit_javascript, ''), "\\n// nuRunPHPHidden('e2e_clr_a'); sample_order") WHERE zzzzsys_form_id = '${src}'`);
+	try {
+		await open(p, 'index.php?p=cloner&f=' + src);
+		await p.waitForSelector('#clrTableList [data-table="sample_order"]');
+		// new settings: every table with its structure, procedures ticked (also the one the first procedure calls), the rest not
+		expect(await p.$eval('#clrTableList [data-table="sample_order"] select', (e) => e.value) === 'structure', 'structure is the default');
+		expect(await p.isChecked('[data-item="procedure|e2e_clr_a"]') && await p.isChecked('[data-item="procedure|e2e_clr_b"]'), 'called procedures listed and ticked');
+		expect(await p.locator('#clrTableList [data-table="e2e_clr_view"] option').count() === 2, 'a view has no data');
+		expect(!(await p.isChecked('[data-item="form|samplecustomer"]')), 'lookup forms not ticked');
+		expect(await p.locator('#clrTableList [data-table="sample_order_item"]').count() === 1, 'table named in code');
+		await p.check('#clSubOn');
+		await p.waitForSelector('#clrTableList [data-table="sample_product"]');
+		await p.selectOption('#clrSetAll', 'data');
+		expect(/\d/.test(await p.textContent('#clrTableNote')), 'note about the data');
+		await p.check('[data-item="form|samplecustomer"]');
+		await p.check('[data-item="form|sampleproduct"]');
+		// the other kind of database: no tables
+		await p.selectOption('#clTarget', 'sqlsrv');
+		expect(await p.isDisabled('#clrTableList [data-table="sample_order"] select'), 'no tables for SQL Server');
+		await p.selectOption('#clTarget', 'mysql');
+		await run();
+		const out = await p.inputValue('#clSql');
+		expect(/CREATE TABLE IF NOT EXISTS `sample_order`/.test(out) && /INSERT IGNORE INTO `sample_order_item`/.test(out) && /CREATE [^;]*VIEW `e2e_clr_view`/.test(out), 'tables, records and view in the SQL');
+		expect(!/DROP TABLE/.test(out) && /NOT EXISTS \(SELECT 1 FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_clr_b'/.test(out), 'existing things stay');
+		expect(await p.locator('#clDataNote').count() === 1, 'data note at the SQL');
+		expect(await p.$eval('#clrTableList [data-table="sample_order"] select', (e) => e.value) === 'data', 'choices kept after the run');
+		if (!SQLITE) {                                // … and it runs in a second database, twice, and replacing
+			const other = sql("SHOW DATABASES LIKE '" + second + "'").trim();
+			if (other) {
+				const names = ['zzzzsys_form', 'zzzzsys_tab', 'zzzzsys_browse', 'zzzzsys_object', 'zzzzsys_event', 'zzzzsys_php', 'zzzzsys_select', 'zzzzsys_select_clause', 'zzzzsys_access_form', 'zzzzsys_access_php'];
+				const clean = () => sql(`SET FOREIGN_KEY_CHECKS = 0; DROP VIEW IF EXISTS ${second}.e2e_clr_view; DROP TABLE IF EXISTS ${names.concat(['sample_order', 'sample_order_item', 'sample_customer', 'sample_product']).map((n) => second + '.' + n).join(', ')}`);
+				clean();
+				names.forEach((n) => sql(`CREATE TABLE ${second}.${n} LIKE ${n}`));
+				const there = (q) => sql(`USE ${second}; ${q}`).trim();
+				there(out);
+				await run();                          // the form again (new ids), everything else is there already
+				there(await p.inputValue('#clSql'));
+				expect(there('SELECT COUNT(*) FROM sample_order_item') === sql('SELECT COUNT(*) FROM sample_order_item').trim(), 'records arrived once');
+				expect(there("SELECT COUNT(*) FROM zzzzsys_php WHERE sph_code LIKE 'e2e_clr%'") === '2', 'procedures once');
+				expect(there("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code = 'sample_customer'") === '1', 'lookup form once');
+				expect(+there("SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = 'samplecustomer'") > 3, 'with its objects');
+				await p.check('#clrOverwrite');
+				expect(await p.isVisible('#clrOverwriteWarn'), 'warning before replacing');
+				await run();
+				there("UPDATE zzzzsys_php SET sph_description = 'old' WHERE sph_code = 'e2e_clr_a'; DELETE FROM sample_order_item");
+				there(await p.inputValue('#clSql'));
+				expect(there("SELECT sph_description FROM zzzzsys_php WHERE sph_code = 'e2e_clr_a'") === 'E2E a', 'procedure replaced');
+				expect(+there('SELECT COUNT(*) FROM sample_order_item') > 0, 'table replaced');
+				clean();
+			}
+		}
+
+		// in this database: own tables for the copy, a procedure of its own
+		await open(p, 'index.php?p=cloner&f=' + src);
+		await p.waitForSelector('#clrTableList [data-table="sample_order"]');
+		await p.uncheck('#clDump');
+		expect(await p.locator('#clrTableList [data-table]').count() === 1, 'only the form\'s own table');
+		expect(!(await p.isChecked('[data-item="procedure|e2e_clr_a"]')), 'procedures are shared by default');
+		await p.check('#clSubOn');
+		await p.waitForSelector('#clrTableList [data-table="sample_order_item"]');
+		await pick('sample_order', 'data');
+		await pick('sample_order_item', 'empty');
+		await p.fill('#clrTableList [data-table="sample_order"] input', 'sample_customer');
+		await p.fill('#clrTableList [data-table="sample_order_item"] input', 'sample_order_item_e2e');
+		await p.check('[data-item="procedure|e2e_clr_a"]');
+		await p.fill('#clCode', 'e2e_clr_form');
+		await run();
+		expect(/sample_customer/.test(await p.textContent('.alert-danger')), 'name of an existing table refused');
+		expect(sql("SHOW TABLES LIKE 'sample_order_item_e2e'").trim() === '', 'nothing left behind');
+		await p.waitForSelector('#clrTableList [data-table="sample_order"] input');
+		await p.fill('#clrTableList [data-table="sample_order"] input', 'sample_order_e2e');
+		await run();
+		expect(await p.locator('.alert-success').count() === 1, 'cloned: ' + (await p.locator('.alert-danger').allTextContents()).join());
+		expect(/sample_order\b/.test(await p.textContent('.alert-success .text-warning-emphasis')), 'code that names the table is reported');
+		const f = sql("SELECT zzzzsys_form_id, sfo_table, sfo_browse_sql, sfo_edit_javascript FROM zzzzsys_form WHERE sfo_code = 'e2e_clr_form'");
+		expect(/\tsample_order_e2e\tSELECT sample_order_e2e\.\*, sample_customer\.cus_name FROM sample_order_e2e LEFT JOIN sample_customer/.test(f), 'form uses the copy: ' + f.slice(0, 200));
+		expect(/nuRunPHPHidden\('e2e_clr_a_clone_1'\)/.test(f), 'calls the copied procedure');
+		expect(sql('SELECT COUNT(*) FROM sample_order_e2e') === sql('SELECT COUNT(*) FROM sample_order') && sql('SELECT COUNT(*) FROM sample_order_item_e2e').trim() === '0', 'data / empty');
+		await open(p, 'index.php?p=form&f=' + f.split('\t')[0].trim());
+		expect(await p.locator('table tbody tr').count() > 1, 'the copied form opens with its list');
+
+		// saved settings keep the choices; settings without them add nothing
+		await open(p, 'index.php?p=cloner&f=' + src);
+		await p.waitForSelector('#clrTableList [data-table="sample_order"]');
+		await pick('sample_order', 'data');
+		await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('button[value="save"]')]);
+		await p.waitForSelector('#clrTableList [data-table="sample_order"]');
+		expect(await p.$eval('#clrTableList [data-table="sample_order"] select', (e) => e.value) === 'data', 'saved choice');
+		const id = new URL(p.url()).searchParams.get('id');
+		sql(`UPDATE zzzzsys_cloner SET clo_json = '' WHERE zzzzsys_cloner_id = '${id}'`);
+		await open(p, 'index.php?p=cloner&id=' + id);
+		await p.waitForSelector('#clrTableList [data-table="sample_order"]');
+		expect(await p.$eval('#clrTableList [data-table="sample_order"] select', (e) => e.value) === 'none', 'older settings: nothing added');
+		sql(`DELETE FROM zzzzsys_cloner WHERE zzzzsys_cloner_id = '${id}'`);
+		// by hand
+		await p.evaluate(() => { const x = document.getElementById('clrAdd'); x.tomselect.setValue('table|sample_all'); });
+		await p.waitForSelector('#clrTableList [data-table="sample_all"]');
+		await p.click('#clrTableList [data-table="sample_all"] button');
+		await p.waitForSelector('#clrTableList [data-table="sample_all"]', {state: 'detached'});
+	} finally {
+		const forms = sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'e2e_clr_form' OR sfo_table IN ('sample_order_e2e', 'sample_order_item_e2e')").trim().split('\n').filter(Boolean);
+		forms.forEach((x) => { x = x.trim();
+			sql(`DELETE FROM zzzzsys_php WHERE zzzzsys_php_id LIKE '${x}%' OR SUBSTRING(zzzzsys_php_id, 1, LENGTH(zzzzsys_php_id) - 3) IN (SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${x}')`);
+			['zzzzsys_object:sob_all', 'zzzzsys_tab:syt', 'zzzzsys_browse:sbr', 'zzzzsys_access_form:slf'].forEach((t) => { const [a, b] = t.split(':'); sql(`DELETE FROM ${a} WHERE ${b}_zzzzsys_form_id = '${x}'`); });
+			sql(`DELETE FROM zzzzsys_form WHERE zzzzsys_form_id = '${x}'`);
+		});
+		sql("DROP VIEW IF EXISTS e2e_clr_view");
+		sql("DELETE FROM zzzzsys_php WHERE sph_code LIKE 'e2e_clr%'");
+		sql(`UPDATE zzzzsys_form SET sfo_edit_javascript = REPLACE(sfo_edit_javascript, "\\n// nuRunPHPHidden('e2e_clr_a'); sample_order", '') WHERE zzzzsys_form_id = '${src}'`);
+		drop();
+	}
+};

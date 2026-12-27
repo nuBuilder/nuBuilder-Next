@@ -783,10 +783,10 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1695)
+## Where things stand (December 2026, 0.8.1698)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1695 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1683–0.8.1695). Gate before: 0.8.1682.
+Last gate 0.8.1698 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1696–0.8.1698). Gate before: 0.8.1695 (published as v0.8.1695).
 
-Since the gate 0.8.1695 (fast releases, not pushed):
+Since the gate 0.8.1698 (fast releases, not pushed):
 - none yet

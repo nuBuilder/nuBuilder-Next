@@ -14,7 +14,8 @@ defined('NU_ROOT') || exit;
  *                                               subform OBJECT ids of the source form
  *   clo_iframe_forms_include, clo_iframe_forms  the same for iframe (run method i) forms
  *   clo_dump, clo_new_pks (1 = new keys = not keep_pks), clo_notes
- *   clo_json              {"nunext": {"access": bool, "replace": bool}} – options nuBuilder's table has no column for
+ *   clo_json              {"nunext": {"access": bool, "replace": bool, "refs": {…}}} – options nuBuilder's table has no column for
+ *                                               (refs = tables, procedures … that go along, NuClonerRefs::options)
  *   clo_tables_include / clo_tables_exclude     only nuBuilder's (its table export) – kept as they are
  * Code and description of a new form are not saved: each run suggests a free code.
  */
@@ -95,6 +96,7 @@ final class NuClonerConfig
 		$x = is_array($x) && is_array($x['nunext'] ?? null) ? $x['nunext'] : [];
 		$in['access'] = !empty($x['access']);
 		$in['replace'] = !empty($x['replace']);
+		$in['refs'] = isset($x['refs']) ? NuClonerRefs::options($x['refs']) : null;                  // null: saved without them – nothing goes along
 		if (in_array($x['target'] ?? '', ['mysql', 'sqlsrv'], true)) $in['target'] = $x['target'];   // SQL of the dump
 		return $in;
 	}
@@ -115,7 +117,7 @@ final class NuClonerConfig
 		$old = $id !== '' ? self::get($id) : null;
 		$json = json_decode((string)($old['clo_json'] ?? ''), true);
 		if (!is_array($json)) $json = [];
-		$json['nunext'] = ['access' => (bool)$in['access'], 'replace' => (bool)$in['replace'], 'target' => in_array($in['target'] ?? '', ['mysql', 'sqlsrv'], true) ? $in['target'] : nu_db()->type];
+		$json['nunext'] = ['access' => (bool)$in['access'], 'replace' => (bool)$in['replace'], 'refs' => NuClonerRefs::options($in['refs'] ?? []), 'target' => in_array($in['target'] ?? '', ['mysql', 'sqlsrv'], true) ? $in['target'] : nu_db()->type];
 		$row = [
 			'clo_form_source' => (string)$in['source'], 'clo_form_dest' => $in['dest_mode'] === 'existing' ? (string)$in['dest'] : '',
 			'clo_tabs' => $in['tabs'] ? json_encode(array_values($in['tabs']), JSON_UNESCAPED_UNICODE) : '',

@@ -10,6 +10,7 @@ final class NuLogoutPage
 	{
 		if (nu_is_post()) {
 			if (NuAuth::user()) NuLog::write('logout');
+			NuPush::signedOut();                                    // this device gets no more notifications
 			NuAuth::logout();
 			nu_flash('success', t('logout_done'));
 		}

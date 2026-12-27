@@ -33,7 +33,7 @@ T.user_field_defaults = async (s) => {
 		expect(!bad, 'field ' + code + ' not saved: ' + bad);
 		return ex;
 	};
-	const today = new Date(); const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+	const today = new Date(sql('SELECT CURDATE()') + 'T12:00:00'); const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 	const t30 = new Date(today.getTime() + 30 * 86400000);
 	sql("DELETE FROM zzzzsys_user WHERE sus_login_name IN ('e2e_ufd1', 'e2e_ufd2')");
 	sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_ufd_proc'");
@@ -80,7 +80,8 @@ T.user_field_defaults = async (s) => {
 		const j = JSON.parse(out.slice(out.indexOf('{')));
 		expect(j.e2e_ufd_no === 'EMP-009' && j.e2e_ufd_nick === 'Zed.Ray' && j.e2e_ufd_proc === 'P-zed', 'forNew: ' + out);
 	} finally {
-		sql("DELETE FROM zzzzsys_nunext_user_ext WHERE zzzzsys_user_id IN (SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name LIKE 'e2e_ufd%') OR zzzzsys_user_id = 'e2e_ufd_other'");
+		// the table comes with the first field: a test that stopped earlier must show its own error, not this one
+		if (sql("SHOW TABLES LIKE 'zzzzsys_nunext_user_ext'")) sql("DELETE FROM zzzzsys_nunext_user_ext WHERE zzzzsys_user_id IN (SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name LIKE 'e2e_ufd%') OR zzzzsys_user_id = 'e2e_ufd_other'");
 		sql("DELETE FROM zzzzsys_user WHERE sus_login_name LIKE 'e2e_ufd%'");
 		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_ufd_proc'");
 		for (const c of ['e2e_ufd_start', 'e2e_ufd_nick', 'e2e_ufd_no', 'e2e_ufd_sql', 'e2e_ufd_proc']) {

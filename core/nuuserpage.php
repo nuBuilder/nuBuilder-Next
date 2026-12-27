@@ -323,6 +323,7 @@ final class NuUserPage
 		NuTwoFA::removeTotp($id);
 		NuTwoFA::forgetDevices($id);
 		NuPasskey::removeAll($id);                                  // passkeys
+		NuPush::removeAll($id);                                     // devices that get notifications
 		NuLog::write('user_deleted', 'zzzzsys_user', $id, ['login' => $existing['sus_login_name']]);
 		NuUserFields::forget($id);                                  // custom field values
 		NuUserAccess::forgetUser($id);                              // additional access levels

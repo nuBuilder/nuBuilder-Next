@@ -652,7 +652,8 @@ function nu_bell(): void
 	?>
 				<div class="dropdown nuBell" id="nuBell" data-url="<?= h(nu_url('notifyapi')) ?>" data-page="<?= h(nu_url('notifications')) ?>"
 					data-manage="<?= NuNotify::canManage() ? h(nu_url('notifications', ['tab' => 'manage'])) : '' ?>" data-csrf="<?= h(nu_csrf_token()) ?>"
-					data-poll="<?= NuNotify::POLL ?>" data-t="<?= h(json_encode($tx, JSON_UNESCAPED_UNICODE)) ?>"
+					data-poll="<?= NuNotify::POLL ?>" data-set="<?= h(nu_asset('assets/js/nunotifyset.js')) ?>" data-user="<?= h(substr(hash('sha256', (string)NuAuth::user()['id']), 0, 12)) ?>"
+					<?= NuPush::here() !== '' ? 'data-push="1" ' : '' ?>data-t="<?= h(json_encode($tx, JSON_UNESCAPED_UNICODE)) ?>"
 					data-ids="<?= h(json_encode(array_slice($s['unread_ids'], 0, 200))) ?>"<?= $s['confirm'] ? ' data-confirm="1"' : '' ?>>
 					<button type="button" class="btn btn-sm btn-outline-secondary nuBellBtn<?= $n ? ' nuBellHas' : '' ?>" id="nuBellBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
 						aria-expanded="false" aria-label="<?= h($label) ?>"
@@ -662,6 +663,7 @@ function nu_bell(): void
 							<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none nuBellAll"<?= $n ? '' : ' hidden' ?>><?= h(t('ntf_mark_all')) ?></button></div>
 						<div class="nuBellList" aria-live="polite"><div class="px-3 py-4 text-center small text-body-secondary">…</div></div>
 						<div class="d-flex align-items-center gap-3 px-3 py-2 border-top small"><a class="text-decoration-none" href="<?= h(nu_url('notifications')) ?>"><?= h(t('ntf_show_all')) ?></a>
+							<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="nuBellSet"><i class="bi bi-volume-up me-1"></i><?= h(t('push_title')) ?></button>
 							<?php if (NuNotify::canManage()): ?><a class="text-decoration-none ms-auto"
 								href="<?= h(nu_url('notifications', ['tab' => 'manage'])) ?>"><i class="bi bi-gear me-1"></i><?= h(t('ntf_manage')) ?></a><?php endif; ?></div>
 					</div>

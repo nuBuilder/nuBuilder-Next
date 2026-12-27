@@ -863,3 +863,187 @@ T.mail_redirect = async (s) => {
 		sql("DELETE FROM zzzzsys_nunext_log WHERE event LIKE 'mail_redirect%'");
 	}
 };
+
+// Sound and phone: the chime (also in a background tab, once per notification), Web Push to a test server that decrypts by itself,
+// neutral text / title, important only, a gone device, sign-out, and the service worker that shows the message
+T.notify_push = async (s) => {
+	const http = require('http'), crypto = require('crypto');
+	const got = []; let status = 201;
+	const srv = http.createServer((q, r) => { const c = []; q.on('data', (d) => c.push(d)); q.on('end', () => { got.push({url: q.url, h: q.headers, body: Buffer.concat(c)}); r.statusCode = status; r.end(); }); });
+	await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+	const port = srv.address().port, ec = crypto.createECDH('prime256v1'), auth = crypto.randomBytes(16);
+	ec.generateKeys();
+	const b64 = (b) => Buffer.from(b).toString('base64url'), sub = {ep: `http://127.0.0.1:${port}/push-test/dev1`, p256dh: b64(ec.getPublicKey()), auth: b64(auth)};
+	const hkdf = (salt, ikm, info, n) => Buffer.from(crypto.hkdfSync('sha256', ikm, salt, info, n));
+	const open1 = (b) => {                                    // RFC 8291 from the browser's side, with node's crypto
+		const salt = b.subarray(0, 16), len = b[20], as = b.subarray(21, 21 + len), ct = b.subarray(21 + len);
+		const ikm = hkdf(auth, ec.computeSecret(as), Buffer.concat([Buffer.from('WebPush: info\0'), ec.getPublicKey(), as]), 32);
+		const d = crypto.createDecipheriv('aes-128-gcm', hkdf(salt, ikm, 'Content-Encoding: aes128gcm\0', 16), hkdf(salt, ikm, 'Content-Encoding: nonce\0', 12));
+		d.setAuthTag(ct.subarray(-16));
+		const p = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]);
+		return JSON.parse(p.subarray(0, p.lastIndexOf(2)).toString());
+	};
+	const wait = async (n) => { for (let i = 0; i < 60 && got.length < n; i++) await new Promise((r) => setTimeout(r, 100)); return got.length; };
+	const fake = (x) => {                                     // the browser's push service does not exist here
+		let on = sessionStorage.getItem('e2ePush') === '1';
+		const mk = (key) => ({options: {applicationServerKey: key ? new Uint8Array(key).buffer : null}, toJSON: () => ({endpoint: x.ep, keys: {p256dh: x.p256dh, auth: x.auth}}),
+			unsubscribe: async () => { on = false; sessionStorage.removeItem('e2ePush'); return true; }});
+		let cur = on ? mk(null) : null;
+		PushManager.prototype.getSubscription = async () => (on ? cur : null);
+		PushManager.prototype.subscribe = async (o) => { on = true; sessionStorage.setItem('e2ePush', '1'); window.e2eKey = o.applicationServerKey.length; cur = mk(o.applicationServerKey); return cur; };
+		Object.defineProperty(Notification, 'permission', {get: () => 'granted'});   // the headless browser always says denied
+		window.e2eTones = 0;
+		const start = OscillatorNode.prototype.start;
+		OscillatorNode.prototype.start = function (t) { window.e2eTones++; return start.call(this, t); };
+	};
+	const p = s.ga;
+	const settings = async (push, title) => {
+		await open(p, 'index.php?p=notifications&tab=manage&settings=1');
+		await p.setChecked('#ntf_push', push); await p.setChecked('#ntf_push_title', title);
+		await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('#ntfSettings button[type=submit]')]);
+	};
+	const notify = async (title, level) => {
+		await open(p, 'index.php?p=notifications&id=new');
+		await p.fill('#ntf_title', title); await p.fill('#ntf_body', 'Text of ' + title);
+		await p.click('label[for=ntf_lv_' + level + ']');
+		if (!(await p.isChecked('#ntf_all'))) await p.click('label[for=ntf_all]');
+		await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('#ntfPublish')]);
+	};
+	const keep = sql("SELECT COALESCE(MAX(setting_value), '') FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'push'").trim();
+	let a = null;
+	try {
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'push'");
+		a = await login('sample_anna', UPW);
+		await a.context().addInitScript(fake, sub);
+		await a.reload();
+		// off: the dialogue says so, the sound works without it
+		await a.click('#nuBellBtn'); await a.click('#nuBellSet');
+		await a.waitForSelector('#nuBellWhy');
+		expect(await a.locator('#nuBellWhy a').count() === 0, 'a user gets no link to the settings');
+		await a.click('label[for=nuBellSound_all]');
+		await a.waitForTimeout(300);
+		expect(await a.evaluate(() => window.e2eTones) >= 2, 'choosing a sound plays it');
+		await settings(true, false);
+		const st = JSON.parse(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'push'"));
+		expect(st.on && st.pub.length === 87 && !/PRIVATE KEY/.test(st.priv.replace(/^plain:/, '')) || /^plain:/.test(st.priv), 'key pair made, sealed when there is a secret key');
+		// this device
+		await a.reload();
+		await a.click('#nuBellBtn'); await a.click('#nuBellSet');
+		await a.waitForSelector('#nuBellSetDlg.show .modal-body h3');
+		expect(await a.locator('#nuBellWhy').count() === 0, 'nothing in the way: ' + (await a.locator('#nuBellWhy').allTextContents()).join() + (await a.evaluate(() => Notification.permission + ' ' + isSecureContext)));
+		await a.click('label[for=nuBellPush_important]');
+		await a.waitForSelector('#nuBellPushTest');
+		expect(await a.evaluate(() => window.e2eKey) === 65, 'the key of the server went to the browser');
+		expect(await a.locator('#nuBellSetDlg [data-device]').count() === 1, 'device listed');
+		await a.click('#nuBellPushTest');
+		expect(await wait(1) === 1, 'test message arrives');
+		let m = open1(got[0].body);
+		expect(m.id === 'test' && m.b === 'This is a test. Notifications reach this device.', 'test text: ' + JSON.stringify(m));
+		// who sends: a JWT signed with the key the browser got
+		const [, jwt, k] = got[0].h.authorization.match(/^vapid t=([^,]+), k=(.+)$/), [h1, c1, sg] = jwt.split('.');
+		const raw = Buffer.from(k, 'base64url'), pub = crypto.createPublicKey({key: {kty: 'EC', crv: 'P-256', x: b64(raw.subarray(1, 33)), y: b64(raw.subarray(33))}, format: 'jwk'});
+		expect(k === st.pub && crypto.verify('sha256', Buffer.from(h1 + '.' + c1), {key: pub, dsaEncoding: 'ieee-p1363'}, Buffer.from(sg, 'base64url')), 'signature valid');
+		const claims = JSON.parse(Buffer.from(c1, 'base64url'));
+		expect(claims.aud === 'http://127.0.0.1:' + port && claims.exp > Date.now() / 1000 && /^(mailto:|https:)/.test(claims.sub), 'claims: ' + JSON.stringify(claims));
+		await a.click('#nuBellSetDlg .btn-close'); await a.waitForSelector('#nuBellSetDlg', {state: 'detached'});
+		// important only, neutral text
+		await notify('E2E push info', 'info');
+		await notify('E2E push warning', 'warning');
+		expect(await wait(2) === 2, 'one of the two');
+		await p.waitForTimeout(600);
+		expect(got.length === 2, 'level Info is not sent to "important only"');
+		m = open1(got[1].body);
+		expect(m.b === 'You have a new notification.' && !/E2E/.test(JSON.stringify(m)) && /p=notifications#n/.test(m.u), 'neutral: ' + JSON.stringify(m));
+		expect(got[1].h.urgency === 'high' && got[1].h['content-encoding'] === 'aes128gcm' && +got[1].h.ttl > 3600, 'headers');
+		// the open tab rang once, although a second tab is open; a hidden tab still asks because a sound is wanted
+		await a.evaluate(() => { window.e2eTones = 0; Object.defineProperty(document, 'hidden', {value: true, configurable: true}); });
+		await notify('E2E push loud', 'danger');
+		expect(await wait(3) === 3, 'third');
+		await settings(true, true);
+		await notify('E2E push title', 'danger');
+		expect(await wait(4) === 4, 'fourth');
+		m = open1(got[3].body);
+		expect(m.t === 'E2E push title' && m.b === 'Text of E2E push title', 'title shown when allowed: ' + JSON.stringify(m));
+		// scheduled: goes out with the housekeeping
+		sql("INSERT INTO zzzzsys_nunext_notification (zzzzsys_nunext_notification_id, title, body, format, level, link, audience, mode, publish_at, pinned, must_confirm, email, status, created_at, created_by, created_by_id) "
+			+ "SELECT 'e2epushsched', 'E2E push due', 'x', 'text', 'danger', '', audience, 'live', DATE_SUB(NOW(), INTERVAL 5 MINUTE), '0', '0', '0', 'published', NOW(), 'e2e', '' FROM zzzzsys_nunext_notification WHERE title = 'E2E push title'");
+		await new Promise((r) => require('child_process').exec('php ' + path.join(process.env.SITE, 'nucron.php'), r));       // not execSync: the test server answers in this process
+		expect(await wait(5) === 5 && open1(got[4].body).t === 'E2E push due', 'scheduled notification pushed by nucron.php');
+		// the browser says the device is gone
+		status = 410;
+		await notify('E2E push gone', 'danger');
+		await wait(6);
+		await p.waitForTimeout(500);
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_nunext_push WHERE endpoint LIKE '%push-test/dev1'").trim() === '0', 'a gone device is forgotten');
+		status = 201;
+		// registered again on the next page (here: the daily renewal), ended by signing out, and back after signing in
+		await a.evaluate(() => { const x = JSON.parse(localStorage.getItem('nunext.push')); x.at = 1; localStorage.setItem('nunext.push', JSON.stringify(x)); });
+		await a.reload(); await a.waitForTimeout(1500);
+		expect(sql("SELECT scope FROM zzzzsys_nunext_push WHERE endpoint LIKE '%push-test/dev1'").trim() === 'important', 'renewed');
+		await a.evaluate(() => { const f = document.querySelector('form[action*="p=logout"]'); f.submit(); });
+		await a.waitForLoadState('load'); await a.waitForTimeout(500);
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_nunext_push WHERE endpoint LIKE '%push-test/dev1'").trim() === '0', 'signing out ends it');
+		// a wrong address is refused
+		const bad = await p.evaluate(async () => { const b = window.nuBell; const r = await fetch(b.url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': b.csrf},
+			body: JSON.stringify({action: 'push_on', endpoint: 'https://example.com/x', p256dh: 'x', auth: 'y'})}); return r.status; });
+		expect(bad === 422, 'other addresses refused: ' + bad);
+		// the service worker shows the message, and a click opens only pages of this installation
+		const code = await (await p.request.get(BASE + 'index.php?p=pwa&a=sw')).text(), on = {}, shown = [], opened = [];
+		require('vm').runInNewContext(code, {URL, Response: function () {}, caches: {}, self: {addEventListener: (n, f) => { on[n] = f; }, navigator: {onLine: true}, registration: {scope: BASE, showNotification: (t, o) => { shown.push([t, o]); }},
+			clients: {openWindow: (u) => { opened.push(u); }}}});
+		on.push({data: {json: () => ({t: 'Hello', b: 'World', id: 'x1', u: 'index.php?p=notifications#nx1'})}, waitUntil: () => {}});
+		on.push({data: null, waitUntil: () => {}});
+		expect(shown[0][0] === 'Hello' && shown[0][1].body === 'World' && shown[0][1].tag === 'x1' && /a=icon/.test(shown[0][1].icon), 'shown: ' + JSON.stringify(shown[0]));
+		expect(shown.length === 2 && shown[1][0] !== '', 'an empty message shows something too');
+		['index.php?p=notifications#nx1', 'https://evil.example/'].forEach((u) => on.notificationclick({notification: {close: () => {}, data: {u}}, waitUntil: () => {}}));
+		expect(opened[0] === BASE + 'index.php?p=notifications#nx1' && opened[1] === BASE + 'index.php?p=notifications', 'opened: ' + opened);
+	} finally {
+		srv.close();
+		if (a) await a.context().close();
+		sql("DELETE FROM zzzzsys_nunext_push WHERE endpoint LIKE '%push-test%'");
+		sql("DELETE FROM zzzzsys_nunext_notification WHERE title LIKE 'E2E push%'");
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'push'");
+		if (keep) sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('push', '" + keep.replace(/\\/g, '\\\\').replace(/'/g, "''") + "')");
+	}
+};
+
+// The chime itself: once per notification for all tabs, in a hidden tab too, not at the first look, important only
+T.notify_sound = async (s) => {
+	const add = (id, level) => sql(`INSERT INTO zzzzsys_nunext_notification (zzzzsys_nunext_notification_id, title, body, format, level, link, audience, mode, publish_at, pinned, must_confirm, email, status, created_at, created_by, created_by_id) `
+		+ `VALUES ('${id}', 'E2E sound ${id}', 'x', 'text', '${level}', '', '{"all":true}', 'live', DATE_SUB(NOW(), INTERVAL 1 MINUTE), '0', '0', '0', 'published', NOW(), 'e2e', '')`);
+	const a = await login('sample_ben', UPW);
+	try {
+		await a.context().addInitScript(() => {
+			window.e2eTones = 0;
+			const start = OscillatorNode.prototype.start;
+			OscillatorNode.prototype.start = function (t) { window.e2eTones++; return start.call(this, t); };
+			window.setInterval = ((f) => (fn, ms) => f(fn, ms === 60000 ? 700 : ms))(window.setInterval);     // the bell asks quickly
+		});
+		add('e2esnd0', 'danger');
+		await a.evaluate(() => localStorage.setItem('nunext.ntfSound', 'important'));
+		await a.evaluate(() => localStorage.removeItem('nunext.ntfRung'));
+		await open(a, 'index.php?p=home');
+		await a.mouse.click(5, 300);
+		const b = await a.context().newPage();
+		await open(b, 'index.php?p=account'); await b.mouse.click(5, 300);
+		await a.waitForTimeout(1800);
+		const tones = async () => (await a.evaluate(() => window.e2eTones)) + (await b.evaluate(() => window.e2eTones));
+		expect(await tones() === 0, 'silent for what was there already');
+		await a.evaluate(() => Object.defineProperty(document, 'hidden', {value: true, configurable: true}));
+		await b.evaluate(() => Object.defineProperty(document, 'hidden', {value: true, configurable: true}));
+		add('e2esnd1', 'info');
+		await a.waitForTimeout(1800);
+		expect(await tones() === 0, '"important only" stays silent for level Info');
+		add('e2esnd2', 'warning');
+		await a.waitForTimeout(2200);
+		expect(await tones() === 2, 'one chime (two tones) for two hidden tabs: ' + await tones());
+		expect(await a.locator('.nuBellToast', {hasText: 'e2esnd2'}).count() === 0, 'the short message waits for somebody to look');
+		await a.evaluate(() => { Object.defineProperty(document, 'hidden', {value: false, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); });
+		await a.locator('.nuBellToast', {hasText: 'e2esnd2'}).waitFor();
+		expect(await tones() === 2, 'no second chime');
+	} finally {
+		await a.context().close();
+		sql("DELETE FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id LIKE 'e2esnd%'");
+		sql("DELETE FROM zzzzsys_nunext_notification_user WHERE notification_id LIKE 'e2esnd%'");
+	}
+};

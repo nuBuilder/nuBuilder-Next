@@ -39,7 +39,12 @@ final class NuNotificationsPage
 			}
 			if ($a === 'settings') {
 				if (!$u['globeadmin'] && !NuAdmin::can('notifications', 'change')) NuAcl::require('-');
-				NuNotify::saveSettings((int)nu_post('keep_days'));
+				$push = NuPush::missing() === '' ? nu_check('push') === '1' : null;      // not offered: stays as it is
+				$was = NuPush::settings();
+				NuNotify::saveSettings((int)nu_post('keep_days'), $push, nu_check('push_title') === '1');
+				if ($push !== null && ($was['on'] !== $push || $was['title'] !== (nu_check('push_title') === '1'))) {
+					NuLog::write('push_settings', 'zzzzsys_nunext_setting', NuPush::SETTING, ['on' => $push, 'title' => nu_check('push_title') === '1']);
+				}
 				nu_flash('success', t('ntf_settings_saved'));
 				nu_redirect(nu_url('notifications', ['tab' => 'manage']));
 			}

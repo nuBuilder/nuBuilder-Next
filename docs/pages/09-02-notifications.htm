@@ -2,12 +2,34 @@
 	<h2 id="notifications-h">Notifications</h2>
 	<p class="doc-lead">The bell, and sending notifications to users.</p>
 	<p class="doc-for" data-doc="admin">For: Everyone</p>
-	<p><strong>The bell</strong> in the top bar (for everybody who is signed in) shows a red badge with the number of unread notifications. It checks every 60 seconds (not while the browser tab is in the background, at once when it comes back; the check does not keep an idle session alive). A page that was just opened already shows the current number – it asks again at once only when there is something new to announce. A new notification rings the bell and shows a short message at the top right.</p>
+	<p><strong>The bell</strong> in the top bar (for everybody who is signed in) shows a red badge with the number of unread notifications. It checks every 60 seconds (in the background only when a sound is switched on, at once when the tab comes back; the check does not keep an idle session alive). A page that was just opened already shows the current number – it asks again at once only when there is something new to announce. A new notification rings the bell and shows a short message at the top right.</p>
 <ul>
 <li><strong>Panel</strong> (click the bell): the latest ten, unread ones highlighted, level icon (info, success, warning, important), time; <i class="bi bi-envelope-open"></i> marks one as read or unread, <i class="bi bi-x-lg"></i> hides it, <em>Open</em> follows its link; <em>Mark all as read</em>; <em>Show all</em> opens <em>My notifications</em> (filters all, unread, hidden – hidden ones can be shown again).</li>
 <li><strong>Must confirm</strong>: such a notification appears as a dialog on the next page until <em>Got it</em> is clicked; the time is recorded.</li>
 <li>Demo visitors see the bell; read / hidden / confirmed last for their session only.</li>
 </ul>
+	<div class="doc-sub">
+<h3 id="notifications-device">Sound and phone</h3>
+<p>Click the bell, then <em>Sound and phone</em> (also a button on <em>My notifications</em>). The dialogue sets how <strong>this device</strong> tells you about new notifications; every other device has its own settings.</p>
+<ul>
+<li><strong>Sound</strong>: <em>Off</em> (the default), <em>Important only</em> or <em>All</em>. A short chime plays while nuBuilder Next is open – on computers also in a background tab, there up to a minute or so later. With several tabs open it plays once. Browsers allow sound only after you have clicked or typed something on the page.</li>
+<li><strong>While nuBuilder Next is closed</strong>: the notification appears like those of other apps, also on the lock screen. Choose <em>Important only</em> or <em>All</em> and allow notifications when the browser asks; <em>Send a test</em> shows whether it works. A tap opens <em>My notifications</em>.</li>
+<li><strong>Important</strong> means level <em>Warning</em> or <em>Important</em>, or a notification that must be confirmed.</li>
+<li><strong>iPhone and iPad</strong> (iOS 16.4 or later): first add nuBuilder Next to the Home Screen (Safari → Share → <em>Add to Home Screen</em>) and open it from there. Android phones and computers need no installation.</li>
+<li><em>Your devices</em> lists where your notifications arrive; × removes a device, e.g. a lost phone. Signing out on a device pauses its notifications until you sign in there again; a session that only ends after a while does not.</li>
+</ul>
+<div data-doc="admin">
+<p><strong>Switching it on</strong>: <em>Notifications → Manage → Settings → Notifications on phones and computers while closed</em>. It is off at first. What it needs:</p>
+<ul>
+<li>an address with <code>https://</code>, <em>Installable app</em> switched on in Branding, and the PHP extensions <code>openssl</code> and <code>curl</code>;</li>
+<li>a server that can reach the push services of the browser makers (Google, Apple, Mozilla, Microsoft). The messages pass through them encrypted;</li>
+<li><code>nucron.php</code> every few minutes when you use <em>Publish at</em>: without it a scheduled notification goes out only when somebody is signed in.</li>
+</ul>
+<p><strong>Lock screen</strong>: the device says only "You have a new notification". <em>Show title and text on the lock screen</em> is more useful, but people nearby may read names or confidential details.</p>
+<p>Delivery is not guaranteed: phones delay messages to save battery, and a focus mode can hide them. Do not use this as the only channel for emergencies.</p>
+<p data-level="detail">Each notification goes out once, to recipients who have not read it, and not when it is more than a day old. A copy of the database made with the App cloner has no devices and starts with this switched off; after restoring a backup on a test system, switch it off there yourself. The Log records how many messages were accepted.</p>
+</div>
+</div>
 	<div class="doc-sub">
 <h3 id="notifications-send">Sending notifications</h3>
 <p><em>Notifications → Manage</em> (start page tile, or the bell panel) lists the notifications like the other system lists – search, list views, export, filters <em>Status</em> (draft, scheduled, published, expired, withdrawn), <em>Must confirm</em>, level and period; the read count opens the read receipts, ⋯ edits, copies, publishes / withdraws or deletes. <strong>Who may send</strong>: the globeadmin, users with the admin role right <em>Notifications</em> = change, users with the permission item <code>NUNEXT_NOTIFY</code> (anyone) or <code>NUNEXT_NOTIFY_OWN</code> (only their own department and / or team – the other recipient fields are not offered). Both items are created by the update (group <em>nuBuilder Next</em>); give them to users under <em>Permission items</em> or in the user form. <em>Notifications</em> = view and <code>NUNEXT_NOTIFY</code> also show all notifications and their read receipts; <code>NUNEXT_NOTIFY_OWN</code> users see and change their own ones.</p>
@@ -19,7 +41,7 @@
 <li><strong>Who gets it</strong>: <em>Whoever matches at the time</em> – checked whenever the bell is read, someone joining the team later sees it too; or <em>Fixed list when published</em> – the users matching at publishing are stored (exact read receipts). <em>Must confirm</em> always uses the fixed list.</li>
 <li><strong>Publish at</strong> (later = scheduled), <strong>Expires at</strong> (then gone from the bell), <strong>Pinned</strong> (on top), <strong>Must confirm</strong>, <strong>Also by e-mail</strong> – the last three as tiles you tick (once, when it appears, to the recipients with an e-mail address – needs the e-mail settings; scheduled ones are mailed by the housekeeping).</li>
 <li><em>Save as draft</em> (invisible) or <em>Publish</em>. In the list: status (draft, scheduled, published, expired, withdrawn, done), recipients, read count; ⋯ → edit, read receipts (who read / confirmed / hid it and when), copy, publish / withdraw, delete. The edit page has <em>Delete</em> and the same ⋯ menu (read receipts, copy, withdraw) next to <em>Save</em>; on phones the list keeps the ⋯ column visible at the right. Every step is in the log.</li>
-<li><strong>Settings</strong>: <em>Delete notifications after</em> 30 days … 2 years or never (default 180 days, counted from the expiry or the publishing) – the housekeeping deletes them with their read receipts.</li>
+<li><strong>Settings</strong>: notifications on phones (<a href="#notifications-device">Sound and phone</a>) and <em>Delete notifications after</em> 30 days … 2 years or never (default 180 days, counted from the expiry or the publishing) – the housekeeping deletes them with their read receipts.</li>
 <li data-level="detail"><strong>From code</strong>: <code>nuNextNotify(['title' =&gt; 'New order', 'body' =&gt; '…', 'level' =&gt; 'info', 'link' =&gt; 'index.php?p=form&amp;f=…&amp;r=…', 'teams' =&gt; ['Sales'], 'users' =&gt; ['jdoe'], 'must_confirm' =&gt; false, 'email' =&gt; false])</code> (<code>'format' =&gt; 'html'</code>: the body is formatted text, cleaned like in the form) in a procedure or form event (e.g. After Save) publishes at once and returns the id ('' when not valid; no rights check – it is server code). Keys: <code>all</code>, <code>users</code> (ids or login names), <code>departments</code>, <code>teams</code>, <code>positions</code>, <code>access_levels</code>, <code>exclude</code> (users left out – ids or login names), <code>mode</code>, <code>publish_at</code>, <code>expires_at</code>, <code>pinned</code>.</li>
 <li id="notify-approval"><strong>Approvals from form code</strong>: two more keys of <code>nuNextNotify</code> turn the bell into an inbox for decisions.
 <ul>
@@ -32,5 +54,5 @@
 </ul>
 </div>
 	<p class="doc-see">See also: <a href="#email">E-mail</a></p>
-	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nunotify.php</code></li></ul></details>
+	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nunotify.php</code></li><li><code>core/nupush.php</code></li></ul></details>
 </section>
