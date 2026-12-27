@@ -427,6 +427,19 @@
     "x": "false"
    },
    {
+    "g": "db",
+    "n": "nuRunQueries",
+    "s": "nuRunQueries($sql, $params = []): mixed",
+    "d": "Runs several statements separated by ; (outside strings and comments) one after the other – nuRunQuery() takes one statement per call.",
+    "r": "the result of the last statement, or -1 at the first database error",
+    "o": "nb",
+    "e": "nuRunQueries('DELETE FROM import_row; UPDATE import_job SET job_rows = 0');",
+    "p": {
+     "$sql": "SQL statements separated by ;",
+     "$params": "values for the placeholders of every statement"
+    }
+   },
+   {
     "g": "sys",
     "n": "db_field_names",
     "s": "db_field_names($tableName): array",
@@ -1285,6 +1298,32 @@
     "p": {
      "$i": "key",
      "$nj": "value"
+    }
+   },
+   {
+    "g": "props",
+    "n": "nuHashVar",
+    "s": "nuHashVar($key): string",
+    "d": "One hash variable as data – the same value as #NAME# in the code. Use it for query parameters.",
+    "r": "string, #NAME# itself when there is no such variable",
+    "o": "nb",
+    "e": "$t = nuRunQuery('SELECT * FROM customer WHERE customer_id = ?', [nuHashVar('RECORD_ID')]);",
+    "p": {
+     "$key": "name without #, e.g. RECORD_ID"
+    }
+   },
+   {
+    "g": "props",
+    "n": "nuHashRaw",
+    "s": "nuHashRaw($key, $default = ''): mixed",
+    "d": "As nuHashVar(), with a default when there is no such variable.",
+    "r": "string, or $default",
+    "o": "nb",
+    "e": "$status = nuHashRaw('inv_status', 'open');",
+    "x": "'open'",
+    "p": {
+     "$key": "name without #",
+     "$default": "value when the variable is missing"
     }
    },
    {
@@ -2392,6 +2431,45 @@
     }
    },
    {
+    "g": "str",
+    "n": "nuRandomID",
+    "s": "nuRandomID($length = 25): string",
+    "d": "A random text of a–z and 0–9 that cannot be guessed (names of stored files, tokens). For record ids: nuID().",
+    "r": "string",
+    "o": "nb",
+    "e": "$name = nuRandomID(20) . '.pdf';",
+    "x": "'k3v9x0q7m2b8r5t1w6zy.pdf'",
+    "p": {
+     "$length": "number of characters"
+    }
+   },
+   {
+    "g": "str",
+    "n": "nuSafeFileName",
+    "s": "nuSafeFileName($name): string",
+    "d": "A plain file name: no folders, no leading dots, only letters, digits, space and _ . -",
+    "r": "string, '' when $name is not a text",
+    "o": "nb",
+    "e": "$f = nuSafeFileName('../Report 2026?.pdf');",
+    "x": "'Report 2026_.pdf'",
+    "p": {
+     "$name": "file name"
+    }
+   },
+   {
+    "g": "str",
+    "n": "nuJS",
+    "s": "nuJS($value): string",
+    "d": "A value as a JavaScript string with quotes, safe inside a <script> block.",
+    "r": "string",
+    "o": "nb",
+    "e": "nuAddJavascript('nuMessage([' . nuJS('It\\'s done') . ']);');",
+    "x": "\"It\\u0027s done\"",
+    "p": {
+     "$value": "text"
+    }
+   },
+   {
     "g": "date",
     "n": "nuFormatDate",
     "s": "nuFormatDate($dateString, $outputFormat, $inputFormat = 'Y-m-d'): string",
@@ -2553,6 +2631,49 @@
     "p": {
      "$i": "id of a file (zzzzsys_file)"
     }
+   },
+   {
+    "g": "misc",
+    "n": "nuUploadDirectory",
+    "s": "nuUploadDirectory(): string",
+    "d": "Folder for uploaded files, without a slash at the end: $nuConfigUploadDir, else nuBuilder Forte's protected folder uploads/ when it is there, else nu_uploads next to the web root. Created when missing.",
+    "r": "string",
+    "o": "nb",
+    "e": "$file = nuUploadDirectory() . '/' . nuRandomID(20) . '.pdf';",
+    "x": "'/var/www/nu_uploads/k3v9x0q7m2b8r5t1w6zy.pdf'"
+   },
+   {
+    "g": "misc",
+    "n": "nuUploadURL",
+    "s": "nuUploadURL($storedName): string",
+    "d": "Address of a file in nuUploadDirectory() for the browser.",
+    "r": "string, '' when the web server does not serve that folder",
+    "o": "nb",
+    "e": "$url = nuUploadURL('k3v9x0q7m2b8r5t1w6zy.pdf');",
+    "x": "'../uploads/k3v9x0q7m2b8r5t1w6zy.pdf'",
+    "p": {
+     "$storedName": "name of the stored file"
+    }
+   },
+   {
+    "g": "misc",
+    "n": "nuTempDirectory",
+    "s": "nuTempDirectory(): string",
+    "d": "Folder for generated files with a slash at the end, closed to the web: $nuConfigTempDir, else temp/ of nuBuilder Next.",
+    "r": "string",
+    "o": "nb",
+    "e": "file_put_contents(nuTempDirectory() . 'export.csv', $csv);",
+    "x": "'/var/www/nunext/temp/'"
+   },
+   {
+    "g": "misc",
+    "n": "nu2FATestMode",
+    "s": "nu2FATestMode(): bool",
+    "d": "May test helpers of the two-factor login run? Only in developer mode.",
+    "r": "bool",
+    "o": "nb",
+    "e": "if (nu2FATestMode()) nuDebug($code);",
+    "x": "false"
    },
    {
     "g": "home",

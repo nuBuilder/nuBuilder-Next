@@ -1,0 +1,6 @@
+draft = wersja robocza (status label "Szkic"); live form / published form = opublikowany formularz; live server = serwer produkcyjny
+Home form and launch form = formularz startowy (launch form: "formularz startowy (launch)" where both could be meant); lookup = wyszukiwanie (lookup) where it could be read as search
+tab = karta; "zakładka" only next to cards; roll back = Przywróć; setup token = token instalacyjny; collation = porządek sortowania (collation); routing = trasowanie
+two-factor = dwuskładnikowe, two-step = dwuetapowe; housekeeping = porządki; record log (_nulog) = dziennik rekordu; browse SQL = SQL listy
+form code, hook, release, gate, push stay as in the finished chapters; names inside the sample applications and nuBuilder Forte's own labels stay English
+report band = sekcja (add (band) once per page); box / content box = ramka; row details strip = pas; Browse list (entry of design mode) = Lista Browse, otherwise lista

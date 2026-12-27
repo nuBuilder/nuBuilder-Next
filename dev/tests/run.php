@@ -342,13 +342,30 @@ foreach (['N|€ 1.000,00' => ['-99.95', '€ -99,95'], 'N|USD 1,000.00' => ['-1
 	check("number $f $v", $num === $want, $num);
 }
 
+// ---------------------------------------------------------------- nuBuilder Forte's functions of 27 Dec 2026
+require_once NU_ROOT . '/core/form/nuphp_api.php';
+$hKeep = NuPhp::$hash;
+NuPhp::$hash = ['RECORD_ID' => "a'b", 'n' => 7, 'e' => null, 'list' => [1]];
+check('nuHashVar', nuHashVar('RECORD_ID') === "a'b" && nuHashVar('n') === '7' && nuHashVar('e') === '' && nuHashVar('nope') === '#nope#' && nuHashVar('list') === '#list#');
+check('nuHashRaw', nuHashRaw('n') === '7' && nuHashRaw('nope') === '' && nuHashRaw('nope', 'x') === 'x');
+NuPhp::$hash = $hKeep;
+check('nuRandomID', strlen(nuRandomID()) === 25 && (bool)preg_match('/^[a-z0-9]{20}$/', nuRandomID(20)) && nuRandomID() !== nuRandomID());
+check('nuSafeFileName', nuSafeFileName('../a/.. x?.pdf') === 'x_.pdf' && nuSafeFileName('..\\..\\evil.php') === 'evil.php' && nuSafeFileName(['x']) === '');
+check('nuJS', nuJS("</script>'") === '"\u003C\/script\u003E\u0027"', nuJS("</script>'"));
+check('list column HTML', NuFormPage::browseCell('<b>x</b>', '', ['html' => 'text', 'index' => 0], false) === '&lt;b&gt;x&lt;/b&gt;'
+	&& NuFormPage::browseCell('<b onclick="y()">x</b>', '', ['html' => 'raw', 'index' => 0], false) === '<b>x</b>'
+	&& NuFormPage::browseCell('<b>x</b>', '', ['index' => 0], false) === '<b>x</b>');
+
 // ---------------------------------------------------------------- PHP2Shell fixed releases (0.8.362)
 foreach (['8.3.6' => '8.3.36', '8.3.35' => '8.3.36', '8.3.36' => '', '8.3.40' => '', '8.2.34' => '8.2.35', '8.2.35' => '', '8.4.26' => '8.4.27',
-	'8.4.27' => '', '8.5.11' => '8.5.12', '8.5.12' => '', '8.1.33' => '8.2.35', '7.4.33' => '8.2.35', '8.6.0' => '', '9.0.0' => '',
+	'8.4.27' => '', '8.5.11' => '8.5.12', '8.5.12' => '', '8.1.33' => '8.3.36', '7.4.33' => '8.3.36', '8.6.0' => '', '9.0.0' => '',
 	'8.3.36-dev' => '', 'x' => ''] as $v => $want) {
 	check("phpFixNeeded $v", NuSecurity::phpFixNeeded($v) === $want, NuSecurity::phpFixNeeded($v));
 }
-check('phpFixNote', NuSecurity::phpFixNote('8.5.12') === '' && str_contains(NuSecurity::phpFixNote('8.3.6'), '8.3.36') && str_contains(NuSecurity::phpFixNote('8.1.2'), '8.2.35'));
+check('phpFixNote', NuSecurity::phpFixNote('8.5.12') === '' && str_contains(NuSecurity::phpFixNote('8.3.6'), '8.3.36') && str_contains(NuSecurity::phpFixNote('8.1.2'), '8.3.36'));
+// the PHP branch gets no security fixes any more: a note from the day after its last one
+check('phpEnded', !NuSecurity::phpEnded('8.2.35', '2026-12-31') && NuSecurity::phpEnded('8.2.35', '2027-01-01') && !NuSecurity::phpEnded('8.3.36', '2027-01-01')
+	&& NuSecurity::phpEnded('8.1.34', '2026-12-31') && NuSecurity::phpEnded('7.4.33', '2026-01-01') && !NuSecurity::phpEnded('9.0.0', '2027-01-01') && !NuSecurity::phpEnded('x'));
 
 // ---------------------------------------------------------------- hash variables outside quotes (lint)
 $lint = static fn(string $code, string $lang) => NuCompat::unquotedVars($code, $lang);

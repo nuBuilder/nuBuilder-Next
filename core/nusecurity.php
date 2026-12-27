@@ -467,6 +467,17 @@ final class NuSecurity
 	/** PHP2Shell (CVE-2026-109618 / CVE-2026-109619, 21.10.2026): first fixed release per PHP branch; older branches got no official fix. */
 	public const PHP_FIXED = ['8.2' => '8.2.35', '8.3' => '8.3.36', '8.4' => '8.4.27', '8.5' => '8.5.12'];
 
+	/** Last day with security fixes from the PHP project, per branch (php.net/supported-versions) – older branches ended before. */
+	public const PHP_EOL = ['8.2' => '2026-12-31', '8.3' => '2027-12-31', '8.4' => '2028-12-31', '8.5' => '2029-12-31', '8.6' => '2030-12-31'];
+
+	/** Does the PHP branch of $v get no security fixes any more on $day (Y-m-d, '' = today)? A note only – nothing is blocked. */
+	public static function phpEnded(string $v = PHP_VERSION, string $day = ''): bool
+	{
+		if (!preg_match('/^(\d+\.\d+)/', $v, $m)) return false;
+		if (!isset(self::PHP_EOL[$m[1]])) return version_compare($m[1], '8.2', '<');
+		return ($day !== '' ? $day : date('Y-m-d')) > self::PHP_EOL[$m[1]];
+	}
+
 	/**
 	 * The PHP release with the PHP2Shell fix this server needs: '' when $v has it (or is a newer branch), else the version to update to
 	 *. Distributions / hosts can backport the fix without changing the version number – the texts say so.
@@ -477,7 +488,7 @@ final class NuSecurity
 		$branch = $m[1] . '.' . $m[2];
 		$num = $m[1] . '.' . $m[2] . '.' . $m[3];
 		if (isset(self::PHP_FIXED[$branch])) return version_compare($num, self::PHP_FIXED[$branch], '<') ? self::PHP_FIXED[$branch] : '';
-		return version_compare($branch, '8.2', '<') ? self::PHP_FIXED['8.2'] : '';
+		return version_compare($branch, '8.2', '<') ? self::PHP_FIXED['8.3'] : '';
 	}
 
 	/** Text for the security check, the self-test and the installer: '' when this PHP has the PHP2Shell fix. */
@@ -551,8 +562,8 @@ final class NuSecurity
 		$de = filter_var(nu_ini_get('display_errors'), FILTER_VALIDATE_BOOLEAN) || in_array(strtolower((string)nu_ini_get('display_errors')), ['stdout', 'stderr'], true);
 		$add('display_errors', $de ? 'warn' : 'ok', 'secchk_chk_display_errors', $de ? t('secchk_chk_display_errors_on') : '');
 		$fix = self::phpFixNote();                         // PHP2Shell – a version without the fix is a red point
-		$add('php', $fix !== '' ? 'bad' : (PHP_VERSION_ID >= 80200 ? 'ok' : 'warn'), 'secchk_chk_php',
-			PHP_VERSION . (PHP_VERSION_ID < 80200 && $fix === '' ? ' – ' . t('secchk_php_old') : '') . ($fix !== '' ? ' – ' . $fix : ''));
+		$add('php', $fix !== '' ? 'bad' : (self::phpEnded() ? 'warn' : 'ok'), 'secchk_chk_php',
+			PHP_VERSION . (self::phpEnded() && $fix === '' ? ' – ' . t('secchk_php_old') : '') . ($fix !== '' ? ' – ' . $fix : ''));
 		// updates: packages are zips with an Ed25519 signature – without zip nothing can be read, without sodium the signature is not checked
 		$zip = class_exists('ZipArchive'); $sod = function_exists('sodium_crypto_sign_verify_detached');
 		$add('php_update_ext', $zip && $sod ? 'ok' : ($zip ? 'warn' : 'bad'), 'secchk_chk_update_ext', $zip

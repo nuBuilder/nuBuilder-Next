@@ -611,6 +611,88 @@ if (!function_exists('db_fetch_value')) {
 		return strtr((string)$s, ["\t" => '', "\n" => '', "\r" => '']);
 	}
 
+	/**
+	 * One hash variable as data – the same as '#NAME#' in the code, also '#NAME#' itself when there is none of that name. Arrays and
+	 * objects count as missing. For parameters: nuRunQuery('… WHERE id = ?', [nuHashVar('RECORD_ID')]).
+	 */
+	function nuHashVar($key): string
+	{
+		$v = nu_hash_scalar((string)$key);
+		return $v ?? '#' . $key . '#';
+	}
+
+	/** As nuHashVar(), with a default for a name that is not there. */
+	function nuHashRaw($key, $default = ''): mixed
+	{
+		return nu_hash_scalar((string)$key) ?? $default;
+	}
+
+	/** A hash variable of the running code as text; null = missing, an array or an object. */
+	function nu_hash_scalar(string $key): ?string
+	{
+		if (!array_key_exists($key, NuPhp::$hash)) return null;
+		$v = NuPhp::$hash[$key];
+		return is_array($v) || is_object($v) ? null : (string)$v;
+	}
+
+	/** Several statements separated by ";" (outside strings and comments), one after the other: the last result, or -1 at the first error. */
+	function nuRunQueries($sql, $params = []): mixed
+	{
+		$r = null;
+		foreach (NuSqlImport::split((string)$sql, nuMSSQL() ? 'sqlsrv' : 'mysql') as $one) {
+			$r = nuRunQuery($one, (array)$params);
+			if ($r === -1) return -1;
+		}
+		return $r;
+	}
+
+	/** A random text of a–z and 0–9 for something only its owner may find again (file names, tokens). */
+	function nuRandomID($length = 25): string
+	{
+		$id = '';
+		for ($i = 0; $i < (int)$length; $i++) $id .= '0123456789abcdefghijklmnopqrstuvwxyz'[random_int(0, 35)];
+		return $id;
+	}
+
+	/** Folder for uploaded files, without a slash at the end (NuUpload::directory). */
+	function nuUploadDirectory(): string
+	{
+		return NuUpload::directory();
+	}
+
+	/** Address of a file in nuUploadDirectory() for the browser, '' when the web server does not serve that folder. */
+	function nuUploadURL($storedName): string
+	{
+		return NuUpload::url((string)$storedName);
+	}
+
+	/** Folder for generated files with a slash at the end: $nuConfigTempDir, else nuBuilder Next's temp folder (closed to the web). */
+	function nuTempDirectory(): string
+	{
+		$dir = trim((string)nu_cfg('nuConfigTempDir'));
+		return rtrim($dir !== '' ? $dir : NuReport::tempDir(), '/\\') . DIRECTORY_SEPARATOR;
+	}
+
+	/** A plain file name: no folders, no leading dots, only letters, digits, space and _ . - */
+	function nuSafeFileName($name): string
+	{
+		if (!is_string($name)) return '';
+		$name = (string)preg_replace('/[^A-Za-z0-9 _.\-]/', '_', basename(str_replace('\\', '/', $name)));
+		return substr(ltrim($name, '. '), 0, 200);
+	}
+
+	/** May two-factor test helpers run? Only in developer mode. */
+	function nu2FATestMode(): bool
+	{
+		return !empty(nu_cfg('nuConfigDevMode'));
+	}
+
+	/** A value as JavaScript string, safe inside a <script> block. */
+	function nuJS($value): string
+	{
+		return (string)json_encode((string)$value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+	}
+
 	function nuSanitizeFilename($file): string
 	{
 		$file = (string)preg_replace('/[^\w\s\-~,;\[\]\(\).]/u', '', (string)$file);

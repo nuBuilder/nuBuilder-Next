@@ -26,7 +26,7 @@ What it does (the same steps every release):
      nunext.zip also gets the signed library packs of dev/libsrc/ in _install/ (0.8.409, PHPMailer – installed by the installer)
 Then check the package on a test installation: NuUpdate::inspect('…/nunext.zip') must report no errors.
 """
-import datetime, hashlib, json, os, re, shlex, shutil, subprocess, sys, time, zipfile
+import datetime, filecmp, hashlib, json, os, re, shlex, shutil, subprocess, sys, time, zipfile
 
 sys.stdout.reconfigure(line_buffering=True)                    # 0.8.768: progress reaches a log file line by line
 
@@ -128,6 +128,17 @@ def sync_site(site):
     time.sleep(3)                                                       # OPcache
 
 
+def site_differs(site):
+    """The first PHP / JS file of the program that is not the same in the test site, '' = all the same."""
+    for top in ('core', 'pages', 'assets/js', 'lang'):
+        for folder, _, names in os.walk(top):
+            for n in sorted(names):
+                p = os.path.join(folder, n)
+                if n.endswith(('.php', '.js')) and not (os.path.isfile(os.path.join(site, p)) and filecmp.cmp(p, os.path.join(site, p), shallow=False)):
+                    return p
+    return ''
+
+
 def test_env(base, db, nub, site):
     env = dict(os.environ, BASE=base, DB=db, NUB=nub, SITE=site)
     if site and not env.get('NUB_DIR'):                                       # installer test: the site's parent folder is served at NUB
@@ -191,7 +202,17 @@ def browser_tests():
     db = os.environ.get('NUNEXT_TEST_DB', '-unu -pnu nutest')
     nub = os.environ.get('NUNEXT_TEST_NUB', '')
     env = test_env(base, db, nub, site)
-    bad = [r for r in (run_suite(name, f, env, db) for name, f in suite_list(nub, env)) if r]
+    bad = []
+    for name, f in suite_list(nub, env):
+        if site:
+            old = site_differs(site)                                         # a test left other code there (it would check that instead)
+            if old:
+                print(f'{name}: the test site had other code ({old}) – synced again', flush=True)
+                bad.append(f'test site changed before {name}: {old}')
+                sync_site(site)
+        r = run_suite(name, f, env, db)
+        if r:
+            bad.append(r)
     if not nub:
         print('compat: skipped (NUNEXT_TEST_NUB not set)')
     return bad

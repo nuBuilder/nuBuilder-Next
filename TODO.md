@@ -4,9 +4,15 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Decisions for the owner
 
+- [ ] **Minimum PHP version** (0.8.1702) – now 8.1 (no security fixes since the end of 2025). Options: 1 raise to 8.2 · 2 raise to 8.3 · 3 leave it.
+      Recommendation: raise it later, announced in the release notes of a version before.
 - [ ] **Globeadmin sign-in on localhost without a password** – options: 1 button on the sign-in page (recommended) · 2 fully automatic ·
       3 auto-login link also for the globeadmin. Only with a variable in nuconfig.php (never in the database) and developer mode, browser and
       server on the same computer, address localhost / 127.0.0.1, no sign of a proxy; logged, red in the security check otherwise.
+- [ ] **Spanish: "tú" or "usted"** (0.8.1694) – the interface mixes both forms of address; the owner picks one, then `lang/es.php` and the Spanish
+      documentation follow it.
+- [ ] **Second example plugin** (0.8.1364) – "Who's in?" (a board of who is present) was built for the plugins tour and given to the owner as
+      whosin-1.0.0.zip; not in the project. Options: 1 add it to dev/examples/ beside pizza (recommended) · 2 leave it out.
 - [ ] **Hash variables in SQL outside quotes** (0.8.1632, security review) – `WHERE id = #X#` puts an escaped but unquoted value into
   the SQL, so a value from the browser (a property) can add SQL there. Options: A turn on bound parameters by default
   ($nuDevSelectQueryRunParameterised; breaks SQL pieces kept in hash variables – `WHERE #FILTER#` set by nuSetProperty in Before Browse –
@@ -114,7 +120,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **nginx rules** from Help → Security.
 - [ ] **mod_deflate rules** (0.8.765): pages still load with the rules in assets/.htaccess and vendor/bundled/.htaccess (needs
       "AllowOverride FileInfo"); a .js file's response headers show Content-Encoding: gzip.
-- [ ] **Uploads with Uppy** into the real upload folder – with the Uppy 6.0.9 pack (0.8.1542 / 0.8.1630, was nuBuilder Forte's 4.2.0: same look,
+- [ ] **Uploads with Uppy** into the real upload folder – with the Uppy 6.0.10 pack (0.8.1542 / 0.8.1699, was nuBuilder Forte's 4.2.0: same look,
       tested with the upload template and the 20 languages; also nuBuilder Forte's own upload forms on the same server).
 - [ ] **Webhooks with a real receiver** (0.8.715): n8n, Teams workflow, Zapier over https; the call is sent after the answer on PHP-FPM
       (fastcgi_finish_request – the test server is PHP's built-in one); retries with the real cron; a CSV import into a form's table = one
@@ -394,7 +400,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Reports with AI** (0.8.1097) – please verify with a real AI chat: a new report from a table (grouping, totals, page numbers), a
       change to an existing report (ids kept – untouched objects stay as they were), the variant with a query written by the AI, the preview
       of a report with a launch form (criteria are empty), Restore on the History tab; on SQL Server the query check is untested.
-- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.1.1 pack (0.8.1673); Roll back to 6 if anything is left out
+- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.1.3 pack (0.8.1701); Roll back to 6 if anything is left out
 - [ ] **Report pictures with TCPDF 7** (0.8.1062): a report with photos (`<img src="/folder/x.jpg">` in an HTML field, an image object with an
       address of the own server) on a server with the TCPDF 7 pack – they were left out before. Pictures from another host stay blocked
       with TCPDF 7 (decision: a setting for further hosts?).
@@ -495,6 +501,11 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Sample change history** (0.8.1256) – please verify on Settings → Sample data: tab *Changes* per sample; an outdated sample shows what is new in Overview.
 
 ## nuBuilder Forte compatibility
+
+- [ ] **Forte of 27 Dec 2026: Forms record not saved** (0.8.1703) – Forte's new column setting HTML (object sbr_html of the form nubrowse) has the validation
+      No Blanks, but existing columns have no value: Forte refuses to save such a form in its Forms form, nuBuilder Next's design mode does not. To be
+      fixed in Forte (validation None); until then dev/tests/e2e/forte.js forte_sysforms switches it off for the test.
+- [ ] **Column setting HTML in design mode** (0.8.1703) – sbr_html is read (Text = tags as typed), but cannot be set in design mode; Raw HTML is still cleaned.
 - [ ] **Forum report: Forte session, request and external scripts – please verify** (0.8.1634) – with the reporter's application (Next in a
   sub-folder of Forte, shared login off and on): procedures with `nuAllowedActivities()` (access level code, global_access, forms list – with the
   shared login it is Forte's own session row); a Before Save check that reads `$_POST['nudata']` now stops the save; an error in a procedure opened

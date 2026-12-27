@@ -237,6 +237,33 @@ NUPHP;
 	 */
 	public const OLD_PROCEDURES = ['8bb66de2e5860b8075f75d05c64d4c3792c3177e', '64671638dff56420dcbb54e47824684f5103fd64'];
 
+	/**
+	 * Folder of nuUploadDirectory() (nuBuilder Forte's upload template stores its files there): $nuConfigUploadDir, else Forte's own folder
+	 * uploads/ once Forte protects it (its .htaccess), so both products find the same files, else nu_uploads as PROCEDURE uses it.
+	 * Only while code runs: creates the folder.
+	 */
+	public static function directory(): string
+	{
+		$cfg = trim((string)nu_cfg('nuConfigUploadDir'));
+		$dir = $cfg !== '' ? rtrim($cfg, '/\\') : (self::forteFolder() ?? NuFileManager::uploadsDir());
+		if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) throw new RuntimeException('The upload folder cannot be created.');
+		return $dir;
+	}
+
+	/** nuUploadURL(): address of a file in directory(), '' unless it is nuBuilder Forte's folder uploads/ above nuBuilder Next. */
+	public static function url(string $storedName): string
+	{
+		if (trim((string)nu_cfg('nuConfigUploadDir')) !== '' || self::forteFolder() === null || realpath(NuBuilderLib::path()) !== realpath(dirname(NU_ROOT))) return '';
+		return '../uploads/' . rawurlencode($storedName);
+	}
+
+	/** nuBuilder Forte's folder uploads/ with the rules that keep a web server from running files in it, else null. */
+	private static function forteFolder(): ?string
+	{
+		$dir = NuBuilderLib::path() . '/uploads';
+		return is_file(NuBuilderLib::path() . '/core/nuapi.php') && is_file($dir . '/.htaccess') ? $dir : null;
+	}
+
 	public static function codeHash(string $php): string
 	{
 		return sha1(trim(str_replace("\r\n", "\n", $php)));

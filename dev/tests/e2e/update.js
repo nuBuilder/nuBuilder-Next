@@ -1039,6 +1039,9 @@ T.db_reset_package = async (s) => {
 		execSync('mysql ' + DB, { input: fs.readFileSync(dump) });
 		sql('DROP TABLE IF EXISTS e2e_dbp_marker');
 		if (fs.existsSync(packsBak)) { fs.rmSync(packs, { recursive: true, force: true }); fs.cpSync(packsBak, packs, { recursive: true }); }
+		// PKG is the last built package: the site gets the code under test back, otherwise every test after this one runs on the older code
+		execSync('rsync -a --exclude /nuconfig.php --exclude /vendor/packs --exclude /_libsrc --exclude _backup --exclude temp ' + JSON.stringify(path.resolve(__dirname, '../..') + '/') + ' ' + JSON.stringify(SITE + '/'));
+		await new Promise((ok) => setTimeout(ok, 4000));                  // OPcache
 		try { fs.unlinkSync(marker); } catch (e) { /* gone */ }
 		try { fs.unlinkSync(path.join(SITE, '_backup/maintenance.json')); } catch (e) { /* none */ }
 		for (const f of fs.readdirSync(path.join(SITE, '_update'))) if (/^dbreset-/.test(f)) fs.unlinkSync(path.join(SITE, '_update', f));

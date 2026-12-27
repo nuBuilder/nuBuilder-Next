@@ -102,6 +102,18 @@
    "url": "[?&]p=login(&|$)",
    "param": "^username$",
    "reason": "false positive (confidence Low, no evidence): the sign-in page answers every unknown user name the same way, only the random form token and the rate limit text differ – the name is never used as a path"
+  },
+  {
+   "id": "6",
+   "url": "[?&]p=form(&|$)",
+   "param": "^(sort|dir)$",
+   "reason": "form lists: sort is read with (int) and dir is only 'desc' or not (nu_browse_request_from), neither is used as a file path. ZAP saw a difference in the page because of the timing figures of developer mode (#nuPerf). Checked by hand: sort='', 0, index.php, ../../../../etc/passwd and 0/../index.php give the same list, and no file content"
+  },
+  {
+   "id": "6",
+   "url": "[?&]p=notifications(&|$)",
+   "param": "^(confirm|state)$",
+   "reason": "notifications list: confirm (yes / no) and state are filters of the list, compared with fixed values in SQL and never used as a file path. ZAP saw a difference because the page shows the filter's value as text (escaped). Checked by hand: confirm='', zzz, \\index.php, index.php and ../../../../etc/passwd give the same page apart from that text, and no file content"
   }
  ]
 }

@@ -2,6 +2,24 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1703, newest first:
+- 0.8.1703 release gate + nuBuilder Forte of 27 Dec 2026 (commit ea80518: InnoDB / utf8mb4_unicode_ci, hash variables as data, nuHashVar() in its system
+  forms): nuphp_compat.php nuHashVar, nuHashRaw, nuRunQueries, nuRandomID, nuUploadDirectory / nuUploadURL (NuUpload::directory / url: $nuConfigUploadDir,
+  Forte's uploads/ with its .htaccess, else nu_uploads), nuTempDirectory, nuSafeFileName, nuJS, nu2FATestMode; NuDDL::createTable takes the collation of
+  zzzzsys_object when none is set (ticket sample: illegal mix of collations); zzzzsys_browse.sbr_html = text → NuFormPage::browseCell escapes; Forte's own upload
+  template stays; do NOT add sbr_html to install/nubuilder49_tables.sql (NuDbState would call older databases "old"). dev/env/setup.sh sets
+  $nuConfigAllowDefaultPassword for Forte (it refuses "nu"). e2e db_reset_package installed the last built package and left it there: every later test of
+  a gate ran on the release before – it syncs the code back now, and release.py checks the site's code before each suite (site_differs). All checked on this Forte and on the one of 11 Nov 2026
+- 0.8.1702 PHP 8.2 ends on 31 Dec 2026 (the owner): the program still runs from PHP 8.1, 8.3+ recommended; NuSecurity::PHP_EOL (last day per branch – add new
+  branches) + phpEnded() = note in the security check and the installer from the day after, nothing blocked; phpFixNeeded() sends branches before 8.2 to the 8.3 fix;
+  TCPDF 7.0.34 dropped from the library index: PHP 8.2 gets no TCPDF 7 pack (reports use Forte's TCPDF 6), installed packs stay. New index uploaded by the owner,
+  checked 27 Dec 2026: identical, all 7 packs match (size, SHA-256)
+- 0.8.1701 library pack TCPDF 7.1.3 (tc-lib-pdf 8.95.4, the other tc-lib-* as in 7.1.1; PHP 8.3) + libraries.json (--keep the GitHub index: tcpdf 7.1.3 + 7.0.34) in
+  ../libpacks-1701 given to the owner; sample reports and a long HTML table compared with 7.1.1 (same text and pages), e2e report / pack tests passed with 7.1.3
+- 0.8.1700 hand-over to a new session: "Start here" and the owner's working rules in this file, README section Development; dev/env/ (setup, servers, e2e,
+  gate – replaces the steps by hand), dev/doclang_tools.php + dev/doclang-notes/ (translation helpers); no change in nunext.zip apart from the version
+- 0.8.1699 library packs Adminer 6.3.4 (adminer-6.3.4.php of the GitHub release + the adminer.css of the 6.3.3 pack) and Uppy 6.0.10 (npm uppy dist + @uppy/locales 5.3.4 without sourceMappingURL; @uppy/core 6.5.0; the recipe gives 6.0.9 byte for byte) + libraries.json (--keep the GitHub index: then rebuilt with the unchanged TCPDF 7.1.1 pack of 0.8.1673, which had not been uploaded: tcpdf 7.1.1 + 7.0.34 – the 7.0.34 zip must STAY in the GitHub release) in ../libpacks-1699 given to the owner; e2e upload / pack tests and Adminer in the browser passed, packs of the test site restored
+
 Up to the gate 0.8.1698, newest first:
 - 0.8.1698 release gate, translations of the 29 changed help passages; dev/tests/e2e.js: idle() (network idle with a limit of 8 s once the page is loaded) and one REPEATED run for a test that fails with a page.goto / waitForLoadState timeout (headless Chromium, measured: no request reaches the server, not caused by the service worker)
 - 0.8.1697 Sound and Web Push (the owner: 1B + 2B): core/nupush.php NuPush (VAPID ES256 + aes128gcm with openssl, setting 'push' {on, title, pub, priv sealed – place push of NuSecret}, table zzzzsys_nunext_push, step 0048; validEndpoint = push services of the browser makers only, in dev mode http://127.0.0.1:<port>/push-test/; later() = shutdown after publishing and after each bell check, sendDue() in housekeeping, notification.sent_push_at = once, not older than a day; important() = warning / danger / must confirm); assets/js/nunotifyset.js = dialogue "Sound and phone" + renew() (loaded on demand by nunotify.js: nuStore nunext.ntfSound, nunext.ntfRung, nunext.push), cookie nunext_push = this device, NuPush::signedOut() at logout, markCopy() for the App cloner; push / notificationclick in NuPwa::worker; e2e notify_push (node server decrypts), notify_sound

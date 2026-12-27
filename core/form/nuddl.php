@@ -142,6 +142,8 @@ final class NuDDL
 			$engine  = 'InnoDB';   // always (transactions, row locks); $nuConfigDBEngine is ignored
 			$charset = preg_replace('/\W/', '', (string)(nu_cfg('nuConfigDBCharacterSet') ?: 'utf8mb4'));
 			$collate = preg_replace('/\W/', '', (string)nu_cfg('nuConfigDBCollate'));
+			// no collation set: that of nuBuilder's tables (joins with zzzzsys_user), when they have the same character set
+			if ($collate === '' && preg_match('/ DEFAULT CHARSET=' . $charset . ' COLLATE=(\w+)$/', self::mysqlTableOptions(), $m)) $collate = $m[1];
 			$sql .= " ENGINE=$engine DEFAULT CHARSET=$charset" . ($collate !== '' ? " COLLATE=$collate" : '');
 		}
 		$db->run($sql);

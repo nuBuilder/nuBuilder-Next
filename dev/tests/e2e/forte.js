@@ -1468,6 +1468,8 @@ T.forte_sysforms = async (s) => {
 		return posted && !await p.locator('.alert-danger, .is-invalid').count();
 	};
 	// Forms (nuform): a record with input buttons and sub-forms – the save was refused ("Objects must not be empty", a button validated)
+	// Forte of 27 Dec 2026: its new column setting HTML allows no blanks, but existing columns have none – Forte refuses this save as well
+	sql("UPDATE zzzzsys_object SET sob_all_validate = '0' WHERE sob_all_zzzzsys_form_id = 'nubrowse' AND sob_all_id = 'sbr_html'");
 	await open(p, 'index.php?p=form&f=nuform&r=nuuser');
 	await p.waitForSelector('#nuEditForm');
 	let r = await p.evaluate(() => { const l = document.querySelector('label.nuLabelSf'); const w = l && l.closest('.nuAbs'); const sf = w && w.querySelector('.nuSubform');
@@ -2253,5 +2255,42 @@ T.forte_session_calls = async (s) => {
 		await w.close();
 	} finally {
 		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id LIKE 'e2e_g14%'");
+	}
+};
+
+// nuBuilder Forte's functions of 27 Dec 2026 in a procedure (hash variables as data, several statements, upload folder) and the HTML setting
+// of a list column (sbr_html = text: tags shown as typed; raw: cleaned like every list cell)
+T.forte_hash_functions = async (s) => {
+	const p = s.ga;
+	const code = "nuRunQueries(\"INSERT INTO zzzzsys_debug (zzzzsys_debug_id, deb_message) VALUES ('e2e_rq1', 'a;b'); INSERT INTO zzzzsys_debug (zzzzsys_debug_id, deb_message) VALUES ('e2e_rq2', ?)\" , []);\n"
+		.replace("VALUES ('e2e_rq2', ?)", "VALUES ('e2e_rq2', 'c')")
+		+ "$n = db_fetch_row(nuRunQuery('SELECT COUNT(*) FROM zzzzsys_debug WHERE zzzzsys_debug_id IN (?, ?)', ['e2e_rq1', 'e2e_rq2']))[0];\n"
+		+ "nuAddJavascript('window.e2eHv = ' . json_encode([nuHashVar('e2e_v'), nuHashVar('e2e_nope'), nuHashRaw('e2e_nope', 'x'), (int)$n, is_dir(nuUploadDirectory()), nuUploadURL('a b.pdf'), strlen(nuRandomID(20))]) . ';');";
+	const cid = sql("SELECT zzzzsys_browse_id FROM zzzzsys_browse WHERE sbr_zzzzsys_form_id = 'samplecustomer' AND sbr_display = 'cus_name'");
+	const cus = sql('SELECT sample_customer_id FROM sample_customer ORDER BY cus_code LIMIT 1'), name = sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = '" + cus + "'");
+	const has = !SQLITE && sql("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'zzzzsys_browse' AND COLUMN_NAME = 'sbr_html'") === '1';
+	try {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_hv'");
+		execSync('mysql ' + DB, {input: "INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_global, sph_system, sph_php) VALUES ('e2e_hv', 'e2e_hv', 'e2e', 'hide', '1', '0', " + JSON.stringify(code) + ")"});
+		await open(p, 'index.php?p=form&f=samplecustomer');
+		await p.evaluate(() => { window.e2eHv = null; nuSetProperty('e2e_v', "it's \"x\""); nuRunPHPHidden('e2e_hv'); });
+		await p.waitForFunction(() => window.e2eHv !== null, null, {timeout: 8000});
+		const r = await p.evaluate(() => window.e2eHv);
+		expect(r[0] === 'it\'s "x"' && r[1] === '#e2e_nope#' && r[2] === 'x', 'nuHashVar / nuHashRaw: ' + JSON.stringify(r));
+		expect(r[3] === 2 && r[4] === true && (r[5] === '' || r[5] === '../uploads/a%20b.pdf') && r[6] === 20, 'nuRunQueries / upload folder / nuRandomID: ' + JSON.stringify(r));
+		if (has && cid) {
+			sql("UPDATE sample_customer SET cus_name = '<b onclick=\"x()\">Bold</b>' WHERE sample_customer_id = '" + cus + "'");
+			for (const [mode, want] of [['text', '&lt;b onclick="x()"&gt;Bold&lt;/b&gt;'], ['raw', '<b>Bold</b>']]) {
+				sql("UPDATE zzzzsys_browse SET sbr_html = '" + mode + "' WHERE zzzzsys_browse_id = '" + cid + "'");
+				await open(p, 'index.php?p=form&f=samplecustomer');
+				const html = await p.locator('div.nuCell[data-nu-primary-key="' + cus + '"][data-nu-column-id="' + cid + '"]').first().innerHTML();
+				expect(html.includes(want), 'column HTML = ' + mode + ': ' + html);
+			}
+		}
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_hv'; DELETE FROM zzzzsys_debug WHERE zzzzsys_debug_id IN ('e2e_rq1', 'e2e_rq2')");
+		execSync('mysql ' + DB, {input: 'UPDATE sample_customer SET cus_name = ' + JSON.stringify(name) + " WHERE sample_customer_id = '" + cus + "'"});
+		if (has) sql('UPDATE zzzzsys_browse SET sbr_html = NULL');
 	}
 };

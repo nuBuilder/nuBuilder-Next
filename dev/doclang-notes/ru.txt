@@ -1,0 +1,3 @@
+release = релиз; live form / published form = рабочая форма; draft = черновик; live server = рабочий сервер; lookup = поле поиска; collation = правила сравнения; endpoint = точка доступа; login ticket = билет входа; login order = порядок входа; Form rendering pipeline = Построение форм
+neutral wording or "вы" (lower case) as in the finished chapters; quotes «»; ё as in the finished chapters
+names inside the sample applications and nuBuilder Forte's own labels stay English; code, hook names stay as they are

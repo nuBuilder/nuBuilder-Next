@@ -3,6 +3,44 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1703 – nuBuilder Forte of 27 December 2026, release gate
+- nuBuilder Forte of 27 December 2026 (its security update) is supported: Forte's system forms, which use new functions, open and save again in nuBuilder
+  Next; the earlier Forte 4.9.2 works as before.
+- PHP functions of the new Forte: nuHashVar, nuHashRaw, nuRunQueries, nuRandomID, nuUploadDirectory, nuUploadURL, nuTempDirectory, nuSafeFileName, nuJS,
+  nu2FATestMode (Help → Code reference).
+- Lists: Forte's column setting HTML = Text shows tags as typed. Safe HTML and Raw HTML both show formatting without scripts, as every list so far.
+- Uploads: Forte's new upload template works and stores files in the same folder for both programs.
+- Fixed: new tables (sample applications, tables made by the form wizard) get the collation of nuBuilder's tables when none is set in nuconfig.php – the lists
+  of the ticket sample stayed empty on a database of the new Forte.
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+
+## 0.8.1702 – PHP 8.3 recommended, TCPDF 7 pack for PHP 8.3 only
+- PHP 8.3 or newer is recommended now: PHP 8.2 gets no security fixes from the PHP project after 31 December 2026. nuBuilder Next still runs on PHP 8.1 and 8.2.
+- Security check and installer: a note as soon as the server's PHP branch gets no security updates any more (for PHP 8.2 from 1 January 2027, later for the
+  newer branches on their dates). Nothing is blocked. For PHP 8.1 and older the PHP2Shell note names the fixed PHP 8.3 release.
+- Library packs: TCPDF 7 is offered for PHP 8.3 or newer only (TCPDF 7.1); the older TCPDF 7.0.34 for PHP 8.2 is no longer in the list. Installed packs stay;
+  without a pack reports use the TCPDF 6 of nuBuilder Forte if it is there.
+- Help updated in all languages (requirements, library packs, security check, FAQ).
+
+## 0.8.1701 – Library pack: TCPDF 7.1.3
+- Library pack TCPDF 7.1.3 (tc-lib-pdf 8.95.4, needs PHP 8.3): fixes for page breaks inside table rows, merged cells below a repeated table head and
+  tables whose last row has a page break; page-break-after works on all elements. Servers with PHP 8.2 stay on TCPDF 7.0.34.
+- Install it with Update → Libraries → *Look on GitHub* once it is in the GitHub release "libraries".
+- No change to the program.
+
+## 0.8.1700 – Hand-over notes and test environment scripts
+- Development notes: CLAUDE.md starts with "Start here" for a new session; the README links to it (section Development).
+- Development: `bash dev/env/setup.sh` builds the whole test environment; scripts for single browser tests and the release gate; helpers for translating the
+  documentation (dev/doclang_tools.php).
+- No change to the program.
+
+## 0.8.1699 – Library packs: Adminer 6.3.4, Uppy 6.0.10
+- Library pack Adminer 6.3.4 (security fixes GHSA-g58q-jvwr-x3pg: how SQL command and Import split statements, GHSA-ppcf-545x-q33p: database names in
+  PostgreSQL; tooltips on touch screens).
+- Library pack Uppy 6.0.10 (uploads; @uppy/core 6.5.0, locales 5.3.4): the end of a retried upload is reported like that of a first one, thumbnails go on
+  after a waiting file was removed, the Remove button stays reachable on narrow screens after a failed upload, French texts updated.
+- Install both with Update → Libraries → *Look on GitHub* once they are in the GitHub release "libraries".
+
 ## 0.8.1698 – Release gate
 - Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
 - Documentation of the Form cloner and of *Sound and phone* translated into all ten languages.

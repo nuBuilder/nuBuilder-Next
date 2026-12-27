@@ -6,7 +6,7 @@
 <h3 id="requirements">Requirements</h3>
 <ul>
 <li>Apache with <code>AllowOverride All</code> for the folder (nuBuilder Next protects its program files with <code>.htaccess</code>) – or nginx with the rules from <a href="#security-check">Security check</a>.</li>
-<li>PHP 8.1 or newer (8.2 for the PhpSpreadsheet pack) with <code>pdo_mysql</code> (MySQL / MariaDB), <code>pdo_sqlsrv</code> (MSSQL) or <code>pdo_sqlite</code> (one database file, see <a href="#install-sqlite">SQLite</a>), <code>mbstring</code>, <code>openssl</code>; <code>zip</code> and <code>sodium</code> for signed updates and library packs.</li>
+<li>PHP 8.1 or newer (8.3 or newer recommended; 8.2 for the PhpSpreadsheet pack) with <code>pdo_mysql</code> (MySQL / MariaDB), <code>pdo_sqlsrv</code> (MSSQL) or <code>pdo_sqlite</code> (one database file, see <a href="#install-sqlite">SQLite</a>), <code>mbstring</code>, <code>openssl</code>; <code>zip</code> and <code>sodium</code> for signed updates and library packs.</li>
 <li>A MySQL / MariaDB or SQL Server database (or an SQLite file): a new, empty one or an existing nuBuilder Forte 4.9 database (<strong>back up the database and the files first</strong>). The installer fills an empty database with nuBuilder Next's install scripts or imports a nuBuilder Forte SQL dump into it (MySQL / MariaDB, SQLite).</li>
 <li>Optional: nuBuilder Next in a sub-folder of nuBuilder Forte (e.g. <code>/nubuilder4/nunext/</code>). Then nuBuilder Forte's folder is found automatically – its <code>nuconfig.php</code> for the installer, Font Awesome, include files and the code the <a href="#compat">compatibility check</a> compares with. All other libraries come with the package or as library packs.</li>
 </ul>

@@ -126,7 +126,8 @@ final class NuFormPage
 	/** Content of a list cell: the value (with its class), or – with a click action – a real button: link look, button or icon. */
 	public static function browseCell(string $v, string $cls, array $c, bool $act): string
 	{
-		$html = NuHtmlClean::cell($v);                                       // HTML as nuBuilder Forte, cleaned
+		// column setting HTML (Forte's sbr_html): text = as typed; everything else as nuBuilder Forte's HTML, cleaned (also raw: no scripts in lists)
+		$html = ($c['html'] ?? '') === 'text' ? h($v) : NuHtmlClean::cell($v);
 		$inner = $cls !== '' ? '<span class="' . h($cls) . '">' . $html . '</span>' : $html;
 		$v = NuHtmlClean::cellText($v);
 		if (!$act) return $inner;

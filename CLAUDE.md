@@ -6,6 +6,20 @@ Short user-facing description and install: `README.md` (0.8.1012, ~500 words: al
 the full **changelog**: `CHANGELOG.md` (0.8.373; newest first, "Earlier versions (0.2–0.7)" at the end). User documentation (shown in the app, `?p=help`):
 one file per page in `docs/pages/`, listed in reading order in `docs/toc.json` (0.8.493; tabs Guide / Code reference). Open points to verify: `TODO.md`. Differences to nuBuilder / not ported: `docs/pages/12-02-porting.htm`.
 
+## Start here (a new session)
+1. The owner sends `nunext-dev.zip` (this project, folder `nunext/`) and `nunext-signing.key`: unpack the zip into a work folder, put the key next to
+   `nunext/` (never inside, never into a zip). No key → ask for it; without it a release is unsigned.
+2. `bash nunext/dev/env/setup.sh` – builds the whole test environment in seconds (MariaDB, nuBuilder Forte, nuBuilder Next on MariaDB and SQLite,
+   sample applications, packs, PHPStan, ESLint); `ZAP=1` in front also fetches OWASP ZAP, which a gate needs. See "Test environment".
+3. For pushing: a clone of `https://github.com/nuBuilder/nuBuilder-Next.git` next to it as `nubuilder-next/` (the git mirror).
+4. Read "Where things stand" at the end of this file, `TODO.md` → "Decisions for the owner", and the newest sections of `CHANGELOG.md`.
+
+**The everyday loop:** change → `bash dev/env/e2e.sh <tests of the area>` (syncs the code by itself) → a look in the browser → docs, TODO.md, a line
+under "Where things stand" → `python3 dev/release.py <version> "<title>" ../notes.txt` → `php dev/inspect.php ../testenv/nub/nunext ../nunext.zip`
+→ send `nunext.zip` and `nunext-dev.zip`. **Gate:** docs and translations first, "Since the gate" list moved to dev/HISTORY.md, then
+`bash dev/env/gate.sh start <version> ../gate.txt`, `… gate.sh wait` until ENDED, inspect, push, zips. A test that fails is looked into, not just
+run again; the runner itself repeats a test once, and says so, when only the browser lost a navigation.
+
 ## How work is delivered
 - Every request ends as a **new version**: bump, changelog, manifest, zips sent to the owner, who installs `nunext.zip` with Admin
   tools → *Update*. Version scheme 0.8.x, one step per delivery (0.8.201 → 0.8.202).
@@ -44,8 +58,7 @@ one file per page in `docs/pages/`, listed in reading order in `docs/toc.json` (
   update that line once the owner has published.
 
 ### Checklist for every request (the usual flow)
-1. Starting a session: unpack `nunext-dev.zip` (folder `nunext/`), put `nunext-signing.key` next to it (`../nunext-signing.key`),
-   rebuild the test environment (below). Read `TODO.md` and the newest `CHANGELOG.md` sections.
+1. Starting a session: "Start here" above.
 2. Short request → build it; "suggest …" → numbered options with a recommendation and wait; "do recommendations" / "ok all" → build.
 3. New texts: write a JSON file and run `python3 dev/lang_add.py texts.json` (all eleven languages in one go, after an anchor key),
    then `php dev/lang_variants.php` and `php dev/check_lang.php`. Never edit `lang/en-US.php` / `lang/de-CH.php`.
@@ -79,7 +92,7 @@ one file per page in `docs/pages/`, listed in reading order in `docs/toc.json` (
    checking each new entry (command in dev/phpstan.neon).
    **Database statements per page** (0.8.1341): `BASE=… DB=… node dev/tests/perf.js` – needs developer mode (`#nuPerf`), the sample application
    and the user sample_anna; fails when a page asks more than its budget × 1.15 + 2 (`dev/tests/perf-budget.json`, `--write` to renew).
-5. Put the test database back as it was (see "Test database discipline").
+5. Put the test database back as it was: what a test by hand changed (`mysqldump` of the tables before, restored after).
 6. Docs (the matching page in `docs/pages/`, see `docs/toc.json`), tutorial, `TODO.md`, this file when the architecture changes.
 7. Changelog text in a scratch file ("- " bullets, continuation lines indented by two spaces) → `python3 dev/release.py 0.8.x "Title" file`.
 8. `php dev/inspect.php <site> ../nunext.zip`, then send **both** `../nunext.zip` and `../nunext-dev.zip`; answer with a short
@@ -103,6 +116,13 @@ wiki-style cards with signature, parameters, returns, example, result / console.
 - **No names from the owner's own applications** (customers, projects, clients, table names, object ids, labels, custom CSS class names of forms the owner sends for debugging, the content of screenshots) in any file – changelog, tests, fixtures, comments, docs; describe changes in general terms ("object type content box", "custom classes of the form") and use neutral names (0.8.918 / 0.8.920).
 - **No personal details of the developer** (name, e-mail, etc.) in any file of the project – code, docs, README, CLAUDE.md,
   changelog, manifest, comments. Refer to "the owner" / "the developer".
+- **Files the owner attaches are confidential** (SQL dumps, forms, private apps, screenshots, letters of testers): nothing of them goes into the project –
+  not in the changelog, README, docs, tests, comments or commit messages; also no names of testers or users who reported something. Write only what was
+  fixed (behaviour, missing function), and call a comparison "another Forte database". Imported databases must never send e-mails.
+- **How the owner works:** often on the phone, short messages. "Suggest …" / "Suggestions?" = numbered options with a recommendation, then wait;
+  "do recommendations" / "build" = build them; "I'll decide later" = one point in TODO.md → "Decisions for the owner". A mockup first when asked for one.
+  Unclear or risky requests: ask before building, name risks and the better alternative. Answers and forum texts for users are written to be pasted as they are.
+- **Model:** the owner picks the model of the session and wants to be told when it changes. Helper agents only for translations (Sonnet is agreed).
 - **Always update the changelog** (CHANGELOG.md section `## 0.8.x – title` + manifest `changes`, both via `dev/release.py`) and **bump the
   version**, unless the owner says otherwise.
 - **All texts in all eleven languages** (`lang/en, de, fr, it, es, pt, nl, pl, ru, zh, ar.php`; Arabic is right to left). No hard-coded
@@ -693,72 +713,46 @@ write the SELECT / COUNT + update / insert by hand again. `NuDB::tableExists()` 
 - Dark mode: `data-bs-theme` on `<html>`; use Bootstrap variables (`var(--bs-…)`) or own tokens with a `[data-bs-theme="dark"]` variant.
 - Icons: Bootstrap Icons only (nuBuilder forms may still use Font Awesome).
 
-## Test environment (rebuild it in a new session)
-Nothing of the earlier test setup survives; this is how it was done (Linux container, PHP 8.3, MariaDB, Playwright + Chromium):
-1. MariaDB may be missing in a new container: `apt-get install -y mariadb-server rsync`. `service mariadb start`; `mysql -e "CREATE DATABASE nutest; CREATE USER 'nu'@'localhost' IDENTIFIED BY 'nu'; GRANT ALL ON nutest.* TO 'nu'@'localhost';"`
-   (for App cloner tests also `GRANT ALL ON nutest_cl.* …`).
-2. Copy the package to a test folder (e.g. `<scratch>/site`), open it once → installer writes `nuconfig.php`; or write it by hand
-   (`$nuConfigDBHost = "127.0.0.1"; $nuConfigDBName = "nutest"; $nuConfigDBUser = "nu"`, globeadmin `globeadmin` / `nu`).
-3. nuBuilder itself (for TCPDF, PHPMailer, Font Awesome, nubuilder4.sql): `git clone --depth 1 https://github.com/nuBuilder/nuBuilder.git <scratch>/nub`.
-   Simplest (0.8.207): put the test copy **inside** it – `<scratch>/nub/nunext` – then nuBuilder's libraries are found and the URL is
-   `/nunext/…` like on the live server (cookie path!). Import `nub/nubuilder4.sql`, then Admin tools → *Sample data* installs the sample
-   application (users sample_anna … sample_eva, random passwords: set known ones with `UPDATE zzzzsys_user SET sus_login_password = …`).
-4. Web server (from the nuBuilder folder, larger uploads for update packages):
-   `(cd <scratch>/nub && setsid nohup php -d display_errors=1 -d error_reporting=-1 -d upload_max_filesize=32M -d post_max_size=32M -S 127.0.0.1:8099 -t . > <scratch>/srv.log 2>&1 &)`
-   – **with `display_errors=1`** (0.8.553): PHP warnings then land in the page as on many live servers, and smoke / e2e fail on them;
-   without it they only go to srv.log (an "Undefined array key" in the procedures list went unnoticed this way).
-   **Exception: `compat.js`** – nuBuilder (same server) prints its own deprecation notices into its JSON answers (4.9.2 git HEAD,
-   `nuSqlString::$originalSQL`) and its pages time out: run compat with a server started without `display_errors` (0.8.559).
-   For the gate (0.8.1646): a second server for nuBuilder without `display_errors` –
-   `(cd <scratch>/nub && setsid nohup php -d upload_max_filesize=32M -d post_max_size=32M -S 127.0.0.1:8098 -t . > <scratch>/srv8098.log 2>&1 &)` –
-   and `NUNEXT_TEST_NUB=http://127.0.0.1:8098/`. The test site's nuconfig.php needs `$nuConfigApi = true; $nuConfigApiAllowHttp = true;`
-   (api_records, entry_files_renamed); without the 32M upload limit the integrity test's package upload fails.
-   → `http://127.0.0.1:8099/nunext/`. MariaDB and the PHP server **stop between turns** – restart both before testing
-   (`service mariadb start; curl -s -o /dev/null http://127.0.0.1:8099/nunext/ || (…start the server…)`).
-   Known passwords for the sample users (the tests used `Test1234!`):
-   `php -r 'echo password_hash("Test1234!", PASSWORD_BCRYPT);'` → `UPDATE zzzzsys_user SET sus_login_password = '<hash>' WHERE sus_login_name LIKE 'sample_%'`.
-5. nuBuilder itself for `compat.js`: `<scratch>/nub/nuconfig.php` = nuBuilder's `nuconfig-sample.php` with `$nuConfigDBName = "nutest"`,
-   user / password `nu` → `http://127.0.0.1:8099/` (same PHP server). Its own JS error `nuToast is not defined` (4.9.2) is only noted.
-   Browser tests: Node + Playwright (`NODE_PATH=$(npm root -g) node test.js`), Chromium is preinstalled (do not run
-   `playwright install`). Log in at `index.php?p=login` with globeadmin / nu. `dev/tests/smoke.js` (BASE=…/nunext/) opens every page.
-   Login rate limit: failed logins stay in `zzzzsys_nunext_log` for 15 minutes – delete `login_failed` rows between test runs.
-   The installer asks for the token unless PHP's built-in server is used from the same computer.
-9. **OWASP ZAP** (0.8.883, part of every gate when present): `curl -sL -o zap.tgz https://github.com/zaproxy/zaproxy/releases/download/v2.17.0/ZAP_2.17.0_Linux.tar.gz`
-   (GitHub release downloads work here; ~240 MB), unpack to `../zap/` (so that `../zap/zap.sh` exists; Java 21 is installed). Run alone:
-   `BASE=… DB=… ZAP_MINS=15 node dev/tests/zap.js` – public pages without a session, then the globeadmin's pages (spider with
-   `handleParameters: ignore_value` → ~150 URLs, passive rules, active scan capped by ZAP_MINS; ~12 min). Known alerts with reasons:
-   `dev/tests/zap-known.json` (id + url / param regex); unknown Medium / High fail. The scan's scope leaves out the routes of `EXCLUDE`
-   in zap.js (config / update / reset / cloners / file manager / custom pages / procedures / Global code / mail / webhooks / session
-   pages) – they change files, run code by design or end the session. The database is dumped and restored (like e2e). Reports in
-   `<tmp>/nunext-zap/report/zap.html`, ZAP's own log in `<tmp>/nunext-zap/zap.log` (`ZAP_OUT`). `NUNEXT_TEST_ZAP=0` skips it in release.py.
-8. Library pack Uppy for the e2e test `uppy_upload` (skipped without it, 0.8.459): copy nuBuilder's `third_party/uppy/` to `../libsrc/uppy/`,
-   `php dev/libpack.php ../libpacks ../nunext-signing.key uppy`, then Update → Libraries → *Upload a pack* on the test site.
-7. Static analysis: PHPStan **2.1.17** (the version `.github/workflows/ci.yml` pins – newer ones report false alarms, e.g. 2.3.1
-   `closure.unusedUse` on variables that are used) from github.com/phpstan/phpstan/releases/download/2.1.17/phpstan.phar to `../phpstan.phar`; ESLint:
-   `npm install --no-save --prefix .. eslint@9.39.5 globals@15.14.0 terser@5.36.0 lightningcss-cli@1.28.2` (ONE command – npm removes packages it is not given; outside the project, release.py
-   finds them; terser + lightningcss = the minified copies of dev/minify.py, 0.8.1342).
-11. A test database built from scratch (nubuilder4.sql + `NuSchema::allow(); NuSchema::ensure(); NuMigrate::run();` from the CLI, then
-   `NuAuth::cliGlobeadmin(); NuSample::install(); NuSampleSet::install('ticket'); NuSetupWizard::markDone(false);` – without the last one every page
-   of the globeadmin goes to the setup wizard and smoke fails), sample passwords Test1234!, packs Uppy + TinyMCE from nuBuilder's third_party
-   (`php dev/libpack.php` + `NuLibs::install`), Forte's nuconfig.php on nutest for compat on a second server :8096 without display_errors.
-6. After copying changed files wait ~3 s (OPcache) before reloading. Sync the whole package with
-   `rsync -a --exclude /nuconfig.php --exclude /vendor/packs --exclude _backup ./ <site>/` (0.8.409: `/nuconfig.php` – the shim
-   `vendor/nuconfig.php` must be copied).
+## Test environment
+**`bash dev/env/setup.sh`** builds it from nothing (Linux container, PHP 8.3, Playwright + Chromium are there; do not run `playwright install`), into
+`../testenv/` next to the project. It stops when the folder or the database exists already.
 
-10. **SQLite test site** (0.8.1521): a second copy inside the nuBuilder folder (e.g. `<scratch>/nub/nunextsq`) with `$nuConfigDBType = "sqlite";
-   $nuConfigDBName = "<full path>.db";` (no host / user), set up with `php -r 'require "core/nuapp.php"; NuDbState::setUp("scripts");'` + Sample
-   data (sales + ticket). e2e on it: `SQLITE=1 BASE=…/nunextsq/ DB=nutest SITE=<site> node dev/tests/e2e.js` – the tests' mysql / mysqldump
-   calls go to `php dev/tests/sqlq.php <site> query|dump|restore` (a whole-database dump = an SQLite file via VACUUM INTO). Keep a copy of a good
-   database file to put back (`sqlq.php <site> restore <copy>` – restore copies, so give it a copy). CI job `sqlite` runs `dev/tests/e2e/sqlite.txt`.
+| Script | What it does |
+|---|---|
+| `dev/env/setup.sh` | everything below; `ZAP=1` also OWASP ZAP into `../zap/` (~240 MB, for the gate) |
+| `dev/env/servers.sh` | starts MariaDB and the web servers again – **they stop between two turns of a session** (the next two scripts do it by themselves) |
+| `dev/env/e2e.sh a,b` | syncs the code and runs single browser tests; without names all; `SQLITE=1` on the SQLite site |
+| `dev/env/gate.sh start <version> <changes.txt>` · `wait` | the release gate in the background, ~90 minutes |
 
-Test database discipline: before a test that changes data, `mysqldump -unu -pnu nutest <tables> > <scratch>/pre.sql`; afterwards
-restore it and remove what the new version created, so the next release tests its database step again – e.g.
-`DROP TABLE zzzzsys_nunext_audit, zzzzsys_nunext_notification, zzzzsys_nunext_notification_user; DELETE FROM zzzzsys_nunext_migration
-WHERE zzzzsys_nunext_migration_id IN ('0011-audit', '0012-notifications'); DELETE FROM zzzzsys_permission_item WHERE pme_ident LIKE
-'NUNEXT_NOTIFY%'` (state at 0.8.359: migration rows up to 0010 applied; audit and notification tables absent). The smoke test also
-runs the migrations – clean up after it the same way.
+- **Test site** `../testenv/nub/nunext` = http://127.0.0.1:8099/nunext/ on the MariaDB database `nutest` (user / password `nu`), globeadmin `globeadmin` / `nu`,
+  sample users sample_anna … / `Test1234!`. It lies inside a clone of nuBuilder Forte, so Forte's libraries (TCPDF, PHPMailer, Font Awesome) are found
+  and the address is like on a live server (cookie path). PHP messages are shown (`display_errors`): smoke / e2e fail on them. Log: `../testenv/srv.log`.
+- **SQLite site** `../testenv/nub/nunextsq` = …:8099/nunextsq/, database `../testenv/sqdb/nunext.db`; the tests' mysql / mysqldump calls go to
+  `php dev/tests/sqlq.php <site> query|dump|restore`; the CI job `sqlite` runs `dev/tests/e2e/sqlite.txt`.
+- **nuBuilder Forte** for `compat.js` = http://127.0.0.1:8096/ on the same database, PHP messages NOT shown (it prints its own notices into its JSON
+  and would time out). Its JS error `nuToast is not defined` (4.9.2) is only noted. `../testenv/f45/nubuilder4.sql` = Forte 4.5 for the installer test.
+- **Put back a damaged database:** `mysql nutest < ../testenv/good.sql` after `DROP DATABASE` / `CREATE DATABASE`; SQLite: `sqlq.php <site> restore <file>` with a copy of `../testenv/sqdb/good.db`
+  e2e saves the whole database first and restores it; a killed run does not – so never kill one.
+- By hand: `rsync -a --exclude /nuconfig.php --exclude /vendor/packs --exclude /_libsrc --exclude _backup ./ <site>/` (the shim `vendor/nuconfig.php` must
+  come along), then ~4 s for OPcache. After too many failed sign-ins delete the `login_failed` rows of `zzzzsys_nunext_log` (15 minutes).
+- **Static analysis:** PHPStan **2.1.17** (`../phpstan.phar`, the version ci.yml pins – newer ones report false alarms) and ESLint + terser + lightningcss in
+  `../node_modules` (ONE npm command – npm removes packages it is not given; terser + lightningcss make the minified copies).
+- **OWASP ZAP** alone: `BASE=… DB=… ZAP_MINS=15 node dev/tests/zap.js` (~12 min; public pages, then the globeadmin's). Known alerts with reasons:
+  `dev/tests/zap-known.json`; unknown Medium / High fail. Routes left out: `EXCLUDE` in zap.js (they change files, run code by design or end the session).
+  Reports in `<tmp>/nunext-zap/`. `NUNEXT_TEST_ZAP=0` skips it in release.py.
+- **Library packs:** sources in `../libsrc/<slot>/` – TCPDF `python3 -I dev/tcpdf_assemble.py`, PhpSpreadsheet `dev/pss_assemble.py`; Uppy = npm `uppy` dist/uppy.min.js
+  + .css and the 20 locales of `@uppy/locales` dist/, sourceMappingURL lines removed, files VERSION + readme.nubuilder.txt; Adminer = adminer-<v>.php of its GitHub
+  release as adminer.php + the adminer.css of the pack before; TinyMCE = npm tinymce, the file list of the pack before. Then `php dev/libpack.php <out>
+  ../nunext-signing.key <slot>=<folder> --keep=<libraries.json from GitHub>` (download it fresh), test with the packs installed, give the zips +
+  libraries.json to the owner (upload the index last; old zips stay) and check the published files afterwards.
+- **Translations of the help** (before a gate): `php dev/doclang.php prune`, `export <lang> <folder>`; `php dev/doclang_tools.php terms <lang> <file>` = the
+  translator's instructions (rules, terms, decisions of dev/doclang-notes/); translate (two Sonnet helpers of type general-purpose, five languages each;
+  the read-only type cannot write files), `check`, `import`, `doclang_tools.php links <lang> fix`, `status` = 100 %.
+  `doclang_tools.php labels <lang>` lists labels left in English (names inside the samples and Forte's own labels stay English on purpose).
 
 Gotchas seen while testing:
+- The server runs on UTC, the shell perhaps not: a test that needs "today" asks the database (`SELECT CURDATE()`).
+- A `node -r <file>` / NODE_OPTIONS preload must not start `npm` or `node` itself (it loads itself again without end).
 - Playwright `click()` waits for the navigation it started – use `{noWaitAfter: true}` to look at a page before it leaves.
 - In a form with `<input name="action">`, `form.action` is that input – use `form.getAttribute('action')`.
 - Screenshots right after a theme switch or typing can catch CSS transitions (colours half way) – wait ~400 ms.
@@ -783,10 +777,16 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1698)
+## Where things stand (December 2026, 0.8.1703)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1698 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1696–0.8.1698). Gate before: 0.8.1695 (published as v0.8.1695).
+Last gate 0.8.1703 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1699–0.8.1703). Gate before: 0.8.1698 (pushed, not published). Published: v0.8.1695.
 
-Since the gate 0.8.1698 (fast releases, not pushed):
-- none yet
+**Open with the owner** (27 Dec 2026):
+- GitHub release v0.8.1703: notes cover everything since v0.8.1695; when the owner says it is published, check tag and nunext.zip and update the "Last published" line in
+  dev/release-notes.md. (An old draft 0.8.1649 was published by mistake and deleted; its tag may still exist – servers ignore it.)
+- nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its own Forms form cannot be saved, see TODO.md → "nuBuilder Forte compatibility".
+- Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
+- Decisions that wait: TODO.md → "Decisions for the owner".
+
+Since the gate 0.8.1703 (fast releases, not pushed): nothing yet.

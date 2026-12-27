@@ -1,0 +1,3 @@
+address the reader with 您; start page = 起始页; account = 帐户; live form = 线上表单; live server = 生产服务器; report band = 区段; logo = 标志 (switch: 显示徽标); upgrade baseline = 升级基线
+full-width punctuation ，。：；（）“” ; a space between Chinese and Latin words / numbers only as in the finished chapters
+names inside the sample applications and nuBuilder Forte's own labels stay English; code, hook names stay as they are

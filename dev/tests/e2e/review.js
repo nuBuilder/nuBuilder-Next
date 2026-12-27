@@ -429,7 +429,8 @@ T.sec_quick_wins = async (s) => {
 	}
 	// C1: step 0022 replaced the unchanged template (the test database has nuBuilder 4.9's); Security check points
 	expect(+sql("SELECT COUNT(*) FROM zzzzsys_nunext_migration WHERE zzzzsys_nunext_migration_id = '0022-upload-template-folder'") === 1, 'step 0022 not applied');
-	expect(sql("SELECT sph_php FROM zzzzsys_php WHERE sph_code = 'nu_upload_file_template'").includes('nu_uploads'), 'upload template not replaced');
+	// nuBuilder Forte of 27 Dec 2026 on brings a template of its own that stores files in nuUploadDirectory() – it stays
+	expect(/nu_uploads|nuUploadDirectory\(\)/.test(sql("SELECT sph_php FROM zzzzsys_php WHERE sph_code = 'nu_upload_file_template'")), 'upload template not replaced');
 	await open(p, 'index.php?p=securitycheck');
 	const ids = await p.$$eval('[id^="sec_"]', els => els.map(e => e.id + ':' + (e.className.match(/sec-(\w+)/) || [])[1]));
 	expect(ids.includes('sec_uploadtpl:ok') && ids.some(i => i.startsWith('sec_recordcheck:')) && ids.some(i => i.startsWith('sec_protectfields:')), 'Security check points: ' + ids.join(' '));

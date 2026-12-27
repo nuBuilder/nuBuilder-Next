@@ -1,0 +1,3 @@
+tile = مربع; Global code = الشيفرة العامة; log = سجل الأحداث; audit trail = سجل التدقيق; history = السجل التاريخي; lookup = بحث (حقل بحث where unclear); theme = السمة
+left / right (اليسار / اليمين) only in button names and drag directions, otherwise "at the start / end" (the interface is mirrored)
+names inside the sample applications and nuBuilder Forte's own labels stay English; code, hook names stay as they are; Arabic punctuation ، ؛ ؟
