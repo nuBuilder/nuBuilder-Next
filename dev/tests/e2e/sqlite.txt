@@ -39,3 +39,4 @@ selftest
 app_cloner_run
 prompt_table_details
 app_cloner_move
+update_up_to_date

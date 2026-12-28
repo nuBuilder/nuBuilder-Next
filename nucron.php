@@ -22,9 +22,11 @@ declare(strict_types=1);
  *             --reinstall               install even when the package is not newer
  *             --ignore-integrity        install although the integrity check of the database found problems
  *             --json                    output as JSON
+ *             --quiet                   no output when the newest release is already installed (--github; an update, a dry run that finds a newer
+ *                                       version and every error are printed) – for scheduled tasks
  *     php nucron.php update --status [job]     the last jobs / one job
  *     php nucron.php update --finish=<job>     database steps of an installed job (started automatically in a new process)
- *   Exit code: 0 = done / checked, 1 = failed, 2 = wrong call.
+ *   Exit code: 0 = done / checked / already up to date (--github), 1 = failed, 2 = wrong call.
  *
  * Run a procedure – the crontab decides when, e.g. every day at 6:00:  0 6 * * *  php /var/www/html/nunext/nucron.php run my_procedure
  *     php nucron.php run <procedure code> [--user=<login name>] [--mail=<address>] [--quiet] [name=value …]
@@ -451,7 +453,7 @@ if (isset($opt['finish'])) {
 [$o, $errors] = NuAutoUpdate::options($opt + ['dry_run' => !empty($flags['dry_run']), 'reinstall' => !empty($flags['reinstall']), 'github' => !empty($flags['github'])], true);
 if ($errors) {
 	fwrite(STDERR, implode("\n", $errors)
-		. "\nUsage: php nucron.php update --url=https://…/nunext.zip | --zip=/path/nunext.zip [--dry-run] [--sha256=…] [--backup=…] [--schema=…] [--sample=…] [--reinstall] [--json]\n");
+		. "\nUsage: php nucron.php update --url=https://…/nunext.zip | --zip=/path/nunext.zip | --github [--dry-run] [--sha256=…] [--backup=…] [--schema=…] [--sample=…] [--reinstall] [--json] [--quiet]\n");
 	exit(2);
 }
 $r = NuAutoUpdate::run($o, 'cli');
@@ -477,5 +479,5 @@ if ($r['ok'] && ($r['status'] ?? '') === 'installed') {
 	}
 	if (!empty($r['sample_refreshed'])) $r['sample_passwords'] = 'The sample users have new passwords: Admin tools → Sample data → New passwords.';
 }
-$out($r);
+if (empty($flags['quiet']) || ($r['status'] ?? '') !== 'up_to_date') $out($r);
 exit(!empty($r['ok']) ? 0 : 1);

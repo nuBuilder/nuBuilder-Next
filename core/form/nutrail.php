@@ -14,7 +14,8 @@ final class NuTrail
 	/** Stores a trail and returns its key. */
 	public static function store(array $trail): string
 	{
-		$trail = array_values(array_map(static fn($c) => ['title' => (string)$c['title'], 'url' => (string)$c['url']], array_slice($trail, -15)));
+		$trail = array_values(array_map(static fn($c) => ['title' => (string)$c['title'], 'url' => (string)$c['url']]
+			+ (empty($c['own']) ? [] : ['own' => true]), array_slice($trail, -15)));
 		$key = substr(hash('sha256', json_encode($trail)), 0, 12);
 		$all = $_SESSION[NuSess::TRAIL] ?? [];
 		unset($all[$key]);

@@ -504,7 +504,6 @@
     "67c56170b5f6": "Atualizações a partir do GitHub e a linha de comandos",
     "0f639a775831": "<em>Atualização a partir do GitHub</em> encontra a versão mais recente e procura automaticamente uma nova – nunca, diariamente, semanalmente ou mensalmente; uma nova versão mostra uma etiqueta no mosaico Atualizar. Só é possível instalar pacotes assinados.",
     "181f7dbc2450": "Um pacote também pode ser copiado por FTP para a pasta `_update` – útil quando o limite de envio é pequeno.",
-    "49f5cea4e390": "Sem supervisão: `php nucron.php update --github` (ou `--zip=…`, `--dry-run`, `--backup=…`) – execute-o como o utilizador do servidor web. O mesmo é possível através da API REST.",
     "12d51cc9e955": "Cada atualização faz primeiro uma cópia de segurança (por predefinição: todas as tabelas `zzzzsys_*`); <em>Reverter</em> traz de volta os ficheiros do programa.",
     "485280c4a174": "Na página <a1>Atualizar</a1>, veja <em>Atualização a partir do GitHub</em> e o separador <em>Cópias de segurança</em>. Se tiver acesso à linha de comandos, execute `php nucron.php update --github --dry-run`.",
     "a44d89383e8a": "Autoteste da instalação",
@@ -610,5 +609,6 @@
     "a5c2358acfff": "<kbd>Ctrl</kbd>+<kbd>K</kbd> encontra num instante qualquer página, formulário, procedimento ou relatório.",
     "945d25aedc35": "O histórico de alterações da página <em>Atualizar</em> mostra o que cada nova versão traz.",
     "c4d9d234b1e4": "Limpe o que este tutorial criou quando já não precisar: o formulário e a tabela `tutorial_task`, o procedimento `tutorial_hello`, o utilizador `tutorial_user` e o nível de acesso `tutorial_level` (das lições avançadas, também `tutorial_page`, `tutorial_contact` e o campo de utilizador personalizado `location`) – e os dados de exemplo (<em>Dados de exemplo → Remover</em>).",
-    "a7ebabf8923c": "Marque esta lição como concluída – e comece a criar a sua própria aplicação."
+    "a7ebabf8923c": "Marque esta lição como concluída – e comece a criar a sua própria aplicação.",
+    "93e0b026bc56": "Sem supervisão: `php nucron.php update --github` (ou `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` para uma tarefa agendada: sem qualquer saída enquanto estiver instalada a release mais recente) – execute-o como o utilizador do servidor web. O mesmo é possível através da API REST."
 }

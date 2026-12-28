@@ -420,8 +420,13 @@
 		return out;
 	};
 	Object.defineProperty(nuFORM, 'edited', {configurable: true, get: function () { return !!N.edited; }, set: function (v) { N.edited = !!v; }});
+	/**
+	 * The breadcrumbs as nuBuilder Forte counts them – for nuGetBreadcrumb(n), nuFORM.breadcrumbs and nuOnBeforeGetBreadcrumb(n). A record that
+	 * was not opened from its list has no breadcrumb for that list ('own': shown on the page only, Back leads to it).
+	 */
+	function countedCrumbs(until) { return (N.breadcrumbs || []).slice(0, until).filter(function (b) { return !b.own; }); }
 	Object.defineProperty(nuFORM, 'breadcrumbs', {configurable: true, get: function () {   // earlier forms (title / url), the current one = its properties
-		return (N.breadcrumbs || []).slice(0, -1).map(function (b) { return {title: b.title || '', url: b.url || ''}; }).concat([nuCurrentProperties()]);
+		return countedCrumbs().slice(0, -1).map(function (b) { return {title: b.title || '', url: b.url || ''}; }).concat([nuCurrentProperties()]);
 	}});
 	nuFORM.removeLast = nuFORM.removeAfter = nuFORM.addBreadcrumb = function () { console.warn('nuFORM: breadcrumbs are kept by nuBuilder Next.'); };
 
@@ -1238,7 +1243,10 @@
 	});
 
 	api('nuGetBreadcrumb', function (n) {
-		var bc = N.breadcrumbs || [];
+		if (typeof window.nuOnBeforeGetBreadcrumb === 'function') {      // as nuBuilder Forte: false stops it, also when code calls it
+			try { if (window.nuOnBeforeGetBreadcrumb(n) === false) return; } catch (x) { reportError(x.message, 'nuOnBeforeGetBreadcrumb'); }
+		}
+		var bc = countedCrumbs();                                        // in a popup or iframe 0 is the record itself and opens it again
 		if (n !== undefined && bc[n] && bc[n].url && n < bc.length - 1) {
 			var to = new URL(bc[n].url, window.location.href);
 			if (N.iframe) to.searchParams.set('iframe', '1');
@@ -1252,7 +1260,8 @@
 		// no breadcrumb given: the current form again (Forte: the last breadcrumb), on the tab it shows. The address is built from the
 		// form and record, not taken from the address bar – form code may have rewritten that (history.pushState)
 		go(function () {
-			var u = new URL(window.location.href), keep = u.searchParams.get('p') === 'form' && u.searchParams.get('f') === String(N.form.id);
+			var u = new URL(window.location.href), f = u.searchParams.get('f'),
+				keep = u.searchParams.get('p') === 'form' && !!f && (f === String(N.form.id) || f === String(N.form.code || ''));   // opened by id or by code
 			if (!keep) {
 				u = new URL(N.base || 'index.php', window.location.href);
 				u.search = '';
@@ -6513,6 +6522,7 @@
 	$(document).on('click', 'a.nuBreadcrumb, a#nuBackButton', function (e) {
 		if (typeof window.nuOnBeforeGetBreadcrumb !== 'function') return;
 		var n = this.id === 'nuBackButton' ? parseInt(this.getAttribute('data-nu-crumb'), 10) : parseInt(String(this.id).replace('nuBreadcrumb', ''), 10);
+		if (!isNaN(n)) n = countedCrumbs(n).length;                       // the number nuGetBreadcrumb(n) uses
 		try { if (window.nuOnBeforeGetBreadcrumb(n) === false) e.preventDefault(); } catch (x) { reportError(x.message, 'nuOnBeforeGetBreadcrumb'); }
 	});
 	function callHook(name) {

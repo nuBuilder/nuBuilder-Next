@@ -3400,7 +3400,7 @@ echo json_encode(['user' => $a['session'] ?? null, 'forms' => count($a['forms'] 
 	fs.writeFileSync(path.join(dir, 'app.php'), code); fs.writeFileSync(path.join(other, 'app.php'), code);
 	fs.writeFileSync(age, "<?php session_name('nunext'); session_start(); $_SESSION['nu_auth']['last'] -= (int)$_GET['s']; echo 'aged';");
 	const ask = async (p, x = 'e2exapp/app.php') => (await p.request.get(u(x))).json();
-	const has = () => { try { sql('SELECT COUNT(*) FROM zzzzsys_session'); return true; } catch (e) { return false; } };   // made with the first sign-in where Forte's table is missing
+	const has = () => sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'zzzzsys_session'") === '1';   // made with the first sign-in where Forte's table is missing
 	const rows = () => !has() ? 0 : +sql("SELECT COUNT(*) FROM zzzzsys_session WHERE sss_access LIKE '{\"nunext_ext\"%'");
 	const out = (p) => Promise.all([p.waitForURL(/p=login/), p.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = 'index.php?p=logout';
 		const i = document.createElement('input'); i.name = '_csrf'; i.value = document.querySelector('input[name=_csrf]').value; f.appendChild(i); document.body.appendChild(f); f.submit(); })]);

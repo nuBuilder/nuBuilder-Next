@@ -504,7 +504,6 @@
     "67c56170b5f6": "Aggiornamenti da GitHub e dalla riga di comando",
     "0f639a775831": "<em>Aggiornamento da GitHub</em> trova la versione più recente e ne cerca automaticamente una nuova – mai, ogni giorno, ogni settimana o ogni mese; una nuova versione mostra un badge sul riquadro Aggiornamento. Si possono installare solo pacchetti firmati.",
     "181f7dbc2450": "Un pacchetto si può anche copiare via FTP nella cartella `_update` – utile quando il limite di caricamento è basso.",
-    "49f5cea4e390": "Senza intervento: `php nucron.php update --github` (o `--zip=…`, `--dry-run`, `--backup=…`) – eseguilo con l’utente del server web. Lo stesso è possibile tramite la REST API.",
     "12d51cc9e955": "Ogni aggiornamento crea prima un backup (predefinito: tutte le tabelle `zzzzsys_*`); <em>Ripristina versione</em> rimette i file del programma.",
     "485280c4a174": "Nella pagina <a1>Aggiornamento</a1> guarda <em>Aggiornamento da GitHub</em> e la scheda <em>Backup</em>. Se hai accesso alla shell, esegui `php nucron.php update --github --dry-run`.",
     "a44d89383e8a": "Autotest dell’installazione",
@@ -610,5 +609,6 @@
     "a5c2358acfff": "<kbd>Ctrl</kbd>+<kbd>K</kbd> trova in un attimo qualsiasi pagina, modulo, procedura o report.",
     "945d25aedc35": "La cronologia delle modifiche della pagina <em>Aggiornamento</em> mostra che cosa porta ogni nuova versione.",
     "c4d9d234b1e4": "Quando non ti serve più, elimina ciò che hai creato con questo tutorial: il modulo e la tabella `tutorial_task`, la procedura `tutorial_hello`, l’utente `tutorial_user` e il livello di accesso `tutorial_level` (dalle lezioni avanzate anche `tutorial_page`, `tutorial_contact` e il campo utente personalizzato `location`) – e i dati di esempio (<em>Dati di esempio → Rimuovi</em>).",
-    "a7ebabf8923c": "Segna questa lezione come fatta – e inizia a creare la tua applicazione."
+    "a7ebabf8923c": "Segna questa lezione come fatta – e inizia a creare la tua applicazione.",
+    "93e0b026bc56": "Senza intervento: `php nucron.php update --github` (oppure `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` per un’attività pianificata: nessun output finché è installata la release più recente) – eseguilo come utente del server web. Lo stesso è possibile tramite l’API REST."
 }

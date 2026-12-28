@@ -61,6 +61,7 @@ final class NuAutoUpdate
 
 	/**
 	 * Checks the package and – without dry_run – installs it. $by: 'cli' or the API client's name.
+	 * With github and nothing newer: ok, status up_to_date, message – no download, no job.
 	 * @return array report: ok, dry_run, job, status, from, to, signature, errors, requirements, files, schema, sample, backup …
 	 */
 	public static function run(array $o, string $by): array
@@ -77,8 +78,11 @@ final class NuAutoUpdate
 				if ($gs['error'] !== '') throw new RuntimeException('GitHub: ' . $gs['error']);
 				if (!$gs['latest']) throw new RuntimeException('GitHub: no release with ' . NuGitHub::ASSET . ' in ' . $gs['repo'] . '.');
 				$r['github'] = ['repo' => $gs['repo'], 'tag' => $gs['latest']['tag'], 'pre' => $gs['latest']['pre']];
-				if (!version_compare((string)$gs['latest']['version'], NU_VERSION, '>') && !$o['reinstall']) throw new RuntimeException('GitHub: the newest release ('
-					. $gs['latest']['version'] . ') is not newer than the installed version (' . NU_VERSION . ').');
+				$newest = (string)$gs['latest']['version'];
+				if (!version_compare($newest, NU_VERSION, '>') && !$o['reinstall']) {   // nothing to do is no failure: a scheduled task runs every day
+					return ['ok' => true, 'status' => 'up_to_date', 'to' => $newest, 'message' => 'Up to date: ' . $newest . ' is the newest release'
+						. ($newest === NU_VERSION ? '.' : ', ' . NU_VERSION . ' is installed.')] + $r;
+				}
 				$o['url'] = (string)$gs['latest']['url'];
 			}
 			if ($o['url'] !== '') {

@@ -1469,3 +1469,57 @@ T.backup_everything = async () => {
 		run('mysql.php', 'restore'); run('mysql.php', 'restore', 'nubuilder'); run('mysql.php', 'clone'); console.log('     (MySQL part done)');
 	}
 };
+
+// "php nucron.php update --github" and the REST API when the newest release is installed: a success without a job (GitHub's answer is simulated)
+T.update_up_to_date = async (s) => {
+	const { spawnSync } = require('child_process'); const p = s.ga; const site = process.env.SITE;
+	if (!site) { s.skip = 'SITE not set'; return; }
+	const cur = /'NU_VERSION', '([^']+)'/.exec(fs.readFileSync(path.join(site, 'core/nuapp.php'), 'utf8'))[1];
+	const lower = '0.8.1', higher = '99.0.0';
+	// the same files with one line more: what GitHub answers (a version, "down" = not reachable, "none" = no release)
+	const fake = () => "\nNuGitHub::$transport = static function (string $url): string { $v = (string)(getenv('E2E_GH') ?: ($_GET['gh'] ?? '')); if ($v === 'down') throw new RuntimeException('e2e: not reachable');\n"
+		+ "return $v === 'none' ? '[]' : json_encode([['tag_name' => 'v' . $v, 'prerelease' => true, 'assets' => [['name' => 'nunext.zip', 'browser_download_url' => 'https://github.com/nuBuilder/nuBuilder-Next/releases/download/e2e-none/nunext.zip']]]]); };\n";
+	const cli = path.join(site, 'e2e_ucli.php'), apiFile = path.join(site, 'e2e_uapi.php');
+	const put = (to, name, after) => { const c = fs.readFileSync(path.join(site, name), 'utf8'); expect(c.includes(after), name + ': ' + after); fs.writeFileSync(to, c.replace(after, () => after + fake())); };
+	const run = (gh, ...a) => { const r = spawnSync('php', ['-d', 'display_errors=1', cli, 'update', ...a], { encoding: 'utf8', timeout: 60000, env: Object.assign({}, process.env, { E2E_GH: gh }) }); return { c: r.status, o: r.stdout + r.stderr }; };
+	const backups = () => { const d = path.join(site, '_backup'); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => /\.zip$|job/i.test(f)).sort().join() : ''; };
+	const logs = () => sql("SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'update_auto'");
+	const kept = sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'github_update'");
+	try {
+		put(cli, 'nucron.php', "\nnu_config();"); put(apiFile, 'api.php', "require __DIR__ . '/core/nuapp.php';");
+		const before = backups(), log = logs();
+		for (const [gh, a] of [[cur, []], [cur, ['--dry-run']], [lower, []], [lower, ['--dry-run', '--backup=sql']]]) {
+			const r = run(gh, '--github', ...a);
+			expect(r.c === 0 && /^ok +yes$/m.test(r.o) && /^status +up_to_date$/m.test(r.o) && r.o.includes('Up to date: ' + gh + ' is the newest release') && !/^(job|errors)\b|Warning/m.test(r.o), gh + ' ' + a + ': ' + r.c + ' ' + r.o.slice(0, 500));
+		}
+		const j = JSON.parse(run(cur, '--github', '--json').o);
+		expect(j.ok === true && j.status === 'up_to_date' && j.from === cur && j.to === cur && !j.errors.length && j.github.tag === 'v' + cur && !('job' in j), JSON.stringify(j));
+		for (const a of [['--quiet'], ['--quiet', '--dry-run'], ['--quiet', '--json']]) { const r = run(cur, '--github', ...a); expect(r.c === 0 && r.o === '', a + ': ' + r.c + ' ' + r.o.slice(0, 300)); }
+		// failures stay failures, also with --quiet
+		for (const [gh, a, t] of [['down', [], 'not reachable'], ['down', ['--quiet'], 'not reachable'], ['none', ['--quiet'], 'no release'], [cur, ['--quiet', '--reinstall'], 'Download failed'], [higher, ['--quiet'], 'Download failed']]) {
+			const r = run(gh, '--github', ...a);
+			expect(r.c === 1 && r.o.includes(t) && !/up_to_date/.test(r.o), gh + ' ' + a + ': ' + r.c + ' ' + r.o.slice(0, 400));
+		}
+		expect(run(cur, '--quiet').c === 2, 'a wrong call');
+		expect(backups() === before && logs() === log, 'a backup, job or log entry was made');
+		// REST API: 200 without a job, 409 for a failure
+		if (!/nuConfigApi\s*=\s*true/.test(fs.readFileSync(path.join(site, 'nuconfig.php'), 'utf8'))) { console.log('      (REST part skipped: $nuConfigApi is off on the test site)'); return; }
+		sql("INSERT INTO zzzzsys_nunext_api_client (zzzzsys_nunext_api_client_id, name, client_id, scopes, user_id, active, rate_limit, created_at) SELECT 'e2eupdapi','E2E update','nk_e2eupd','[\"system:update\"]', zzzzsys_user_id,'1',1000,NOW() FROM zzzzsys_user WHERE sus_login_name = 'sample_carla'");
+		await open(p, 'index.php?p=apiplayground');
+		const tok = await p.evaluate(async (url) => {
+			const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('[data-csrf]').getAttribute('data-csrf') }, body: JSON.stringify({ action: 'token', client_ref: 'e2eupdapi', scope: 'system:update' }) });
+			return ((await r.json()).token || {}).access_token || '';
+		}, BASE + 'index.php?p=apiplayground');
+		expect(tok, 'no token');
+		const api = async (gh, body) => { const r = await fetch(BASE + 'e2e_uapi.php?path=/v1/system/update&gh=' + gh, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { s: r.status, l: r.headers.get('location'), t: await r.text() }; };
+		for (const b of [{ github: true }, { github: true, dry_run: true }]) {
+			const r = await api(cur, b); let a = {}; try { a = JSON.parse(r.t); } catch (e) { /* shown below */ }
+			expect(r.s === 200 && a.status === 'up_to_date' && a.ok === true && !('status_url' in a) && !r.l && !/Warning|Undefined/.test(r.t), 'API: ' + r.s + ' ' + r.t.slice(0, 400));
+		}
+		const f = await api('down', { github: true }); expect(f.s === 409, 'API, GitHub not reachable: ' + f.s + ' ' + f.t.slice(0, 200));
+	} finally {
+		for (const f of [cli, apiFile]) if (fs.existsSync(f)) fs.unlinkSync(f);
+		sql("DELETE FROM zzzzsys_nunext_api_client WHERE zzzzsys_nunext_api_client_id = 'e2eupdapi'");
+		sql(kept ? 'UPDATE zzzzsys_nunext_setting SET setting_value = \'' + kept.replace(/\\/g, '\\\\').replace(/'/g, "''") + "' WHERE zzzzsys_nunext_setting_id = 'github_update'" : "DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'github_update'");
+	}
+};

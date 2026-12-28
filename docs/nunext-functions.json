@@ -5324,7 +5324,7 @@
     "g": "nav",
     "n": "nuGetBreadcrumb",
     "s": "nuGetBreadcrumb(n)",
-    "d": "Goes to a breadcrumb (number) – without argument reloads the form on the tab it shows.",
+    "d": "Goes to a breadcrumb (number, counted as in nuBuilder Forte) – without argument reloads the form on the tab it shows. A record opened directly (popup, iframe or page) has no breadcrumb for its own list, although the page shows one: nuGetBreadcrumb(0) in a popup opens the record again.",
     "o": "nb",
     "e": "nuGetBreadcrumb(0);   // back to the first breadcrumb",
     "p": {
@@ -8938,11 +8938,11 @@
     "g": "hooks",
     "k": "hook",
     "n": "nuOnBeforeGetBreadcrumb",
-    "s": "nuOnBeforeGetBreadcrumb()",
-    "d": "Before a breadcrumb opens.",
+    "s": "nuOnBeforeGetBreadcrumb(n)",
+    "d": "Before a breadcrumb opens – by a click on it, by Back or by nuGetBreadcrumb() in code. n = its number, as for nuGetBreadcrumb(n).",
     "r": "false cancels",
     "o": "nb",
-    "e": "function nuOnBeforeGetBreadcrumb() {\n    return nuIsSaved();\n}"
+    "e": "function nuOnBeforeGetBreadcrumb(n) {\n    return nuIsSaved();\n}"
    },
    {
     "g": "hooks",

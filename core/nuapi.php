@@ -252,7 +252,7 @@ final class NuApi
 
 	/**
 	 * POST /v1/system/update {url | github: true, sha256?, backup?, schema?, sample?, reinstall?, dry_run?, ignore_integrity?} – checks the package (dry_run: only that)
-	 * or installs it: 202 with the job; its database steps run with the new code on the next request – GET /v1/system/update/{job}.
+	 * or installs it (github: true and nothing newer: 200, status up_to_date): 202 with the job; its database steps run with the new code on the next request – GET /v1/system/update/{job}.
 	 */
 	private static function updateRun(): array
 	{
@@ -262,7 +262,7 @@ final class NuApi
 		nu_time_limit(0);
 		$r = NuAutoUpdate::run($o, 'api:' . (string)self::$ctx['client']['name']);
 		if (!$r['ok']) return [409, $r, []];
-		if ($o['dry_run']) return [200, $r, []];
+		if ($o['dry_run'] || $r['status'] === 'up_to_date') return [200, $r, []];   // up to date (github): nothing was installed, there is no job
 		$r['status_url'] = '/v1/system/update/' . $r['job'];
 		return [202, $r, ['Location' => $r['status_url']]];
 	}

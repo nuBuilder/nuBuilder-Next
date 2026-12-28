@@ -3283,3 +3283,51 @@ T.save_offline = async (s) => {
 	}
 	expect(p.errors.length === errs0, p.errors.slice(errs0, errs0 + 2).join(' | '));
 };
+
+T.breadcrumb_index_as_forte = async (s) => {
+	// nuGetBreadcrumb(n) counts as nuBuilder Forte: a record that was not opened from its list has no breadcrumb for that list, so (0) in a
+	// popup and (1) on a page open the record again; opened from the list the same number leads to the list; a form opened by its code keeps
+	// its trail; nuOnBeforeGetBreadcrumb returning false stops the call
+	const p = s.ga;
+	const id = sql('SELECT sample_product_id FROM sample_product ORDER BY 1 LIMIT 1');
+	const code = sql("SELECT sfo_code FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleproduct'");
+	const rec = (u) => new URL(u, 'http://x/').searchParams.get('r') === id;
+	const call = async (f, n) => { await Promise.all([f.waitForNavigation(), f.evaluate((n) => { if (n === null) nuGetBreadcrumb(); else nuGetBreadcrumb(n); }, n)]); await p.waitForTimeout(700); };
+	for (const by of ['sampleproduct', code]) {
+		await open(p, 'index.php?p=form&f=sampleorder');
+		await p.evaluate(([f, r]) => nuPopup(f, r, ''), [by, id]);
+		let fr = null;
+		for (let i = 0; i < 40 && !(fr = p.frames().find((x) => /iframe=1/.test(x.url()) && rec(x.url()))); i++) await p.waitForTimeout(150);
+		expect(!!fr, 'popup of ' + by);
+		await fr.waitForFunction(() => window.nuNext && typeof nuGetBreadcrumb === 'function');
+		expect(await fr.evaluate(() => nuFORM.breadcrumbs.length) === 1, 'popup (' + by + '): one breadcrumb, the record');
+		for (const n of [0, null]) { await call(fr, n); expect(rec(fr.url()), 'popup (' + by + '), breadcrumb ' + n + ' left the record: ' + fr.url()); }
+	}
+	await open(p, 'index.php?p=form&f=sampleproduct&r=' + encodeURIComponent(id));
+	// the numbers fit together: nuFORM.breadcrumbs, nuGetBreadcrumb(n) and the n of the hook on a click (the list is shown, not counted)
+	const num = () => p.evaluate(() => { const at = (el) => { let got; window.nuOnBeforeGetBreadcrumb = (n) => { got = n; return false; }; el.click(); window.nuOnBeforeGetBreadcrumb = null; return got; };
+		const a = [...document.querySelectorAll('a.nuBreadcrumb')]; return { shown: nuNext.breadcrumbs.length, code: nuFORM.breadcrumbs.length, last: nuFORM.breadcrumbs.slice(-1)[0].record_id, clicks: a.map(at) }; });
+	const direct = await num();
+	expect(direct.shown === direct.code + 1 && String(direct.last) === id && direct.clicks[0] === 0, 'opened directly: ' + JSON.stringify(direct));
+	await call(p, 1);
+	expect(rec(p.url()), 'opened directly, breadcrumb 1 left the record: ' + p.url());
+	await open(p, 'index.php?p=form&f=sampleproduct');
+	await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#nuRECORD tr.nuBrowseRow .nuCell').click())]);
+	await p.waitForTimeout(500);
+	const listed = await num();
+	expect(listed.shown === listed.code && listed.clicks[1] === 1, 'opened from the list: ' + JSON.stringify(listed));
+	await call(p, listed.code - 2);
+	expect(!/[?&]r=/.test(p.url()) && /f=sampleproduct/.test(p.url()), 'opened from the list, breadcrumb 1 is the list: ' + p.url());
+	await open(p, 'index.php?p=form&f=sampleorder');
+	await Promise.all([p.waitForNavigation(), p.evaluate(([f, r]) => nuForm(f, r, '', '', ''), [code, id])]);
+	const crumbs = () => p.evaluate(() => nuNext.breadcrumbs.map((b) => b.url).join('|'));
+	await p.waitForTimeout(500);
+	const was = await crumbs();
+	await call(p, null);
+	expect(/sampleorder/.test(was) && await crumbs() === was, 'opened by code: the trail is lost: ' + was + ' → ' + await crumbs());
+	const at = p.url();
+	await p.evaluate(() => { window.nuOnBeforeGetBreadcrumb = (n) => { window.e2eBc = n; return false; }; nuGetBreadcrumb(0); });
+	await p.waitForTimeout(700);
+	expect(p.url() === at && await p.evaluate(() => window.e2eBc) === 0, 'nuOnBeforeGetBreadcrumb returning false did not stop it');
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};

@@ -147,6 +147,7 @@ page) for how to use it.
 - **Compact settings** – a switch on the settings overview and its sections hides the descriptions (remembered per device)
 - **Installable app** – install on phones and computers with its own icon and window, the branding's name and colour,
   favourites as shortcuts, a faster start and a clear page when offline.
+- **Unattended updates** – `php nucron.php update --github --quiet` as a scheduled task installs a new release with backup and signature check, and is silent and successful while the newest one is installed; also through the REST API.
 - **Procedures by cron** – one command runs a procedure from the server's cron, as a chosen user, with a log entry and an
 - **Health check** – `?p=health` answers monitoring tools in JSON: database, free disk space, age of the newest backup and of the last cron run; details only with a key, limits in Settings → Data & logs, also `php nucron.php health`.
   e-mail when it fails.

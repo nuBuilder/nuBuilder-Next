@@ -940,7 +940,7 @@ function nuBeforeSave() { return confirm('Save this task?'); }</code></pre>
 		<ul>
 			<li><em>Update from GitHub</em> finds the newest release and looks for a new one automatically – never, daily, weekly or monthly; a new version shows a badge on the Update tile. Only signed packages can be installed.</li>
 			<li>A package can also be copied by FTP into the folder <code>_update</code> – useful for a small upload limit.</li>
-			<li>Unattended: <code>php nucron.php update --github</code> (or <code>--zip=…</code>, <code>--dry-run</code>, <code>--backup=…</code>) – run it as the web server's user. The same is possible through the REST API.</li>
+			<li>Unattended: <code>php nucron.php update --github</code> (or <code>--zip=…</code>, <code>--dry-run</code>, <code>--backup=…</code>; <code>--quiet</code> for a scheduled task: no output while the newest release is installed) – run it as the web server's user. The same is possible through the REST API.</li>
 			<li>Every update makes a backup first (default: all <code>zzzzsys_*</code> tables); <em>Rollback</em> brings back the program files.</li>
 		</ul>
 		<div class="tut-task">

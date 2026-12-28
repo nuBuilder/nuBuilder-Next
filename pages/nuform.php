@@ -146,7 +146,10 @@ if (!$bare && $u) {
 		$first = $breadcrumbs[1]['url'] ?? '';
 		parse_str((string)parse_url($first, PHP_URL_QUERY), $fq);
 		$fromHome = $trail !== null && (string)($fq['f'] ?? '') === $homeForm;
-		if (($homeForm === (string)$meta->id && $trail === null) || $fromHome) array_shift($breadcrumbs);
+		if (($homeForm === (string)$meta->id && $trail === null) || $fromHome) {
+			array_shift($breadcrumbs);
+			unset($breadcrumbs[0]['own']);                 // the home form's list takes the place of Home: breadcrumb 0 leads to it
+		}
 		else {
 			$hf = nu_forms()[$homeForm] ?? null;
 			$breadcrumbs[0] = ['title' => $hf ? ($hf['description'] !== '' ? $hf['description'] : $hf['code']) : t('nav_home'), 'url' => nu_url('form', ['f' => $homeForm])];

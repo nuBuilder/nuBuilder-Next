@@ -504,7 +504,6 @@
     "67c56170b5f6": "Updates van GitHub en via de opdrachtregel",
     "0f639a775831": "<em>Update van GitHub</em> vindt de nieuwste release en zoekt automatisch naar een nieuwe – nooit, dagelijks, wekelijks of maandelijks; een nieuwe versie toont een badge op de tegel Bijwerken. Alleen ondertekende pakketten kunnen worden geïnstalleerd.",
     "181f7dbc2450": "Je kunt een pakket ook via FTP naar de map `_update` kopiëren – handig bij een lage uploadlimiet.",
-    "49f5cea4e390": "Onbeheerd: `php nucron.php update --github` (of `--zip=…`, `--dry-run`, `--backup=…`) – voer dit uit als de gebruiker van de webserver. Hetzelfde kan via de REST API.",
     "12d51cc9e955": "Elke update maakt eerst een back-up (standaard: alle `zzzzsys_*`-tabellen); <em>Terugzetten</em> brengt de programmabestanden terug.",
     "485280c4a174": "Bekijk op de pagina <a1>Bijwerken</a1> <em>Update van GitHub</em> en het tabblad <em>Back-ups</em>. Heb je shell-toegang, voer dan `php nucron.php update --github --dry-run` uit.",
     "a44d89383e8a": "Zelftest van de installatie",
@@ -610,5 +609,6 @@
     "a5c2358acfff": "<kbd>Ctrl</kbd>+<kbd>K</kbd> vindt elke pagina en elk formulier, elke procedure en elk rapport in een oogwenk.",
     "945d25aedc35": "De wijzigingsgeschiedenis op de pagina <em>Bijwerken</em> toont wat elke nieuwe versie brengt.",
     "c4d9d234b1e4": "Ruim op wat deze tutorial heeft aangemaakt als je het niet meer nodig hebt: het formulier en de tabel `tutorial_task`, de procedure `tutorial_hello`, de gebruiker `tutorial_user` en het toegangsniveau `tutorial_level` (uit de gevorderde lessen ook `tutorial_page`, `tutorial_contact` en het eigen gebruikersveld `location`) – en de voorbeeldgegevens (<em>Voorbeeldgegevens → Verwijderen</em>).",
-    "a7ebabf8923c": "Markeer deze les als afgerond – en begin met het bouwen van je eigen applicatie."
+    "a7ebabf8923c": "Markeer deze les als afgerond – en begin met het bouwen van je eigen applicatie.",
+    "93e0b026bc56": "Onbeheerd: `php nucron.php update --github` (of `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` voor een geplande taak: geen uitvoer zolang de nieuwste release geïnstalleerd is) – voer dit uit als de gebruiker van de webserver. Hetzelfde kan via de REST-API."
 }

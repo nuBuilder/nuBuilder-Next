@@ -212,8 +212,6 @@
     "4c434efe84a1": "`ignore_integrity`（`--ignore-integrity`）：即使<a1>完整性检查</a1>发现问题也进行安装——无论如何，响应都会在 `integrity` 下列出这些问题。",
     "bb67d01f7763": "`reinstall`：即使包并不更新也进行安装。`dry_run`：仅检查——签名、要求、文件更改（新增 / 更改 / 移除）、数据库差异以及将应用的内容、示例数据、备份方式——不更改任何内容。",
     "b71535161fcc": "与页面上的更新一样，更新分为两个阶段：先是检查和安装，然后是使用<em>新</em>代码执行的数据库步骤。命令行会自行在新的 PHP 进程中启动第二阶段；对于 API，则在状态请求时运行；仍未完成的作业也会由 `nucron.php` 以及打开更新页面来完成。",
-    "a8f4e3938c2c": "<strong>命令行</strong>（以 Web 服务器的用户身份运行，使新文件归其所有）：`sudo -u www-data php nucron.php update --url=https://example.com/nunext.zip --dry-run`（或用 `--github` 代替 `--url`），然后去掉 `--dry-run` 再运行。选项如 `--backup=sql --schema=missing --sample=no --reinstall --sha256=… --json`；`php nucron.php update --status [job]` 列出作业；退出代码 0 = 已完成 / 已检查，1 = 失败，2 = 调用错误。",
-    "2eace9576bff": "<strong>REST API</strong>：具有作用域 `system:update` 的 API 客户端（管理员级别——只授予您信任的客户端，最好配合 IP 允许列表）。`POST /v1/system/update` 携带 `{\"url\": \"https://…/nunext.zip\", \"dry_run\": true}` 会返回 200 和检查结果；不带 `dry_run` 时则进行安装，并返回 `202`、作业以及 `Location: /v1/system/update/{job}`。之后请调用一次 `GET /v1/system/update/{job}`：它会执行数据库步骤并返回 `status: done`（或 `failed` 及错误信息）。`GET /v1/system/update` 显示已安装的版本和最近的作业。检查失败时返回 409 及错误信息。API 调试台中有这三个请求。",
     "3334fee2c77f": "备份",
     "86dd7b019338": "<em>备份</em>选项卡列出所有备份，最新的在前，每页 10 个（列表下方有首页 / 上一页 / 页码 / 下一页 / 末页）：可以下载、<em>回滚</em>（恢复该版本的程序文件——会先备份当前文件；数据库更改保留）或删除。<em>立即备份</em>可手动创建一个备份——每次点击创建一个：创建备份期间按钮被禁用，第二次点击或重复提交的表单会被拒绝（“已创建”），并且绝不会同时运行两个备份。备份存储在 `_backup/` 或 `$nuConfigBackupPath` 中——最好是 Web 根目录之外的文件夹，尤其是当备份包含数据库时。",
     "a8a39445f009": "<strong>删除多个备份</strong>：在第一列中勾选备份（标题中的框可勾选本页全部），然后点击<em>删除所选（n）</em>——确认信息会说明数量以及释放的空间。<strong>清理…</strong>会打开一条规则：<em>保留最新的 … 个备份</em>或<em>删除早于 … 天的备份</em>；在<em>立即删除（n）</em>执行删除之前，预览会列出将被删除的内容。<em>保存规则</em>只存储规则；启用<em>每次更新后自动执行</em>后，规则会在每次成功更新后运行（此时选项卡按钮显示<em>自动</em>）。以下两者绝不会被上述方式删除：<strong>最新的备份</strong>（从最近一次更新回退的途径）和回滚之前创建的<strong>最新安全备份</strong>——它们显示锁形图标而不是勾选框；其所在行的删除按钮仍然有效。每次删除（包括删除单个备份）都会记入日志（<em>备份已删除</em>，附文件名）。",
@@ -270,7 +268,6 @@
     "cdadda6d1fcd": "更新前的备份包含我的数据库吗？",
     "e243772f0572": "请在<em>安装</em>旁选择：不包含、nuBuilder 表或整个数据库。对于生产环境的应用程序，请选择整个数据库。文件始终包含在内。",
     "ec1facc03db3": "更新可以自动运行吗？",
-    "a7d22bf2a662": "可以，通过 cron。下面这一行会在每晚 0:15 查找新版本并安装：`15 0 * * * php /path/to/nunext/nucron.php update --github --backup=sql`。添加 `--dry-run` 则只查找。请将其放入 Web 服务器用户的 crontab，以便文件保持正确的所有者。更多：<a1>无人值守更新</a1>。",
     "d160a9f47a6d": "如何回到旧版本？",
     "53be534cd15f": "<em>更新 → 备份 → 回滚</em>会恢复该版本的程序文件。数据库保持不变；如果数据也要回退，请使用包含数据库的备份中的<em>恢复数据库</em>——此后所做的更改将会丢失。更多：<a1>备份</a1>。",
     "7565a9d34724": "我一定需要 cron 任务吗？",
@@ -2138,7 +2135,6 @@
     "c15b7614efce": "`nucron.php` 只能在命令行上运行（Web 服务器拒绝访问它）。请以 Web 服务器用户身份运行，使其写入的文件归该用户所有。",
     "713166971d73": "命令",
     "dbcab173e0ec": "例行清理，例如每 15 分钟由 cron 运行一次：删除过期的令牌和会话、旧的 API 计数器、超过保留期的日志行和临时文件，重试 Webhook 调用，完成数据库步骤尚未执行的无人值守更新。如果没有 cron，页面访问会不时执行这些操作。",
-    "e1749f03eb6e": "从 URL、zip 文件或 GitHub 进行无人值守更新（<a1>无人值守更新</a1>）",
     "9fa3f5c5fec7": "运行一个过程——用于由服务器的 cron 在固定时间启动的任务（<a1>由 cron 运行过程</a1>）",
     "598959ced9d5": "<a1>健康检查</a1>：数据库、可用磁盘空间、最新备份和上次 cron 运行距今的时间；退出代码 0 = 正常，1 = 警告，2 = 数据库无响应",
     "cebb536d0975": "数据库的<a1>完整性检查</a1>；发现问题时退出代码为 1",
@@ -3739,5 +3735,12 @@
     "2ed36c5569dd": "Forte 的 `nuconfig.php` 的路径，程序读取它以访问数据库。请在该位置保留一个包含相同数据库变量的文件。",
     "6112320f942d": "程序将访问者引导到的登录页面。请在 Web 服务器上把该地址重定向到 nuBuilder Next 的 `index.php?p=login&amp;next=/tools/myapp/`：登录后浏览器会返回该程序。`next` 只接受所列程序的地址。",
     "abf3e2b926af": "与 nuBuilder Forte 应用程序放在一起的自有 PHP 脚本通常会自行检查 Forte 的登录状态（`core/nusession.php`、`$_SESSION['nubuilder_session_data']`、在 `zzzzsys_session` 中查询）。nuBuilder Next 本身不会写入 Forte 的会话，因此对于仅登录了 nuBuilder Next 的用户，这些脚本会返回 403。有三种办法：",
-    "d97b5ca9c8a0": "<strong>脚本保持原样</strong>，并将其文件夹列在<a1>外部 PHP 程序</a1>下：nuBuilder Next 就会提供它所需要的会话。"
+    "d97b5ca9c8a0": "<strong>脚本保持原样</strong>，并将其文件夹列在<a1>外部 PHP 程序</a1>下：nuBuilder Next 就会提供它所需要的会话。",
+    "ee0af6eea26b": "可以，通过 cron。下面这一行会在每晚 0:15 查找新版本并安装：`15 0 * * * php /path/to/nunext/nucron.php update --github --backup=sql --quiet`。使用 `--quiet` 时，只要已安装的是最新版本，就不输出任何内容。添加 `--dry-run` 则只查找。请将其放入 Web 服务器用户的 crontab，以便文件保持正确的所有者。更多：<a1>无人值守更新</a1>。",
+    "7e060fa44c11": "<strong>命令行</strong>（以 Web 服务器的用户身份运行，使新文件归其所有）：`sudo -u www-data php nucron.php update --url=https://example.com/nunext.zip --dry-run`（或用 `--github` 代替 `--url`），然后去掉 `--dry-run` 再运行。选项如 `--backup=sql --schema=missing --sample=no --reinstall --sha256=… --json --quiet`；`php nucron.php update --status [job]` 列出作业；退出代码 0 = 已完成 / 已检查 / 已是最新，1 = 失败，2 = 调用错误。",
+    "195e481ab059": "<strong>已是最新</strong>：使用 `--github` 且已安装最新版本时，没有任何事情可做——`status up_to_date`，退出代码 0，不创建备份，也不创建作业。此时使用 `--quiet` 不输出任何内容；已安装的更新、发现了更新版本的试运行以及所有错误照常输出。无法访问 GitHub、签名无效或缺少必备条件仍然算失败（退出代码 1），用 `--url` 或 `--zip` 指定但并非更新版本的安装包同样算失败。",
+    "e9cea60b8243": "<strong>主机控制面板的计划任务</strong>（例如 Plesk）：任务类型<em>运行 PHP 脚本</em>，脚本为 nuBuilder Next 文件夹中的 `nucron.php`，参数 `update --github --backup=sql --quiet`，以网站的系统用户身份运行，每天一次。启用面板的错误或输出通知后，只有在有更新或出现问题时才会收到消息。",
+    "358fa4cb4c70": "<strong>REST API</strong>：具有作用域 `system:update` 的 API 客户端（管理员级别——只授予您信任的客户端，最好配合 IP 允许列表）。`POST /v1/system/update` 携带 `{\"url\": \"https://…/nunext.zip\", \"dry_run\": true}` 会返回 200 和检查结果；不带 `dry_run` 时则进行安装，并返回 `202`、作业以及 `Location: /v1/system/update/{job}`。之后请调用一次 `GET /v1/system/update/{job}`：它会执行数据库步骤并返回 `status: done`（或 `failed` 及错误信息）。`GET /v1/system/update` 显示已安装的版本和最近的作业。携带 `{\"github\": true}` 且已安装最新版本时，返回 200 和 `status: up_to_date`，不创建作业。检查失败时返回 409 及错误信息。API 调试台中有这三个请求。",
+    "5a14bd1e98a6": "从 URL、zip 文件或 GitHub 进行无人值守更新；计划任务使用 `--github --quiet`：只要已安装的是最新版本，就没有任何输出（<a1>无人值守更新</a1>）",
+    "b56757bb4b8f": "面包屑导航：`nuGetBreadcrumb(n)`、`nuFORM.breadcrumbs` 和 `nuOnBeforeGetBreadcrumb(n)` 的计数方式与 nuBuilder Forte 相同。直接打开的记录——在弹出窗口、iframe 或页面中——没有其自身列表的面包屑项，尽管页面上显示了一项：在弹出窗口中调用 `nuGetBreadcrumb(0)` 会重新打开该记录。"
 }

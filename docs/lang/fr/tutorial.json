@@ -504,7 +504,6 @@
     "67c56170b5f6": "Mises à jour depuis GitHub et la ligne de commande",
     "0f639a775831": "<em>Mise à jour depuis GitHub</em> trouve la version la plus récente et en recherche automatiquement une nouvelle – jamais, une fois par jour, par semaine ou par mois ; une nouvelle version affiche un badge sur la tuile Mise à jour. Seuls les paquets signés peuvent être installés.",
     "181f7dbc2450": "Un paquet peut aussi être copié par FTP dans le dossier `_update` – utile si la limite de téléversement est basse.",
-    "49f5cea4e390": "Sans surveillance : `php nucron.php update --github` (ou `--zip=…`, `--dry-run`, `--backup=…`) – exécutez la commande avec l’utilisateur du serveur web. L’API REST permet la même chose.",
     "12d51cc9e955": "Chaque mise à jour crée d’abord une sauvegarde (par défaut : toutes les tables `zzzzsys_*`) ; <em>Revenir en arrière</em> rétablit les fichiers du programme.",
     "485280c4a174": "Sur la page <a1>Mise à jour</a1>, regardez <em>Mise à jour depuis GitHub</em> et l’onglet <em>Sauvegardes</em>. Si vous avez un accès shell, exécutez `php nucron.php update --github --dry-run`.",
     "a44d89383e8a": "Autotest de l’installation",
@@ -610,5 +609,6 @@
     "a5c2358acfff": "<kbd>Ctrl</kbd>+<kbd>K</kbd> trouve en un instant n’importe quelle page, formulaire, procédure ou rapport.",
     "945d25aedc35": "L’historique des modifications sur la page <em>Mise à jour</em> montre ce qu’apporte chaque nouvelle version.",
     "c4d9d234b1e4": "Supprimez ce que ce tutoriel a créé quand vous n’en avez plus besoin : le formulaire et la table `tutorial_task`, la procédure `tutorial_hello`, l’utilisateur `tutorial_user` et le niveau d’accès `tutorial_level` (des leçons avancées aussi `tutorial_page`, `tutorial_contact` et le champ utilisateur personnalisé `location`) – ainsi que les données d’exemple (<em>Données d’exemple → Supprimer</em>).",
-    "a7ebabf8923c": "Marquez cette leçon comme terminée – et commencez à créer votre propre application."
+    "a7ebabf8923c": "Marquez cette leçon comme terminée – et commencez à créer votre propre application.",
+    "93e0b026bc56": "Sans surveillance : `php nucron.php update --github` (ou `--zip=…`, `--dry-run`, `--backup=…` ; `--quiet` pour une tâche planifiée : aucune sortie tant que la version la plus récente est installée) – à exécuter avec l’utilisateur du serveur web. La même chose est possible par l’API REST."
 }

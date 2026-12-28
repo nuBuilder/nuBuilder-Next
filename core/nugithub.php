@@ -22,6 +22,8 @@ final class NuGitHub
 	private const MAX_DOWNLOAD = 64 * 1048576;
 	/** Automatic check (before: on / off = once a day): never, once a day, a week or a month – value = days. */
 	public const EVERY = ['never' => 0, 'day' => 1, 'week' => 7, 'month' => 30];
+	/** Tests: answers check() instead of GitHub – fn(string $url): string, may throw. */
+	public static ?Closure $transport = null;
 
 	/** @return array{repo: string, pre: bool, auto: bool, every: string, checked_at: int, latest: ?array, error: string} */
 	public static function settings(): array
@@ -92,7 +94,8 @@ final class NuGitHub
 		$s = self::settings();
 		$s['checked_at'] = time();
 		try {
-			$json = self::get(sprintf(self::API, $s['repo']), 1048576, 15);
+			$url = sprintf(self::API, $s['repo']);
+			$json = self::$transport ? (string)(self::$transport)($url) : self::get($url, 1048576, 15);
 			$list = json_decode($json, true);
 			if (!is_array($list) || !array_is_list($list)) throw new RuntimeException(t('gh_err_answer'));
 			$s['latest'] = self::pick($list, $s['pre']);

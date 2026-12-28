@@ -3,6 +3,24 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1713 – Release gate
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+- The translations of the help are complete again in all ten languages.
+
+## 0.8.1712 – Breadcrumbs count as in nuBuilder Forte
+- `nuGetBreadcrumb(n)` counts as nuBuilder Forte: a record opened directly in a popup, an iframe or on a page has no breadcrumb for its own list, so
+  `nuGetBreadcrumb(0)` in a popup opens the record again instead of showing the list. The page looks the same: the link to the list and Back stay.
+- `nuFORM.breadcrumbs` and the number `nuOnBeforeGetBreadcrumb(n)` gets on a click count the same way.
+- `nuGetBreadcrumb()` on a form opened by its code keeps the trail: Back leads to the form it was opened from.
+- `nuOnBeforeGetBreadcrumb` is also called when code runs `nuGetBreadcrumb()`; returning false stops it.
+
+## 0.8.1711 – Unattended update: already up to date is a success
+- Unattended update: `php nucron.php update --github` now ends with success (status `up_to_date`, exit code 0) when the newest release is already installed –
+  before, a scheduled task (cron, Plesk) reported an error on every run. GitHub not reachable, a bad signature or missing requirements stay errors.
+- New option `--quiet`: no output while the newest release is installed; updates, a dry run that finds a newer version and errors are printed as before.
+- REST API, changed answer: `POST /v1/system/update` with `{"github": true}` and the newest release installed answers 200 with `status: up_to_date` (before: 409).
+- Help: Unattended update has a note for scheduled tasks of hosting panels.
+
 ## 0.8.1710 – Signing in after a session timeout
 - Fixed: after a session timeout the first sign-in could be refused, so that signing in a second time was necessary – when requests of the old page
   (dashboard widgets, the bell) were still under way while the sign-in page opened.

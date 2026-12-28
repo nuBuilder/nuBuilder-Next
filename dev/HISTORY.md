@@ -2,6 +2,18 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1713, newest first:
+- 0.8.1713 release gate: translations of the help up to date
+- 0.8.1712 (not pushed) breadcrumbs count as in Forte: a record not opened from its list carries that list with the mark 'own' (NuFormPage::edit, kept by NuTrail::store, removed in
+  pages/nuform.php when it takes the place of Home) – shown and used by Back, but not counted: countedCrumbs() (030-formatting.js) for nuGetBreadcrumb(n), nuFORM.breadcrumbs and
+  nuOnBeforeGetBreadcrumb(n), which code calls run through too. Measured in Forte. e2e breadcrumb_index_as_forte. external_apps asks information_schema for Forte's session table
+- 0.8.1711 (not pushed) NuAutoUpdate::run() with github and nothing newer: ok, status up_to_date, message (no download, job, backup, log) – nucron.php exit code 0, `--quiet` prints
+  nothing then; API 200 instead of 409, before status_url. NuGitHub::$transport = simulated answer for tests. e2e update_up_to_date (copies nucron.php / api.php with it into the site)
+- 0.8.1710 (pushed: GitHub's CI had two red tests after the gate) nu_session_keep_cookie() (core/nuapp.php, called in index.php for JSON routes and page forms' JSON): a
+  background request with an unknown session never sends a new session cookie – it could replace the one of the open sign-in page. e2e login_late_request. The local gate
+  runs on MariaDB only: before a gate also run the CI's SQLite list, `SQLITE=1 bash dev/env/e2e.sh $(grep -v '^#' dev/tests/e2e/sqlite.txt | paste -sd,)`; the CI's PHP
+  has upload_max_filesize 2M (the update page shows a red note about it). After a push: wait for the run (`gh run view`).
+
 Up to the gate 0.8.1709, newest first:
 - 0.8.1709 release gate: documentation and its ten translations up to date
 - 0.8.1708 the export of backups / App cloner checked against every kind of object and value: dev/tests/dump/ (common.sql, maria.sql, my8.sql + mysql.php restore|clone|cli,

@@ -114,8 +114,13 @@
 		return out;
 	};
 	Object.defineProperty(nuFORM, 'edited', {configurable: true, get: function () { return !!N.edited; }, set: function (v) { N.edited = !!v; }});
+	/**
+	 * The breadcrumbs as nuBuilder Forte counts them – for nuGetBreadcrumb(n), nuFORM.breadcrumbs and nuOnBeforeGetBreadcrumb(n). A record that
+	 * was not opened from its list has no breadcrumb for that list ('own': shown on the page only, Back leads to it).
+	 */
+	function countedCrumbs(until) { return (N.breadcrumbs || []).slice(0, until).filter(function (b) { return !b.own; }); }
 	Object.defineProperty(nuFORM, 'breadcrumbs', {configurable: true, get: function () {   // earlier forms (title / url), the current one = its properties
-		return (N.breadcrumbs || []).slice(0, -1).map(function (b) { return {title: b.title || '', url: b.url || ''}; }).concat([nuCurrentProperties()]);
+		return countedCrumbs().slice(0, -1).map(function (b) { return {title: b.title || '', url: b.url || ''}; }).concat([nuCurrentProperties()]);
 	}});
 	nuFORM.removeLast = nuFORM.removeAfter = nuFORM.addBreadcrumb = function () { console.warn('nuFORM: breadcrumbs are kept by nuBuilder Next.'); };
 

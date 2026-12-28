@@ -111,7 +111,9 @@ final class NuFormPage
 		if ($mode === 'edit' && !$design && $body !== '') $body = preg_replace('/class="tab-content /', 'class="tab-content nuEditJsWait ', $body, 1) ?? $body;
 		// no withheld / masked values in the title; a record Before Edit refused shows only the form's name
 		$title = $errors ? $meta->description() : $meta->breadcrumb($isNew, NuFieldAccess::scrubHash($meta, $hash));
-		if ($meta->hasBrowse()) $breadcrumbs[] = ['title' => $meta->description(), 'url' => nu_url('form', ['f' => $meta->id])];
+		// 'own' = the form's own list, added although the record was not opened from it: nuBuilder Forte has no such breadcrumb, so
+		// nuGetBreadcrumb(n) does not count it (dev/src/nuruntime/090-navigation.js)
+		if ($meta->hasBrowse()) $breadcrumbs[] = ['title' => $meta->description(), 'url' => nu_url('form', ['f' => $meta->id]), 'own' => true];
 		$breadcrumbs[] = ['title' => $title, 'url' => ''];
 		return compact('isNew', 'dbRow', 'hash', 'js', 'errors', 'props', 'locked', 'pageScope', 'render', 'body', 'title', 'breadcrumbs');
 	}

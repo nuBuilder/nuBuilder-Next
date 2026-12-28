@@ -504,7 +504,6 @@
     "67c56170b5f6": "Aktualizacje z GitHuba i z wiersza poleceń",
     "0f639a775831": "<em>Aktualizacja z GitHub</em> znajduje najnowsze wydanie i automatycznie szuka nowego – nigdy, codziennie, co tydzień lub co miesiąc; o nowej wersji informuje plakietka na kafelku Aktualizacja. Zainstalować można tylko podpisane pakiety.",
     "181f7dbc2450": "Pakiet można też skopiować przez FTP do folderu `_update` – przydatne przy małym limicie przesyłania.",
-    "49f5cea4e390": "Bez nadzoru: `php nucron.php update --github` (lub `--zip=…`, `--dry-run`, `--backup=…`) – uruchamiaj jako użytkownik serwera WWW. To samo jest możliwe przez REST API.",
     "12d51cc9e955": "Każda aktualizacja najpierw tworzy kopię zapasową (domyślnie: wszystkie tabele `zzzzsys_*`); <em>Przywróć</em> odtwarza pliki programu.",
     "485280c4a174": "Na stronie <a1>Aktualizacja</a1> obejrzyj <em>Aktualizacja z GitHub</em> i kartę <em>Kopie zapasowe</em>. Jeśli masz dostęp do wiersza poleceń, uruchom `php nucron.php update --github --dry-run`.",
     "a44d89383e8a": "Autotest instalacji",
@@ -610,5 +609,6 @@
     "a5c2358acfff": "<kbd>Ctrl</kbd>+<kbd>K</kbd> w mgnieniu oka znajduje każdą stronę, formularz, procedurę lub raport.",
     "945d25aedc35": "Historia zmian na stronie <em>Aktualizacja</em> pokazuje, co wnosi każda nowa wersja.",
     "c4d9d234b1e4": "Gdy nie będzie już potrzebne to, co powstało w tym samouczku, usuń to: formularz i tabelę `tutorial_task`, procedurę `tutorial_hello`, użytkownika `tutorial_user` i poziom dostępu `tutorial_level` (z lekcji zaawansowanych także `tutorial_page`, `tutorial_contact` i własne pole użytkownika `location`) – oraz dane przykładowe (<em>Dane przykładowe → Usuń</em>).",
-    "a7ebabf8923c": "Oznacz tę lekcję jako ukończoną – i zacznij budować własną aplikację."
+    "a7ebabf8923c": "Oznacz tę lekcję jako ukończoną – i zacznij budować własną aplikację.",
+    "93e0b026bc56": "Bez nadzoru: `php nucron.php update --github` (lub `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` dla zadania zaplanowanego: brak danych wyjściowych, dopóki zainstalowane jest najnowsze wydanie) – uruchamiaj jako użytkownik serwera WWW. To samo jest możliwe przez REST API."
 }

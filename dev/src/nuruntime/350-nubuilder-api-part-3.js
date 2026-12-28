@@ -486,6 +486,7 @@
 	$(document).on('click', 'a.nuBreadcrumb, a#nuBackButton', function (e) {
 		if (typeof window.nuOnBeforeGetBreadcrumb !== 'function') return;
 		var n = this.id === 'nuBackButton' ? parseInt(this.getAttribute('data-nu-crumb'), 10) : parseInt(String(this.id).replace('nuBreadcrumb', ''), 10);
+		if (!isNaN(n)) n = countedCrumbs(n).length;                       // the number nuGetBreadcrumb(n) uses
 		try { if (window.nuOnBeforeGetBreadcrumb(n) === false) e.preventDefault(); } catch (x) { reportError(x.message, 'nuOnBeforeGetBreadcrumb'); }
 	});
 	function callHook(name) {

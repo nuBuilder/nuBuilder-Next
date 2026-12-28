@@ -16,8 +16,8 @@ one file per page in `docs/pages/`, listed in reading order in `docs/toc.json` (
 
 **The everyday loop:** change → `bash dev/env/e2e.sh <tests of the area>` (syncs the code by itself) → a look in the browser → docs, TODO.md, a line
 under "Where things stand" → `python3 dev/release.py <version> "<title>" ../notes.txt` → `php dev/inspect.php ../testenv/nub/nunext ../nunext.zip`
-→ send `nunext.zip` and `nunext-dev.zip`. **Gate:** docs and translations first, "Since the gate" list moved to dev/HISTORY.md, then
-`bash dev/env/gate.sh start <version> ../gate.txt`, `… gate.sh wait` until ENDED, inspect, push, zips. A test that fails is looked into, not just
+→ send `nunext.zip` and `nunext-dev.zip`. **Gate:** docs and translations first, the CI's SQLite list (`SQLITE=1 bash dev/env/e2e.sh $(grep -v '^#' dev/tests/e2e/sqlite.txt | paste -sd,)` – the gate itself runs on MariaDB only), "Since the gate" list moved to dev/HISTORY.md, then
+`bash dev/env/gate.sh start <version> ../gate.txt`, `… gate.sh wait` until ENDED, inspect, push, wait for GitHub's run (`gh run view`), zips. A test that fails is looked into, not just
 run again; the runner itself repeats a test once, and says so, when only the browser lost a navigation.
 
 ## How work is delivered
@@ -778,18 +778,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1709)
+## Where things stand (December 2026, 0.8.1713)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1709 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1704–0.8.1709). Gate before: 0.8.1703 (published). Published: v0.8.1703 (tag, zip and signature checked 27 Dec 2026).
+Last gate 0.8.1713 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1711–0.8.1713). Gate before: 0.8.1709 (pushed, not published). Published: v0.8.1703 (tag, zip and signature checked 27 Dec 2026).
 
 **Open with the owner** (27 Dec 2026):
 - nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1709 (fast releases, not pushed unless noted):
-- 0.8.1710 (pushed: GitHub's CI had two red tests after the gate) nu_session_keep_cookie() (core/nuapp.php, called in index.php for JSON routes and page forms' JSON): a
-  background request with an unknown session never sends a new session cookie – it could replace the one of the open sign-in page. e2e login_late_request. The local gate
-  runs on MariaDB only: before a gate also run the CI's SQLite list, `SQLITE=1 bash dev/env/e2e.sh $(grep -v '^#' dev/tests/e2e/sqlite.txt | paste -sd,)`; the CI's PHP
-  has upload_max_filesize 2M (the update page shows a red note about it). After a push: wait for the run (`gh run view`).
+Since the gate 0.8.1713 (fast releases, not pushed unless noted): nothing yet.

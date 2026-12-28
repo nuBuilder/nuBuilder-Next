@@ -504,7 +504,6 @@
     "67c56170b5f6": "Updates von GitHub und über die Befehlszeile",
     "0f639a775831": "<em>Update von GitHub</em> findet das neueste Release und sucht automatisch nach neuen – nie, täglich, wöchentlich oder monatlich; eine neue Version zeigt ein Badge auf der Kachel „Aktualisieren“. Nur signierte Pakete lassen sich installieren.",
     "181f7dbc2450": "Ein Paket kann auch per FTP in den Ordner `_update` kopiert werden – nützlich bei einem kleinen Upload-Limit.",
-    "49f5cea4e390": "Unbeaufsichtigt: `php nucron.php update --github` (oder `--zip=…`, `--dry-run`, `--backup=…`) – als Benutzer des Webservers ausführen. Dasselbe ist über die REST-API möglich.",
     "12d51cc9e955": "Jedes Update erstellt zuerst eine Sicherung (Standard: alle Tabellen `zzzzsys_*`); <em>Zurücksetzen</em> holt die Programmdateien zurück.",
     "485280c4a174": "Auf der Seite <a1>Aktualisieren</a1> <em>Update von GitHub</em> und den Tab <em>Sicherungen</em> ansehen. Mit Shell-Zugang `php nucron.php update --github --dry-run` ausführen.",
     "a44d89383e8a": "Selbsttest der Installation",
@@ -610,5 +609,6 @@
     "a5c2358acfff": "<kbd>Strg</kbd>+<kbd>K</kbd> findet jede Seite, jedes Formular, jede Prozedur und jeden Bericht im Nu.",
     "945d25aedc35": "Der Änderungsverlauf auf der Seite <em>Aktualisieren</em> zeigt, was jede neue Version bringt.",
     "c4d9d234b1e4": "Aufräumen, was in diesem Tutorial entstanden ist, sobald es nicht mehr gebraucht wird: das Formular und die Tabelle `tutorial_task`, die Prozedur `tutorial_hello`, den Benutzer `tutorial_user` und die Zugriffsstufe `tutorial_level` (aus den fortgeschrittenen Lektionen auch `tutorial_page`, `tutorial_contact` und das eigene Benutzerfeld `location`) – und die Beispieldaten (<em>Beispieldaten → Entfernen</em>).",
-    "a7ebabf8923c": "Diese Lektion als erledigt markieren – und mit der eigenen Anwendung beginnen."
+    "a7ebabf8923c": "Diese Lektion als erledigt markieren – und mit der eigenen Anwendung beginnen.",
+    "93e0b026bc56": "Unbeaufsichtigt: `php nucron.php update --github` (oder `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` für eine geplante Aufgabe: keine Ausgabe, solange das neueste Release installiert ist) – als Benutzer des Webservers ausführen. Dasselbe ist über die REST-API möglich."
 }
