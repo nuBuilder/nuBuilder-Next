@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1709');
+define('NU_VERSION', '0.8.1710');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -396,6 +396,20 @@ function nu_session_write(callable $fn): bool
 		session_write_close();
 	}
 	return true;
+}
+
+/**
+ * For background requests (JSON): when the browser's session is gone (signed out, timed out), PHP has just begun a new one for this
+ * request – its cookie is not sent. The answer of a late request would otherwise replace the cookie of the sign-in page that is
+ * already open, and its form would be refused. A sign-in during the request still sends its own cookie.
+ */
+function nu_session_keep_cookie(): void
+{
+	if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE || ($_COOKIE[session_name()] ?? null) === session_id()) return;
+	$others = [];
+	foreach (headers_list() as $h) if (stripos($h, 'Set-Cookie:') === 0 && !str_starts_with(ltrim(substr($h, 11)), session_name() . '=')) $others[] = $h;
+	header_remove('Set-Cookie');
+	foreach ($others as $h) header($h, false);
 }
 
 /**

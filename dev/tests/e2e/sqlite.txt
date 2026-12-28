@@ -29,6 +29,7 @@ notify_exclude
 project_package
 external_user
 external_apps
+login_late_request
 backup_restore
 backup_restore_fail
 backup_everything

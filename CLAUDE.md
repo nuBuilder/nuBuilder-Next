@@ -788,4 +788,8 @@ Last gate 0.8.1709 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1704�
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1709 (fast releases, not pushed): nothing yet.
+Since the gate 0.8.1709 (fast releases, not pushed unless noted):
+- 0.8.1710 (pushed: GitHub's CI had two red tests after the gate) nu_session_keep_cookie() (core/nuapp.php, called in index.php for JSON routes and page forms' JSON): a
+  background request with an unknown session never sends a new session cookie – it could replace the one of the open sign-in page. e2e login_late_request. The local gate
+  runs on MariaDB only: before a gate also run the CI's SQLite list, `SQLITE=1 bash dev/env/e2e.sh $(grep -v '^#' dev/tests/e2e/sqlite.txt | paste -sd,)`; the CI's PHP
+  has upload_max_filesize 2M (the update page shows a red note about it). After a push: wait for the run (`gh run view`).

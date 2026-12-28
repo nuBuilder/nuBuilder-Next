@@ -3500,3 +3500,24 @@ echo json_encode(['user' => $a['session'] ?? null, 'forms' => count($a['forms'] 
 		if (has()) sql("DELETE FROM zzzzsys_session WHERE sss_access LIKE '{\"nunext_ext\"%'");
 	}
 };
+
+// A late background request of a page whose session is gone must not replace the cookie of the open sign-in page (its form would be refused)
+T.login_late_request = async () => {
+	const ctx = await browser.newContext({ locale: 'en-GB' });
+	try {
+		const p = await ctx.newPage(); const url = new URL(BASE);
+		const cookie = async () => ((await ctx.cookies()).find(c => c.name === 'nunext') || {}).value;
+		await p.goto(BASE + 'index.php?p=login');
+		const mine = await cookie(); expect(mine, 'the sign-in page starts no session');
+		for (const [r, method] of [['dashboardapi', 'post'], ['notifyapi', 'get'], ['formapi', 'post']]) {
+			// the old page's request goes out with the old cookie, its answer comes when the new one is there
+			const a = await fetch(BASE + 'index.php?p=' + r, { method, headers: { Cookie: 'nunext=0123456789abcdef0123456789' }, redirect: 'manual' });
+			expect(a.status >= 400 && a.status < 500, r + ' without a session: ' + a.status);
+			for (const c of a.headers.getSetCookie()) { const [n, v] = c.split(';')[0].split('='); await ctx.addCookies([{ name: n, value: v, domain: url.hostname, path: url.pathname, httpOnly: true, sameSite: 'Lax' }]); }
+		}
+		expect(await cookie() === mine, 'a background request replaced the session cookie');
+		await p.fill('#username', GA[0]); await p.fill('#password', GA[1]);
+		await Promise.all([p.waitForNavigation(), p.click('form button[type=submit]:not([name=demo_user])')]);
+		expect(!/p=login/.test(p.url()), 'the first sign-in was refused: ' + p.url());
+	} finally { await ctx.close(); }
+};

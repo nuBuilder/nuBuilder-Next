@@ -232,6 +232,7 @@ if (!is_string($p) || !isset($routes[$p])) {
 
 // page forms: a fetch / XHR of the page gets JSON answers (401 login, 400 csrf …) instead of HTML pages
 $pageJson = ($p === 'page' || $p === 'pageasset') && NuPage::wantsJson();
+if ($pageJson || (!empty($routes[$p]['json']) && empty($routes[$p]['public']))) nu_session_keep_cookie();
 if ($pageJson && nu_is_post()) {
 	$sent = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
 	if (!nu_csrf_valid($sent)) NuPage::fail(400, 'csrf', t('err_csrf'), t('err_csrf_hint'));

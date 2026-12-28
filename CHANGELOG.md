@@ -3,6 +3,10 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1710 – Signing in after a session timeout
+- Fixed: after a session timeout the first sign-in could be refused, so that signing in a second time was necessary – when requests of the old page
+  (dashboard widgets, the bell) were still under way while the sign-in page opened.
+
 ## 0.8.1709 – Release gate
 - Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
 - The translations of the help are complete again in all ten languages, with the new parts about backups, external PHP programs and saving

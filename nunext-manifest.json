@@ -1,7 +1,7 @@
 {
  "product": "nuNext",
- "version": "0.8.1709",
- "built": "2026-12-28 21:18",
+ "version": "0.8.1710",
+ "built": "2026-12-28 21:44",
  "requires": {
   "php": "8.1"
  },
@@ -11,15 +11,15 @@
    "size": 1311
   },
   "CHANGELOG.md": {
-   "sha256": "795921ce0ec69e72b8cf9dcde533b6290134c7b4d88414dd21db10ea9285081d",
-   "size": 1013534
+   "sha256": "ab6ab712b689d41182fb66ebda1b8b5680458193a8227a2dcf7afcf99e251888",
+   "size": 1013820
   },
   "LICENSE": {
    "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
    "size": 35149
   },
   "README.md": {
-   "sha256": "ee72b9bb83ad0d28666f8623fb9f060d111a5e8e08f064a2ec51139f55fa0680",
+   "sha256": "d9c3bf969f0ee8a48f5588d6edd22230e40f3c516cbfdcdb983efd300cd8ae3b",
    "size": 4436
   },
   "api.php": {
@@ -1443,8 +1443,8 @@
    "size": 33902
   },
   "core/nuapp.php": {
-   "sha256": "d1c0c62ad0645d60197a00b48db0fb33dbab365fe469914c524ecbd5cc672bf0",
-   "size": 64302
+   "sha256": "357ade57f6dfb2582d2cdf6c9a5d4bcbd7fd7c2a11f2b672e62ef65ae4b5eeb6",
+   "size": 65091
   },
   "core/nuappcloner.php": {
    "sha256": "a3d904d755d37dae9e31dd8718396c9e13163b3fc2a6bc46612cb0ba80295e07",
@@ -2867,8 +2867,8 @@
    "size": 14560
   },
   "index.php": {
-   "sha256": "743d226ee0f923d75f9c01da82b10882d3c69daadb32387a84ed2c9f92ab0a20",
-   "size": 18775
+   "sha256": "b26f09957a64931f80c34a705b9b6cf48394d2372ba42cd1600f1986c19bf035",
+   "size": 18881
   },
   "install/.htaccess": {
    "sha256": "347ca3cb9d998f25fd504d1fe305ebaccaedb319c895ab87b5909b6fc169d6c9",
@@ -2887,7 +2887,7 @@
    "size": 73026
   },
   "install/db_changes.json": {
-   "sha256": "6163154f60f2c4d3adc63e6c2128b4d4988d02705b892bf7da58144fde8dec57",
+   "sha256": "cd0d982a73f5bbdf44b3ebe8eb35a7bc7108f43befcecd8b704ac09c3b3077c8",
    "size": 83500
   },
   "install/libraries-required.json": {
@@ -4013,6 +4013,11 @@
    "version": "0.7",
    "title": "",
    "text": "### Documentation – user menu → Documentation (index.php?p=help)\nEnglish documentation in docs/nunext-docs.htm, filtered on the server: every user sees only the chapters that apply to him\n(data-doc=\"admin\" = globeadmin, data-acl=\"<form id>\" = view right on that form). Index on the left, full-text search with highlighting\n(/ focuses it, &q= in the URL), #chapter links. The globeadmin can switch to \"As user\" (&doc=user).\ndocs/.htaccess blocks direct access to the file.\n\n### E-mail templates, items, debug results\n- E-mail templates (zzzzsys_email_template, rights on nuemailtemplate): E-mail → Templates. Choose a form and insert its objects as\n  #obj_id# placeholders; preview and test with a record; clone; code + group + language unique.\n- Items (zzzzsys_item, rights on nuitem): Forms → Items, Main and Additional tab like nuBuilder.\n- Debug results (zzzzsys_debug, rights on nudebug): Log → Debug. nuDebug() in PHP writes there (nuBuilder format, deb_added = Unix time).\n\n### Files (zzzzsys_file, rights on nuBuilder's form nufile) – Forms → Files\nSmall images and documents in the database, stored in nuBuilder's format (sfi_json = {\"file\": base64(data URL), \"name\", \"size\", \"type\"};\nthe MIME type is taken from the content). Grid with thumbnails, search and group filter; upload, drag & drop or paste an image; preview,\ndownload (?p=files&raw=<id>, served with nosniff and a sandbox CSP), clone; code unique; files used by image objects cannot be deleted;\nnuBuilder's system files only for the globeadmin. Maximum size $nuConfigFileMaxKB (default 300).\n\n### Logged-in users (globeadmin) – Log → Logged-in users\nAll nuBuilder Next sessions with IP, browser, login time and last activity (table zzzzsys_nunext_session, activity written at most every 30 s);\nEnd session logs the user out with his next request. nuBuilder's sessions (zzzzsys_session) are listed for information.\n\n### phpMyAdmin and Tiny File Manager (globeadmin) – not part of the package\n\nCopy the folders with nuBuilder's config files: they include ../../nuconfig.php (= nuBuilder Next's) and accept the cookie nu_PMA / nu_TFM.\nUser menu → Database (phpMyAdmin) / File Manager writes a zzzzsys_session row with global_access = 1 for the current nuBuilder Next session,\nsets the cookie and opens the tool in a new tab – like nuBuilder's core/nuvendorlogin.php. The row is removed at logout, when the session\nis ended by the globeadmin or after the session timeout. nuVendorLogin('PMA' | 'TFM', table) works in form code.\nindex.php?p=vendor shows the status. Other locations: $nuConfigPMAURL / $nuConfigTFMURL. MySQL / MariaDB only.\n\n### Database\n- nuBuilder Next's own tables are renamed from nunext_ to zzzzsys_nunext_ (primary key <table>_id, like nuBuilder's tables, so nuBuilder's\n  app cloner and backup handle them). Existing tables are renamed automatically on the first request after the update – data is kept.\n- Every table nuBuilder Next creates is InnoDB ($nuConfigDBEngine is ignored for that). Admin tools → Storage engine lists tables that are not\n  InnoDB and converts them (ALTER TABLE … ENGINE=InnoDB, backup first). Keep $nuConfigDBEngine = \"InnoDB\" for nuBuilder's update.\n- The user form's switch \"Accessibility features\" is hidden until its function is defined (the stored value is kept).\n\n### Forms\n- The Save button turns red while there are unsaved changes (forms and builder).\n- A toast confirms save, delete and clone (nuToast(message, type) for your own code).\n- A record being cloned shows a yellow badge and a dashed frame until it is saved; the blank \"new\" sub-form row is no longer copied as edited."
+  },
+  {
+   "version": "0.8.1710",
+   "title": "Signing in after a session timeout",
+   "text": "- Fixed: after a session timeout the first sign-in could be refused, so that signing in a second time was necessary – when requests of the old page\n  (dashboard widgets, the bell) were still under way while the sign-in page opened."
   },
   {
    "version": "0.8.1709",
@@ -12778,7 +12783,7 @@
   "js_deprecated": []
  },
  "last_gate": "0.8.1709",
- "gated": true,
+ "gated": false,
  "requires_libs": {
   "tcpdf": {
    "min": "6.7.4",
@@ -12808,5 +12813,5 @@
   ],
   "deprecated": []
  },
- "signature": "tHgzAkVXfabTqcdVFSxCNbbMtG1sF54d7Wv3dz5UnM9dh9h8c0GS/tKuPlmr1aj/CD2IprlsI3urm9ABKi6xAg=="
+ "signature": "+JM/73xAoE+cB+pNd7Uw9y6w6iZibE3M5euBJ2/IQ4UqEuVk/cyXIyDrgyxZcgtJ6eD/lFJ+VgMiYIs+xo8bDQ=="
 }

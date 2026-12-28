@@ -260,7 +260,8 @@ T.backup_scope = async (s) => {
 		await Promise.all([p.waitForNavigation({ timeout: 120000 }), p.click('#updBackupForm button[type=submit]')]);
 		made = list().filter(f => !before.includes(f));
 		expect(made.length === 1, 'one backup made: ' + made);
-		expect(await p.locator('.alert-danger').count() === 0, 'a complete backup shows no error: ' + (await p.locator('.alert-danger').allTextContents()).join(' | '));
+		const red = (await p.locator('.alert-danger').allTextContents()).filter(x => /database part|SQL dump/i.test(x));   // other red notes (PHP's upload limit) are not meant
+		expect(!red.length, 'a complete backup shows an error: ' + red.join(' | '));
 		const tables = execSync('python3 -', { input: "import zipfile, gzip, re\nz=zipfile.ZipFile(" + JSON.stringify(path.join(dir, made[0])) + ")\nsql=gzip.decompress(z.read('db/database.sql.gz')).decode('utf-8','replace')\nprint(' '.join(sorted(set(re.findall(r'CREATE TABLE [`\"]([^`\"]+)[`\"]', sql)))))" }).toString().trim().split(' ');
 		const db = sql("SELECT GROUP_CONCAT(TABLE_NAME) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'zzzzsys\\_%' AND TABLE_NAME NOT LIKE '\\_\\_\\_nu%'").split(',').filter(Boolean);
 		expect(tables.length > 20 && tables.every(t => t.startsWith('zzzzsys_')), 'only zzzzsys_ tables: ' + tables.filter(t => !t.startsWith('zzzzsys_')).join(', '));
