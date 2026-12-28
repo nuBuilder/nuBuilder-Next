@@ -2,6 +2,27 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1709, newest first:
+- 0.8.1709 release gate: documentation and its ten translations up to date
+- 0.8.1708 the export of backups / App cloner checked against every kind of object and value: dev/tests/dump/ (common.sql, maria.sql, my8.sql + mysql.php restore|clone|cli,
+  sqlite.php file|dump, mssql.php = simulated catalogue; T_HOST / T_PORT for another server – run it against MySQL 8 too, the test site is MariaDB; e2e backup_everything).
+  What cannot be exported is NAMED (NuAppCloner::miss() → write() 'missing' → badge, check, cron), never dropped silently; a new kind of object = an entry in these files.
+  SQLite dumps: SQLite's own definitions in blocks DELIMITER $nunext_sqlite$ (NuSqlite::RAW), read only into SQLite and one definition per block (NuInstall::checkDump,
+  oneSqliteDefinition); the file copy (NuSqlDump::copyFile / loadFile) is used for every scope. max_statement → packetProblem() refuses before anything is dropped.
+  updateConfig finds settings behind others on one line; CL_DB=<database> SQLITE=1 runs e2e app_cloner_move. NOT run on a real SQL Server.
+- 0.8.1707 save without a connection: call() (080-server-calls.js) rejects with err.nuNet (fetch failed, answer cut off, 502 / 503 / 504 without JSON); nuSaveAction shows
+  noConnection() (#nuNoConnection: Try again = the same payload, Back to the form); save_id / save_prev + core/form/nusaveonce.php NuSaveOnce (results of the last 10
+  saves in the session): a repeated save gets the first answer, changed content after an arrived save that added rows gets saved_before (#nuSavedBefore). Nothing is
+  stored on the device. e2e save_offline. Next step (offline entry forms) waits for the user's answers, see TODO.md.
+- 0.8.1706 External PHP programs (core/nuexternalapps.php NuExternalApps, page ?p=externalapps, setting external_apps {on, paths, name, hours}, globeadmin, off by
+  default): programs written for Forte's sign-in run unchanged – sync() at the end of NuAuth::user() keeps a second PHP session (name PHPSESSID, one cookie per listed
+  path) with $_SESSION['nubuilder_session_data'] and a marked zzzzsys_session row (sss_access starts with nunext_ext = session key, + nuAllowedActivities()); renewed every
+  5 min, followed by end() at logout / other user / view-only Act as user, carry() over nuBuilder Next's own timeout until life(); takeNext() signs in first and maySend()
+  stops an endless round; validNext takes /paths of listed programs (?p=login&next=/tools/x/); NuSharedLogin never adopts these rows. e2e external_apps.
+- 0.8.1705 tests and notes only: workaround for Forte's sbr_html removed from e2e forte_sysforms (fixed in Forte 6d4c98b), checked on a fresh environment with it
+- 0.8.1704 library pack PhpSpreadsheet 5.14.0 (dev/pss_assemble.py, default tag now 5.14.0; dependencies as in 5.13.0, PHP 8.2) + libraries.json (--keep the GitHub index)
+  in ../libpacks-1704, uploaded by the owner and checked 28 Dec 2026 (all 7 packs match); NuSpreadsheet::read compared with 5.13.0 on 360 sample files of PhpSpreadsheet (xls, xlsx, ods), e2e import / pack tests passed
+
 Up to the gate 0.8.1703, newest first:
 - 0.8.1703 release gate + nuBuilder Forte of 27 Dec 2026 (commit ea80518: InnoDB / utf8mb4_unicode_ci, hash variables as data, nuHashVar() in its system
   forms): nuphp_compat.php nuHashVar, nuHashRaw, nuRunQueries, nuRandomID, nuUploadDirectory / nuUploadURL (NuUpload::directory / url: $nuConfigUploadDir,

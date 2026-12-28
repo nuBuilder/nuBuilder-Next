@@ -1,7 +1,9 @@
 	// =================================================================== server calls
+	/** No answer from the server (offline, connection cut, gateway without a server behind it): err.nuNet tells it from other errors. */
+	function netError() { var e = new Error(M.net_error); e.nuNet = true; return e; }
 	function call(action, data) {
 		data = $.extend({action: action, form_id: N.form.id, record_id: N.record_id, props: N.props, ps: N.ps || ''}, data || {});
-		return NuUtil.post(N.base + '?p=formapi', data, {raw: true}).then(function (r) {
+		return NuUtil.post(N.base + '?p=formapi', data, {raw: true}).then(null, function () { throw netError(); }).then(function (r) {
 			// a procedure that sends a file (header('Content-Disposition: attachment …'), NuXlsx::download, PhpSpreadsheet …):
 			// nuBuilder Forte runs it in its own window, here the answer is the file itself, saved by nuRunPHP / nuRunPHPHidden
 			var cd = r.headers.get('Content-Disposition') || '';
@@ -10,7 +12,11 @@
 				var name = m ? decodeURIComponent(m[1]) : (m2 ? m2[1] : 'download');
 				return r.blob().then(function (b) { return {ok: true, file: {blob: b, name: name}}; });
 			}
-			return r.json().catch(function () { return {ok: false, errors: [{message: 'HTTP ' + r.status}]}; });
+			return r.json().catch(function (e) {
+				// the connection broke in the middle of the answer, or a gateway answered instead of the server
+				if (e.name !== 'SyntaxError' || r.status === 502 || r.status === 503 || r.status === 504) throw netError();
+				return {ok: false, errors: [{message: 'HTTP ' + r.status}]};
+			});
 		})
 			.then(function (res) {
 				// draft preview: Save / Delete write live data – asked once per session, then sent again

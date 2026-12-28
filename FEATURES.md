@@ -127,6 +127,8 @@ page) for how to use it.
 - **Test e-mails** – while testing, e-mails go to a test address instead of the real recipients: a switch for the installation (off,
   globeadmin and test users, every e-mail for test copies), a switch per session in the user menu, "always" / "never" per form; the
   real recipients stand in the e-mail and in the log. A copy made with the App cloner starts with every e-mail redirected.
+- **Programs written for nuBuilder Forte run unchanged** – the globeadmin lists their folders, and users signed in to nuBuilder Next
+  get the session such a program expects (*Settings → External PHP programs*).
 - **Sign-in tickets for scripts in other folders** – form code adds a short-lived ticket to a link (`nuNextTicket()`,
   `nuNextTicketOpen()`), and a download or preview script in nuBuilder Forte's folder checks it with `nuexternal.php`.
 - **Data import and export** – CSV and Excel / OpenDocument into any table with column mapping; saved exports of tables,
@@ -171,6 +173,8 @@ page) for how to use it.
   password; *Act as user* to see the application as a user does, and *Test role* to try an admin role on a chosen user before handing it out; optionally administrators hand out only the access levels they hold themselves (on by default in new installations).
 - **Security** – login rate limit, password policy with a leaked-password check, sign-in only from allowed networks, field
   access per user group, records reachable only through a form's list (switchable per form), and a built-in Security check.
+- **Saving without a connection** – the entries stay in the open form, *Try again* sends them; a save whose answer got lost is not
+  carried out twice.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).
 - **Registration** – people create their own account from the sign-in page (off by default): by e-mail domain, open or by invitation link; access level per rule, optional approval by notification, expiry date
 - **Encrypted secrets** – stored secrets (2FA, OAuth mail, single sign-on, webhooks, AI keys, SMTP password copy) encrypted with the key of nuconfig.php; the SMTP password can be kept only encrypted; key rotation on the command line.
@@ -180,7 +184,7 @@ page) for how to use it.
 - **Start pages at a glance** – the globeadmin lists every Home form and every tile page with their access levels from the button right of
   Customise on the start page (or a right-click / long press on Home): tabs Home forms / Tile pages, search, Open and Design on one line, User Home in the head; the access levels list shows each level's start page (tiles or Home form)
 - **Maintenance in the browser** – signed updates with backup, rollback, a preview of database changes and the database steps grouped by area; restore the
-  database from a backup (MySQL / MariaDB); reset the database (globeadmin, marked as danger zone) from a SQL dump of any size (runs in short steps with a progress window; routines the host does not allow are skipped and listed) or to a clean installation (also on SQL Server); a `nuconfig.php`
+  database from a backup (MySQL / MariaDB, SQLite; what a backup could not hold is named); reset the database (globeadmin, marked as danger zone) from a SQL dump of any size (runs in short steps with a progress window; routines the host does not allow are skipped and listed) or to a clean installation (also on SQL Server); a `nuconfig.php`
   editor; global JavaScript / CSS; system status; logged-in users; phpMyAdmin, Adminer and a file manager (recycle bin,
   versions, code editor, tiles with picture thumbnails; made for phones too).
 - **Plugins** – extensions of other developers in `plugins/<id>/`: pages, start page tiles, menu entries, admin rights, settings, events (save, delete, sign-in, e-mail), REST routes and cron tasks through a versioned plugin API; signed packages, upload only when switched on, switched off by themselves after an error, safe mode, checked before every update.

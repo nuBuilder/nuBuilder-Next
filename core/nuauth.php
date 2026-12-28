@@ -292,6 +292,7 @@ final class NuAuth
 	/** index.php?p=<page>… of this installation, or null (no other host, no login / logout page, no auto-login link). */
 	public static function validNext(string $url): ?string
 	{
+		if (NuExternalApps::covers($url) !== null) return $url;   // an external PHP program the globeadmin listed
 		if (self::validAppNext($url)) return $url;            // a page of an own app that uses nuexternal.php
 		if (strlen($url) > 2000 || !preg_match('~^index\.php\?[^\s\\\\]*$~', $url) || str_contains($url, '//')) return null;
 		parse_str((string)substr($url, 10), $q);
@@ -334,10 +335,12 @@ final class NuAuth
 
 	public static function takeNext(): string
 	{
+		self::user();                                   // the sign-in of external PHP programs is there before the browser goes to one
 		$n = (string)($_SESSION[NuSess::LOGIN_NEXT] ?? '');
 		unset($_SESSION[NuSess::LOGIN_NEXT]);
 		$back = self::takeReturn();
 		if ($back !== null) return $back;               // opened from another website with ?redirect: back there
+		if ($n !== '' && NuExternalApps::covers($n) !== null && !NuExternalApps::maySend($n)) return nu_url('home');
 		return $n !== '' ? $n : nu_url('home');
 	}
 
@@ -364,7 +367,9 @@ final class NuAuth
 		$own = parse_url(nu_base_url());
 		if (is_array($own) && strcasecmp((string)($own['host'] ?? ''), (string)$u['host']) === 0
 			&& (int)($own['port'] ?? 0) === (int)($u['port'] ?? 0)
-			&& str_starts_with((string)($u['path'] ?? '/'), rtrim((string)($own['path'] ?? '/'), '/') . '/')) return null;   // our own page
+			&& str_starts_with((string)($u['path'] ?? '/'), rtrim((string)($own['path'] ?? '/'), '/') . '/')
+			&& (basename((string)($u['path'] ?? '/')) === 'index.php' && dirname((string)$u['path']) === (rtrim((string)($own['path'] ?? '/'), '/') ?: '/')
+				|| NuExternalApps::covers((string)($u['path'] ?? '/')) === null)) return null;   // our own page (a listed external program is not)
 		return $url;
 	}
 
@@ -687,14 +692,18 @@ final class NuAuth
 		return $v !== '' && isset(NU_LANGS[$base]) && NuLanguages::has($base) ? $v : null;
 	}
 
-	public static function logout(): void
+	/** $timeout: nuBuilder Next's session ran out by itself – external PHP programs may go on for their own time (NuExternalApps::carry). */
+	public static function logout(bool $timeout = false): void
 	{
+		$external = $timeout ? NuExternalApps::carry() : null;
+		if ($external === null) NuExternalApps::end();
 		NuSessions::forget();
 		$lang = $_SESSION[NuSess::LANG] ?? null;
 		$var = $_SESSION[NuSess::LANG_VARIANT] ?? null;
 		$_SESSION = [];
 		session_regenerate_id(true);
 		// the sign-in page stays in this language, but it does not count as picked for the next sign-in
+		if ($external !== null) $_SESSION[NuSess::EXTERNAL] = $external;
 		if ($lang) { $_SESSION[NuSess::LANG] = $lang; $_SESSION[NuSess::LANG_CARRIED] = 1; if ($var) $_SESSION[NuSess::LANG_VARIANT] = $var; }
 		self::$user   = null;
 		self::$loaded = true;
@@ -786,7 +795,7 @@ final class NuAuth
 
 		if (time() - (int)$s['last'] > nu_session_timeout(!empty($s['globeadmin']))) {
 			if (NuImpersonate::active()) NuLog::write('impersonate_end', 'zzzzsys_user', (string)$s['id'], ['reason' => 'timeout']);
-			self::logout();
+			self::logout(true);
 			nu_flash('warning', t('login_session_timeout'));
 			return null;
 		}
@@ -870,7 +879,9 @@ final class NuAuth
 			return null;
 		}
 		if (!defined('NU_PASSIVE')) $_SESSION[NuSess::AUTH]['last'] = time();   // the bell's check does not count as activity
-		return self::$user = $user;
+		self::$user = $user;
+		NuExternalApps::sync($user);
+		return self::$user;
 	}
 
 	/**
@@ -1030,7 +1041,7 @@ final class NuSharedLogin
 		if (!$row) return null;
 		$access = json_decode((string)$row['sss_access'], true);
 		$sess   = $access['session'] ?? null;
-		if (!is_array($sess)) return null;
+		if (!is_array($sess) || NuExternalApps::isExternalRow((string)$row['sss_access'])) return null;   // our own session for external programs is no Forte sign-in
 
 		if ((string)($sess['global_access'] ?? '') === '1') {
 			NuAuth::applyLanguage(null, '', false);

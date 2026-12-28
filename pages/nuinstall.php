@@ -139,7 +139,7 @@ if ($late) {
 				elseif (($pick = nu_post('dump_pick')) !== '' && isset(NuInstall::dumpCandidates()[$pick])) $path = NuInstall::dumpCandidates()[$pick];
 				if ($upErr !== '') { $errors['dump'] = $upErr; break; }
 				if ($path !== null) {
-					$chk = NuInstall::checkDumpFile($path);
+					$chk = NuInstall::checkDumpFile($path, (string)$S['db']['type']);
 					if (!$chk['ok']) { $errors['dump'] = $chk['error']; $S['content']['dump'] = null; break; }
 					$S['content']['dump'] = ['file' => $chk['file'], 'name' => str_starts_with(basename($path), 'upload-') ? (string)($_FILES['dump']['name'] ?? basename($path)) : basename($path),
 						'tables' => $chk['tables'], 'forms' => $chk['forms'], 'size' => $chk['size'], 'mtime' => $chk['mtime'] ?? 0, 'views' => $chk['views'] ?? [],
@@ -297,7 +297,7 @@ if ($late) {
 						clearstatcache(true, $f);
 						$same = is_file($f) && filesize($f) === (int)($S['content']['dump']['size'] ?? -1) && filemtime($f) === (int)($S['content']['dump']['mtime'] ?? -1);
 						$chk = !is_file($f) ? ['ok' => false, 'error' => t('ins_dump_err_none')]
-							: ($same ? ['ok' => true] : NuInstall::checkDump(NuSqlImport::statements($f), true));   // unchanged since the check: not read twice
+							: ($same ? ['ok' => true] : NuInstall::checkDump(NuSqlImport::statements($f), true, true, false, $db->type));   // unchanged since the check: not read twice
 						if (!$chk['ok']) throw new RuntimeException($chk['error']);              // checked again: the file may have been replaced
 						$imported += NuSqlImport::run($db, $f, null, true);                      // streamed: a dump of any size
 						$S['skipped'] = NuSqlImport::$skipped;

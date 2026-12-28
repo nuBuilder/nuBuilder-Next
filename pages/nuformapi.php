@@ -54,6 +54,8 @@ try {
 			if (!$rights[$isNew ? 'create' : 'save']) NuFormApiPage::error(t('err_forbidden'), 403);
 			if (NuSecurity::runtimeBlocked($meta)) NuFormApiPage::error(t('secchk_err_system_form'), 403);   // users, rights, code: globeadmin only
 			NuFormApiPage::previewGuard($meta, $in);
+			$first = NuSaveOnce::answer($meta->id, $record, $in);          // sent again after a lost connection, and the first one had arrived
+			if ($first !== null) NuFormApiPage::out($first);
 			if (NuDemo::active()) {
 				// demo mode: saving only in $nuConfigDemoSavingAllowedIds, and never deleting – also no subform rows (core/nudemo.php)
 				if (!NuDemo::savingAllowed($meta->id, $meta->code())) NuFormApiPage::error(t('demo_not_available'), 403);
@@ -63,9 +65,12 @@ try {
 				if (NuDemo::saveLimitReached()) NuFormApiPage::error(t('demo_save_limit', NuDemo::SAVES_PER_HOUR), 429);   // public demos get spammed
 				$res = NuDemo::permitted(static fn() => NuRecord::save($meta, $in));
 				if (!empty($res['ok'])) NuLog::write('demo_save', (string)$meta->table(), (string)($res['record_id'] ?? $record), ['form' => $meta->code() ?: $meta->id]);
+				NuSaveOnce::keep($meta->id, $record, $in, $res);
 				NuFormApiPage::out($res);
 			}
-			NuFormApiPage::out(NuRecord::save($meta, $in));
+			$res = NuRecord::save($meta, $in);
+			NuSaveOnce::keep($meta->id, $record, $in, $res);
+			NuFormApiPage::out($res);
 
 		case 'delete':
 			if (!$rights['delete']) NuFormApiPage::error(t('err_forbidden'), 403);

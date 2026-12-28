@@ -28,8 +28,10 @@ user_home_ensure
 notify_exclude
 project_package
 external_user
+external_apps
 backup_restore
 backup_restore_fail
+backup_everything
 db_reset
 sample_ticket
 selftest

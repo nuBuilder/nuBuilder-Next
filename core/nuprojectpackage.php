@@ -209,7 +209,7 @@ final class NuProjectPackage
 		if ($create === '') return null;
 		$t = ['name' => $name, 'type' => $isView ? 'view' : 'table', 'create' => $create];
 		if ($withData && !$isView) {
-			$cols = array_column($db->all('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND EXTRA NOT LIKE ? ORDER BY ORDINAL_POSITION', [$name, '%GENERATED%']), 'COLUMN_NAME');
+			$cols = array_column($db->all('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND ' . NuDB::STORED_COLUMNS . ' ORDER BY ORDINAL_POSITION', [$name]), 'COLUMN_NAME');
 			$total = (int)$db->value("SELECT COUNT(*) FROM $q");
 			$t['columns'] = array_map('strval', $cols);
 			$t['rows'] = [];

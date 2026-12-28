@@ -110,9 +110,34 @@ if (!NuNextUser::canOpenForm('customer')) NuNextUser::deny();</code></pre>
 <li data-level="detail">A ticket is a link that signs its holder in as the user until it expires: keep the time short, give it a scope, and use it for reading pages (downloads, previews), not to change data. It is signed (HMAC-SHA256 with a key derived from the secret key) and holds the user, the session and the expiry – nothing secret.</li>
 </ul>
 
+<h3 id="pages-external-session">Programs written for nuBuilder Forte: unchanged</h3>
+<p>A program that checks nuBuilder Forte's own sign-in – <code>$_SESSION['nubuilder_session_data']['SESSION_ID']</code> and the row of <code>zzzzsys_session</code> it names – can stay as it is. The globeadmin lists its folder under <em>Settings → Sign-in &amp; security → External PHP programs</em> (<code>index.php?p=externalapps</code>; off by default). Whoever signs in to nuBuilder Next then also gets a PHP session in Forte's format for the listed programs.</p>
+<ul>
+<li><strong>Folders or PHP files</strong>: one per line, as in the browser's address – <code>/tools/myapp/</code> or <code>/myapp.php</code>. Only these addresses get the cookie; nuBuilder Forte and everything else on the website do not. The whole website and a folder that contains nuBuilder Next are refused.</li>
+<li><strong>Session name</strong>: <code>PHPSESSID</code> for a program that only calls <code>session_start()</code>. A program that sets another name needs that name here.</li>
+<li><strong>Signed in for (hours)</strong>: how long the programs go on after the last activity in nuBuilder Next. Work inside a program is not seen by nuBuilder Next, so this can be longer than its own session timeout.</li>
+<li>The sign-in of the programs ends with signing out, with <em>End session</em> in <a href="#sessions">Logged-in users</a>, when the time is over, and with <em>Sign everyone out of the programs</em> on the settings page.</li>
+<li><em>Act as user</em>: with full access the programs see that user; with view only they see nobody, because they could not know that nothing may be changed. Demo users get no sign-in either.</li>
+</ul>
+<p>What a program finds: in the session <code>SESSION_ID</code>, <code>DB_NAME</code>, <code>USER_ID</code>, <code>USER_LOGIN</code>, <code>isGlobeadmin</code> and a few more, never a password; in <code>sss_access</code> of the row the same object as Forte writes (user, <code>global_access</code>, forms, reports, procedures).</p>
+<p><strong>Requirements and limits</strong></p>
+<ul>
+<li>Same website (host name), same server and the same PHP session storage (<code>session.save_path</code>), and the program reads the database nuBuilder Next uses.</li>
+<li>Every listed program learns who is signed in and can act as that user – list only programs you trust.</li>
+<li>The program should look up the row of <code>zzzzsys_session</code> on every request, as Forte does. One that only looks at its PHP session notices <em>End session</em> later.</li>
+<li>After the sign-in, IP access rules and changed rights are not checked again inside the program.</li>
+<li data-level="detail">nuBuilder Forte's PHP functions are not part of this: a program that includes files of Forte still needs Forte installed.</li>
+</ul>
+<p><strong>When nuBuilder Forte is removed</strong>, two addresses inside such a program often still point to it:</p>
+<ul>
+<li>The path of Forte's <code>nuconfig.php</code>, read for the database access. Keep a file with the same database variables at that place.</li>
+<li>The sign-in page it sends visitors to. Redirect that address on the web server to <code>index.php?p=login&amp;next=/tools/myapp/</code> of nuBuilder Next: after the sign-in the browser goes back to the program. <code>next</code> takes only addresses of listed programs.</li>
+</ul>
+
 <h3 id="pages-external-forte">Porting a nuBuilder Forte external script</h3>
-<p>Own PHP scripts next to a nuBuilder Forte application often check Forte's sign-in themselves (<code>core/nusession.php</code>, <code>$_SESSION['nubuilder_session_data']</code>, a lookup in <code>zzzzsys_session</code>). nuBuilder Next does not write Forte's session, so for a user signed in to nuBuilder Next only they answer 403. Two ways:</p>
+<p>Own PHP scripts next to a nuBuilder Forte application often check Forte's sign-in themselves (<code>core/nusession.php</code>, <code>$_SESSION['nubuilder_session_data']</code>, a lookup in <code>zzzzsys_session</code>). nuBuilder Next does not write Forte's session by itself, so for a user signed in to nuBuilder Next only they answer 403. Three ways:</p>
 <ol>
+<li><strong>Leave the script as it is</strong> and list its folder under <a href="#pages-external-session">External PHP programs</a>: nuBuilder Next then provides the session it expects.</li>
 <li><strong>Move the script into a sub-folder of nuBuilder Next</strong> (e.g. <code>nunext/tools/myscripts/</code>) and use <code>NuNextUser::require()</code> as above. Links in form code then point there.</li>
 <li><strong>Leave it in Forte's folder</strong> and open it with a ticket (<code>nuNextTicketOpen()</code>). During a side-by-side period the script can accept both sign-ins:</li>
 </ol>

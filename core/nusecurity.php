@@ -534,6 +534,8 @@ final class NuSecurity
 		$add('admin2fa', nu_cfg('nuConfig2FAAdmin') ? 'ok' : 'warn', 'secchk_chk_admin2fa', nu_cfg('nuConfig2FAAdmin') ? '' : t('secchk_chk_admin2fa_off'), nu_url('configfile'));
 		$ipa = NuIpAccess::settings();   // IP access
 		$add('ipaccess', $ipa['on'] ? 'ok' : 'info', 'secchk_chk_ipaccess', $ipa['on'] ? t('secchk_chk_ipaccess_on', count($ipa['levels'])) : t('secchk_chk_ipaccess_off'), nu_url('ipaccess'));
+		$xa = NuExternalApps::settings();   // external PHP programs: only shown while they get a sign-in
+		if ($xa['on']) $add('externalapps', 'info', 'xapp_title', t('secchk_chk_externalapps_on', implode(', ', $xa['paths'])), nu_url('externalapps'));
 		$pkProblem = NuPasskey::problem();   // passkeys
 		$pkUsers = $pkProblem === '' && nu_db()->tableExists(NuPasskey::TABLE) ? (int)nu_db()->value('SELECT COUNT(DISTINCT user_id) FROM ' . NuPasskey::TABLE) : 0;
 		$add('passkeys', $pkProblem === '' ? 'ok' : 'info', 'secchk_chk_passkeys', $pkProblem === '' ? t('secchk_chk_passkeys_on', $pkUsers)

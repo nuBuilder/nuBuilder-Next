@@ -2485,13 +2485,11 @@ echo json_encode(['user' => $me, 'ga' => NuNextUser::isGlobeadmin(), 'perm' => N
 		const g = await r.json();
 		expect(g.ga === true && g.user.id === 'globeadmin' && g.perm === true, 'globeadmin: ' + JSON.stringify(g).slice(0, 200));
 		// an idle session older than the timeout no longer counts
-		const key = sql("SELECT zzzzsys_nunext_session_id FROM zzzzsys_nunext_session WHERE user_id = 'globeadmin' ORDER BY seen_ts DESC LIMIT 1");
-		const ts = sql("SELECT seen_ts FROM zzzzsys_nunext_session WHERE zzzzsys_nunext_session_id = '" + key + "'");
-		expect(+ts > 0, 'seen_ts not written');
-		sql("UPDATE zzzzsys_nunext_session SET seen_ts = seen_ts - 86400 WHERE zzzzsys_nunext_session_id = '" + key + "'");
+		expect(+sql("SELECT MAX(seen_ts) FROM zzzzsys_nunext_session WHERE user_id = 'globeadmin'") > 0, 'seen_ts not written');
+		sql("UPDATE zzzzsys_nunext_session SET seen_ts = seen_ts - 86400 WHERE user_id = 'globeadmin'");   // all of them: other tests may have signed in too
 		r = await s.ga.request.get(BASE + 'e2etools/extapp/app.php?mode=peek');
 		const idle = (await r.json()).user;
-		sql("UPDATE zzzzsys_nunext_session SET seen_ts = " + ts + " WHERE zzzzsys_nunext_session_id = '" + key + "'");
+		sql("UPDATE zzzzsys_nunext_session SET seen_ts = seen_ts + 86400 WHERE user_id = 'globeadmin'");
 		expect(idle === null, 'idle session still counted');
 		await ctx.close();
 	} finally {
@@ -3371,5 +3369,134 @@ T.passkey_offer = async (s) => {
 		else sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'");
 		sql(`DELETE FROM zzzzsys_nunext_passkey WHERE user_id = '${id}'`);
 		for (const x of open_) await x.close();
+	}
+};
+
+// Settings → External PHP programs: a program in another folder that reads nuBuilder Forte's sign-in ($_SESSION['nubuilder_session_data'] +
+// the row of zzzzsys_session) works unchanged for users of nuBuilder Next, and stops with their sign-out
+T.external_apps = async (s) => {
+	if (!SITE) return 'skip';
+	const web = path.dirname(path.resolve(SITE)); const nx = new URL(BASE).pathname; const root = new URL('..', BASE); const u = (x) => new URL(x, root).href;
+	const dir = path.join(web, 'e2exapp'); const other = path.join(web, 'e2exother'); const age = path.join(SITE, 'e2e_age.php');
+	const app = new URL('e2exapp/app.php', root).pathname;
+	fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(other, { recursive: true });
+	const code = `<?php
+session_start();
+$rel = ${JSON.stringify(nx)} . 'index.php?p=login&next=' . rawurlencode($_SERVER['REQUEST_URI']);
+if (isset($_GET['lose'])) { session_destroy(); exit('lost'); }
+if (isset($_GET['refuse'])) { header('Location: ' . $rel); exit; }
+$d = $_SESSION['nubuilder_session_data'] ?? [];
+$row = '';
+if (($d['SESSION_ID'] ?? '') !== '') {
+	define('NU_ROOT', '-'); chdir(${JSON.stringify(path.resolve(SITE))});
+	$row = shell_exec('php -r ' . escapeshellarg('chdir(' . var_export(getcwd(), true) . '); require "core/nuapp.php"; echo nu_db()->value("SELECT sss_access FROM zzzzsys_session WHERE zzzzsys_session_id = ?", [$argv[1]]);') . ' ' . escapeshellarg($d['SESSION_ID']));
+}
+$a = json_decode((string)$row, true);
+if (!$a) { if (isset($_GET['go'])) { header('Location: ' . $rel); exit; } }
+if (isset($_GET['keep'])) $_SESSION['own'] = $_GET['keep'];
+header('Content-Type: application/json');
+echo json_encode(['user' => $a['session'] ?? null, 'forms' => count($a['forms'] ?? []), 'data' => $d, 'own' => $_SESSION['own'] ?? null, 'cookies' => array_keys($_COOKIE)]);
+`;
+	fs.writeFileSync(path.join(dir, 'app.php'), code); fs.writeFileSync(path.join(other, 'app.php'), code);
+	fs.writeFileSync(age, "<?php session_name('nunext'); session_start(); $_SESSION['nu_auth']['last'] -= (int)$_GET['s']; echo 'aged';");
+	const ask = async (p, x = 'e2exapp/app.php') => (await p.request.get(u(x))).json();
+	const has = () => { try { sql('SELECT COUNT(*) FROM zzzzsys_session'); return true; } catch (e) { return false; } };   // made with the first sign-in where Forte's table is missing
+	const rows = () => !has() ? 0 : +sql("SELECT COUNT(*) FROM zzzzsys_session WHERE sss_access LIKE '{\"nunext_ext\"%'");
+	const out = (p) => Promise.all([p.waitForURL(/p=login/), p.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = 'index.php?p=logout';
+		const i = document.createElement('input'); i.name = '_csrf'; i.value = document.querySelector('input[name=_csrf]').value; f.appendChild(i); document.body.appendChild(f); f.submit(); })]);
+	const p = s.ga; const saveIt = async () => { await Promise.all([p.waitForNavigation(), p.click('button[data-nu-save]')]); await p.waitForLoadState('networkidle'); };
+	const ctxs = [];
+	try {
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'external_apps'");
+		await open(p, 'index.php?p=home');
+		expect((await ask(p)).user === null && rows() === 0, 'a sign-in although switched off');
+		// the page: too wide paths and a bad session name are refused
+		await open(p, 'index.php?p=externalapps');
+		await p.check('#xaOn'); await p.fill('#xaPaths', '/\n' + nx + '\n/a/../b/'); await p.fill('#xaName', 'nunext');
+		await saveIt();
+		expect(await p.locator('#xaPaths.is-invalid').count() === 1 && await p.locator('#xaName.is-invalid').count() === 1, 'wrong entries accepted');
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'external_apps'") === '0', 'saved although wrong');
+		await p.fill('#xaPaths', u('e2exapp') + '\n/e2e_nowhere/'); await p.fill('#xaName', 'PHPSESSID');
+		await saveIt();
+		const st = JSON.parse(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'external_apps'"));
+		expect(st.on === true && st.paths[0] === app.replace('app.php', '') && st.hours === 8, 'stored: ' + JSON.stringify(st));
+		// the globeadmin
+		let j = await ask(p);
+		expect(j.user && j.user.global_access === '1' && j.forms > 5 && j.data.isGlobeadmin === true, 'globeadmin: ' + JSON.stringify(j).slice(0, 200));
+		expect(!/password|DB_USER|DB_HOST/i.test(JSON.stringify(j.data)), 'too much in the session: ' + Object.keys(j.data));
+		// only the listed folder gets the cookie
+		expect((await ask(p, 'e2exother/app.php')).user === null, 'another folder got the sign-in');
+		const ck = (await p.context().cookies()).filter(c => c.name === 'PHPSESSID' && c.path === st.paths[0]);
+		expect(ck.length === 1 && ck[0].httpOnly && ck[0].sameSite === 'Lax', 'cookie: ' + JSON.stringify(ck));
+
+		// only a listed program can be the page after the sign-in
+		await p.goto(BASE + 'index.php?p=login&next=' + encodeURIComponent('/e2exother/app.php')); expect(/p=home/.test(p.url()), 'sent to a program that is not listed: ' + p.url());
+		await p.goto(BASE + 'index.php?p=login&next=' + encodeURIComponent(st.paths[0] + '../e2exother/app.php')); expect(/p=home/.test(p.url()), 'sent out of the folder: ' + p.url());
+
+		// a user: opens the program first → sign-in page → back in the program, signed in
+		const ctx = await browser.newContext({ locale: 'en-GB' }); ctxs.push(ctx); const q = await ctx.newPage();
+		await q.goto(u('e2exapp/app.php?go=1'));
+		expect(/p=login/.test(q.url()), 'not at the sign-in page: ' + q.url());
+		await q.fill('#username', 'sample_anna'); await q.fill('#password', UPW);
+		await Promise.all([q.waitForURL(/e2exapp\/app\.php/, { timeout: 15000 }).catch(async () => { throw new Error('first sign-in: ' + q.url() + ' ' + (await q.textContent('body')).replace(/\s+/g, ' ').slice(0, 300)); }), q.click('form button[type=submit]:not([name=demo_user])')]);
+		j = JSON.parse(await q.locator('body').innerText());
+		const uid = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
+		expect(j.user && j.user.zzzzsys_user_id === uid && j.user.global_access === '0' && j.user.sus_login_name === 'sample_anna' && j.data.USER_ID === uid, 'user: ' + JSON.stringify(j).slice(0, 300));
+		// the program's own values stay while the user goes on working in nuBuilder Next
+		await ask(q, 'e2exapp/app.php?keep=mine');
+		await open(q, 'index.php?p=login'); await open(q, 'index.php?p=home');
+		j = await ask(q); expect(j.own === 'mine' && j.user, 'own session values lost: ' + JSON.stringify(j).slice(0, 200));
+		// the PHP session was cleaned up on the server: one trip to nuBuilder Next brings it back, without a sign-in
+		await ask(q, 'e2exapp/app.php?lose=1').catch(() => {});
+		await q.goto(u('e2exapp/app.php?go=1'));
+		expect(/e2exapp\/app\.php/.test(q.url()) && /sample_anna/.test(await q.locator('body').innerText()), 'not back after a lost session: ' + q.url());
+		// a program that never accepts the sign-in: no endless round, a message instead
+		await q.goto(u('e2exapp/app.php?refuse=1'));
+		expect(/p=home/.test(q.url()) && /did not accept the sign-in/.test(await q.textContent('body')), 'endless round: ' + q.url());
+
+		// nuBuilder Next's own timeout: the program goes on (8 hours), later it ends
+		await q.request.get(BASE + 'e2e_age.php?s=' + 4 * 3600); await open(q, 'index.php?p=home');
+		expect(/p=login/.test(q.url()), 'nuBuilder Next did not time out');
+		expect((await ask(q)).user, 'the program ended with the timeout');
+		await q.fill('#username', 'sample_anna'); await q.fill('#password', UPW);
+		await Promise.all([q.waitForURL(x => !/p=login/.test(x.href), { timeout: 15000 }).catch(async () => { throw new Error('second sign-in: ' + q.url() + ' ' + (await q.textContent('body')).slice(0, 300)); }), q.click('form button[type=submit]:not([name=demo_user])')]);
+		j = await ask(q); expect(j.user && j.own === null, 'after signing in again: ' + JSON.stringify(j).slice(0, 200));
+		await q.request.get(BASE + 'e2e_age.php?s=' + 9 * 3600); await open(q, 'index.php?p=home');
+		j = await ask(q); expect(j.user === null && !j.data.SESSION_ID, 'still signed in after 9 hours: ' + q.url() + JSON.stringify(j).slice(0, 300));
+
+		// End session (Logged-in users) and signing out
+		let r = await login('sample_anna', UPW); ctxs.push(r.context());
+		expect((await ask(r)).user, 'no sign-in after the login');
+		const key = sql(`SELECT zzzzsys_nunext_session_id FROM zzzzsys_nunext_session WHERE user_id = '${uid}' ORDER BY seen_ts DESC LIMIT 1`);
+		await csrfPost(p, 'index.php?p=sessions', { action: 'end', key });
+		if ((await ask(r)).user) { const f = await p.evaluate(() => [...document.querySelectorAll('form')].map(x => x.outerHTML.slice(0, 200)).join('\n')); expect(false, 'End session left the program signed in ' + f.slice(0, 300)); }
+		r = await login('sample_anna', UPW); ctxs.push(r.context());
+		expect((await ask(r)).user, 'no sign-in after the second login');
+		await out(r); j = await ask(r);
+		expect(j.user === null && !j.data.USER_ID, 'signed out, but the program still knows ' + JSON.stringify(j.data).slice(0, 200));
+
+		// Act as user: view only → no sign-in; full → that user; back → the globeadmin
+		await csrfPost(p, 'index.php?p=impersonate', { action: 'start', id: uid, mode: 'view' }); await open(p, 'index.php?p=home');
+		expect((await ask(p)).user === null, 'view only, but a program is signed in');
+		await csrfPost(p, 'index.php?p=impersonate', { action: 'stop' }); await open(p, 'index.php?p=home');
+		expect(((await ask(p)).user || {}).global_access === '1', 'not back as globeadmin');
+		await csrfPost(p, 'index.php?p=impersonate', { action: 'start', id: uid, mode: 'full' }); await open(p, 'index.php?p=home');
+		expect(((await ask(p)).user || {}).zzzzsys_user_id === uid, 'full: not the user');
+		await csrfPost(p, 'index.php?p=impersonate', { action: 'stop' }); await open(p, 'index.php?p=home');
+
+		// not listed among nuBuilder Forte's sessions; the missing folder is named; the security check says it
+		await open(p, 'index.php?p=externalapps');
+		expect(await p.locator('.xaMissing').count() === 1 && await p.locator('#xaCount').count() === 1, 'hint / count');
+		await open(p, 'index.php?p=securitycheck');
+		expect(/e2exapp/.test(await p.textContent('#secChecks')), 'security check line');
+		// switched off: everybody out
+		await open(p, 'index.php?p=externalapps'); await p.uncheck('#xaOn'); await saveIt(); await open(p, 'index.php?p=home');
+		j = await ask(p); expect(j.user === null && !j.data.SESSION_ID && rows() === 0, 'switched off, but still signed in');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		for (const c of ctxs) await c.close().catch(() => {});
+		fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(other, { recursive: true, force: true }); fs.rmSync(age, { force: true });
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'external_apps'");
+		if (has()) sql("DELETE FROM zzzzsys_session WHERE sss_access LIKE '{\"nunext_ext\"%'");
 	}
 };

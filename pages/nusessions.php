@@ -91,6 +91,7 @@ if ($db->tableExists('zzzzsys_session')) {
 	$cols = $db->columns('zzzzsys_session');
 	foreach ($db->all('SELECT zzzzsys_session_id, sss_access, sss_time' . (isset($cols['sss_login_time']) ? ', sss_login_time' : '') . ' FROM zzzzsys_session WHERE sss_time >= ? ORDER BY sss_time DESC',
 		[time() - $nbTimeout * 60]) as $r) {
+		if (NuExternalApps::isExternalRow((string)$r['sss_access'])) continue;   // sign-in of external PHP programs
 		if (NuVendor::isVendorRow((string)$r['sss_access'])) continue;   // nuBuilder Next's phpMyAdmin / File Manager login
 		$a = json_decode((string)$r['sss_access'], true);
 		$s = is_array($a['session'] ?? null) ? $a['session'] : [];

@@ -77,9 +77,17 @@ final class NuAppCloner
 	/** MySQL: source read in a consistent snapshot / session time zone of the source connection before the run (restored at the end). */
 	private bool $snapshot = false;
 	private ?string $srcTz = null;
+	/** MySQL: sql_mode, client / result character set and collation of the source connection before the run. @var array<int, string>|null */
+	private ?array $srcSession = null;
+	/** What could not be exported (no right to read it, a kind the export does not know): "TYPE name". @var list<string> */
+	private array $missing = [];
+	/** Longest statement written (bytes): the restore compares it with max_allowed_packet before it drops anything. */
+	private int $maxStatement = 0;
 	private int $maxBytes = self::BATCH_BYTES;
 	/** compare() found tables whose row counts differ. */
 	private bool $countMismatch = false;
+	/** Tables whose history goes along (history()). @var array<string, true> */
+	private array $versioned = [];
 
 	public function __construct(NuDB $src, array $options)
 	{
@@ -174,7 +182,7 @@ final class NuAppCloner
 		$this->say(t('ac_done_in', round(microtime(true) - $start, 1)), 'ok');
 		if (!$this->o['dry'] && !$this->o['export']) NuLog::write('app_cloned', 'database', (string)$this->o['target']['db'],
 			['stats' => $this->stats, 'files' => $this->o['files'] ? $this->o['target_path'] : '']);
-		return ['stats' => $this->stats, 'warnings' => $this->warnings, 'counts' => $this->counts];
+		return ['stats' => $this->stats, 'warnings' => $this->warnings, 'counts' => $this->counts, 'missing' => array_values(array_unique($this->missing)), 'max_statement' => $this->maxStatement];
 	}
 
 	/**
@@ -188,6 +196,13 @@ final class NuAppCloner
 			$this->srcTz = (string)$this->s->query('SELECT @@SESSION.time_zone')->fetchColumn();
 			$this->s->exec("SET SESSION time_zone = '+00:00'");
 		} catch (PDOException) { $this->srcTz = null; }
+		// everything is read as utf8mb4, whatever character set the installation connects with (utf8: 😀 would come as "?"), and with an
+		// empty sql_mode: ANSI_QUOTES, NO_BACKSLASH_ESCAPES or PAD_CHAR_TO_FULL_LENGTH would change what SHOW CREATE and the values look like
+		try {
+			$this->srcSession = array_map('strval', $this->s->query('SELECT @@SESSION.sql_mode, @@character_set_client, @@collation_connection, @@character_set_results')->fetch(PDO::FETCH_NUM));
+			$this->s->exec("SET NAMES utf8mb4");
+			$this->s->exec("SET SESSION sql_mode = ''");
+		} catch (PDOException) { $this->srcSession = null; }
 		if ($this->o['dry'] || $this->s->inTransaction()) return;
 		try {
 			$this->s->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
@@ -201,6 +216,13 @@ final class NuAppCloner
 		if ($this->ms) return;
 		if ($this->snapshot) { try { $this->s->exec('COMMIT'); } catch (PDOException $ig) { nu_ignored($ig); } $this->snapshot = false; }
 		if ($this->srcTz !== null) { try { $this->s->exec('SET SESSION time_zone = ' . $this->s->quote($this->srcTz)); } catch (PDOException $ig) { nu_ignored($ig); } $this->srcTz = null; }
+		if ($this->srcSession !== null) {
+			[$mode, $client, $coll, $results] = $this->srcSession;
+			$q = fn(string $x) => $this->s->quote($x);
+			try { $this->s->exec('SET SESSION sql_mode = ' . $q($mode) . ', character_set_client = ' . $q($client) . ', collation_connection = ' . $q($coll)
+				. ', character_set_results = ' . ($results === '' ? 'NULL' : $q($results))); } catch (PDOException $ig) { nu_ignored($ig); }
+			$this->srcSession = null;
+		}
 	}
 
 	private function runParts(array $parts): void
@@ -209,6 +231,7 @@ final class NuAppCloner
 		if ($this->ms && $this->o['export']) $this->dropForeignKeysMs(array_merge(isset($parts['sys_struct']) ? $sysT : [], isset($parts['user_struct']) ? $userT : []));
 		// SQL Server: a view must find the functions it uses – views come after the functions (below)
 		// MySQL / MariaDB: views come after the functions and procedures (a view may call a function)
+		if ($this->ms && isset($parts['user_struct'])) $this->beforeTablesMs();                    // types and sequences: columns, defaults and routines use them
 		if (isset($parts['sys_struct'])) { $this->step(t('ac_s_sys_struct')); $this->createTables($sysT); }
 		if (isset($parts['user_struct'])) { $this->step(t('ac_s_user_struct')); $this->createTables($userT); }
 		if (isset($parts['sys_rows']) || isset($parts['app_rows'])) {
@@ -222,13 +245,19 @@ final class NuAppCloner
 			$views = array_merge(isset($parts['sys_struct']) ? $sysV : [], isset($parts['user_struct']) ? $userV : []);
 			if ($views) { $this->step(t('ac_s_views')); $this->createViewsMs($views); }
 			if (isset($parts['procedures'])) { $this->step(t('ac_s_procedures')); $this->routinesMs('PROCEDURE', 'procedures'); }
-			if (isset($parts['triggers'])) { $this->step(t('ac_s_triggers')); $this->triggersMs($tables); }
+			if (isset($parts['triggers'])) { $this->step(t('ac_s_triggers')); $this->triggersMs(array_merge($tables, $views)); }
 			if (isset($parts['events'])) { $this->step(t('ac_s_events')); $this->say(t('ac_events_mssql')); }
 			$structTables = array_merge(isset($parts['sys_struct']) ? $sysT : [], isset($parts['user_struct']) ? $userT : []);
-			if ($structTables) $this->foreignKeysMs($structTables);
+			if ($structTables) {
+				$this->foreignKeysMs($structTables);
+				$this->afterTablesMs($structTables, $views, isset($parts['user_struct']));
+			}
 		} else {
 			foreach (['functions' => 'FUNCTION', 'procedures' => 'PROCEDURE'] as $k => $type) {
-				if (isset($parts[$k])) { $this->step(t('ac_s_' . $k)); $this->routines($type, $k); }
+				if (!isset($parts[$k])) continue;
+				$this->step(t('ac_s_' . $k));
+				$this->routines($type, $k);
+				if ($type === 'FUNCTION') foreach (['PACKAGE', 'PACKAGE BODY'] as $pk) $this->routines($pk, $k);      // MariaDB (sql_mode ORACLE)
 			}
 			$views = array_merge(isset($parts['sys_struct']) ? $sysV : [], isset($parts['user_struct']) ? $userV : []);
 			if ($views) { $this->step(t('ac_s_views')); $this->createViews($views); }
@@ -243,7 +272,13 @@ final class NuAppCloner
 	private function say(string $line, string $kind = 'info'): void { ($this->log)($line, $kind); }
 	private function step(string $line): void { $this->say($line, 'step'); }
 	private function warn(string $line): void { $this->warnings[] = $line; $this->say($line, 'warn'); }
-	private function emit(string $sql): void { if ($this->out) ($this->out)($sql); }
+	private function emit(string $sql): void
+	{
+		$this->maxStatement = max($this->maxStatement, strlen($sql));
+		if ($this->out) ($this->out)($sql);
+	}
+	/** An object that is not in the copy / the backup: a warning, and listed by name. */
+	private function miss(string $what, string $line): void { $this->missing[] = $what; $this->warn($line); }
 	private static function q(string $ident): string
 	{
 		return self::$brackets ? '[' . str_replace(']', ']]', $ident) . ']' : '`' . str_replace('`', '``', $ident) . '`';
@@ -369,7 +404,9 @@ final class NuAppCloner
 			$target = new NuDB(['type' => 'mysql', 'host' => (string)$t['host'], 'port' => (string)($t['port'] ?: 3306), 'name' => (string)$t['db'],
 				'user' => (string)$t['user'], 'password' => (string)$t['password'], 'charset' => (string)($t['charset'] ?: 'utf8mb4')]);
 			$this->step(t('ac_s_sq_import', (string)$t['db']));
-			$n = NuSqlImport::run($target, $tmp);
+			$n = NuSqlImport::run($target, $tmp, null, false, true);
+			foreach (NuSqlImport::$changed as $w) $this->warn($w);
+			foreach (NuSqlImport::$skipped as $w) $this->miss($w, t('ac_sq_not_mysql', $w));
 			$this->say(t('ac_sq_statements', $n), 'ok');
 		} finally {
 			@unlink($tmp);
@@ -388,6 +425,7 @@ final class NuAppCloner
 		$this->stats['views'] = (int)$r['views'];
 		$this->stats['rows'] = (int)$r['rows'];
 		$this->counts = (array)($r['counts'] ?? []);
+		foreach ((array)($r['missing'] ?? []) as $m) $this->miss((string)$m, t('ac_sq_not_mysql', (string)$m));
 		return $tmp;
 	}
 
@@ -422,7 +460,13 @@ final class NuAppCloner
 		}
 		if (function_exists('opcache_invalidate')) @opcache_invalidate($cfgFile, true);
 		$this->say(t('ac_moved', (string)$this->o['target']['db'], basename($kept)), 'ok');
-		NuLog::write('database_moved', 'database', (string)$this->o['target']['db'], ['from' => $this->srcDb, 'kept' => basename($kept), 'rows' => $this->stats['rows']]);
+		$before = NuDB::$override;
+		NuDB::$override = $target;                      // the log goes on in the new database – this request still has the old one open
+		try {
+			NuLog::write('database_moved', 'database', (string)$this->o['target']['db'], ['from' => $this->srcDb, 'kept' => basename($kept), 'rows' => $this->stats['rows']]);
+		} finally {
+			NuDB::$override = $before;
+		}
 		$r['moved'] = true; $r['kept'] = $kept;
 		return $r;
 	}
@@ -492,6 +536,7 @@ final class NuAppCloner
 	/** Session settings of the target connection (also after a reconnect). */
 	private function targetSession(): void
 	{
+		$this->t->exec('SET NAMES utf8mb4');                        // the source is read as utf8mb4 (beginSource), whatever the new database's default is
 		$this->t->exec("SET FOREIGN_KEY_CHECKS = 0");
 		// as mysqldump: only NO_AUTO_VALUE_ON_ZERO – no strict mode, so whatever the source holds (zero dates, old ENUM definitions …)
 		// is created and inserted unchanged (before, the server's strict sql_mode refused such tables / rows)
@@ -508,31 +553,45 @@ final class NuAppCloner
 		$t = $this->t;
 		$db = $t->quote((string)$this->o['target']['db']);
 		$drop = [];
-		foreach ($t->query("SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = $db")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = 'DROP EVENT IF EXISTS ' . self::q($n);
-		foreach ($t->query("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = $db")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = 'DROP TRIGGER IF EXISTS ' . self::q($n);
-		foreach ($t->query("SELECT ROUTINE_TYPE, ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = $db")->fetchAll(PDO::FETCH_NUM) as [$ty, $n]) $drop[] = 'DROP ' . $ty . ' IF EXISTS ' . self::q($n);
-		foreach ($t->query("SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = $db")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = 'DROP VIEW IF EXISTS ' . self::q($n);
-		foreach ($t->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = $db AND TABLE_TYPE = 'SEQUENCE'")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = 'DROP SEQUENCE IF EXISTS ' . self::q($n);
-		foreach ($t->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = $db AND TABLE_TYPE = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = 'DROP TABLE IF EXISTS ' . self::q($n);
+		foreach ($t->query("SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = $db")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = ['EVENT', (string)$n];
+		foreach ($t->query("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = $db")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = ['TRIGGER', (string)$n];
+		foreach ($t->query("SELECT ROUTINE_TYPE, ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = $db")->fetchAll(PDO::FETCH_NUM) as [$ty, $n]) {
+			if ($ty !== 'PACKAGE BODY') $drop[] = [(string)$ty, (string)$n];       // DROP PACKAGE takes its body along
+		}
+		foreach ($t->query("SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = $db")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = ['VIEW', (string)$n];
+		foreach ($t->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = $db AND TABLE_TYPE = 'SEQUENCE'")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = ['SEQUENCE', (string)$n];
+		foreach ($t->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = $db AND TABLE_TYPE IN ('BASE TABLE', 'SYSTEM VERSIONED')")->fetchAll(PDO::FETCH_COLUMN) as $n) $drop[] = ['TABLE', (string)$n];
 		$this->say(t('ac_clearing', count($drop)), 'warn');
 		if ($this->o['dry']) return;
 		$t->exec('SET FOREIGN_KEY_CHECKS = 0');
-		foreach ($drop as $sql) $t->exec($sql);
+		foreach ($drop as [$type, $name]) self::dropObject($t, $type, $name);
+	}
+
+	/** Drops an object (TABLE, VIEW, FUNCTION, PACKAGE …). MariaDB before 11.4 knows packages only while the session's sql_mode is ORACLE. */
+	public static function dropObject(PDO $p, string $type, string $name): void
+	{
+		$sql = 'DROP ' . $type . ' IF EXISTS `' . str_replace('`', '``', $name) . '`';
+		if ($type !== 'PACKAGE') { $p->exec($sql); return; }
+		$mode = (string)$p->query('SELECT @@SESSION.sql_mode')->fetchColumn();
+		$p->exec("SET SESSION sql_mode = 'ORACLE'");
+		try { $p->exec($sql); } finally { $p->exec('SET SESSION sql_mode = ' . $p->quote($mode)); }
 	}
 
 	private function emitHeader(): void
 	{
 		if ($this->ms) {
-			$this->emit('-- ' . ($this->o['title'] !== '' ? $this->o['title'] : 'nuBuilder Next app cloner') . ' – SQL export of database [' . $this->srcDb
+			// with a byte order mark: SQL Server's tools take a file without one for the Windows code page (ä, é, 漢 would break)
+			$this->emit("\xEF\xBB\xBF" . '-- ' . ($this->o['title'] !== '' ? $this->o['title'] : 'nuBuilder Next app cloner') . ' – SQL export of database [' . $this->srcDb
 				. "] (SQL Server)\n-- Created: " . date('Y-m-d H:i:s')
-				. ' · nuBuilder Next ' . NU_VERSION . "\n-- Import into an empty database, e.g. with SQL Server Management Studio or: sqlcmd -S server -d newdb -i file.sql\n-- Batches are separated by GO.\n\n"
+				. ' · nuBuilder Next ' . NU_VERSION . "\n-- Import into an empty database, e.g. with SQL Server Management Studio or: sqlcmd -S server -d newdb -i file.sql -f 65001 -x -I -b\n-- (-f 65001 = UTF-8, -x = \$(…) in texts is no variable, -I = quoted identifiers, -b = stop at an error)\n-- Batches are separated by GO.\n\n"
 				. "SET NOCOUNT ON;\nSET DATEFORMAT ymd;\nSET QUOTED_IDENTIFIER ON;\nSET ANSI_NULLS ON;\nGO\n");
 			return;
 		}
 		[$cs, $coll] = self::charset($this->src);
 		$this->emit('-- ' . ($this->o['title'] !== '' ? $this->o['title'] : 'nuBuilder Next app cloner') . " – SQL export of database `{$this->srcDb}`\n-- Created: " . date('Y-m-d H:i:s') . ' · nuBuilder Next ' . NU_VERSION
 			. "\n-- Import into an empty database (e.g. with phpMyAdmin or: mysql -u user -p newdb < file.sql)\n\n"
-			. "SET NAMES $cs;\nSET FOREIGN_KEY_CHECKS = 0;\nSET UNIQUE_CHECKS = 0;\nSET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';\nSET @nu_old_time_zone = @@TIME_ZONE;\nSET TIME_ZONE = '+00:00';\n");
+			. "-- Database default: CHARACTER SET $cs COLLATE $coll (an object without its own uses that of the database it is imported into)\n"
+			. "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;\nSET UNIQUE_CHECKS = 0;\nSET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';\nSET @nu_old_time_zone = @@TIME_ZONE;\nSET TIME_ZONE = '+00:00';\n");
 	}
 
 	/** Chosen tables / views, split into nuBuilder system (zzzzsys…) and own. */
@@ -603,7 +662,7 @@ final class NuAppCloner
 
 	private static function noDefiner(string $sql): string
 	{
-		return preg_replace('/\s+DEFINER\s*=\s*(`[^`]*`|\'[^\']*\'|\S+?)@(`[^`]*`|\'[^\']*\'|\S+)/i', '', $sql) ?? $sql;
+		return preg_replace('/\s+DEFINER\s*=\s*(`[^`]*`|\'[^\']*\'|\S+?)@(`[^`]*`|\'[^\']*\'|\S+)/i', '', $sql, 1) ?? $sql;   // only its own, not what the code says
 	}
 
 	/** Views in dependency order: a view that names another view of the list comes after it. */
@@ -611,7 +670,13 @@ final class NuAppCloner
 	{
 		if (!$views) return;
 		$def = [];
-		foreach ($views as $v) $def[$v] = self::noDefiner((string)$this->s->query('SHOW CREATE VIEW ' . self::q($v))->fetch(PDO::FETCH_NUM)[1]);
+		$coll = [];
+		foreach ($views as $v) {
+			try { $row = $this->s->query('SHOW CREATE VIEW ' . self::q($v))->fetch(PDO::FETCH_NUM) ?: []; } catch (PDOException) { $row = []; }
+			if (($row[1] ?? '') === '') { $this->miss('VIEW ' . $v, t('ac_no_rights', 'view', $v)); continue; }
+			$def[$v] = self::noDefiner((string)$row[1]);
+			$coll[$v] = (string)($row[3] ?? '');
+		}
 		$done = []; $order = [];
 		$visit = function (string $v, array $path) use (&$visit, &$done, &$order, $def): void {
 			if (isset($done[$v]) || isset($path[$v])) return;
@@ -620,11 +685,14 @@ final class NuAppCloner
 			$done[$v] = true; $order[] = $v;
 		};
 		foreach (array_keys($def) as $v) $visit($v, []);
+		$last = '';
 		foreach ($order as $v) {
 			$sql = $def[$v];
 			if ($this->o['db_mode'] === 'add' || $this->o['export']) $sql = preg_replace('/^CREATE\s+/i', 'CREATE OR REPLACE ', $sql, 1);
+			if ($coll[$v] !== $last && preg_match('/^\w+$/', $coll[$v])) { $this->tryDdl("SET SESSION collation_connection = '" . $coll[$v] . "'", 'view', $v); $last = $coll[$v]; }
 			if ($this->tryDdl($sql, 'view', $v)) $this->stats['views']++;
 		}
+		if ($last !== '') $this->tryDdl('SET NAMES utf8mb4', 'view', '');
 		$this->say(t('ac_n_views', count($order)), 'ok');
 	}
 
@@ -639,15 +707,18 @@ final class NuAppCloner
 		if (in_array($tb, (array)$this->o['skip_rows'], true)) { if ($this->o['export']) $this->emit("\n-- " . $tb . ": rows left out\n"); return; }
 		if ($this->ms) { $this->copyRowsMs($tb, $sysRows, $appRows); return; }
 		$cols = $this->s->query('SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '
-			. $this->s->quote($tb) . ' AND EXTRA NOT LIKE \'%GENERATED%\' ORDER BY ORDINAL_POSITION')->fetchAll(PDO::FETCH_NUM);
+			. $this->s->quote($tb) . ' AND ' . NuDB::STORED_COLUMNS . ' ORDER BY ORDINAL_POSITION')->fetchAll(PDO::FETCH_NUM);
 		if (!$cols) return;
 		$names = array_column($cols, 0);
-		$binary = array_flip(array_column(array_filter($cols, static fn($c) => preg_match('/blob|binary|geometry|point|linestring|polygon|geometrycollection/i', $c[1])), 0));
+		$binary = array_flip(array_column(array_filter($cols, static fn($c) => preg_match('/blob|binary|geometry|point|linestring|polygon|geometrycollection|vector/i', $c[1])), 0));
 		// BIT: read as a number and written as a number (PDO returns BIT as an integer; written as text "170" it became 0xFF)
 		$bits = array_flip(array_column(array_filter($cols, static fn($c) => strtolower((string)$c[1]) === 'bit'), 0));
 		// numbers without quotes in the SQL file (as mysqldump): smaller, and imported without a text → number conversion
 		$nums = array_flip(array_column(array_filter($cols, static fn($c) => in_array(strtolower((string)$c[1]), self::NUMERIC, true)), 0));
-		$selList = implode(', ', array_map(static fn($n) => isset($bits[$n]) ? 'CAST(' . self::q($n) . ' AS UNSIGNED) AS ' . self::q($n) : self::q($n), $names));
+		$floats = array_flip(array_column(array_filter($cols, static fn($c) => strtolower((string)$c[1]) === 'float'), 0));   // FLOAT alone is sent with 6 digits
+		$selList = implode(', ', array_map(static fn($n) => isset($bits[$n]) ? 'CAST(' . self::q($n) . ' AS UNSIGNED) AS ' . self::q($n)
+			: (isset($floats[$n]) ? self::q($n) . ' + 0e0 AS ' . self::q($n) : self::q($n)), $names));
+		$from = self::q($tb) . $this->history($tb, $names, $selList);
 		$where = '';
 		$pk = $tb . '_id';
 		if (str_starts_with($tb, 'zzzzsys') && in_array($pk, $names, true) && !($sysRows && $appRows)) {
@@ -670,10 +741,10 @@ final class NuAppCloner
 		// rows per INSERT: in a direct copy at most 65535 placeholders; and never more than about 1 MB per statement
 		$maxRows = $export ? self::BATCH_EXPORT : max(1, min(self::BATCH, intdiv(60000, max(1, count($names)))));
 		$maxBytes = $export ? self::BATCH_BYTES : $this->maxBytes;
-		$ph = '(' . implode(', ', array_fill(0, count($names), '?')) . ')';
+		$ph = '(' . implode(', ', array_map(static fn($n) => isset($bits[$n]) ? 'CAST(? AS UNSIGNED)' : '?', $names)) . ')';
 		$total = 0;
 		$buf = []; $bytes = 0; $uncommitted = 0;
-		$flush = function () use (&$buf, &$bytes, &$total, &$uncommitted, $export, $verb, $tb, $colList, $ph, $names, $bits, $binary): void {
+		$flush = function () use (&$buf, &$bytes, &$total, &$uncommitted, $export, $verb, $tb, $colList, $ph, $names, $binary): void {
 			if (!$buf) return;
 			if ($export) {
 				if ($total === 0) $this->emit("\n-- " . $tb . "\n/*!40000 ALTER TABLE " . self::q($tb) . " DISABLE KEYS */;\nSET autocommit = 0;\n");
@@ -684,8 +755,7 @@ final class NuAppCloner
 				$st = $this->t->prepare($verb . self::q($tb) . ' ' . $colList . ' VALUES ' . implode(', ', array_fill(0, count($buf), $ph)));
 				$k = 1;
 				foreach ($buf as $r) foreach ($r as $i => $x) {
-					if ($x !== null && isset($bits[$names[$i]])) $st->bindValue($k++, (int)$x, PDO::PARAM_INT);
-					else $st->bindValue($k++, $x, $x === null ? PDO::PARAM_NULL : (isset($binary[$names[$i]]) ? PDO::PARAM_LOB : PDO::PARAM_STR));
+					$st->bindValue($k++, $x, $x === null ? PDO::PARAM_NULL : (isset($binary[$names[$i]]) ? PDO::PARAM_LOB : PDO::PARAM_STR));
 				}
 				$st->execute();
 			}
@@ -701,11 +771,12 @@ final class NuAppCloner
 		$rs = null;
 		if (!$export) $this->t->beginTransaction();                    // the rows of one table in one transaction: much faster on InnoDB
 		try {
-			$rs = $this->s->query('SELECT ' . $selList . ' FROM ' . self::q($tb) . $where . $order);
+			$rs = $this->s->query('SELECT ' . $selList . ' FROM ' . $from . $where . $order);
 			while (($r = $rs->fetch(PDO::FETCH_NUM)) !== false) {
+				foreach ($r as $i => $x) if (is_float($x)) $r[$i] = NuDB::floatText($x);
 				if ($export) {
 					$v = [];
-					foreach ($r as $i => $x) $v[] = $x === null ? 'NULL' : (isset($bits[$names[$i]]) ? (string)(int)$x : (isset($binary[$names[$i]]) ? ($x === '' ? "''" : '0x' . bin2hex((string)$x))
+					foreach ($r as $i => $x) $v[] = $x === null ? 'NULL' : (isset($bits[$names[$i]]) ? (string)$x : (isset($binary[$names[$i]]) ? $this->binaryLiteral((string)$x)
 						: (isset($nums[$names[$i]]) && preg_match(self::NUMBER, (string)$x) ? (string)$x : $this->s->quote((string)$x))));
 					$line = '(' . implode(', ', $v) . ')';
 					$size = strlen($line) + 2;
@@ -739,8 +810,41 @@ final class NuAppCloner
 		}
 		$rs->closeCursor();
 		$this->s->setAttribute(nu_pdo_mysql_buffered(), $buffered);
-		$this->counts[$tb] = $total;
+		$this->counts[$tb] = isset($this->versioned[$tb]) ? (int)$this->s->query('SELECT COUNT(*) FROM ' . self::q($tb))->fetchColumn() : $total;
 		if ($total > 0) $this->say(t('ac_n_rows', $tb, $total));
+	}
+
+	/**
+	 * MariaDB, table WITH SYSTEM VERSIONING: its history too (FOR SYSTEM_TIME ALL with the two time columns; written back with
+	 * system_versioning_insert_history, MariaDB 10.11+). Older servers cannot take it: only the current rows, and the table is named.
+	 */
+	private function history(string $tb, array &$names, string &$selList): string
+	{
+		if ((string)$this->s->query('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ' . $this->s->quote($tb))->fetchColumn() !== 'SYSTEM VERSIONED') return '';
+		$create = (string)$this->s->query('SHOW CREATE TABLE ' . self::q($tb))->fetch(PDO::FETCH_NUM)[1];
+		$own = preg_match('/PERIOD FOR SYSTEM_TIME \((`(?:[^`]|``)+`), (`(?:[^`]|``)+`)\)/', $create, $m) === 1;
+		[$from, $to] = $own ? [str_replace('``', '`', substr($m[1], 1, -1)), str_replace('``', '`', substr($m[2], 1, -1))] : ['row_start', 'row_end'];
+		$can = false;
+		try {
+			if (!$this->o['export']) { if (!$this->o['dry']) $this->t->exec('SET @@SESSION.system_versioning_insert_history = 1'); }
+			else {
+				$this->s->query('SELECT @@SESSION.system_versioning_insert_history');
+				$this->emit("\nSET @@SESSION.system_versioning_insert_history = 1;\n");
+			}
+			$can = !preg_match('/`(?:[^`]|``)+` bigint\(?\d*\)? unsigned GENERATED ALWAYS AS ROW START/i', $create);   // transaction ids mean nothing in another database
+		} catch (PDOException $ig) { nu_ignored($ig, 'MariaDB before 10.11'); }
+		if (!$can) { $this->miss('HISTORY ' . $tb, t('ac_no_history', $tb)); return ''; }
+		foreach ([$from, $to] as $c) if (!in_array($c, $names, true)) { $names[] = $c; $selList .= ', ' . self::q($c); }
+		$this->versioned[$tb] = true;
+		return ' FOR SYSTEM_TIME ALL';
+	}
+
+	/** Binary data: 0x… – large values as _binary'…' (bytes as they are): hex would double them, beyond what one statement may hold. */
+	private function binaryLiteral(string $x): string
+	{
+		if ($x === '') return "''";
+		if (strlen($x) < 65536) return '0x' . bin2hex($x);
+		return "_binary'" . strtr($x, ['\\' => '\\\\', "'" => "\\'", "\0" => '\\0', "\n" => '\\n', "\r" => '\\r', "\x1A" => '\\Z']) . "'";
 	}
 
 	private function compare(array $tables): void
@@ -767,13 +871,17 @@ final class NuAppCloner
 			: $this->s->query('SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = '
 				. $this->s->quote($type) . ' ORDER BY ROUTINE_NAME')->fetchAll(PDO::FETCH_COLUMN);
 		$n = 0;
+		$pk = str_starts_with($type, 'PACKAGE');
+		if ($pk && !$list) return;
+		if ($pk) $this->s->exec("SET SESSION sql_mode = 'ORACLE'");                 // MariaDB before 11.4 knows packages only there
 		foreach ($list as $name) {
-			$row = $this->s->query('SHOW CREATE ' . $type . ' ' . self::q($name))->fetch(PDO::FETCH_ASSOC);
-			$create = (string)($row[$type === 'EVENT' ? 'Create Event' : ($type === 'FUNCTION' ? 'Create Function' : 'Create Procedure')] ?? '');
-			if ($create === '') { $this->warn(t('ac_no_rights', strtolower($type), $name)); continue; }
-			if (!$this->routineSql($type, $name, self::noDefiner($create), (string)($row['sql_mode'] ?? ''), (string)($row['time_zone'] ?? ''))) continue;
+			try { $row = $this->s->query('SHOW CREATE ' . $type . ' ' . self::q($name))->fetch(PDO::FETCH_ASSOC) ?: []; } catch (PDOException) { $row = []; }
+			$create = (string)($row['Create ' . ucwords(strtolower($type))] ?? '');
+			if ($create === '') { $this->miss($type . ' ' . $name, t('ac_no_rights', strtolower($type), $name)); continue; }
+			if (!$this->routineSql($type, $name, self::noDefiner($create), (string)($row['sql_mode'] ?? ''), (string)($row['time_zone'] ?? ''), (string)($row['collation_connection'] ?? ''))) continue;
 			$this->stats[$stat]++; $n++;
 		}
+		if ($pk) $this->s->exec("SET SESSION sql_mode = ''");
 		if ($n) $this->say(t('ac_n_' . $stat, $n), 'ok');
 		elseif (!$list) $this->say(t('ac_none_found'));
 	}
@@ -789,8 +897,8 @@ final class NuAppCloner
 			if (isset($this->failed[$tb])) continue;
 			$row = $this->s->query('SHOW CREATE TRIGGER ' . self::q($name))->fetch(PDO::FETCH_ASSOC);
 			$create = (string)($row['SQL Original Statement'] ?? '');
-			if ($create === '') { $this->warn(t('ac_no_rights', 'trigger', $name)); continue; }
-			if (!$this->routineSql('TRIGGER', $name, self::noDefiner($create), (string)($row['sql_mode'] ?? ''))) continue;
+			if ($create === '') { $this->miss('TRIGGER ' . $name, t('ac_no_rights', 'trigger', $name)); continue; }
+			if (!$this->routineSql('TRIGGER', $name, self::noDefiner($create), (string)($row['sql_mode'] ?? ''), '', (string)($row['collation_connection'] ?? ''))) continue;
 			$n++;
 		}
 		$this->stats['triggers'] += $n;
@@ -802,28 +910,34 @@ final class NuAppCloner
 	 * otherwise e.g. a function written for PIPES_AS_CONCAT or ANSI_QUOTES behaves differently in the copy.
 	 * An error is a warning; returns whether it was created.
 	 */
-	private function routineSql(string $type, string $name, string $create, string $sqlMode = '', string $tz = ''): bool
+	private function routineSql(string $type, string $name, string $create, string $sqlMode = '', string $tz = '', string $coll = ''): bool
 	{
 		$drop = 'DROP ' . $type . ' IF EXISTS ' . self::q($name);
 		$set = ($sqlMode !== '' || $type !== 'EVENT' ? 'SET SESSION sql_mode = ' . $this->s->quote($sqlMode) . ";\n" : '')
-			. ($tz !== '' ? 'SET SESSION time_zone = ' . $this->s->quote($tz) . ";\n" : '');
+			. ($tz !== '' ? 'SET SESSION time_zone = ' . $this->s->quote($tz) . ";\n" : '')
+			. ($coll !== '' ? 'SET SESSION collation_connection = ' . $this->s->quote($coll) . ";\n" : '');   // the collation of the texts in its code
 		if ($this->o['export']) {
-			$this->emit("\n$drop;\nSET @nu_saved_sql_mode = @@SESSION.sql_mode, @nu_saved_time_zone = @@SESSION.time_zone;\n" . $set
-				. "DELIMITER \$\$\n" . rtrim($create, "; \n") . " \$\$\nDELIMITER ;\nSET SESSION sql_mode = @nu_saved_sql_mode, time_zone = @nu_saved_time_zone;\n");
+			$d = '$$';                                              // a delimiter the code does not contain
+			while (str_contains($create, $d)) $d .= '$';
+			if (str_ends_with(rtrim($create, "; \n"), '$')) $d = '//nu//';
+			$this->emit("\nSET @nu_saved_sql_mode = @@SESSION.sql_mode, @nu_saved_time_zone = @@SESSION.time_zone, @nu_saved_collation = @@SESSION.collation_connection;\n" . $set . $drop . ";\n"
+				. "DELIMITER $d\n" . rtrim($create, "; \n") . "\n$d\nDELIMITER ;\n"
+				. "SET SESSION sql_mode = @nu_saved_sql_mode, time_zone = @nu_saved_time_zone, collation_connection = @nu_saved_collation;\n");
 			return true;
 		}
 		if ($this->o['dry']) return true;
-		[$oldMode, $oldTz] = $this->t->query('SELECT @@SESSION.sql_mode, @@SESSION.time_zone')->fetch(PDO::FETCH_NUM);
+		[$oldMode, $oldTz, $oldColl] = $this->t->query('SELECT @@SESSION.sql_mode, @@SESSION.time_zone, @@SESSION.collation_connection')->fetch(PDO::FETCH_NUM);
 		try {
-			$this->t->exec($drop);
 			foreach (array_filter(explode(";\n", $set)) as $st) $this->t->exec($st);
+			$this->t->exec($drop);
 			$this->t->exec($create);
 			return true;
 		} catch (PDOException $e) {
 			$this->warn(t('ac_obj_failed', strtolower($type), $name, $e->getMessage()));
 			return false;
 		} finally {
-			$this->t->exec('SET SESSION sql_mode = ' . $this->t->quote((string)$oldMode) . ', time_zone = ' . $this->t->quote((string)$oldTz));
+			$this->t->exec('SET SESSION sql_mode = ' . $this->t->quote((string)$oldMode) . ', time_zone = ' . $this->t->quote((string)$oldTz)
+				. ', collation_connection = ' . $this->t->quote((string)$oldColl));
 		}
 	}
 
@@ -901,8 +1015,10 @@ final class NuAppCloner
 			}
 			$l = self::b((string)$c['name']) . ' ' . self::msType($c);
 			if (!empty($c['collation_name']) && strcasecmp((string)$c['collation_name'], $dbCollation) !== 0) $l .= ' COLLATE ' . $c['collation_name'];
+			if (!empty($c['is_sparse'])) $l .= ' SPARSE';
 			if (!empty($c['is_identity'])) $l .= ' IDENTITY(' . ($c['seed'] ?? 1) . ', ' . ($c['incr'] ?? 1) . ')';
 			$l .= !empty($c['is_nullable']) ? ' NULL' : ' NOT NULL';
+			if (!empty($c['is_rowguidcol'])) $l .= ' ROWGUIDCOL';
 			if ($c['def_value'] !== null && $c['def_value'] !== '') $l .= ' CONSTRAINT ' . self::b((string)$c['def_name']) . ' DEFAULT ' . $c['def_value'];
 			$lines[] = $l;
 		}
@@ -923,13 +1039,14 @@ final class NuAppCloner
 	/**
 	 * CREATE TABLE + CREATE INDEX statements of a table of a SQL Server database, read from its catalog. $new: the same table under
 	 * another name – constraint names are unique per schema there, so they get new ones. $skipped(index, kind): not copied (columnstore …).
+	 * $checked: only CHECK constraints every row was checked against – the others are added after the rows (looseChecksMs). $oid: a table type.
 	 * @return list<string>
 	 */
-	public static function msDefinition(PDO $s, string $tb, string $collation, string $new = '', ?callable $skipped = null): array
+	public static function msDefinition(PDO $s, string $tb, string $collation, string $new = '', ?callable $skipped = null, bool $checked = false, int $oid = 0): array
 	{
-		$oid = $s->query('SELECT OBJECT_ID(' . self::nq(self::b($tb)) . ')')->fetchColumn();
+		$oid = $oid ?: $s->query('SELECT OBJECT_ID(' . self::nq(self::b($tb)) . ')')->fetchColumn();
 		$cols = $s->query("SELECT c.name, CASE WHEN ty.is_user_defined = 0 THEN ty.name ELSE TYPE_NAME(ty.system_type_id) END AS type_name, c.max_length, c.precision, c.scale,
-				c.is_nullable, c.is_identity, c.collation_name, CAST(ic.seed_value AS nvarchar(40)) AS seed, CAST(ic.increment_value AS nvarchar(40)) AS incr,
+				c.is_nullable, c.is_identity, c.is_sparse, c.is_rowguidcol, c.collation_name, CAST(ic.seed_value AS nvarchar(40)) AS seed, CAST(ic.increment_value AS nvarchar(40)) AS incr,
 				cc.definition AS computed, cc.is_persisted, dc.name AS def_name, dc.definition AS def_value
 			FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id
 			LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
@@ -948,7 +1065,8 @@ final class NuAppCloner
 			if (!isset($idx[(int)$iid])) continue;
 			if ((int)$incl) $idx[(int)$iid]['incl'][] = [$cn, false]; else $idx[(int)$iid]['cols'][] = [$cn, (int)$desc === 1];
 		}
-		$checks = $s->query('SELECT name, definition FROM sys.check_constraints WHERE parent_object_id = ' . (int)$oid . ' ORDER BY name')->fetchAll(PDO::FETCH_NUM);
+		$checks = $s->query('SELECT name, definition FROM sys.check_constraints WHERE parent_object_id = ' . (int)$oid
+			. ($checked ? ' AND is_disabled = 0 AND is_not_trusted = 0' : '') . ' ORDER BY name')->fetchAll(PDO::FETCH_NUM);
 		if ($new !== '') {
 			$x = '_' . substr(nu_id(), -6);
 			foreach ($cols as &$c) if ((string)$c['def_name'] !== '') $c['def_name'] = substr((string)$c['def_name'], 0, 100) . $x;
@@ -965,7 +1083,7 @@ final class NuAppCloner
 	{
 		$n = 0;
 		foreach ($tables as $tb) {
-			$stmts = self::msDefinition($this->s, $tb, $this->srcCollation, '', fn(string $ix, string $kind) => $this->warn(t('ac_index_skipped', $ix, $tb, $kind)));
+			$stmts = self::msDefinition($this->s, $tb, $this->srcCollation, '', fn(string $ix, string $kind) => $this->miss('INDEX ' . $tb . '.' . $ix, t('ac_index_skipped', $ix, $tb, $kind)), true);
 			if ($this->o['export']) {
 				$this->emit("\nIF OBJECT_ID(" . self::nq(self::b($tb)) . ", N'U') IS NOT NULL DROP TABLE " . self::b($tb) . ";\nGO\n");
 			} elseif (!$this->o['dry'] && $this->o['db_mode'] === 'add' && $this->t->query('SELECT OBJECT_ID(' . self::nq(self::b($tb)) . ", N'U')")->fetchColumn() !== null) {
@@ -981,11 +1099,12 @@ final class NuAppCloner
 	/** Views (after the functions) in dependency order – their definition as written in SQL Server, replaced when they exist. */
 	private function createViewsMs(array $views): void
 	{
-		$def = [];
+		$def = []; $sets = [];
 		foreach ($views as $v) {
-			$d = $this->s->query('SELECT OBJECT_DEFINITION(OBJECT_ID(' . self::nq(self::b($v)) . '))')->fetchColumn();
-			if ($d === null || $d === false || $d === '') { $this->warn(t('ac_no_rights', 'view', $v)); continue; }
-			$def[$v] = (string)$d;
+			$m = $this->s->query('SELECT definition, uses_ansi_nulls, uses_quoted_identifier FROM sys.sql_modules WHERE object_id = OBJECT_ID(' . self::nq(self::b($v)) . ')')->fetch(PDO::FETCH_NUM);
+			if (!$m || (string)$m[0] === '') { $this->miss('VIEW ' . $v, t('ac_no_rights', 'view', $v)); continue; }
+			$def[$v] = (string)$m[0];
+			$sets[$v] = [(int)$m[1] === 1, (int)$m[2] === 1];
 		}
 		$done = []; $order = [];
 		$visit = function (string $v, array $path) use (&$visit, &$done, &$order, $def): void {
@@ -996,20 +1115,35 @@ final class NuAppCloner
 		};
 		foreach (array_keys($def) as $v) $visit($v, []);
 		foreach ($order as $v) {
-			$this->msModule('VIEW', $v, $def[$v]);
+			$this->msModule('VIEW', $v, $def[$v], ...$sets[$v]);
 			$this->stats['views']++;
 		}
 		if ($order) $this->say(t('ac_n_views', count($order)), 'ok');
 	}
 
-	/** Drop (if it exists) and create a view / function / procedure / trigger from its definition. */
-	private function msModule(string $kind, string $name, string $definition): void
+	/** Drop (if it exists) and create a view / function / procedure / trigger from its definition, with the two settings SQL Server keeps for it. */
+	private function msModule(string $kind, string $name, string $definition, bool $ansiNulls = true, bool $quotedIdentifier = true): void
 	{
+		$definition = self::msCurrentName($definition, $name);
 		$drop = 'IF OBJECT_ID(' . self::nq(self::b($name)) . ') IS NOT NULL DROP ' . $kind . ' ' . self::b($name);
-		if ($this->o['export']) { $this->emit("\n$drop;\nGO\n" . rtrim($definition) . "\nGO\n"); return; }
+		$off = array_values(array_filter([$ansiNulls ? '' : 'ANSI_NULLS', $quotedIdentifier ? '' : 'QUOTED_IDENTIFIER']));
+		if ($this->o['export']) {
+			$this->emit("\n$drop;\nGO\n" . implode('', array_map(static fn($x) => "SET $x OFF;\nGO\n", $off)) . rtrim($definition) . "\nGO\n" . implode('', array_map(static fn($x) => "SET $x ON;\nGO\n", $off)));
+			return;
+		}
 		if ($this->o['dry']) return;
 		$this->t->exec($drop);
-		$this->t->exec($definition);
+		foreach ($off as $x) $this->t->exec("SET $x OFF");
+		try { $this->t->exec($definition); } finally { foreach ($off as $x) $this->t->exec("SET $x ON"); }
+	}
+
+	/** SQL Server keeps the text of a module as it was typed: after sp_rename it still creates the OLD name – the current one is put in. */
+	public static function msCurrentName(string $definition, string $name): string
+	{
+		$part = '(?:\[(?:[^\]]|\]\])+\]|"(?:[^"]|"")+"|[\w$#@]+)';
+		if (!preg_match('~^((?:\s+|--[^\n]*\n|/\*.*?\*/)*CREATE\s+(?:OR\s+ALTER\s+)?(?:VIEW|PROCEDURE|PROC|FUNCTION|TRIGGER)\s+(?:' . $part . '\s*\.\s*)*)(' . $part . ')~isu', $definition, $m)) return $definition;
+		$old = $m[2][0] === '[' ? str_replace(']]', ']', substr($m[2], 1, -1)) : ($m[2][0] === '"' ? str_replace('""', '"', substr($m[2], 1, -1)) : $m[2]);
+		return strcasecmp($old, $name) === 0 ? $definition : $m[1] . self::b($name) . substr($definition, strlen($m[0]));
 	}
 
 	/** Functions (scalar, inline and table-valued) or procedures, in the order they were created (a function may use an older one). */
@@ -1017,27 +1151,28 @@ final class NuAppCloner
 	{
 		$types = $kind === 'FUNCTION' ? "'FN', 'IF', 'TF'" : "'P'";
 		$n = 0;
-		$list = $this->s->query("SELECT o.name, m.definition FROM sys.objects o LEFT JOIN sys.sql_modules m ON m.object_id = o.object_id
+		$list = $this->s->query("SELECT o.name, m.definition, m.uses_ansi_nulls, m.uses_quoted_identifier FROM sys.objects o LEFT JOIN sys.sql_modules m ON m.object_id = o.object_id
 			WHERE o.type IN ($types) AND o.schema_id = SCHEMA_ID() AND o.is_ms_shipped = 0 ORDER BY o.create_date, o.name")->fetchAll(PDO::FETCH_NUM);
-		foreach ($list as [$name, $def]) {
-			if ($def === null || $def === '') { $this->warn(t('ac_no_rights', strtolower($kind), $name)); continue; }   // encrypted or no VIEW DEFINITION right
-			$this->msModule($kind, (string)$name, (string)$def);
+		foreach ($list as [$name, $def, $an, $qi]) {
+			if ($def === null || $def === '') { $this->miss($kind . ' ' . $name, t('ac_no_rights', strtolower($kind), $name)); continue; }   // encrypted or no VIEW DEFINITION right
+			$this->msModule($kind, (string)$name, (string)$def, (int)$an === 1, (int)$qi === 1);
 			$this->stats[$stat]++; $n++;
 		}
 		if ($n) $this->say(t('ac_n_' . $stat, $n), 'ok');
 		elseif (!$list) $this->say(t('ac_none_found'));
 	}
 
-	/** DML triggers of the chosen tables. */
+	/** DML triggers of the chosen tables and views (INSTEAD OF); a disabled one is disabled in the copy too. */
 	private function triggersMs(array $tables): void
 	{
 		$n = 0;
 		$tset = array_flip($tables);
-		foreach ($this->s->query('SELECT tr.name, OBJECT_NAME(tr.parent_id), m.definition FROM sys.triggers tr LEFT JOIN sys.sql_modules m ON m.object_id = tr.object_id
-			WHERE tr.parent_class = 1 AND tr.is_ms_shipped = 0 ORDER BY tr.name')->fetchAll(PDO::FETCH_NUM) as [$name, $tb, $def]) {
+		foreach ($this->s->query('SELECT tr.name, OBJECT_NAME(tr.parent_id), m.definition, tr.is_disabled, m.uses_ansi_nulls, m.uses_quoted_identifier FROM sys.triggers tr LEFT JOIN sys.sql_modules m ON m.object_id = tr.object_id
+			WHERE tr.parent_class = 1 AND tr.is_ms_shipped = 0 ORDER BY tr.name')->fetchAll(PDO::FETCH_NUM) as [$name, $tb, $def, $off, $an, $qi]) {
 			if (!isset($tset[(string)$tb])) continue;
-			if ($def === null || $def === '') { $this->warn(t('ac_no_rights', 'trigger', $name)); continue; }
-			$this->msModule('TRIGGER', (string)$name, (string)$def);
+			if ($def === null || $def === '') { $this->miss('TRIGGER ' . $name, t('ac_no_rights', 'trigger', $name)); continue; }
+			$this->msModule('TRIGGER', (string)$name, (string)$def, (int)$an === 1, (int)$qi === 1);
+			if ((int)$off === 1) $this->ddl('DISABLE TRIGGER ' . self::b((string)$name) . ' ON ' . self::b((string)$tb), (string)$tb);
 			$n++;
 		}
 		$this->stats['triggers'] += $n;
@@ -1054,6 +1189,7 @@ final class NuAppCloner
 		foreach ($fks as $f) {
 			if (!$this->o['export'] && !$this->o['dry'] && $this->o['db_mode'] === 'add' && $this->t->query('SELECT OBJECT_ID(' . self::nq(self::b((string)$f['name'])) . ')')->fetchColumn() !== null) continue;
 			$this->ddl(self::msForeignKeySql($f), (string)$f['tb']);
+			if ($f['off']) $this->ddl('ALTER TABLE ' . self::b((string)$f['tb']) . ' NOCHECK CONSTRAINT ' . self::b((string)$f['name']), (string)$f['tb']);
 			$n++;
 		}
 		if ($n) $this->say(t('ac_n_fks', $n), 'ok');
@@ -1068,14 +1204,14 @@ final class NuAppCloner
 		}
 	}
 
-	/** @return array<int, array{name: string, tb: string, rt: string, del: string, upd: string, c: list<string>, r: list<string>}> foreign keys whose table and referenced table are both in $tables */
+	/** @return array<int, array{name: string, tb: string, rt: string, del: string, upd: string, off: bool, loose: bool, c: list<string>, r: list<string>}> foreign keys whose table and referenced table are both in $tables */
 	private function fksMs(array $tables): array
 	{
 		$tset = array_flip($tables);
 		$fks = [];
-		foreach ($this->s->query('SELECT fk.object_id, fk.name, OBJECT_NAME(fk.parent_object_id), OBJECT_NAME(fk.referenced_object_id), fk.delete_referential_action_desc, fk.update_referential_action_desc
-			FROM sys.foreign_keys fk WHERE fk.schema_id = SCHEMA_ID() ORDER BY fk.name')->fetchAll(PDO::FETCH_NUM) as [$id, $name, $tb, $rt, $del, $upd]) {
-			if (isset($tset[(string)$tb], $tset[(string)$rt])) $fks[(int)$id] = ['name' => $name, 'tb' => $tb, 'rt' => $rt, 'del' => $del, 'upd' => $upd, 'c' => [], 'r' => []];
+		foreach ($this->s->query('SELECT fk.object_id, fk.name, OBJECT_NAME(fk.parent_object_id), OBJECT_NAME(fk.referenced_object_id), fk.delete_referential_action_desc, fk.update_referential_action_desc, fk.is_disabled, fk.is_not_trusted
+			FROM sys.foreign_keys fk WHERE fk.schema_id = SCHEMA_ID() ORDER BY fk.name')->fetchAll(PDO::FETCH_NUM) as [$id, $name, $tb, $rt, $del, $upd, $off, $loose]) {
+			if (isset($tset[(string)$tb], $tset[(string)$rt])) $fks[(int)$id] = ['name' => $name, 'tb' => $tb, 'rt' => $rt, 'del' => $del, 'upd' => $upd, 'off' => (int)$off === 1, 'loose' => (int)$loose === 1, 'c' => [], 'r' => []];
 		}
 		if (!$fks) return [];
 		foreach ($this->s->query('SELECT fkc.constraint_object_id, pc.name, rc.name FROM sys.foreign_key_columns fkc
@@ -1091,7 +1227,8 @@ final class NuAppCloner
 	{
 		$act = static fn(string $a) => str_replace('_', ' ', strtoupper($a));
 		$cols = static fn(array $l) => implode(', ', array_map(static fn($x) => self::b((string)$x), $l));
-		return 'ALTER TABLE ' . self::b((string)$f['tb']) . ' ADD CONSTRAINT ' . self::b((string)$f['name']) . ' FOREIGN KEY (' . $cols($f['c']) . ') REFERENCES '
+		// a constraint whose rows were never checked (WITH NOCHECK): checking them now could fail
+		return 'ALTER TABLE ' . self::b((string)$f['tb']) . (!empty($f['loose']) || !empty($f['off']) ? ' WITH NOCHECK' : '') . ' ADD CONSTRAINT ' . self::b((string)$f['name']) . ' FOREIGN KEY (' . $cols($f['c']) . ') REFERENCES '
 			. self::b((string)$f['rt']) . ' (' . $cols($f['r']) . ') ON DELETE ' . $act((string)$f['del']) . ' ON UPDATE ' . $act((string)$f['upd']);
 	}
 
@@ -1101,19 +1238,46 @@ final class NuAppCloner
 		if ($x === null) return 'NULL';
 		if (is_resource($x)) $x = stream_get_contents($x);
 		if ($binary) return $x === '' ? '0x' : '0x' . bin2hex((string)$x);
-		return self::nq((string)$x);
+		$x = (string)$x;
+		// a line of a text that says only GO ends the batch for sqlcmd and Management Studio, in the middle of the text: the literal is cut there
+		$cut = preg_split('/(?<=\n)(?=[ \t]*GO[ \t]*\d*[ \t]*(?:\r?\n|$))/i', $x) ?: [$x];
+		return count($cut) === 1 ? self::nq($x) : "(CAST(N'' AS nvarchar(max)) + " . implode(' + ', array_map([self::class, 'nq'], $cut)) . ')';
+	}
+
+	/**
+	 * How a column is read so that nothing is rounded on the way, and what its literal looks like: [expression, kind]. kind: 'n' = number as it is,
+	 * 'x' = 0x… as it is, 'u:<type>' = 0x… of a CLR type, 't' = text. The driver would round float (15 digits) and money (2).
+	 */
+	public static function msRead(string $col, string $type, int $version): array
+	{
+		$c = self::b($col);
+		return match ($type) {
+			'float', 'real' => ['CONVERT(varchar(60), ' . $c . ', ' . ($version >= 13 ? 3 : 2) . ')', 'n'],      // 3 = exact, from SQL Server 2016 on
+			'money', 'smallmoney' => ['CONVERT(varchar(60), ' . $c . ', 2)', 'n'],
+			'tinyint', 'smallint', 'int', 'bigint', 'decimal', 'numeric', 'bit' => [$c, 'n'],
+			'datetime', 'smalldatetime', 'datetime2', 'datetimeoffset' => ['CONVERT(varchar(40), ' . $c . ', 126)', 't'],   // the same in every language
+			'varbinary', 'binary', 'image' => ['CONVERT(varchar(max), CAST(' . $c . ' AS varbinary(max)), 1)', 'x'],
+			'hierarchyid', 'geometry', 'geography' => ['CONVERT(varchar(max), CAST(' . $c . ' AS varbinary(max)), 1)', 'u:' . $type],
+			'sql_variant' => ['CONVERT(nvarchar(4000), ' . $c . ')', 't'],
+			default => [$c, 't'],
+		};
 	}
 
 	private function copyRowsMs(string $tb, bool $sysRows, bool $appRows): void
 	{
 		$oid = (int)$this->s->query('SELECT OBJECT_ID(' . self::nq(self::b($tb)) . ')')->fetchColumn();
 		// computed columns and rowversion are written by SQL Server itself
-		$cols = $this->s->query('SELECT c.name, TYPE_NAME(c.system_type_id), c.is_identity FROM sys.columns c WHERE c.object_id = ' . $oid
+		$cols = $this->s->query('SELECT c.name, COALESCE(TYPE_NAME(c.system_type_id), TYPE_NAME(c.user_type_id)), c.is_identity, TYPE_NAME(c.user_type_id) FROM sys.columns c WHERE c.object_id = ' . $oid
 			. ' AND c.is_computed = 0 AND c.system_type_id <> 189 ORDER BY c.column_id')->fetchAll(PDO::FETCH_NUM);
 		if (!$cols) return;
 		$names = array_column($cols, 0);
-		$binary = [];
-		foreach ($cols as [$cn, $ty]) if (in_array(strtolower((string)$ty), ['varbinary', 'binary', 'image', 'hierarchyid', 'geometry', 'geography'], true)) $binary[$cn] = true;
+		$version = (int)$this->s->query("SELECT CONVERT(int, PARSENAME(CONVERT(varchar(40), SERVERPROPERTY('ProductVersion')), 4))")->fetchColumn();
+		$read = []; $kind = [];
+		foreach ($cols as $i => [$cn, $ty, , $uty]) {
+			$ty = in_array(strtolower((string)$uty), ['hierarchyid', 'geometry', 'geography'], true) ? strtolower((string)$uty) : strtolower((string)$ty);
+			[$read[$i], $kind[$i]] = self::msRead((string)$cn, $ty, $version);
+			if ($ty === 'sql_variant') $this->miss('SQL_VARIANT ' . $tb . '.' . $cn, t('ac_ms_variant', $tb . '.' . $cn));
+		}
 		$identity = (bool)array_filter($cols, static fn($c) => (int)$c[2] === 1);
 		$where = '';
 		$pk = $tb . '_id';
@@ -1121,51 +1285,167 @@ final class NuAppCloner
 			$where = ' WHERE ' . self::b($pk) . ($sysRows ? '' : ' NOT') . " LIKE 'nu%'";
 		}
 		$total = (int)$this->s->query('SELECT COUNT(*) FROM ' . self::b($tb) . $where)->fetchColumn();
-		if ($total === 0) return;
-		if ($this->o['dry']) { $this->stats['rows'] += $total; $this->say(t('ac_n_rows', $tb, $total)); return; }
+		if ($this->o['dry']) { if ($total) { $this->stats['rows'] += $total; $this->say(t('ac_n_rows', $tb, $total)); } return; }
+		$this->counts[$tb] = $total;
+		if ($total > 0) {
+			$pkCols = $this->s->query('SELECT c.name FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+				JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id WHERE i.is_primary_key = 1 AND i.object_id = ' . $oid . ' ORDER BY ic.key_ordinal')->fetchAll(PDO::FETCH_COLUMN);
+			$order = $pkCols ? ' ORDER BY ' . implode(', ', array_map(static fn($c) => self::b((string)$c), $pkCols)) : '';
+			$n = $this->writeRowsMs($tb, $names, $read, $kind, $where . $order, $identity);
+			$this->counts[$tb] = $n;
+			$this->stats['rows'] += $n;
+			$this->say(t('ac_n_rows', $tb, $n));
+		}
+		// the next number of an IDENTITY column: deleted rows at the end must not give their numbers away again
+		if ($identity) $this->optionalMs('IDENTITY ' . $tb, function () use ($tb, $oid, $total): void {
+			[$last, $incr] = $this->s->query('SELECT CONVERT(varchar(50), last_value), CONVERT(varchar(50), increment_value) FROM sys.identity_columns WHERE object_id = ' . $oid)->fetch(PDO::FETCH_NUM) ?: [null, null];
+			if ($last === null || !preg_match('/^-?\d{1,17}$/', (string)$last)) return;
+			$next = $total > 0 ? (int)$last : (int)$last + (int)$incr;         // on a table never filled the number itself comes next
+			$this->ddl('DBCC CHECKIDENT (' . self::nq(self::b($tb)) . ', RESEED, ' . $next . ') WITH NO_INFOMSGS', $tb);
+		});
+	}
 
-		$order = ' ORDER BY ' . (in_array($pk, $names, true) ? self::b($pk) : '(SELECT NULL)');
+	/** The rows of a table, read with ONE select from start to end (pages without a unique order could repeat or skip rows). @return int rows */
+	private function writeRowsMs(string $tb, array $names, array $read, array $kind, string $tail, bool $identity): int
+	{
 		$colList = '(' . implode(', ', array_map([self::class, 'b'], $names)) . ')';
-		$params = max(1, count($names) - count($binary));
+		$params = max(1, count(array_filter($kind, static fn($k) => $k === 'n' || $k === 't')));
 		$batch = max(1, min(1000, intdiv(2000, $params)));                        // max. 1000 rows per INSERT, 2100 parameters
-		if ($this->o['export']) $this->emit("\n-- " . $tb . ' (' . $total . ")\n");
+		$export = (bool)$this->o['export'];
+		if ($export) $this->emit("\n-- " . $tb . "\n");
 		$idOn = 'SET IDENTITY_INSERT ' . self::b($tb) . ' ON';
 		$idOff = 'SET IDENTITY_INSERT ' . self::b($tb) . ' OFF';
-		if ($identity) { if ($this->o['export']) $this->emit($idOn . ";\n"); else $this->t->exec($idOn); }
-		try {
-			for ($off = 0; $off < $total; $off += $batch) {
-				$rows = $this->s->query('SELECT ' . implode(', ', array_map([self::class, 'b'], $names)) . ' FROM ' . self::b($tb) . $where . $order
-					. ' OFFSET ' . $off . ' ROWS FETCH NEXT ' . $batch . ' ROWS ONLY')->fetchAll(PDO::FETCH_NUM);
-				if (!$rows) break;
-				if ($this->o['export']) {
-					$vals = [];
-					foreach ($rows as $r) {
-						$v = [];
-						foreach ($r as $i => $x) $v[] = self::msLiteral($x, isset($binary[$names[$i]]));
-						$vals[] = '(' . implode(', ', $v) . ')';
-					}
-					$this->emit('INSERT INTO ' . self::b($tb) . ' ' . $colList . " VALUES\n" . implode(",\n", $vals) . ";\n");
-				} else {
-					$tuples = []; $bind = [];
-					foreach ($rows as $r) {
-						$v = [];
-						foreach ($r as $i => $x) {
-							if (isset($binary[$names[$i]])) { $v[] = self::msLiteral($x, true); continue; }   // binary as 0x… (no driver encoding options needed)
-							$v[] = '?'; $bind[] = $x;
-						}
-						$tuples[] = '(' . implode(', ', $v) . ')';
-					}
-					$st = $this->t->prepare('INSERT INTO ' . self::b($tb) . ' ' . $colList . ' VALUES ' . implode(', ', $tuples));
-					foreach ($bind as $k => $x) $st->bindValue($k + 1, $x, $x === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-					$st->execute();
-				}
-				$this->stats['rows'] += count($rows);
+		if ($identity) { if ($export) $this->emit($idOn . ";\n"); else $this->t->exec($idOn); }
+		$n = 0; $tuples = []; $bind = []; $bytes = 0;
+		$flush = function () use (&$tuples, &$bind, &$bytes, &$n, $export, $tb, $colList): void {
+			if (!$tuples) return;
+			$sql = 'INSERT INTO ' . self::b($tb) . ' ' . $colList . " VALUES\n" . implode(",\n", $tuples);
+			if ($export) $this->emit($sql . ";\n");
+			else {
+				$st = $this->t->prepare($sql);
+				foreach ($bind as $k => $x) $st->bindValue($k + 1, $x, $x === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+				$st->execute();
 			}
+			$n += count($tuples);
+			$tuples = []; $bind = []; $bytes = 0;
+		};
+		try {
+			$rs = $this->s->query('SELECT ' . implode(', ', array_map(static fn($e, $i) => $e . ' AS c' . $i, $read, array_keys($read))) . ' FROM ' . self::b($tb) . $tail);
+			$rs->setFetchMode(PDO::FETCH_NUM);
+			foreach ($rs as $r) {
+				$v = [];
+				foreach ($r as $i => $x) {
+					$k = $kind[$i];
+					if ($x !== null && !is_string($x) && !is_resource($x)) $x = is_float($x) ? NuDB::floatText($x) : (string)(int)$x;
+					if ($k === 'n' && $x !== null) $x = (string)preg_replace('/^(-?)\./', '${1}0.', (string)$x);   // the driver writes .5: all rows of a column as numbers, never mixed with texts
+					if ($x === null) $v[] = 'NULL';
+					elseif ($k === 'x') $v[] = (string)$x;                             // already 0x…
+					elseif ($k[0] === 'u') $v[] = 'CAST(' . $x . ' AS ' . substr($k, 2) . ')';
+					elseif ($k === 'n' && preg_match(self::NUMBER, (string)$x)) $v[] = (string)$x;
+					elseif ($export) $v[] = self::msLiteral($x, false);
+					else { $v[] = '?'; $bind[] = is_resource($x) ? stream_get_contents($x) : $x; }
+				}
+				$line = '(' . implode(', ', $v) . ')';
+				$tuples[] = $line; $bytes += strlen($line);
+				if (count($tuples) >= $batch || $bytes >= self::BATCH_BYTES) $flush();
+			}
+			$flush();
 		} finally {
-			if ($identity) { if ($this->o['export']) $this->emit($idOff . ";\n"); else $this->t->exec($idOff); }
+			if ($identity) { if ($export) $this->emit($idOff . ";\n"); else $this->t->exec($idOff); }
 		}
-		if ($this->o['export']) $this->emit("GO\n");
-		$this->say(t('ac_n_rows', $tb, $total));
+		if ($export) $this->emit("GO\n");
+		return $n;
+	}
+
+	/** A part of the export that needs more of the catalog than every SQL Server version or login gives: an error names the part and the rest goes on. */
+	private function optionalMs(string $what, callable $fn): void
+	{
+		try { $fn(); } catch (PDOException $e) { $this->miss($what, t('ac_obj_failed', $what, $this->srcDb, $e->getMessage())); }
+	}
+
+	/** User-defined types (also table types) and sequences: before the tables and routines that use them. */
+	private function beforeTablesMs(): void
+	{
+		$this->optionalMs('TYPE', function (): void {
+			foreach ($this->s->query('SELECT t.name, TYPE_NAME(t.system_type_id) AS type_name, t.max_length, t.precision, t.scale, t.is_nullable FROM sys.types t
+				WHERE t.is_user_defined = 1 AND t.is_table_type = 0 AND t.is_assembly_type = 0 AND t.schema_id = SCHEMA_ID() ORDER BY t.name')->fetchAll(PDO::FETCH_ASSOC) as $t) {
+				$this->ddl('IF TYPE_ID(' . self::nq(self::b((string)$t['name'])) . ') IS NULL CREATE TYPE ' . self::b((string)$t['name']) . ' FROM ' . self::msType($t) . ((int)$t['is_nullable'] ? ' NULL' : ' NOT NULL'), (string)$t['name']);
+			}
+			foreach ($this->s->query('SELECT name, type_table_object_id FROM sys.table_types WHERE is_user_defined = 1 AND schema_id = SCHEMA_ID() ORDER BY name')->fetchAll(PDO::FETCH_NUM) as [$name, $oid]) {
+				$sql = self::msDefinition($this->s, (string)$name, $this->srcCollation, '', null, false, (int)$oid);
+				foreach (array_slice($sql, 1) as $ignored) $this->miss('INDEX ' . $name, t('ac_index_skipped', '?', (string)$name, 'TYPE'));
+				$this->ddl('IF TYPE_ID(' . self::nq(self::b((string)$name)) . ') IS NULL ' . self::msTableType((string)$name, $sql[0]), (string)$name);
+			}
+		});
+		$this->optionalMs('SEQUENCE', function (): void {
+			foreach ($this->s->query('SELECT name, TYPE_NAME(system_type_id) AS ty, precision, CONVERT(varchar(50), increment) AS inc, CONVERT(varchar(50), minimum_value) AS lo, CONVERT(varchar(50), maximum_value) AS hi,
+				is_cycling, is_cached, cache_size, CONVERT(varchar(50), current_value) AS cur FROM sys.sequences WHERE schema_id = SCHEMA_ID() ORDER BY name')->fetchAll(PDO::FETCH_ASSOC) as $q) {
+				$n = self::b((string)$q['name']);
+				$next = (string)$q['cur'];                                              // current_value was given out already (or is the start): go on after it
+				if (preg_match('/^-?\d{1,17}$/', $next) && preg_match('/^-?\d{1,17}$/', (string)$q['inc'])) {
+					$to = (int)$next + (int)$q['inc'];
+					if ((float)$to <= (float)$q['hi'] && (float)$to >= (float)$q['lo']) $next = (string)$to;
+				}
+				$type = (string)$q['ty'] . (in_array($q['ty'], ['decimal', 'numeric'], true) ? '(' . (int)$q['precision'] . ', 0)' : '');
+				$create = "CREATE SEQUENCE $n AS $type START WITH $next INCREMENT BY {$q['inc']} MINVALUE {$q['lo']} MAXVALUE {$q['hi']}" . ((int)$q['is_cycling'] ? ' CYCLE' : ' NO CYCLE')
+					. ((int)$q['is_cached'] ? ' CACHE' . ((int)$q['cache_size'] ? ' ' . (int)$q['cache_size'] : '') : ' NO CACHE');
+				$this->ddl('IF OBJECT_ID(' . self::nq($n) . ", N'SO') IS NULL EXEC(" . self::nq($create) . ') ELSE EXEC(' . self::nq("ALTER SEQUENCE $n RESTART WITH $next") . ')', (string)$q['name']);
+			}
+		});
+	}
+
+	/** CREATE TABLE of msTableSql() as CREATE TYPE … AS TABLE: its constraints have no names. */
+	public static function msTableType(string $name, string $create): string
+	{
+		$b = self::b($name);
+		return 'CREATE TYPE ' . $b . ' AS TABLE' . preg_replace('/\bCONSTRAINT \[(?:[^\]]|\]\])+\] (?=PRIMARY KEY|UNIQUE|CHECK|DEFAULT)/', '', substr($create, strlen('CREATE TABLE ' . $b)));
+	}
+
+	/** After the rows: loosely checked constraints, disabled indexes, indexes of views, synonyms, descriptions – and the names of what is not exported. */
+	private function afterTablesMs(array $tables, array $views, bool $whole): void
+	{
+		$tset = array_flip($tables);
+		$this->optionalMs('CHECK', function () use ($tset): void {
+			foreach ($this->s->query('SELECT name, OBJECT_NAME(parent_object_id), definition, is_disabled FROM sys.check_constraints WHERE schema_id = SCHEMA_ID() AND (is_disabled = 1 OR is_not_trusted = 1) ORDER BY name')->fetchAll(PDO::FETCH_NUM) as [$n, $tb, $def, $off]) {
+				if (!isset($tset[(string)$tb])) continue;
+				$this->ddl('ALTER TABLE ' . self::b((string)$tb) . ' WITH NOCHECK ADD CONSTRAINT ' . self::b((string)$n) . ' CHECK ' . $def, (string)$tb);
+				if ((int)$off === 1) $this->ddl('ALTER TABLE ' . self::b((string)$tb) . ' NOCHECK CONSTRAINT ' . self::b((string)$n), (string)$tb);
+			}
+		});
+		$this->optionalMs('INDEX', function () use ($tset, $views): void {
+			foreach ($views as $v) {                                                   // indexed views: only their indexes, the view exists already
+				foreach (array_slice(self::msDefinition($this->s, (string)$v, $this->srcCollation), 1) as $sql) $this->ddl($sql, (string)$v);
+			}
+			foreach ($this->s->query("SELECT OBJECT_NAME(i.object_id), i.name FROM sys.indexes i JOIN sys.objects o ON o.object_id = i.object_id WHERE i.is_disabled = 1 AND i.type_desc = 'NONCLUSTERED' AND o.type = 'U'
+				AND o.schema_id = SCHEMA_ID()")->fetchAll(PDO::FETCH_NUM) as [$tb, $n]) if (isset($tset[(string)$tb])) $this->ddl('ALTER INDEX ' . self::b((string)$n) . ' ON ' . self::b((string)$tb) . ' DISABLE', (string)$tb);
+		});
+		$this->optionalMs('DESCRIPTION', function () use ($tset, $views): void {
+			$schema = (string)$this->s->query('SELECT SCHEMA_NAME()')->fetchColumn();
+			$vset = array_flip($views);
+			foreach ($this->s->query("SELECT ep.name, CONVERT(nvarchar(4000), ep.value), o.name, c.name FROM sys.extended_properties ep JOIN sys.objects o ON o.object_id = ep.major_id
+				LEFT JOIN sys.columns c ON c.object_id = ep.major_id AND c.column_id = ep.minor_id WHERE ep.class = 1 AND o.type IN ('U', 'V') AND o.schema_id = SCHEMA_ID() AND ep.value IS NOT NULL
+				ORDER BY o.name, ep.minor_id, ep.name")->fetchAll(PDO::FETCH_NUM) as [$n, $val, $obj, $col]) {
+				if (!isset($tset[(string)$obj]) && !isset($vset[(string)$obj])) continue;
+				$this->ddl('DECLARE @v nvarchar(4000) = ' . self::msLiteral((string)$val, false) . '; EXEC sys.sp_addextendedproperty @name = ' . self::nq((string)$n) . ", @value = @v, @level0type = N'SCHEMA', @level0name = " . self::nq($schema)
+					. ', @level1type = ' . (isset($vset[(string)$obj]) ? "N'VIEW'" : "N'TABLE'") . ', @level1name = ' . self::nq((string)$obj)
+					. ($col !== null ? ", @level2type = N'COLUMN', @level2name = " . self::nq((string)$col) : ''), (string)$obj);
+			}
+		});
+		if (!$whole) return;
+		$this->optionalMs('SYNONYM', function (): void {
+			foreach ($this->s->query('SELECT name, base_object_name FROM sys.synonyms WHERE schema_id = SCHEMA_ID() ORDER BY name')->fetchAll(PDO::FETCH_NUM) as [$n, $base]) {
+				$this->ddl('IF OBJECT_ID(' . self::nq(self::b((string)$n)) . ", N'SN') IS NULL CREATE SYNONYM " . self::b((string)$n) . ' FOR ' . $base, (string)$n);
+			}
+		});
+		// what this export does not know: named, so the backup does not look more complete than it is
+		foreach (["SELECT SCHEMA_NAME(schema_id) + '.' + name, type_desc FROM sys.objects WHERE schema_id <> SCHEMA_ID() AND is_ms_shipped = 0 AND type IN ('U', 'V', 'P', 'FN', 'IF', 'TF', 'SO', 'SN')",
+			"SELECT name, type_desc FROM sys.objects WHERE schema_id = SCHEMA_ID() AND is_ms_shipped = 0 AND type IN ('PC', 'FS', 'FT', 'AF', 'TA')",
+			"SELECT OBJECT_NAME(object_id), 'FULLTEXT INDEX' FROM sys.fulltext_indexes", "SELECT name, 'SYSTEM VERSIONING' FROM sys.tables WHERE temporal_type = 2",
+			"SELECT name, 'DATABASE TRIGGER' FROM sys.triggers WHERE parent_class = 0 AND is_ms_shipped = 0"] as $sql) {
+			try {
+				foreach ($this->s->query($sql)->fetchAll(PDO::FETCH_NUM) as [$n, $k]) $this->miss($k . ' ' . $n, t('ac_ms_not_exported', $k . ' ' . $n));
+			} catch (PDOException $ig) { nu_ignored($ig, 'not every version has these'); }
+		}
 	}
 
 	// ------------------------------------------------------------------ files
@@ -1231,10 +1511,11 @@ final class NuAppCloner
 			'nuConfigDBPort' => (int)($t['port'] ?: 3306), 'nuConfigDBCharacterSet' => (string)($t['charset'] ?? ''), 'nuConfigDBCollate' => (string)($t['collation'] ?? '')];
 		$changed = 0;
 		$add = [];
+		// a setting at the start of a line or behind another one on the same line, not in a comment
 		foreach ($set as $var => $val) {
 			$lit = is_int($val) ? (string)$val : '"' . addcslashes($val, "\"\\\$") . '"';
 			$n = 0;
-			$src = preg_replace_callback('/^(\s*\$' . $var . '\s*=\s*)("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[0-9]+)(\s*;)/m', static function ($m) use ($lit, &$changed, &$n) {
+			$src = preg_replace_callback('/^((?!\s*(?:\/\/|#|\*))(?:[^\n]*;)?\s*\$' . $var . '\s*=\s*)("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[0-9]+)(\s*;)/m', static function ($m) use ($lit, &$changed, &$n) {
 				$changed++; $n++; return $m[1] . $lit . $m[3]; }, $src, 1) ?? $src;
 			// a variable the file does not set yet (an SQLite nuconfig.php has no host / user): added below the opening tag
 			if ($n === 0 && (isset($t['type']) || $var === 'nuConfigDBType')) $add[] = '$' . $var . ' = ' . $lit . ';';

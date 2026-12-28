@@ -149,6 +149,8 @@ if (($args[0] ?? '') === 'restore') {
 	if (!$chk['ok']) { fwrite(STDERR, 'The backup cannot be restored: ' . $chk['error'] . "\n"); exit(1); }
 	echo str_pad('backup', 14) . basename($f) . "\n" . str_pad('version', 14) . $chk['version'] . ' (' . $chk['created'] . ")\n" . str_pad('scope', 14) . $chk['scope']
 		. "\n" . str_pad('creates', 14) . $chk['tables'] . ' table(s), ' . $chk['rows'] . " row(s)\n" . str_pad('drops', 14) . $chk['drops'] . " table(s) / object(s) first\n";
+	if ($chk['missing']) echo str_pad('not in it', 14) . implode(', ', $chk['missing']) . "\n";
+	if ($chk['old']) echo str_pad('note', 14) . "made before 0.8.1708 on MySQL 8: columns with DEFAULT CURRENT_TIMESTAMP (or another expression) are not in it and get the time of the restore\n";
 	if (in_array('--check', $flags, true)) exit(0);
 	if (!in_array('--yes', $flags, true)) { fwrite(STDERR, "Nothing done: add --yes to replace the database.\n" . $usage); exit(2); }
 	NuAuth::cliGlobeadmin();
@@ -166,6 +168,8 @@ if (($args[0] ?? '') === 'restore') {
 	if ($r['from_file']) echo str_pad('from', 14) . "the database file of the backup (SQLite)\n";
 	if ($r['checked']) echo str_pad('row counts', 14) . ($r['mismatch'] ? count($r['mismatch']) . ' of ' . $r['checked'] . ' table(s) differ (backup → now): '
 		. implode(', ', array_map(static fn($t, $c) => $t . ' ' . $c[0] . ' → ' . $c[1], array_keys($r['mismatch']), $r['mismatch'])) : $r['checked'] . ' table(s) as in the backup') . "\n";
+	if ($r['skipped']) echo str_pad('left out', 14) . implode(', ', $r['skipped']) . "\n-- their SQL:\n" . implode(";\n", $r['skipped_sql']) . ";\n";
+	if ($r['changed']) echo str_pad('changed', 14) . implode("\n" . str_repeat(' ', 14), $r['changed']) . "\n";
 	echo "Done.\n";
 	exit($r['mismatch'] ? 1 : 0);
 }

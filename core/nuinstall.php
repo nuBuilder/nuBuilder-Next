@@ -422,7 +422,7 @@ final class NuInstall
 	 * database set-up start from an empty database: a complete dump of a nuBuilder Forte database is fine).
 	 * @return array{ok: bool, error: string, file: string, tables: int, forms: int, size: int, mtime?: int, views?: list<string>}
 	 */
-	public static function checkDumpFile(string $path): array
+	public static function checkDumpFile(string $path, ?string $type = null): array
 	{
 		nu_time_limit(0);
 		$plain = (string)preg_replace('/\.(sql|sql\.gz|zip)$/i', '', $path) . '.checked.sql';
@@ -433,7 +433,7 @@ final class NuInstall
 			return $fail(self::dumpReadError($path));
 		}
 		try {
-			$chk = self::checkDump(NuSqlImport::statements($file), true);   // the database is empty: the application's tables come along
+			$chk = self::checkDump(NuSqlImport::statements($file), true, true, false, $type);   // the database is empty: the application's tables come along
 		} catch (Throwable $e) {
 			$chk = ['ok' => false, 'error' => $e->getMessage()];
 		}
@@ -488,29 +488,50 @@ final class NuInstall
 		return is_string($sql) ? $sql : null;
 	}
 
+	/** One CREATE TABLE / INDEX / VIEW / TRIGGER of SQLite and nothing behind it: exec() would run a second statement (ATTACH writes files). */
+	private static function oneSqliteDefinition(string $sql): bool
+	{
+		$code = preg_replace('~\'[^\']*+\'|"[^"]*+"|`[^`]*+`|\[[^\]]*+\]|--[^\n]*+|/\*.*?(?:\*/|\z)~s', ' x ', $sql);
+		if (!is_string($code)) return false;
+		$code = rtrim($code, "; \t\r\n");
+		if (preg_match('/^(CREATE\s+(TABLE|(UNIQUE\s+)?INDEX|VIEW)|(DELETE\s+FROM|INSERT\s+INTO)\s+sqlite_sequence)\b/i', $code)) return !str_contains($code, ';');
+		return preg_match('/^CREATE\s+TRIGGER\b.*\bBEGIN\b.*\bEND$/is', $code) === 1
+			&& preg_match('/;\s*(?!INSERT\b|UPDATE\b|DELETE\b|REPLACE\b|SELECT\b|WITH\b|END\b)\S/i', $code) === 0;
+	}
+
 	/**
 	 * Checks a nubuilder4.sql before it runs: only nuBuilder's own tables (zzzzsys_…) are created, filled, changed or dropped, besides
 	 * SET, transactions, LOCK TABLES and nuBuilder 4.5's views. Refused: other tables, other databases (USE, CREATE / DROP DATABASE),
 	 * users and rights, files (INTO OUTFILE, LOAD DATA), triggers, routines, events and an explicit DEFINER.
 	 * views: the views the dump creates (not mysqldump's stand-ins, not nuBuilder Forte 4.5's own).
 	 * $anyTable (Reset database in developer mode): tables of the application too (a complete dump of a nuBuilder database);
-	 * the other rules stay. @return array{ok: bool, error: string, tables: int, forms: int, users: int, app: int, views: list<string>}
+	 * the other rules stay. $own (a backup this installation made): the code of its views and routines is taken as it is – INTO OUTFILE in
+	 * a procedure is no reason to refuse the restore. @return array{ok: bool, error: string, tables: int, forms: int, users: int, app: int, views: list<string>}
+	 * $type: the kind of the database it goes into (null = the connected one): the SQL of a SQLite backup is for SQLite only.
 	 */
-	public static function checkDump(string|iterable $sql, bool $anyTable = false, bool $needCore = true): array
+	public static function checkDump(string|iterable $sql, bool $anyTable = false, bool $needCore = true, bool $own = false, ?string $type = null): array
 	{
 		$res = ['ok' => false, 'error' => '', 'tables' => 0, 'forms' => 0, 'users' => 0, 'app' => 0, 'views' => []];
 		$created = [];
-		$tbl = $anyTable ? '`?(\w+)`?' : '`?(zzzzsys_\w+)`?';
-		$insert = '/^(INSERT|REPLACE)\s+INTO\s+' . $tbl . '\s*(\([^)]*\)\s*)?VALUES\b/i';
+		$tbl = $anyTable ? '(?|`((?:[^`]|``)+)`|(\w+))' : '`?(zzzzsys_\w+)`?';      // any name MySQL allows: `Price list (2)`
+		$obj = '(?:`(?:[^`]|``)+`|\w+)';
+		$insert = '/^(INSERT|REPLACE)\s+INTO\s+' . $tbl . '\s*(\((?:`(?:[^`]|``)*`|[^)`])*\)\s*)?VALUES\b/i';
 		foreach (is_string($sql) ? self::splitSql($sql) : $sql as $stmt) {
 			$s = trim((string)preg_replace('#^/\*!\d*\s*(.*?)\s*\*/$#s', '$1', trim($stmt)));
 			if ($s === '') continue;
+			if ($anyTable && str_starts_with($s, NuSqlite::RAW)) {               // SQLite's own definitions in a backup of a SQLite database
+				if (($type ?? nu_db()->type) !== 'sqlite') return ['ok' => false, 'error' => t('ins_dump_err_sqlite')] + $res;
+				$s = ltrim(substr($s, strlen(NuSqlite::RAW)));
+				if (!self::oneSqliteDefinition($s)) return ['ok' => false, 'error' => t('ins_dump_err_stmt', mb_substr((string)preg_replace('/\s+/', ' ', $s), 0, 80))] + $res;
+				if (preg_match('/^CREATE\s+TABLE\s+("(?:[^"]|"")+"|\'(?:[^\']|\'\')+\'|`[^`]+`|\[[^\]]+\]|[^\s(]+)/i', $s, $m)) $created[strtolower(trim($m[1], '"\'`[]'))] = 1;
+				continue;
+			}
 			$bad = static fn() => ['ok' => false, 'error' => t('ins_dump_err_stmt', mb_substr((string)preg_replace('/\s+/', ' ', $s), 0, 80)), 'tables' => 0, 'forms' => 0, 'users' => 0, 'app' => 0,
 				'views' => []];
 			if (preg_match($insert, $s, $m)) {
 				// VALUES with literals only (strings, numbers, NULL, hex) – no sub-queries or functions such as LOAD_FILE()
-				$vals = (string)preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/s", "''", substr($s, strlen($m[0])));
-				$vals = (string)preg_replace('/\b(NULL|TRUE|FALSE|0x[0-9a-f]+|_(binary|utf8mb4|utf8mb3|utf8|latin1))\b|-?\d+(\.\d+)?(e[+-]?\d+)?|\'\'/i', '', $vals);
+				$vals = (string)preg_replace("/'(?:[^'\\\\]++|\\\\.|'')*+'/s", "''", substr($s, strlen($m[0])));
+				$vals = (string)preg_replace('/\bCAST\(0x[0-9a-f]+ AS CHAR\)|\b(NULL|TRUE|FALSE|0x[0-9a-f]+|_(binary|utf8mb4|utf8mb3|utf8|latin1))\b|-?\d+(\.\d+)?(e[+-]?\d+)?|\'\'/i', '', $vals);
 				if (!preg_match('/^[\s(),]*$/', $vals)) return $bad();
 				if (strtolower($m[2]) === 'zzzzsys_form') $res['forms'] += preg_match_all('/\)\s*,\s*\(/', $s) + 1;
 				if (strtolower($m[2]) === 'zzzzsys_user') $res['users'] += preg_match_all('/\)\s*,\s*\(/', $s) + 1;
@@ -519,14 +540,17 @@ final class NuInstall
 			// a view (mysqldump's DEFINER is already gone – NuSqlImport::plainCreate): recorded, so the check can say a user without CREATE VIEW loses it
 			if (stripos($s, 'VIEW') !== false && ($v = NuSqlImport::viewStmt($stmt))) {
 				$body = $v['body'];
-				$named = (bool)preg_match('/^' . $tbl . '$/i', '`' . $v['name'] . '`');
+				$named = $anyTable || preg_match('/^' . $tbl . '$/i', '`' . $v['name'] . '`');
 				$legacy = in_array(strtolower($v['name']), self::LEGACY_VIEWS, true);
-				if (preg_match('/\b(INTO\s+(OUT|DUMP)FILE|LOAD_FILE\s*\()/i', $body) || !$named) return $bad();
+				if ((!$own && preg_match('/\b(INTO\s+(OUT|DUMP)FILE|LOAD_FILE\s*\()/i', $body)) || !$named) return $bad();
 				if (!preg_match($anyTable ? '/^(SELECT|WITH|\()/i' : '/^SELECT\b/i', ltrim($body))) return $bad();
 				if (!$v['stub'] && !$legacy) $res['views'][$v['name']] = true;
 				continue;
 			}
-			if (preg_match('/\b(INTO\s+(OUT|DUMP)FILE|LOAD_FILE\s*\(|DEFINER\s*=)/i', $s)) return $bad();
+			$routine = $anyTable && preg_match('/^CREATE\s+(OR\s+REPLACE\s+)?(TRIGGER|PROCEDURE|(AGGREGATE\s+)?FUNCTION|EVENT|SEQUENCE|PACKAGE(\s+BODY)?)\s+/i', $s) === 1;
+			// a comment or default of a table may say "INTO OUTFILE": only the code outside strings counts there
+			$code = $routine ? $s : (string)preg_replace("/'(?:[^'\\\\]++|\\\\.|'')*+'/s", "''", $s);
+			if (!($own && $routine) && preg_match('/\b(INTO\s+(OUT|DUMP)FILE|LOAD_FILE\s*\(|DEFINER\s*=)/i', $code)) return $bad();
 			if (preg_match('/^(START\s+TRANSACTION|BEGIN|COMMIT|UNLOCK\s+TABLES)$/i', $s)) continue;
 			if (preg_match('/^SET\s/i', $s) && !preg_match('/^SET\s+(GLOBAL|PASSWORD|ROLE|DEFAULT\s+ROLE|@@GLOBAL)\b/i', $s)) continue;
 			if (preg_match('/^LOCK\s+TABLES\s+' . $tbl . '\s+WRITE$/i', $s)) continue;
@@ -538,9 +562,9 @@ final class NuInstall
 			// own backups write them (without DEFINER, refused above)
 			if ($anyTable) {
 				if (preg_match('/^CREATE\s+(OR\s+REPLACE\s+)?(ALGORITHM\s*=\s*\w+\s+)?(SQL\s+SECURITY\s+(DEFINER|INVOKER)\s+)?VIEW\s+' . $tbl . '\s+AS\s+(SELECT|WITH|\()/i', $s)) continue;
-				if (preg_match('/^CREATE\s+(TRIGGER|PROCEDURE|FUNCTION|EVENT|SEQUENCE)\s+/i', $s)) continue;
-				if (preg_match('/^DROP\s+(TRIGGER|PROCEDURE|FUNCTION|EVENT|SEQUENCE)\s+(IF\s+EXISTS\s+)?`?\w+`?$/i', $s)) continue;
-				if (preg_match('/^DO\s+SETVAL\s*\(\s*`?\w+`?\s*,\s*-?\d+\s*,\s*[01]\s*\)$/i', $s)) continue;
+				if ($routine) continue;
+				if (preg_match('/^DROP\s+(TRIGGER|PROCEDURE|FUNCTION|EVENT|SEQUENCE|PACKAGE(\s+BODY)?)\s+(IF\s+EXISTS\s+)?' . $obj . '$/i', $s)) continue;
+				if (preg_match('/^DO\s+SETVAL\s*\(\s*' . $obj . '\s*,\s*-?\d+\s*,\s*[01]\s*\)$/i', $s)) continue;
 			}
 			return $bad();
 		}

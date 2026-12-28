@@ -152,8 +152,14 @@ check('hash values', NuSecurity::hashValue('$2y$10$abcdefghijklmnopqrstuv') && !
 check('validNext local', NuAuth::validNext('index.php?p=users') === 'index.php?p=users');
 check('validNext own app (nuexternal.php)', NuAuth::validNext('tools/perno/app.php?mode=edit&id=3') === 'tools/perno/app.php?mode=edit&id=3'
 	&& NuAuth::validNext('app.php') === null && NuAuth::validNext('core/nuapp.php') === null && NuAuth::validNext('tools/../index.php') === null
-	&& NuAuth::validNext('/tools/x.php') === null && NuAuth::validNext('tools//x.php') === null && NuAuth::validNext('custom/pages/x/index.php') === null
+	&& NuAuth::validNext('tools//x.php') === null && NuAuth::validNext('custom/pages/x/index.php') === null
 	&& NuAuth::validNext('tools/x.php?u=https://evil.example') === null && NuAuth::validNext('https://evil.example/x.php') === null);
+check('external programs: paths', NuExternalApps::parse("/tools/shop\nhttps://www.example.com/shop.php?a=1\n tools/shop/ ")[0] === ['/tools/shop/', '/shop.php']);
+check('external programs: refused paths', array_values(NuExternalApps::parse("/\n/a/../b/\n/a b/\n/a;path=/\nhttps://www.example.com")[1])
+	=== ['xapp_err_wide', 'xapp_err_path', 'xapp_err_path', 'xapp_err_path', 'xapp_err_wide']);
+check('external programs: session names', NuExternalApps::validName('PHPSESSID') && NuExternalApps::validName('my_db') && !NuExternalApps::validName('nunext')
+	&& !NuExternalApps::validName('1x') && !NuExternalApps::validName('a;b') && !NuExternalApps::validName(''));
+check('external programs: off by default', NuExternalApps::clean([]) === ['on' => false, 'paths' => [], 'name' => 'PHPSESSID', 'hours' => 8]);
 check('validNext no other host', NuAuth::validNext('https://evil.example/') === null && NuAuth::validNext('index.php?p=login') === null
 	&& NuAuth::validNext('index.php?p=x&u=a') === null && NuAuth::validNext('index.php?p=reauth') === null);
 // ?redirect: the referring website is kept for after the sign-in – http(s) addresses of other sites only
@@ -2013,6 +2019,36 @@ foreach (['https://fcm.googleapis.com/fcm/send/abc' => true, 'https://updates.pu
 	'https://fcm.googleapis.com:8443/x' => false, 'https://127.0.0.1/x' => false, 'https://evilpush.apple.com/x' => false] as $url => $want) check('NuPush::validEndpoint ' . $url, NuPush::validEndpoint($url) === $want);
 check('NuPush::important', NuPush::important(['level' => 'warning', 'must_confirm' => '0']) && NuPush::important(['level' => 'info', 'must_confirm' => '1']) && !NuPush::important(['level' => 'success', 'must_confirm' => '0']));
 
+// Backups: everything a database holds comes back (the round trips themselves: dev/tests/dump/)
+$lite = static fn(string $stmt, string $type = 'sqlite') => NuInstall::checkDump([$stmt], true, false, false, $type);
+foreach (['CREATE TABLE "a b" (x TEXT DEFAULT \';\' /* ; */, y [int])' => true, 'CREATE UNIQUE INDEX i ON t (lower(x)) WHERE x > 0' => true, 'CREATE VIEW v AS SELECT 1;' => true,
+	'CREATE TRIGGER g AFTER INSERT ON t BEGIN UPDATE t SET x = CASE WHEN 1 THEN 2 END; DELETE FROM u; END' => true, "DELETE FROM sqlite_sequence WHERE name = 'x'" => true,
+	"CREATE TABLE a (x); ATTACH DATABASE 'x.php' AS y" => false, "CREATE TABLE a (x);/**/ATTACH DATABASE 'x.php' AS y" => false, "ATTACH DATABASE 'x.php' AS y" => false,
+	"CREATE TRIGGER g AFTER INSERT ON t BEGIN SELECT 1; END; ATTACH DATABASE 'x' AS y; END" => false, 'PRAGMA writable_schema = 1' => false] as $stmt => $want) {
+	$r = $lite(NuSqlite::RAW . $stmt);
+	check('dump: SQLite definition ' . substr($stmt, 0, 60), $r['ok'] === $want, (string)$r['error']);
+}
+check('dump: SQLite definitions only into SQLite', $lite(NuSqlite::RAW . 'CREATE TABLE a (x)', 'mysql')['error'] === t('ins_dump_err_sqlite'));
+foreach (['CREATE TABLE `Price list (2)` (`a``b ü` int)', 'INSERT INTO `Price list (2)` (`a``b ü`) VALUES (1)', "CREATE TABLE `t` (a int COMMENT 'INTO OUTFILE x')",
+	'CREATE AGGREGATE FUNCTION f(x INT) RETURNS INT BEGIN RETURN 1; END'] as $stmt) check('dump: accepted ' . substr($stmt, 0, 50), $lite($stmt, 'mysql')['ok'], (string)$lite($stmt, 'mysql')['error']);
+$outfile = "CREATE PROCEDURE p() BEGIN SELECT 1 INTO OUTFILE '/tmp/x'; END";
+check('dump: files in a procedure only in an own backup', !NuInstall::checkDump([$outfile], true, false)['ok'] && NuInstall::checkDump([$outfile], true, false, true)['ok']);
+$tmpSql = (string)tempnam(sys_get_temp_dir(), 'nud');
+file_put_contents($tmpSql, "DELIMITER $$\nCREATE PROCEDURE p()\nBEGIN\n  -- keep; this\n  # and this\n  SELECT 1; /* and that */\nEND\n$$\nDELIMITER ;\n");
+$got = '';
+foreach (NuSqlImport::statements($tmpSql) as $stmt) $got .= $stmt;
+check('import: comments of a routine stay', str_contains($got, '-- keep; this') && str_contains($got, '# and this') && str_contains($got, '/* and that */'), $got);
+unlink($tmpSql);
+foreach ([0.1, 1 / 3, 1.7976931348623157e308, -2.2250738585072014e-308, 5e-324, 123456789012345678.0] as $x) check("NuDB::floatText $x", (float)NuDB::floatText($x) === $x, NuDB::floatText($x));
+$go = NuAppCloner::msLiteral("a\nGO\nb\r\ngo\r\n", false);
+check('SQL Server: no line of a text is GO', preg_match('/^\s*GO\s*$/mi', $go) === 0, $go);
+$cfgFile = (string)tempnam(sys_get_temp_dir(), 'nuc');
+file_put_contents($cfgFile, "<?php\n// \$nuConfigDBName = \"no\"; \$nuConfigDBName = \"no\";\n\$nuConfigDBType = \"sqlite\"; \$nuConfigDBName = \"/a/b.db\";\n\$nuConfigDBPort = 1;\n");
+NuAppCloner::updateConfig($cfgFile, ['type' => 'mysql', 'host' => 'h', 'db' => 'new', 'user' => 'u', 'password' => 'p$"', 'port' => 3307]);
+$got = (static function (string $f): array { include $f; return get_defined_vars(); })($cfgFile);
+check('App cloner: settings on one line of nuconfig.php', [$got['nuConfigDBType'], $got['nuConfigDBName'], $got['nuConfigDBPort'], $got['nuConfigDBPassword'], $got['nuConfigDBHost']]
+	=== ['mysql', 'new', 3307, 'p$"', 'h'], json_encode($got));
+unlink($cfgFile);
 
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

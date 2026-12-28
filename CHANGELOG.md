@@ -3,6 +3,62 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1709 – Release gate
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+- The translations of the help are complete again in all ten languages, with the new parts about backups, external PHP programs and saving
+  without a connection.
+
+## 0.8.1708 – Backups: everything comes back
+- **Please make a new backup after this update, above all on MySQL 8.** Backups made there by earlier versions do not hold columns with a
+  default such as CURRENT_TIMESTAMP: a restore gives these creation dates the time of the restore. The check of the restore marks older
+  backups
+- The database export (backups, App cloner, Download SQL) was compared object by object and value by value after a restore on MariaDB, MySQL
+  8 and SQLite. Everything comes back now; before, some got lost or stopped a restore (the next four points)
+- Export, values: digits of decimal numbers (FLOAT / DOUBLE), large BIT values, emoji and umlauts in databases with another default
+  character set
+- Export, tables: defaults that are expressions, names with spaces, umlauts or brackets, collations, system-versioned tables with their
+  history (MariaDB 10.11 or later)
+- Export, code: comments inside functions, triggers and procedures, aggregate functions, packages (MariaDB), views and triggers of the
+  choice "nuBuilder tables"
+- Export, SQLite: triggers, partial and expression indexes, generated columns, exact numbers and binary data, automatic numbers; every
+  backup with a database now holds the database file itself, also with the choice "nuBuilder tables"
+- What an export cannot hold (e.g. encrypted modules on SQL Server) is named instead of being left out silently: yellow SQL badge in the list of
+  backups, in the check of the restore and on the command line
+- Restore: refused before anything is dropped when a statement is larger than the server's max_allowed_packet; a broken view no longer stops
+  a restore; values the server changed while reading are named; SQL files of a SQLite backup are refused by other databases with the reason
+- SQL Server export: exact numbers and dates, user-defined types, sequences, synonyms, descriptions, indexed views, INSTEAD OF and disabled
+  triggers, disabled or untrusted constraints; objects it cannot copy are named. Checked with a simulated catalogue only, not on a real
+  server; restoring from a backup is still offered for MySQL / MariaDB and SQLite only
+- App cloner, move from SQLite to MySQL / MariaDB: works when nuconfig.php has several settings on one line (the database name was not
+  changed); the entry in the log is written to the new database; what MySQL does not know is listed
+
+## 0.8.1707 – Saving without a connection: Try again
+- **Saving without a connection**: when the server cannot be reached, the form now says "No connection – not saved yet" instead of a technical
+  error. The entries stay in the open form; *Try again* sends them once the connection is back.
+- When the server had saved and only its answer got lost, *Try again* does not create a second record or second sub-form rows, and Before Save /
+  After Save do not run again.
+- Fixed: deleting a record without a connection did nothing visible; it now shows "No connection to the server".
+
+## 0.8.1706 – External PHP programs: nuBuilder Forte's sign-in for own programs
+- **External PHP programs**: programs of your own that were written for nuBuilder Forte's sign-in (`$_SESSION['nubuilder_session_data']` and the
+  row of `zzzzsys_session`) work for users signed in to nuBuilder Next, without a change to the program. The globeadmin lists their folders or
+  files under Settings → Sign-in & security → External PHP programs; off by default.
+- Only the listed addresses get the session. It ends with signing out, End session or after a time that can be set; view-only Act as user and
+  demo users get none. A program that does not accept the sign-in leads to a message instead of an endless round of redirects.
+- The sign-in page can lead back to a listed program: `index.php?p=login&next=/tools/myapp/`.
+- Help: how such programs are set up, what they find in the session, and what to look at when nuBuilder Forte is removed.
+
+## 0.8.1705 – Tests follow the fix in nuBuilder Forte
+- Tests and development notes only: nuBuilder Forte has fixed saving existing forms in its Forms form ("HTML cannot be left blank"), the test runs without a
+  workaround again.
+- No change to the program.
+
+## 0.8.1704 – Library pack: PhpSpreadsheet 5.14.0
+- Library pack PhpSpreadsheet 5.14.0 (PHP 8.2 or newer, as before), used to import .xlsx, .xls and .ods files: .xls files with text boxes that 5.13.0 could not open
+  are read again; an .ods sheet is no longer mixed up with a sheet named "0"; stricter checks of damaged or manipulated files.
+- Install it with Update → Libraries → *Look on GitHub* once it is in the GitHub release "libraries".
+- No change to the program.
+
 ## 0.8.1703 – nuBuilder Forte of 27 December 2026, release gate
 - nuBuilder Forte of 27 December 2026 (its security update) is supported: Forte's system forms, which use new functions, open and save again in nuBuilder
   Next; the earlier Forte 4.9.2 works as before.

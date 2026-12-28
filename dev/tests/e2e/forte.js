@@ -1468,8 +1468,6 @@ T.forte_sysforms = async (s) => {
 		return posted && !await p.locator('.alert-danger, .is-invalid').count();
 	};
 	// Forms (nuform): a record with input buttons and sub-forms – the save was refused ("Objects must not be empty", a button validated)
-	// Forte of 27 Dec 2026: its new column setting HTML allows no blanks, but existing columns have none – Forte refuses this save as well
-	sql("UPDATE zzzzsys_object SET sob_all_validate = '0' WHERE sob_all_zzzzsys_form_id = 'nubrowse' AND sob_all_id = 'sbr_html'");
 	await open(p, 'index.php?p=form&f=nuform&r=nuuser');
 	await p.waitForSelector('#nuEditForm');
 	let r = await p.evaluate(() => { const l = document.querySelector('label.nuLabelSf'); const w = l && l.closest('.nuAbs'); const sf = w && w.querySelector('.nuSubform');

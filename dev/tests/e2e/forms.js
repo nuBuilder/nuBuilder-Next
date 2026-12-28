@@ -3227,3 +3227,59 @@ T.subform_free_height = async (s) => {
 		s.result = JSON.stringify([d, m]);
 	} finally { await p.setViewportSize({width: 1280, height: 900}); }
 };
+
+// Save without a connection: the entries stay, Try again saves; an answer lost on the way never makes a second record or row
+T.save_offline = async (s) => {
+	const p = s.ga; const errs0 = p.errors.length; const ctx = p.context();
+	const n = (c) => +sql(`SELECT COUNT(*) FROM sample_customer WHERE cus_name = '${c}'`);
+	const lose = async (times) => { let k = 0; await p.route(/p=formapi/, async (r) => {      // the server saves, its answer never arrives
+		if (r.request().postDataJSON().action !== 'save' || k++ >= times) return r.continue();
+		await r.fetch(); return r.abort('connectionreset'); }); };
+	const fresh = async (name) => { await open(p, 'index.php?p=form&f=samplecustomer&r=-1'); await p.waitForTimeout(500); await p.fill('#cus_code', name.slice(-6)); await p.fill('#cus_name', name); };
+	const box = '#nuNoConnection'; const btn = (i) => `.jconfirm-buttons button:nth-child(${i})`;
+	const reloaded = () => p.waitForURL(/saved=1/, { timeout: 15000 });
+	try {
+		// offline: dialog, nothing saved, entries kept; still offline → again; back online → saved once
+		await fresh('E2E NET A'); await ctx.setOffline(true);
+		await p.click('#nuSaveButton'); await p.waitForSelector(box);
+		expect(/not saved yet/.test(await p.textContent('.jconfirm')) && n('E2E NET A') === 0, 'dialog text');
+		await p.click(btn(1)); await p.waitForTimeout(900); expect(await p.locator(box).count() === 1, 'no second dialog while still offline');
+		await p.click(btn(2)); await p.waitForTimeout(500);
+		expect(await p.inputValue('#cus_name') === 'E2E NET A' && await p.isEnabled('#nuSaveButton'), 'entries lost / Save disabled');
+		await p.click('#nuSaveButton'); await p.waitForSelector(box);
+		await ctx.setOffline(false); await p.waitForTimeout(300);
+		expect(await p.locator(box + ' .nuNetBack').isVisible(), 'no hint that the connection is back');
+		await Promise.all([reloaded(), p.click(btn(1))]); expect(n('E2E NET A') === 1, 'not saved after Try again: ' + n('E2E NET A'));
+		// the server saved, the answer was lost: Try again opens that record, no second one
+		await fresh('E2E NET B'); await lose(1);
+		await p.click('#nuSaveButton'); await p.waitForSelector(box); expect(n('E2E NET B') === 1, 'the test did not save first');
+		await Promise.all([reloaded(), p.click(btn(1))]); await p.unroute(/p=formapi/);
+		expect(n('E2E NET B') === 1 && await p.inputValue('#cus_name') === 'E2E NET B', 'saved twice: ' + n('E2E NET B'));
+		// the same, but changed before saving again: told, not saved twice; the button opens the saved record
+		await fresh('E2E NET C'); await lose(1);
+		await p.click('#nuSaveButton'); await p.waitForSelector(box); await p.click(btn(2)); await p.waitForTimeout(500);
+		await p.fill('#cus_name', 'E2E NET C2'); await p.click('#nuSaveButton'); await p.waitForSelector('#nuSavedBefore');
+		expect(n('E2E NET C') === 1 && n('E2E NET C2') === 0, 'changed content saved as a second record');
+		await Promise.all([p.waitForNavigation(), p.click(btn(1))]); await p.unroute(/p=formapi/);
+		expect(await p.inputValue('#cus_name') === 'E2E NET C', 'not at the saved record');
+		// an existing record: lost answer, then again
+		await p.waitForTimeout(500); await p.fill('#cus_name', 'E2E NET D'); await lose(1);
+		await p.click('#nuSaveButton'); await p.waitForSelector(box);
+		await Promise.all([reloaded(), p.click(btn(1))]); await p.unroute(/p=formapi/); expect(n('E2E NET D') === 1, 'existing record');
+		// a gateway error counts as no connection; a real refusal still shows its own message
+		await p.waitForTimeout(500); await p.fill('#cus_name', 'E2E NET E'); await p.route(/p=formapi/, r => r.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }));
+		await p.click('#nuSaveButton'); await p.waitForSelector(box); await p.unroute(/p=formapi/); await p.click(btn(2)); await p.waitForTimeout(500);
+		await p.fill('#cus_name', ''); await p.click('#nuSaveButton'); await p.waitForSelector('#nuMessageDiv'); expect(await p.locator(box).count() === 0, 'refusal shown as no connection');
+		// delete without a connection says so
+		await p.evaluate(() => nuMessageRemove()); await ctx.setOffline(true);
+		await p.evaluate(() => nuDeleteAction()); await p.waitForTimeout(400);
+		await p.locator('.modal.show .btn-danger, .jconfirm .btn-red').first().click(); await p.waitForSelector('#nuMessageDiv');
+		expect(/No connection/.test(await p.textContent('#nuMessageDiv')) && n('E2E NET D') === 1, 'delete without a connection');
+	} finally {
+		await ctx.setOffline(false); await p.unroute(/p=formapi/).catch(() => {});
+		await p.evaluate(() => { nuNext.edited = false; }).catch(() => {});
+		sql("DELETE FROM sample_customer WHERE cus_name LIKE 'E2E NET%'");
+		p.errors.splice(errs0, p.errors.length, ...p.errors.slice(errs0).filter(e => !/Failed to load|ERR_INTERNET|ERR_CONNECTION|502|fetch/i.test(e)));
+	}
+	expect(p.errors.length === errs0, p.errors.slice(errs0, errs0 + 2).join(' | '));
+};

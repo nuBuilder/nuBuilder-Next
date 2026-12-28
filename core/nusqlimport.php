@@ -8,7 +8,7 @@ defined('NU_ROOT') || exit;
  *  - statements(): a .sql / .sql.gz / .zip file read line by line, so its size does not matter (the memory holds one statement);
  *  - run(): every statement of a file executed, with a progress callback.
  * Understands what dumps contain: strings ('…', "…", with \ escapes on MySQL and doubled quotes), quoted names (`…`, SQL Server […]),
- * comments (--, # on MySQL, /* … *\/ – MySQL's /*! … *\/ stays code), DELIMITER lines of the mysql client (routines, triggers and events
+ * comments (--, # on MySQL, /* … *\/ – MySQL's /*! … *\/ stays code; inside DELIMITER blocks they belong to the routine and stay), DELIMITER lines of the mysql client (routines, triggers and events
  * of a dump are written between "DELIMITER $$" … "$$") and, for SQL Server, GO lines between batches.
  */
 final class NuSqlImport
@@ -18,6 +18,7 @@ final class NuSqlImport
 	private string $buf = '';
 	private string $q = '';          // closing character of the open string / quoted name, '' outside
 	private bool $block = false;     // inside /* … */
+	private bool $first = true;      // first line: a byte order mark is skipped
 	/** @var list<string> */
 	private array $out = [];
 
@@ -76,18 +77,52 @@ final class NuSqlImport
 	/** The CREATE VIEW statements of the views left out by the last run(): view name => SQL (to create them later with more rights). @var array<string, string> */
 	public static array $skippedSql = [];
 
+	/** Values the MySQL server changed while it wrote them (cut off, out of range …) in the last run(): its messages, the first 20. @var list<string> */
+	public static array $changed = [];
+
+	/** What could not be created the first time, once everything else is there: a view may use another one that came later. */
+	private static function retry(NuDB $db): void
+	{
+		do {
+			$progress = false;
+			foreach (self::$skippedSql as $name => $sql) {
+				try { $db->exec($sql); } catch (PDOException $ig) { nu_ignored($ig, 'stays in the list'); continue; }
+				unset(self::$skippedSql[$name]);
+				self::$skipped = array_values(array_diff(self::$skipped, [$name, 'VIEW ' . $name]));
+				$progress = true;
+			}
+		} while ($progress && self::$skippedSql);
+	}
+
+	/** Out of range, truncated, wrong date / character / number, too long, NULL in a NOT NULL column – not deprecation notes and the like. */
+	private const DATA_WARNINGS = [1048, 1264, 1265, 1292, 1364, 1366, 1406, 1411];
+
+	/** After an INSERT on MySQL: without strict mode the server shortens or clips a value and only warns – nobody would know. */
+	private static function noteWarnings(NuDB $db, string $stmt): void
+	{
+		if ($db->type !== 'mysql' || count(self::$changed) >= 20 || !preg_match('/^(INSERT|REPLACE)\s+INTO\s+(`(?:[^`]|``)+`|\w+)/i', $stmt, $m)) return;
+		try {
+			$p = $db->pdo();
+			$emulate = $p->getAttribute(PDO::ATTR_EMULATE_PREPARES);
+			$p->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);                   // sent as they are: a prepare would replace the list with its own
+			try { $list = $p->query('SHOW WARNINGS LIMIT 3')->fetchAll(PDO::FETCH_NUM); } finally { $p->setAttribute(PDO::ATTR_EMULATE_PREPARES, $emulate); }
+			foreach ($list as $w) if (in_array((int)$w[1], self::DATA_WARNINGS, true)) self::$changed[] = trim($m[2], '`') . ': ' . $w[2];
+		} catch (PDOException $ig) { nu_ignored($ig); }
+	}
+
 	/**
 	 * A view, stored procedure, function, trigger or event the database user may not create (shared hosts give no CREATE VIEW /
-	 * ROUTINE / TRIGGER / SUPER, also no DROP of them): the name to report, else null – then the error stops the import.
+	 * ROUTINE / TRIGGER / SUPER, also no DROP of them): the name to report, else null – then the error stops the import. $any (restore of
+	 * a backup): whatever the error – a view on a table that no longer exists was already broken and must not cost the whole database.
 	 */
-	public static function skippable(PDOException $e, string $stmt): ?string
+	public static function skippable(PDOException $e, string $stmt, bool $any = false): ?string
 	{
 		$code = (int)($e->errorInfo[1] ?? 0);
-		if (!in_array($code, [1044, 1142, 1227, 1370, 1419, 1449], true)) return null;
-		$t = (string)preg_replace('#^(/\*!\d+\s*)+#', '', ltrim($stmt));
-		if (!preg_match('/^(CREATE|DROP)\s+(?:OR\s+REPLACE\s+)?(?:ALGORITHM\s*=\s*\w+\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:SQL\s+SECURITY\s+\w+\s+)?'
-			. '(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(PROCEDURE|FUNCTION|TRIGGER|EVENT|VIEW)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([`"\w.$]+)/i', $t, $m)) return null;
-		return strtoupper($m[2]) . ' ' . trim($m[3], '`"');
+		if ($any ? in_array($code, [1205, 1213, 2006, 2013], true) : !in_array($code, [1044, 1142, 1227, 1370, 1419, 1449], true)) return null;
+		$t = (string)preg_replace('#^(/\*(!\d+\s*|nunext-sqlite\*/\s*))+#', '', ltrim($stmt));
+		if (!preg_match('/^(CREATE|DROP)\s+(?:OR\s+REPLACE\s+)?(?:ALGORITHM\s*=\s*\w+\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:SQL\s+SECURITY\s+\w+\s+)?(?:AGGREGATE\s+)?'
+			. '(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(PROCEDURE|FUNCTION|TRIGGER|EVENT|VIEW|PACKAGE\s+BODY|PACKAGE)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(`(?:[^`]|``)+`|["\w.$]+)/iu', $t, $m)) return null;
+		return strtoupper((string)preg_replace('/\s+/', ' ', $m[2])) . ' ' . str_replace('``', '`', trim($m[3], '`"'));
 	}
 
 	/**
@@ -98,9 +133,9 @@ final class NuSqlImport
 	public static function viewStmt(string $stmt): ?array
 	{
 		$t = trim($stmt);
-		if (!preg_match('/^CREATE\s+(?:OR\s+REPLACE\s+)?(?:ALGORITHM\s*=\s*\w+\s+)?(?:SQL\s+SECURITY\s+(?:DEFINER|INVOKER)\s+)?VIEW\s+(`[^`]+`|\w+)\s+(?:\([^)]*\)\s*)?AS\s+/is', $t, $v)) return null;
+		if (!preg_match('/^CREATE\s+(?:OR\s+REPLACE\s+)?(?:ALGORITHM\s*=\s*\w+\s+)?(?:SQL\s+SECURITY\s+(?:DEFINER|INVOKER)\s+)?VIEW\s+(`(?:[^`]|``)+`|\w+)\s+(?:\((?:`(?:[^`]|``)*`|[^)`])*\)\s*)?AS\s+/is', $t, $v)) return null;
 		$body = substr($t, strlen($v[0]));
-		return ['name' => trim($v[1], '`'), 'body' => $body, 'stub' => (bool)preg_match('/^SELECT\s+1\s+AS\s+[`\w]+(\s*,\s*1\s+AS\s+[`\w]+)*\s*$/is', trim($body))];
+		return ['name' => $v[1][0] === '`' ? str_replace('``', '`', substr($v[1], 1, -1)) : $v[1], 'body' => $body, 'stub' => (bool)preg_match('/^SELECT\s+1\s+AS\s+[`\w]+(\s*,\s*1\s+AS\s+[`\w]+)*\s*$/is', trim($body))];
 	}
 
 	/** Whether the database user may create views here (a test view made and dropped again). */
@@ -137,16 +172,19 @@ final class NuSqlImport
 
 	/**
 	 * Runs every statement of a file on $db. $engines: MyISAM tables become InnoDB (imports of nuBuilder Forte dumps – NuInstall::importSql).
+	 * $goOn (restore): a view, routine, trigger or event that cannot be created is left out and named ($skipped, its SQL in $skippedSql).
 	 * An error names the file and the statement. @return int statements run
 	 */
-	public static function run(NuDB $db, string $path, ?callable $progress = null, bool $engines = false): int
+	public static function run(NuDB $db, string $path, ?callable $progress = null, bool $engines = false, bool $goOn = false): int
 	{
 		$n = 0;
 		self::$skipped = [];
 		self::$skippedSql = [];
+		self::$changed = [];
 		nu_time_limit(0);
 		// a dump changes the session (sql_mode, time zone, autocommit): put back afterwards – the request goes on with this connection
-		$saved = $db->type === 'mysql' ? $db->pdo()->query('SELECT @@SESSION.sql_mode, @@SESSION.time_zone, @@SESSION.autocommit')->fetch(PDO::FETCH_NUM) : null;
+		$saved = $db->type === 'mysql' ? $db->pdo()->query('SELECT @@SESSION.sql_mode, @@SESSION.time_zone, @@SESSION.autocommit,
+			@@character_set_client, @@collation_connection, @@character_set_results')->fetch(PDO::FETCH_NUM) : null;
 		try {
 			foreach (self::statements($path, self::dialectOf($db), $progress) as $stmt) {
 				$stmt = self::prepare($db, $stmt, $engines);
@@ -154,21 +192,25 @@ final class NuSqlImport
 				self::batch($db, $n);
 				try {
 					$db->exec($stmt);
+					self::noteWarnings($db, $stmt);
 				} catch (PDOException $e) {
-					$skip = self::skippable($e, $stmt);
+					$skip = self::skippable($e, $stmt, $goOn);
 					if ($skip === null) throw new RuntimeException(basename($path) . ', ' . t('ins_err_statement', $n + 1) . ': ' . $e->getMessage() . ' — ' . mb_substr(trim($stmt), 0, 160), 0, $e);
 					if (!in_array($skip, self::$skipped, true)) self::$skipped[] = $skip;
 					if (($v = self::viewStmt($stmt)) && !$v['stub']) self::$skippedSql[$v['name']] = $stmt;
+					elseif ($goOn && preg_match('~^(/\*nunext-sqlite\*/)?CREATE\b~i', $stmt)) self::$skippedSql[$skip] = $stmt;
 				}
 				$n++;
 			}
 			self::batch($db, $n, true);
+			if ($goOn) self::retry($db);
 		} finally {
 			if ($db->type === 'sqlite' && $db->pdo()->inTransaction()) { try { $db->pdo()->rollBack(); } catch (Throwable $ig) { nu_ignored($ig); } }
 			if ($saved) {
 				$p = $db->pdo();
 				try { $p->exec('SET SESSION sql_mode = ' . $p->quote((string)$saved[0]) . ', time_zone = ' . $p->quote((string)$saved[1]) . ', autocommit = '
-					. ((int)$saved[2] ? 1 : 0)); } catch (PDOException $ig) { nu_ignored($ig); }
+					. ((int)$saved[2] ? 1 : 0) . ', character_set_client = ' . $p->quote((string)$saved[3]) . ', collation_connection = ' . $p->quote((string)$saved[4])
+					. ', character_set_results = ' . ($saved[5] === null ? 'NULL' : $p->quote((string)$saved[5]))); } catch (PDOException $ig) { nu_ignored($ig); }
 			}
 		}
 		return $n;
@@ -347,13 +389,27 @@ final class NuSqlImport
 		$this->emit();
 	}
 
+	/** DELIMITER of a block taken as it is, up to a line with only this delimiter: SQLite's own SQL knows no backslash escapes, and MySQL's
+	 *  rules would find the end of a string in the wrong place. */
+	public const RAW_DELIMITER = '$nunext_sqlite$';
+
 	/** One line (with its "\n"). Strings and block comments may span lines; the delimiter and comments are found outside them. */
 	private function feed(string $line): void
 	{
 		$my = $this->dialect === 'mysql';
+		if ($my && $this->delim === self::RAW_DELIMITER) {
+			if (rtrim($line) === self::RAW_DELIMITER) {
+				if (trim($this->buf) !== '') $this->out[] = NuSqlite::RAW . trim($this->buf);
+				$this->buf = '';
+				return;
+			}
+			if (trim($this->buf) !== '' || !preg_match('/^\s*DELIMITER\s/i', $line)) { $this->buf .= $line; return; }
+		}
 		if ($this->q === '' && !$this->block && trim($this->buf) === '') {
 			if ($my && preg_match('/^\s*DELIMITER\s+(\S+)\s*$/i', $line, $m)) { $this->delim = $m[1]; $this->buf = ''; return; }
+			if ($this->first) { $this->first = false; if (str_starts_with($line, "\xEF\xBB\xBF")) $line = substr($line, 3); }
 		}
+		$keep = ($my && $this->delim !== ';') || (!$my && trim($this->buf) !== '');   // the code of a routine: its comments are part of it
 		if (!$my && $this->q === '' && !$this->block && preg_match('/^\s*GO\s*$/i', $line)) { $this->emit(); return; }
 		$len = strlen($line);
 		$d = $this->delim;
@@ -364,9 +420,9 @@ final class NuSqlImport
 		while ($i < $len) {
 			if ($this->block) {
 				$e = strpos($line, '*/', $i);
-				if ($e === false) return;
+				if ($e === false) { if ($keep) $this->buf .= substr($line, $i); return; }
 				$this->block = false;
-				$this->buf .= ' ';
+				$this->buf .= $keep ? substr($line, $i, $e + 2 - $i) : ' ';
 				$i = $e + 2;
 				continue;
 			}
@@ -392,9 +448,9 @@ final class NuSqlImport
 			if (substr_compare($line, $d, $i, $dl) === 0) { $this->emit(); $i += $dl; continue; }
 			if ($c === "'" || $c === '"' || ($my && $c === '`')) { $this->q = $c; $this->buf .= $c; $i++; continue; }
 			if (!$my && $c === '[') { $this->q = ']'; $this->buf .= $c; $i++; continue; }
-			if ($c === '-' && ($line[$i + 1] ?? '') === '-' && ($i + 2 >= $len || ctype_space($line[$i + 2]))) { $this->buf .= "\n"; return; }
-			if ($my && $c === '#') { $this->buf .= "\n"; return; }
-			if ($c === '/' && ($line[$i + 1] ?? '') === '*' && ($line[$i + 2] ?? '') !== '!') { $this->block = true; $i += 2; continue; }
+			if ($c === '-' && ($line[$i + 1] ?? '') === '-' && ($i + 2 >= $len || ctype_space($line[$i + 2]))) { $this->buf .= $keep ? substr($line, $i) : "\n"; return; }
+			if ($my && $c === '#') { $this->buf .= $keep ? substr($line, $i) : "\n"; return; }
+			if ($c === '/' && ($line[$i + 1] ?? '') === '*' && ($line[$i + 2] ?? '') !== '!') { $this->block = true; if ($keep) $this->buf .= '/*'; $i += 2; continue; }
 			$this->buf .= $c;
 			$i++;
 		}

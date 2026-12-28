@@ -115,6 +115,7 @@
 		<li>PHP: <strong>After Save</strong> (<code>#RECORD_ID#</code> is the saved record; <code>nuReturnNewRecord()</code> opens another one).</li>
 		<li>JavaScript: the form reloads; <code>nuOnLoad()</code>, then <code>nuAfterSave()</code> / <code>nuAfterSaveGlobal()</code>. <em>Save &amp; Close</em>: <code>nuCloseAfterSaveGlobal()</code> returning <code>false</code> keeps the form open.</li>
 	</ol>
+	<p>Without an answer from the server the form shows <a href="#save-offline">No connection – not saved yet</a>. <em>Try again</em> sends the same save once more, without <code>nuBeforeSave()</code>; when the first one had arrived, Before Save and After Save do not run a second time.</p>
 	<p>The server side in detail: <a href="#save-flow">How a save works</a>.</p>
 </div>
 <div class="doc-sub">

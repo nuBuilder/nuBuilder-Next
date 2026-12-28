@@ -71,6 +71,23 @@ final class NuDB
 		}
 	}
 
+	/**
+	 * MySQL / MariaDB, information_schema.COLUMNS: the columns that hold data – not those the server computes. MySQL 8 writes
+	 * DEFAULT_GENERATED into EXTRA for every default that is an expression (DEFAULT CURRENT_TIMESTAMP too): those ARE data.
+	 */
+	public const STORED_COLUMNS = "(EXTRA NOT LIKE '%GENERATED%' OR EXTRA LIKE '%DEFAULT!_GENERATED%' ESCAPE '!')";
+
+	/** A number as text that reads back as exactly the same number ((string) cuts after 14 digits, php.ini precision). */
+	public static function floatText(float $x): string
+	{
+		if (is_nan($x)) return '0';
+		foreach ([15, 16, 17] as $p) {
+			$s = str_replace(',', '.', sprintf('%.' . $p . 'G', $x));
+			if ((float)$s === $x) break;
+		}
+		return $s;
+	}
+
 	private static function word(string $s): string
 	{
 		if (!preg_match('/^[A-Za-z0-9_]+$/', $s)) throw new RuntimeException("Invalid identifier '$s'");

@@ -4,6 +4,11 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Decisions for the owner
 
+- [ ] **Offline entry forms** (0.8.1707, asked for by a user whose people are offline before they open the form) – built so far: a clear message with *Try again* in an open form.
+  Next step only after the user's answers (open the app from the Home Screen instead of an e-mail link? new entries only? which fields, lookups, PHP events?): forms marked
+  "available offline", a simple entry page stored on the phone, entries and photos wait there and are saved normally later; off by default, a main switch and one per form.
+  Limits: no background sending on iPhones, storage of Safari and of the Home Screen app are separate, PHP events run only when sent, no lists / editing / approvals offline.
+
 - [ ] **Minimum PHP version** (0.8.1702) – now 8.1 (no security fixes since the end of 2025). Options: 1 raise to 8.2 · 2 raise to 8.3 · 3 leave it.
       Recommendation: raise it later, announced in the release notes of a version before.
 - [ ] **Globeadmin sign-in on localhost without a password** – options: 1 button on the sign-in page (recommended) · 2 fully automatic ·
@@ -49,6 +54,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       query shows the list without totals and writes a Debug result.
 - [ ] **Prompt generator table details** (0.8.1102) – the catalog queries for SQL Server (sys.indexes, sys.foreign_keys, sys.check_constraints,
       sys.triggers, sys.computed_columns, sys.views) are untested; a failing one only leaves its part out.
+- [ ] **SQL export on SQL Server** (0.8.1708) – please verify on a real server: App cloner → Download SQL, run the file into an empty database (`sqlcmd -f 65001 -x -I -b`),
+      compare. The new parts (types, sequences, synonyms, descriptions, indexed views, disabled / untrusted constraints, streaming read) were only checked with a
+      simulated catalogue (dev/tests/dump/mssql.php) and sqlglot.
 - [ ] **Restore database from a backup on SQL Server** (0.8.1031) – only offered on MySQL / MariaDB; the SQL Server dump (GO batches) is read by NuSqlImport (dialect sqlsrv), but dropping / restoring was not tried on a server.
 - [ ] **Nothing ran on a real SQL Server yet** (no image / pdo_sqlsrv here; code checked with simulated catalogues and sqlglot; installation,
       lists and Adminer with a fixed TCP port work on the owner's SQL Server Express – 0.8.793): own tables and migration steps (0004,
@@ -131,6 +139,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Health check, please verify** (0.8.1335) – ?p=health with a monitoring tool (key as header), the cron warning gone once the server's cron runs nucron.php.
 
 ## Sign-in and security
+
+- [ ] **External PHP programs on a live server** (0.8.1706) – please verify with a program of your own: sign in only to nuBuilder Next, open the program, sign out. Tested here with
+  PHP's file sessions; other session storage (Redis, database) and SQL Server are untested.
 - [ ] **Security fixes of 0.8.1632** – please verify on the live server: the installer's check "Protected folders" (ok on Apache with
   AllowOverride All; on nginx only with the rules of Security check); SSO sign-in with Entra ID still works (e-mail claim) and users are
   linked afterwards; procedures that use #variables# outside quotes (numbers, -1) still run; auto-login links need $nuConfigSecretKey.
@@ -502,9 +513,6 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## nuBuilder Forte compatibility
 
-- [ ] **Forte of 27 Dec 2026: Forms record not saved** (0.8.1703) – Forte's new column setting HTML (object sbr_html of the form nubrowse) has the validation
-      No Blanks, but existing columns have no value: Forte refuses to save such a form in its Forms form, nuBuilder Next's design mode does not. To be
-      fixed in Forte (validation None); until then dev/tests/e2e/forte.js forte_sysforms switches it off for the test.
 - [ ] **Column setting HTML in design mode** (0.8.1703) – sbr_html is read (Text = tags as typed), but cannot be set in design mode; Raw HTML is still cleaned.
 - [ ] **Forum report: Forte session, request and external scripts – please verify** (0.8.1634) – with the reporter's application (Next in a
   sub-folder of Forte, shared login off and on): procedures with `nuAllowedActivities()` (access level code, global_access, forms list – with the

@@ -176,6 +176,7 @@ data_export
 apiclients_list
 notify_format
 edit_conflict
+save_offline
 add_btn_phone_icon
 ui_review_1005
 ui_suggestions
@@ -285,6 +286,7 @@ setup_code
 backup_scope
 backup_restore
 backup_restore_fail
+backup_everything
 backups_bulk
 home_strips
 home_ctx_fav
@@ -543,6 +545,7 @@ design_discard_empty
 design_panel_chips
 design_panel_resize
 external_user
+external_apps
 phone_card_clamp
 nav_home_phone_pair
 home_tiles_empty

@@ -260,7 +260,8 @@ T.backup_scope = async (s) => {
 		await Promise.all([p.waitForNavigation({ timeout: 120000 }), p.click('#updBackupForm button[type=submit]')]);
 		made = list().filter(f => !before.includes(f));
 		expect(made.length === 1, 'one backup made: ' + made);
-		const tables = execSync('python3 -', { input: "import zipfile, gzip, re\nz=zipfile.ZipFile(" + JSON.stringify(path.join(dir, made[0])) + ")\nsql=gzip.decompress(z.read('db/database.sql.gz')).decode('utf-8','replace')\nprint(' '.join(sorted(set(re.findall(r'CREATE TABLE `([^`]+)`', sql)))))" }).toString().trim().split(' ');
+		expect(await p.locator('.alert-danger').count() === 0, 'a complete backup shows no error: ' + (await p.locator('.alert-danger').allTextContents()).join(' | '));
+		const tables = execSync('python3 -', { input: "import zipfile, gzip, re\nz=zipfile.ZipFile(" + JSON.stringify(path.join(dir, made[0])) + ")\nsql=gzip.decompress(z.read('db/database.sql.gz')).decode('utf-8','replace')\nprint(' '.join(sorted(set(re.findall(r'CREATE TABLE [`\"]([^`\"]+)[`\"]', sql)))))" }).toString().trim().split(' ');
 		const db = sql("SELECT GROUP_CONCAT(TABLE_NAME) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'zzzzsys\\_%' AND TABLE_NAME NOT LIKE '\\_\\_\\_nu%'").split(',').filter(Boolean);
 		expect(tables.length > 20 && tables.every(t => t.startsWith('zzzzsys_')), 'only zzzzsys_ tables: ' + tables.filter(t => !t.startsWith('zzzzsys_')).join(', '));
 		expect(['zzzzsys_php', 'zzzzsys_object', 'zzzzsys_config', 'zzzzsys_nunext_setting'].every(t => tables.includes(t)), 'nuBuilder Forte and nuBuilder Next tables in it');
@@ -1453,5 +1454,17 @@ T.update_system_points = async (s) => {
 		expect(seen && await p.locator('#updSchema.nuJumpFlash').count() === 1, 'jump to the card');
 	} finally {
 		sql('ALTER TABLE zzzzsys_access MODIFY sal_group varchar(80) DEFAULT NULL');
+	}
+};
+
+// Backup and restore of databases with every kind of object and value (dev/tests/dump/): definitions and data are the same afterwards
+T.backup_everything = async () => {
+	const { spawnSync } = require('child_process'); const dir = path.join(__dirname, 'dump');
+	const run = (f, ...a) => { const r = spawnSync('php', [path.join(dir, f), ...a], { encoding: 'utf8', timeout: 120000 }); expect(r.status === 0, f + ' ' + a.join(' ') + ': ' + (r.stdout + r.stderr).slice(-900)); };
+	for (const m of ['file', 'dump']) for (const s of ['all', 'nubuilder']) run('sqlite.php', m, s);
+	run('mssql.php');
+	const my = spawnSync('php', ['-r', 'new PDO("mysql:host=127.0.0.1", "nu", "nu");'], { encoding: 'utf8' }).status === 0;
+	if (my) {
+		run('mysql.php', 'restore'); run('mysql.php', 'restore', 'nubuilder'); run('mysql.php', 'clone'); console.log('     (MySQL part done)');
 	}
 };

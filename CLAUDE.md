@@ -385,6 +385,7 @@ core/nusso.php       NuSso (0.8.863): single sign-on with OpenID Connect – set
 core/form/nuaicontext.php NuAiContext (0.8.961): the AI context file of Form with AI / Ask AI (format, tables, forms, examples, hash variables, guide, function reference) – see "Where things stand" 0.8.961
 core/form/nuselectsource.php NuSelectSource (0.8.879): the options of a select (sob_select_sql) as nuBuilder Forte reads them – the one parser for NuRender::options, nuSelectOptions(), NuTranslate::optionTexts, NuFormSpec; see "Where things stand" 0.8.879
 core/nupasskey.php   NuPasskey + NuCbor (0.8.877): passkeys (WebAuthn) – own checker, table zzzzsys_nunext_passkey, JSON route ?p=passkey, assets/js/nupasskey.js; see "Where things stand" 0.8.877
+core/nuexternalapps.php NuExternalApps (0.8.1706): Forte's sign-in for programs in other folders – see "Where things stand" 0.8.1706
 core/nuipaccess.php  NuIpAccess (0.8.722): IP access – setting ip_access {on, default, levels, ga}; sign-in (NuAuth::afterPassword / loginToken) and
                      every request (NuAuth::user) checked, any access level allows; page ?p=ipaccess (globeadmin), nucron.php iprules off
 core/nupwpolicy.php  NuPwPolicy (0.8.745): password policy – rules, leak check (HIBP k-anonymity / offline list), regular change, globeadmin reminder; page ?p=pwpolicy
@@ -777,16 +778,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1703)
+## Where things stand (December 2026, 0.8.1709)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1703 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1699–0.8.1703). Gate before: 0.8.1698 (pushed, not published). Published: v0.8.1695.
+Last gate 0.8.1709 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1704–0.8.1709). Gate before: 0.8.1703 (published). Published: v0.8.1703 (tag, zip and signature checked 27 Dec 2026).
 
 **Open with the owner** (27 Dec 2026):
-- GitHub release v0.8.1703: notes cover everything since v0.8.1695; when the owner says it is published, check tag and nunext.zip and update the "Last published" line in
-  dev/release-notes.md. (An old draft 0.8.1649 was published by mistake and deleted; its tag may still exist – servers ignore it.)
-- nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its own Forms form cannot be saved, see TODO.md → "nuBuilder Forte compatibility".
+- nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1703 (fast releases, not pushed): nothing yet.
+Since the gate 0.8.1709 (fast releases, not pushed): nothing yet.

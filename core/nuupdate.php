@@ -563,11 +563,12 @@ final class NuUpdate
 				$z->addFile($tmp, self::SQL_ENTRY);
 				$z->setCompressionName(self::SQL_ENTRY, ZipArchive::CM_STORE);   // already gzip
 			}
-			// SQLite, whole database: also a copy of the database file (VACUUM INTO – consistent while others work); restored without reading SQL
-			if ($sql !== null && $sqlScope === 'all' && $db->type === 'sqlite' && !empty($sql['complete'])) {
+			// SQLite: also a copy of the database file (the tables of the scope), restored without reading SQL
+			if ($sql !== null && $db->type === 'sqlite' && !empty($sql['complete'])) {
 				$fileCopy = $dir . '/.' . $name . '.sqlite.tmp';
 				try {
-					$db->exec('VACUUM INTO ' . $db->quote($fileCopy));
+					NuSqlDump::copyFile($fileCopy, $sqlScope, $withoutLogs);
+					$sql['missing'] = [];                                     // the file has everything
 					$z->addFile($fileCopy, self::DB_FILE_ENTRY);
 					$tmpJson[] = $fileCopy;
 					$sql['file'] = (int)filesize($fileCopy);
@@ -627,7 +628,7 @@ final class NuUpdate
 	}
 
 	public const SQL_ENTRY = 'db/database.sql.gz';
-	/** SQLite: copy of the database file next to the dump (backups of the whole database). */
+	/** SQLite: copy of the database file next to the dump. */
 	public const DB_FILE_ENTRY = 'db/database.sqlite';
 
 	public static function loadDump(): bool

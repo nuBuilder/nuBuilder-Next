@@ -221,6 +221,7 @@ final class NuUpdatePage
 		nu_flash('success', t('upd_backup_done', $name));
 		if ($sql && $sql['complete']) nu_flash('success', t('upd_sql_done', $sql['tables'], number_format((int)$sql['rows'], 0, '.', "'"), NuFile::size((int)$sql['bytes'])));
 		elseif ($sql) nu_flash('danger', t('upd_sql_incomplete', $sql['error'] !== '' ? $sql['error'] : '?'));
+		if ($sql && $sql['complete'] && !empty($sql['missing'])) nu_flash('warning', t('rst_missing', implode(', ', (array)$sql['missing'])));
 		nu_redirect(nu_url('update', ['tab' => 'backups']) . '#backups');
 	}
 
@@ -290,7 +291,8 @@ final class NuUpdatePage
 		if ($r['mismatch']) nu_flash('warning',
 			t('rst_verify_diff', count($r['mismatch']), implode(', ', array_map(static fn($t, $c) => $t . ' ' . $c[0] . ' → ' . $c[1], array_keys($r['mismatch']), $r['mismatch']))));
 		elseif ($r['checked']) nu_flash('success', t('rst_verify_ok', $r['checked']));
-		if ($r['skipped']) nu_flash('warning', t('dbr_done_skipped', count($r['skipped']), implode(', ', $r['skipped'])) . ($r['skipped_sql'] ? ' ' . t('views_skipped_log') : ''));
+		if ($r['skipped']) nu_flash('warning', t('rst_skipped', count($r['skipped']), implode(', ', $r['skipped'])));
+		if ($r['changed']) nu_flash('warning', t('rst_changed', implode(' · ', $r['changed'])));
 		if ($r['safety'] !== '') nu_flash('info', t('rst_done_safety', $r['safety']));
 		nu_redirect(nu_url('update', ['tab' => 'backups']) . '#backups');
 	}

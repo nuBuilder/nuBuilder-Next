@@ -19,15 +19,25 @@ final class NuSqlite
 {
 	// ------------------------------------------------------------------ connection
 
+	/** Functions whose result depends on their arguments only: SQLite allows those in an index or a generated column – an application's
+	 *  index on lower(name) made the whole database unusable for DDL when our lower() did not say so. */
+	private const PURE = ['lower', 'upper', 'lcase', 'ucase', 'concat', 'left', 'right', 'locate', 'position', 'substring_index', 'field', 'find_in_set',
+		'year', 'month', 'day', 'dayofmonth', 'hour', 'minute', 'second', 'if', 'isnull', 'like', 'truncate', 'greatest', 'least', 'regexp', 'json_unquote'];
+
+	/** Marks a statement in SQLite's own words in a dump: run as it is, not read as MySQL (NuSqlDump::writeSqlite, NuSqlImport). */
+	public const RAW = '/*nunext-sqlite*/';
+
 	public static function setup(PDO $pdo): void
 	{
 		foreach (['PRAGMA journal_mode = WAL', 'PRAGMA busy_timeout = 15000', 'PRAGMA synchronous = NORMAL', 'PRAGMA foreign_keys = OFF'] as $p) {
 			try { $pdo->exec($p); } catch (Throwable $ig) { nu_ignored($ig, 'sqlite pragma'); }   // :memory: has no WAL – expected there
 		}
-		$add = class_exists('Pdo\\Sqlite') && $pdo instanceof \Pdo\Sqlite
-			? static fn(string $n, callable $f, int $a) => $pdo->createFunction($n, $f, $a)
-			: static fn(string $n, callable $f, int $a) => $pdo->sqliteCreateFunction($n, $f, $a);
-		foreach (self::functions($pdo) as $name => [$fn, $args]) $add($name, $fn, $args);
+		$own = class_exists('Pdo\\Sqlite') && $pdo instanceof \Pdo\Sqlite;
+		$flag = $own ? (int)constant('Pdo\\Sqlite::DETERMINISTIC') : PDO::SQLITE_DETERMINISTIC;
+		$add = $own
+			? static fn(string $n, callable $f, int $a, int $fl = 0) => $pdo->createFunction($n, $f, $a, $fl)   // @phpstan-ignore class.notFound
+			: static fn(string $n, callable $f, int $a, int $fl = 0) => $pdo->sqliteCreateFunction($n, $f, $a, $fl);
+		foreach (self::functions($pdo) as $name => [$fn, $args]) $add($name, $fn, $args, in_array($name, self::PURE, true) ? $flag : 0);
 		// MySQL's _ci collations: case AND accents do not count ('é' = 'E') – SQLite's own NOCASE knows only A–Z, its LIKE too
 		$coll = class_exists('Pdo\\Sqlite') && $pdo instanceof \Pdo\Sqlite
 			? static fn(string $n, callable $f) => $pdo->createCollation($n, $f)
@@ -470,6 +480,7 @@ final class NuSqlite
 	 */
 	public static function fromDump(string $sql): string
 	{
+		if (str_starts_with($sql, self::RAW)) return $sql;
 		$t = self::tokens($sql, true);
 		$first = self::next($t, 0);
 		$w = self::words($t, $first, 3);
@@ -483,7 +494,8 @@ final class NuSqlite
 				$t[$k][1] = "X'" . substr($tok[1], 2) . "'";
 			} elseif ($tok[0] === 'w' && preg_match('/^_(utf8mb4|utf8mb3|utf8|latin1|binary|ascii)$/i', $tok[1])) {
 				$j = self::next($t, $k + 1);
-				if (($t[$j][0] ?? '') === 's' || ($t[$j][0] ?? '') === 'x') $t[$k][1] = '';
+				if (($t[$j][0] ?? '') === 's' && strtolower($tok[1]) === '_binary') { $t[$j] = ['x', "X'" . bin2hex(self::unescape((string)$t[$j][1])) . "'"]; $t[$k][1] = ''; }
+				elseif (($t[$j][0] ?? '') === 's' || ($t[$j][0] ?? '') === 'x') $t[$k][1] = '';
 			} elseif ($tok[0] === 'w' && strtolower($tok[1]) === 'b' && ($t[$k + 1][0] ?? '') === 's') {   // b'0101'
 				$bits = trim((string)$t[$k + 1][1], "'");
 				$t[$k][1] = (string)bindec($bits); $t[$k + 1] = [' ', ''];
@@ -509,12 +521,21 @@ final class NuSqlite
 		foreach ($db->all("SELECT name FROM pragma_index_list(?)", [$table]) as $ix) {
 			foreach ($db->all('SELECT name FROM pragma_index_info(?)', [(string)$ix['name']]) as $r) $keyed[strtolower((string)$r['name'])] = true;
 		}
-		foreach ($db->all('SELECT * FROM pragma_table_info(?) ORDER BY cid', [$table]) as $c) {
+		$info = $db->all('SELECT * FROM pragma_table_info(?) ORDER BY cid', [$table]);
+		// SQLite stores what it is given, whatever the declared length: the longest text and the largest whole number of each column
+		$big = [];
+		$dq = static fn(string $n) => '"' . str_replace('"', '""', $n) . '"';
+		$sel = array_map(static fn($c) => 'MAX(length(' . $dq((string)$c['name']) . ')), MAX(typeof(' . $dq((string)$c['name']) . ") = 'integer' AND " . $dq((string)$c['name']) . ' NOT BETWEEN -2147483648 AND 2147483647)', $info);
+		if ($sel && ($m2 = $db->pdo()->query('SELECT ' . implode(', ', $sel) . ' FROM ' . $dq($table))->fetch(PDO::FETCH_NUM))) {
+			foreach ($info as $k => $c) $big[(string)$c['name']] = ['len' => (int)$m2[2 * $k], 'big' => (int)$m2[2 * $k + 1] === 1];
+		}
+		foreach ($info as $c) {
 			$type = (string)$c['type'] !== '' ? strtolower((string)$c['type']) : 'text';
 			if (((int)$c['pk'] > 0 || isset($keyed[strtolower((string)$c['name'])])) && preg_match('/^(tiny|medium|long)?(text|blob)$/', $type, $km)) $type = $km[2] === 'blob' ? 'varbinary(255)' : 'varchar(255)';
 			$isAuto = $auto && (int)$c['pk'] === 1 && strtoupper((string)$c['type']) === 'INTEGER';
 			if ($isAuto) $type = 'int';
 			$type = match ($type) { 'integer' => 'int', 'real' => 'double', 'blob' => 'longblob', default => $type };
+			$type = self::mysqlType($type, (array)($big[(string)$c['name']] ?? []), isset($keyed[strtolower((string)$c['name'])]) || (int)$c['pk'] > 0);
 			$d = $q((string)$c['name']) . ' ' . $type . ((int)$c['notnull'] === 1 || $isAuto ? ' NOT NULL' : (preg_match('/^timestamp/', $type) ? ' NULL' : ''));
 			if ($c['dflt_value'] !== null) {
 				$dv = trim((string)$c['dflt_value']);
@@ -529,13 +550,40 @@ final class NuSqlite
 		}
 		ksort($pk);
 		if ($pk) $lines[] = '  PRIMARY KEY (' . implode(', ', $pk) . ')';
-		foreach ($db->all("SELECT il.name AS n, il.`unique` AS u FROM pragma_index_list(?) il WHERE il.origin = 'c'", [$table]) as $ix) {
-			$cols = array_map(static fn($r) => $q((string)$r['name']), $db->all('SELECT name FROM pragma_index_info(?) ORDER BY seqno', [(string)$ix['n']]));
-			if (!$cols) continue;
+		foreach ($db->all("SELECT il.name AS n, il.`unique` AS u, il.partial AS p FROM pragma_index_list(?) il WHERE il.origin = 'c'", [$table]) as $ix) {
+			$names = array_column($db->all('SELECT name FROM pragma_index_info(?) ORDER BY seqno', [(string)$ix['n']]), 'name');
+			if (!$names || in_array(null, $names, true)) continue;            // an index on an expression: MySQL writes those differently
+			$cols = array_map(static fn($n) => $q((string)$n), $names);
+			if ((int)$ix['p']) $ix['u'] = 0;                                    // unique only for some rows: MySQL has no such index
 			$short = (string)preg_replace('/^' . preg_quote($table . '__', '/') . '/', '', (string)$ix['n']);
 			$lines[] = '  ' . ((int)$ix['u'] ? 'UNIQUE ' : '') . 'KEY ' . $q($short) . ' (' . implode(', ', $cols) . ')';
 		}
 		return 'CREATE TABLE ' . $q($table) . " (\n" . implode(",\n", $lines) . "\n)";
+	}
+
+	/**
+	 * A type MySQL knows, wide enough for what the column holds: SQLite takes any word as a type (ANY, STRING, CLOB …) and keeps
+	 * texts longer than VARCHAR(n) and 64-bit numbers in an INT. $key: part of a key – no LONGTEXT there.
+	 */
+	private static function mysqlType(string $type, array $big, bool $key): string
+	{
+		$base = (string)preg_replace('/[\s(].*$/s', '', trim($type));
+		$known = ['tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'numeric', 'dec', 'fixed', 'float', 'double', 'bit', 'bool', 'boolean', 'date', 'datetime', 'timestamp', 'time',
+			'year', 'char', 'varchar', 'binary', 'varbinary', 'tinytext', 'text', 'mediumtext', 'longtext', 'tinyblob', 'blob', 'mediumblob', 'longblob', 'enum', 'set', 'json'];
+		$len = max(255, (int)($big['len'] ?? 0));
+		$text = $key && $len <= 700 ? "varchar($len)" : 'longtext';
+		if (!in_array($base, $known, true)) {                                  // by SQLite's own rules for unknown types
+			if (str_contains($base, 'int')) return 'bigint';
+			if (preg_match('/blob/', $base)) return 'longblob';
+			if (preg_match('/real|floa|doub/', $base)) return 'double';
+			return $text;
+		}
+		if (preg_match('/^(tiny|small|medium)?int$/', $base) && !empty($big['big'])) return 'bigint';
+		if (in_array($base, ['varchar', 'char'], true)) {
+			$max = preg_match('/\((\d+)\)/', $type, $m) ? (int)$m[1] : 0;
+			if ($max === 0 || $max < (int)($big['len'] ?? 0)) return $text;
+		}
+		return in_array($base, ['varbinary'], true) && !str_contains($type, '(') ? 'varbinary(255)' : $type;
 	}
 
 	/** SQL as SQLite stores it (sqlite_master) with "names" as `names` – how MySQL and the translation here read a name. */
@@ -544,6 +592,7 @@ final class NuSqlite
 		$t = self::tokens($sql);
 		foreach ($t as $k => $tok) {
 			if ($tok[0] === 's' && $tok[1][0] === '"') $t[$k][1] = '`' . str_replace(['""', '`'], ['"', '``'], substr($tok[1], 1, -1)) . '`';
+			elseif ($tok[0] === 's' && str_contains($tok[1], '\\')) $t[$k][1] = str_replace('\\', '\\\\', $tok[1]);   // MySQL reads \ as an escape
 		}
 		return self::text($t);
 	}
@@ -599,6 +648,7 @@ final class NuSqlite
 	 */
 	public static function prepare(NuDB $db, string $sql, callable $raw): string
 	{
+		if (str_starts_with($sql, self::RAW)) return substr($sql, strlen(self::RAW));
 		$first = (string)preg_replace('~^(?:\s+|--[^\n]*(?:\n|$)|/\*(?!!).*?\*/)*~s', '', $sql);   // comments in front (dumps)
 		if (preg_match('/^(?:\(\s*)*([A-Za-z]+)/', $first, $m) !== 1) return $sql;
 		$verb = strtoupper($m[1]);

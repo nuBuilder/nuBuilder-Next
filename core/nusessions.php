@@ -42,6 +42,7 @@ final class NuSessions
 				$n = $db->update('zzzzsys_nunext_session', ['last_seen' => self::now(), 'seen_ts' => time(), 'ip' => mb_substr(nu_client_ip(), 0, 45)], 'zzzzsys_nunext_session_id', $key);
 				if ($n === 0 && !$db->value('SELECT COUNT(*) FROM zzzzsys_nunext_session WHERE zzzzsys_nunext_session_id = ?', [$key])) return false;   // ended by the globeadmin
 				NuVendor::touch();
+				NuExternalApps::touch();
 			} else {
 				if (is_array($known) && $known['key'] !== '') {   // id regenerated
 					$db->delete('zzzzsys_nunext_session', 'zzzzsys_nunext_session_id', (string)$known['key']);
@@ -83,11 +84,13 @@ final class NuSessions
 		nu_db()->run('DELETE FROM zzzzsys_nunext_session WHERE user_id <> ? AND last_seen < ?', ['globeadmin', nu_db()->stamp(time() - nu_session_timeout(false))]);
 		nu_db()->run('DELETE FROM zzzzsys_nunext_session WHERE user_id = ? AND last_seen < ?', ['globeadmin', nu_db()->stamp(time() - nu_session_timeout(true))]);
 		NuVendor::purge();
+		NuExternalApps::purge();
 	}
 
 	public static function end(string $key): int
 	{
 		NuVendor::forget($key);
+		NuExternalApps::forget($key);
 		return nu_db()->delete('zzzzsys_nunext_session', 'zzzzsys_nunext_session_id', $key);
 	}
 

@@ -455,7 +455,7 @@ final class NuClonerRefs
 			$rows = $db->all('SELECT name AS n, type AS t, 0 AS i, pk AS k FROM pragma_table_xinfo(?) WHERE hidden = 0', [$t]);
 		} else {
 			$rows = $db->all("SELECT COLUMN_NAME AS n, DATA_TYPE AS t, 0 AS i, CASE WHEN COLUMN_KEY = 'PRI' THEN 1 ELSE 0 END AS k FROM information_schema.COLUMNS
-				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION", [$t]);
+				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND " . NuDB::STORED_COLUMNS . ' ORDER BY ORDINAL_POSITION', [$t]);
 		}
 		$bin = ['varbinary', 'binary', 'image', 'blob', 'tinyblob', 'mediumblob', 'longblob', 'geometry', 'geography', 'hierarchyid'];
 		$kind = array_map(static fn($r) => in_array(strtolower((string)$r['t']), $bin, true) ? 'bin' : (strtolower((string)$r['t']) === 'bit' ? 'bit' : ''), $rows);
@@ -468,7 +468,8 @@ final class NuClonerRefs
 		if ($x === null) return 'NULL';
 		if (is_resource($x)) $x = (string)stream_get_contents($x);
 		if (is_bool($x)) $x = (int)$x;
-		if (is_int($x) || is_float($x)) return (string)$x;
+		if (is_float($x)) return NuDB::floatText($x);
+		if (is_int($x)) return (string)$x;
 		$x = (string)$x;
 		if ($kind === 'bit' && ctype_digit($x)) return $x;
 		if ($kind === 'bin' || !mb_check_encoding($x, 'UTF-8')) return $x === '' ? ($ms ? '0x' : "''") : '0x' . bin2hex($x);

@@ -33,6 +33,44 @@
 		return out;
 	}
 
+	// A save without an answer: the entries stay in the form and the person decides when to send them again. The server may have saved
+	// before the connection broke – each save carries an id, the same content keeps it (NuSaveOnce answers with the first result), and
+	// changed content names the ids that got no answer.
+	var lostSaves = [];
+	function saveTicket(payload) {
+		delete payload.save_id; delete payload.save_prev;
+		var sig = JSON.stringify(payload), same = lostSaves.filter(function (l) { return l.sig === sig; })[0];
+		var id = same ? same.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
+		payload.save_id = id;
+		payload.save_prev = lostSaves.filter(function (l) { return l.id !== id; }).map(function (l) { return l.id; });
+		return {id: id, sig: sig};
+	}
+	function noConnection(again) {
+		var title = M.net_title, text = M.net_kept;
+		if (!$.confirm) { if (window.confirm(title + '\n\n' + text + '\n\n' + M.net_retry + '?')) again(); return; }
+		var back = function () { $('#nuNoConnection .nuNetBack').prop('hidden', false); };
+		$.confirm({
+			title: esc(title), content: '<div id="nuNoConnection"><p>' + esc(text) + '</p><p class="nuNetBack fw-semibold mb-0" role="status" hidden>' + esc(M.net_back) + '</p></div>',
+			useBootstrap: false, boxWidth: Math.min(480, window.innerWidth - 24) + 'px', type: 'orange', icon: 'bi bi-wifi-off',
+			onOpenBefore: function () { window.addEventListener('online', back); },
+			onDestroy: function () { window.removeEventListener('online', back); },
+			buttons: {retry: {text: M.net_retry, btnClass: 'btn-orange', action: again}, stay: {text: M.net_stay}}
+		});
+	}
+	/** An earlier save without an answer did arrive, and the form was changed since: saving again would write its new rows twice. */
+	function savedBefore(id) {
+		var open = function () {
+			N.edited = false;
+			$('#nuEditForm .nuEdited').removeClass('nuEdited');
+			var u = new URL(window.location.href);
+			u.searchParams.set('r', id);
+			window.location.replace(u.toString());
+		};
+		if (!$.confirm) { if (window.confirm(M.net_arrived)) open(); return; }
+		$.confirm({title: esc(M.net_arrived_title), content: '<div id="nuSavedBefore">' + esc(M.net_arrived) + '</div>', useBootstrap: false,
+			boxWidth: Math.min(480, window.innerWidth - 24) + 'px', type: 'orange', buttons: {open: {text: M.net_open, btnClass: 'btn-orange', action: open}, cancel: {text: M.cancel}}});
+	}
+
 	api('nuSaveAction', function (close) {      // nuBuilder: nuSaveAction(true) = Save & Close (back to the previous breadcrumb)
 		syncEditors();
 		var then = N.afterSave; N.afterSave = null;       // set by the leave dialog: where to go after a successful save
@@ -75,8 +113,10 @@
 			var pre = window.nuNextRules.check(values, subs);
 			if (pre.errors.length) { btn.prop('disabled', false); nuDisplayError({errors: pre.errors}); return; }
 		}
-		var send = function () { call('save', payload).then(function (res) {
+		var ticket = null;
+		var send = function () { ticket = saveTicket(payload); call('save', payload).then(function (res) {
 			btn.prop('disabled', false);
+			if (!res.ok && res.saved_before) { savedBefore(res.saved_before); return; }
 			if (!res.ok && res.conflict) { N.afterSave = then; showConflict(res.conflict, close); return; }
 			if (!res.ok && res.rules_warn && res.rules_warn.length && !(res.errors || []).length && window.nuNextRules) {   // warnings: save anyway?
 				window.nuNextRules.askWarnings(res.rules_warn, function () {
@@ -115,7 +155,12 @@
 			u.searchParams.set('r', openId);
 			u.searchParams.set('saved', '1');
 			window.location.replace(u.toString());
-		}, function (err) { btn.prop('disabled', false); nuMessage([esc(err.message)]); }); };
+		}, function (err) {
+			btn.prop('disabled', false);
+			if (!err.nuNet) { nuMessage([esc(err.message)]); return; }
+			if (!lostSaves.some(function (l) { return l.id === ticket.id; })) lostSaves.push(ticket);
+			noConnection(function () { btn.prop('disabled', true); send(); });
+		}); };
 		send();
 	});
 
@@ -198,6 +243,6 @@
 			var bc = N.breadcrumbs || [];
 			var back = bc.length > 1 && bc[bc.length - 2].url ? bc[bc.length - 2].url : N.base + '?p=home';
 			window.location.replace(back);
-		});
+		}, function (err) { nuMessage([esc(err.message)]); });
 	}
 

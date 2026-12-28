@@ -64,6 +64,8 @@ final class NuSess
 	public const PROJECT_FORM        = 'nu_prj_form';   // project form input after a failed save (pages/nuprojects.php)
 	public const FLASH               = 'nu_flash';   // messages for the next page (nu_flash)
 	public const VENDOR              = 'nu_vendor';   // database tool / File Manager sign-ins handed over (NuVendor)
+	public const SAVED_ONCE          = 'nu_saved_once'; // results of the last saves by the id the form gave them (NuSaveOnce)
+	public const EXTERNAL            = 'nu_external';   // the session made for external PHP programs: row, id, user, paths (NuExternalApps)
 	public const VENDOR_OPEN         = 'nu_vendor_open';   // one-time links that open a database tool in an app window (NuVendor)
 	public const UPDATE              = 'nu_update';   // checked update package waiting for Install (pages/nuupdate.php, NuAutoUpdate)
 	public const UPDATE_FOLDER       = 'nu_upd_folder';   // package picked from the _update folder (pages/nuupdate.php)

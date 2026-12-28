@@ -568,6 +568,8 @@ if (!$devUploadFirst) echo $finishedHtml; ?>
 						<li><?= h(t('rst_drops', (int)$rc['drops'])) ?></li>
 						<?php if (!empty($rc['without_logs'])): ?><li><?= h(t('rst_nologs')) ?></li><?php endif; ?>
 						<?php if ($rc['version'] !== NU_VERSION): ?><li><?= h(t('rst_version_note', $rc['version'])) ?></li><?php endif; ?>
+						<?php if (!empty($rc['missing'])): ?><li id="rstMissing" class="text-warning-emphasis"><?= h(t('rst_missing', implode(', ', $rc['missing']))) ?></li><?php endif; ?>
+						<?php if (!empty($rc['old'])): ?><li id="rstOld" class="text-warning-emphasis"><?= h(t('rst_old_note', $rc['version'])) ?></li><?php endif; ?>
 						<li id="rstSafetyNote"><?= h(t('rst_backup_always')) ?></li>
 						<?php if (!empty($rc['counts'])): ?><li id="rstVerifyNote"><?= h(t('rst_verify_note', (int)$rc['counts'])) ?></li><?php endif; ?>
 						<?php if (!empty($rc['file'])): ?><li id="rstFileNote"><?= h(t('rst_file_note')) ?></li><?php endif; ?>
@@ -690,6 +692,8 @@ if (!$devUploadFirst) echo $finishedHtml; ?>
 								<?php $sq = $b['sql']; if ($sq): // database part: complete / incomplete / removed by the keep rule ?>
 									<?php if (!empty($sq['removed'])): ?>
 										<span class="badge ms-2 text-bg-light border text-body-secondary" title="<?= h(t('upd_sql_removed_hint')) ?>"><i class="bi bi-database-dash me-1"></i><?= h(t('upd_sql_removed')) ?></span>
+									<?php elseif (!empty($sq['complete']) && !empty($sq['missing'])): ?>
+										<span class="badge ms-2 text-bg-warning bkMissing" title="<?= h(t('rst_missing', implode(', ', (array)$sq['missing']))) ?>"><i class="bi bi-database-exclamation me-1"></i>SQL <?= h(NuFile::size((int)($sq['bytes'] ?? 0))) ?></span>
 									<?php elseif (!empty($sq['complete'])): ?>
 										<span class="badge ms-2 text-bg-success"
 											title="<?= h(t('upd_sql_badge_hint', t('upd_bk_scope_' . ($sq['scope'] ?? 'all')), (int)($sq['tables'] ?? 0), number_format((int)($sq['rows'] ?? 0), 0, '.', "'"))) ?>"><i class="bi bi-database me-1"></i>SQL <?= h(NuFile::size((int)($sq['bytes'] ?? 0))) ?></span>

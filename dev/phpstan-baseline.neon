@@ -183,7 +183,7 @@ parameters:
 		-
 			message: '#^Negated boolean expression is always true\.$#'
 			identifier: booleanNot.alwaysTrue
-			count: 1
+			count: 2
 			path: ../core/nuappcloner.php
 
 		-
@@ -195,7 +195,7 @@ parameters:
 		-
 			message: '#^Unreachable statement \- code above always terminates\.$#'
 			identifier: deadCode.unreachable
-			count: 1
+			count: 2
 			path: ../core/nuappcloner.php
 
 		-

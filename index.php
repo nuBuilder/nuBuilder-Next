@@ -81,6 +81,7 @@ $routes = [
 	'securitycheck' => [],
 	'gettingready' => [],   // Getting ready checklist after the installation (NuReady)
 	'ipaccess'    => [],   // IP access (pages/nuipaccess.php)
+	'externalapps' => [],  // External PHP programs (pages/nuexternalapps.php)
 	'sso'         => ['public' => true],   // single sign-on (pages/nusso.php: settings, start, return from the provider)
 	'passkey'     => ['public' => true, 'json' => true],   // passkeys (pages/nupasskey.php): add, second factor, sign-in, confirmation
 	'pwpolicy'    => [],   // password policy (pages/nupwpolicy.php)

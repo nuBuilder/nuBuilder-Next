@@ -82,6 +82,7 @@ final class NuSettingsHub
 			'users'      => self::toolPages('users'),
 			'security'   => [$can('securitycheck') ? ['securitycheck', t('secchk_title'), nu_url('securitycheck'), 'securitycheck', true] : null,
 				self::ga() ? ['ipaccess', t('ipa_title'), nu_url('ipaccess'), 'ipaccess', true] : null,
+				self::ga() ? ['externalapps', t('xapp_title'), nu_url('externalapps'), 'externalapps', true] : null,
 				self::ga() ? ['sso', t('sso_title'), nu_url('sso'), 'sso', true] : null,
 				$can('signup') ? ['signups', t('su_title'), nu_url('signups'), 'signups', true] : null,
 				$can('securitycheck') ? ['pwpolicy', t('pwp_title'), nu_url('pwpolicy'), 'pwpolicy', true] : null],
@@ -241,6 +242,7 @@ final class NuSettingsHub
 		if ($can('securitycheck')) $add('security', t('pwp_title'), t('pwp_sub'), nu_url('pwpolicy'), 'password length leaked pwned expiry change complexity');
 		if ($can('signup')) $add('security', t('su_title'), t('su_hint'), nu_url('signups'), 'registration register sign up signup create account self invitation invite approve', t(NuSignup::settings()['on'] ? 'sh_on' : 'sh_off'));
 		if (self::ga()) $add('security', t('sso_title'), t('sso_sub'), nu_url('sso'), 'sso single sign-on openid oidc entra azure google keycloak okta microsoft', t(NuSso::on() ? 'sh_on' : 'sh_off'));
+		if (self::ga()) $add('security', t('xapp_title'), t('xapp_hint'), nu_url('externalapps'), 'external php program script app session nubuilder_session_data PHPSESSID cookie forte', t(NuExternalApps::settings()['on'] ? 'sh_on' : 'sh_off'));
 		if (self::ga()) $add('security', t('ipa_on'), t('ipa_on_tip'), nu_url('ipaccess'), 'ip address network range cidr allow', t(NuIpAccess::on() ? 'sh_on' : 'sh_off'));
 		if ($can('securitycheck')) {
 			$set = NuSecurity::settings();

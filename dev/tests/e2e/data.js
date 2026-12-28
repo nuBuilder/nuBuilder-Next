@@ -874,7 +874,7 @@ T.app_cloner_move = async (s) => {
 	const cfg = fs.readFileSync(path.join(SITE, 'nuconfig.php'), 'utf8');
 	const dbFile = (cfg.match(/\$nuConfigDBName\s*=\s*"([^"]+)"/) || [])[1];
 	const dbCopy = path.join(path.dirname(dbFile), name + '.db');
-	const my = (q) => execSync('mysql -unu -pnu -N ' + process.env.CL_DB, { input: q }).toString().trim();
+	const my = (q) => realExec('mysql -unu -pnu -N ' + process.env.CL_DB, { input: q }).toString().trim();
 	const browser = s.ga.context().browser();
 	const ctxs = [];
 	try {
