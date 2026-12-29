@@ -610,5 +610,7 @@
     "945d25aedc35": "L’historique des modifications sur la page <em>Mise à jour</em> montre ce qu’apporte chaque nouvelle version.",
     "c4d9d234b1e4": "Supprimez ce que ce tutoriel a créé quand vous n’en avez plus besoin : le formulaire et la table `tutorial_task`, la procédure `tutorial_hello`, l’utilisateur `tutorial_user` et le niveau d’accès `tutorial_level` (des leçons avancées aussi `tutorial_page`, `tutorial_contact` et le champ utilisateur personnalisé `location`) – ainsi que les données d’exemple (<em>Données d’exemple → Supprimer</em>).",
     "a7ebabf8923c": "Marquez cette leçon comme terminée – et commencez à créer votre propre application.",
-    "93e0b026bc56": "Sans surveillance : `php nucron.php update --github` (ou `--zip=…`, `--dry-run`, `--backup=…` ; `--quiet` pour une tâche planifiée : aucune sortie tant que la version la plus récente est installée) – à exécuter avec l’utilisateur du serveur web. La même chose est possible par l’API REST."
+    "93e0b026bc56": "Sans surveillance : `php nucron.php update --github` (ou `--zip=…`, `--dry-run`, `--backup=…` ; `--quiet` pour une tâche planifiée : aucune sortie tant que la version la plus récente est installée) – à exécuter avec l’utilisateur du serveur web. La même chose est possible par l’API REST.",
+    "6bca2f2d1246": "<em>Tout mettre à jour</em> met à jour en une fois toutes les bibliothèques utilisées : les anciennes et les nouvelles versions sont d’abord listées, chaque bibliothèque est testée après l’installation et la version précédente est rétablie quand un test échoue.",
+    "8a0b7ccd7ee3": "`--libs` met aussi à jour les paquets de bibliothèques installés. Une option inconnue ou mal orthographiée arrête la commande avant que quoi que ce soit ne soit installé."
 }

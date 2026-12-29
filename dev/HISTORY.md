@@ -2,7 +2,14 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
-Up to the gate 0.8.1713, newest first:
+Up to the gate 0.8.1717, newest first:
+- 0.8.1716 Update → Libraries "Update all" (#lpUpdateAll, form #lpAllForm, asks through nulibpacks.js): NuLibs::updatable() {take, kept} / rolledBack(); NuLibs::installTested() = install +
+  selfTest + back to the version before, used by the page's lp_install and by NuAutoUpdate::packs() (not by the upload of a pack); header tick: updates → all → none; e2e libs_update_all
+- 0.8.1715 NuAutoUpdate::arguments(): the options of `nucron.php update` (CLI_SWITCHES / CLI_VALUES – a new option goes in there); unknown ones end with exit code 2 (before: ignored, a
+  misspelled --dry-run installed); --ignore-integrity arrives
+- 0.8.1714 `nucron.php update … --libs` (alone = only the packs): NuAutoUpdate::packs() updates the library packs in use from the GitHub release "libraries" – never a new slot, never a
+  version that lies in vendor/packs without being active (= rolled back), selfTest() afterwards, on fail rollback; withPacks() joins the reports; after an installed update it runs in a new
+  PHP process ($child in nucron.php). CLI only, not in the REST API. NuGitHub::$transport now sits in get() (downloads too). e2e update_libs (needs the signing key, skipped on CI)
 - 0.8.1713 release gate: translations of the help up to date
 - 0.8.1712 (not pushed) breadcrumbs count as in Forte: a record not opened from its list carries that list with the mark 'own' (NuFormPage::edit, kept by NuTrail::store, removed in
   pages/nuform.php when it takes the place of Home) – shown and used by Back, but not counted: countedCrumbs() (030-formatting.js) for nuGetBreadcrumb(n), nuFORM.breadcrumbs and

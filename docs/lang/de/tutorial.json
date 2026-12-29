@@ -610,5 +610,7 @@
     "945d25aedc35": "Der Änderungsverlauf auf der Seite <em>Aktualisieren</em> zeigt, was jede neue Version bringt.",
     "c4d9d234b1e4": "Aufräumen, was in diesem Tutorial entstanden ist, sobald es nicht mehr gebraucht wird: das Formular und die Tabelle `tutorial_task`, die Prozedur `tutorial_hello`, den Benutzer `tutorial_user` und die Zugriffsstufe `tutorial_level` (aus den fortgeschrittenen Lektionen auch `tutorial_page`, `tutorial_contact` und das eigene Benutzerfeld `location`) – und die Beispieldaten (<em>Beispieldaten → Entfernen</em>).",
     "a7ebabf8923c": "Diese Lektion als erledigt markieren – und mit der eigenen Anwendung beginnen.",
-    "93e0b026bc56": "Unbeaufsichtigt: `php nucron.php update --github` (oder `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` für eine geplante Aufgabe: keine Ausgabe, solange das neueste Release installiert ist) – als Benutzer des Webservers ausführen. Dasselbe ist über die REST-API möglich."
+    "93e0b026bc56": "Unbeaufsichtigt: `php nucron.php update --github` (oder `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` für eine geplante Aufgabe: keine Ausgabe, solange das neueste Release installiert ist) – als Benutzer des Webservers ausführen. Dasselbe ist über die REST-API möglich.",
+    "6bca2f2d1246": "<em>Alle aktualisieren</em> aktualisiert alle verwendeten Bibliotheken auf einmal: Zuerst werden die alten und die neuen Versionen aufgelistet, nach der Installation wird jede Bibliothek getestet, und bei einem fehlgeschlagenen Test wird auf die vorherige Version zurückgegangen.",
+    "8a0b7ccd7ee3": "`--libs` aktualisiert auch die installierten Bibliothekspakete. Eine unbekannte oder falsch geschriebene Option bricht den Befehl ab, bevor etwas installiert wird."
 }

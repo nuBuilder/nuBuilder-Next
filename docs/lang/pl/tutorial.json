@@ -610,5 +610,7 @@
     "945d25aedc35": "Historia zmian na stronie <em>Aktualizacja</em> pokazuje, co wnosi każda nowa wersja.",
     "c4d9d234b1e4": "Gdy nie będzie już potrzebne to, co powstało w tym samouczku, usuń to: formularz i tabelę `tutorial_task`, procedurę `tutorial_hello`, użytkownika `tutorial_user` i poziom dostępu `tutorial_level` (z lekcji zaawansowanych także `tutorial_page`, `tutorial_contact` i własne pole użytkownika `location`) – oraz dane przykładowe (<em>Dane przykładowe → Usuń</em>).",
     "a7ebabf8923c": "Oznacz tę lekcję jako ukończoną – i zacznij budować własną aplikację.",
-    "93e0b026bc56": "Bez nadzoru: `php nucron.php update --github` (lub `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` dla zadania zaplanowanego: brak danych wyjściowych, dopóki zainstalowane jest najnowsze wydanie) – uruchamiaj jako użytkownik serwera WWW. To samo jest możliwe przez REST API."
+    "93e0b026bc56": "Bez nadzoru: `php nucron.php update --github` (lub `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` dla zadania zaplanowanego: brak danych wyjściowych, dopóki zainstalowane jest najnowsze wydanie) – uruchamiaj jako użytkownik serwera WWW. To samo jest możliwe przez REST API.",
+    "6bca2f2d1246": "<em>Zaktualizuj wszystkie</em> aktualizuje naraz każdą używaną bibliotekę: najpierw wymienia stare i nowe wersje, po instalacji testuje każdą bibliotekę, a gdy test się nie powiedzie, wraca do poprzedniej wersji.",
+    "8a0b7ccd7ee3": "`--libs` aktualizuje także zainstalowane pakiety bibliotek. Nieznana lub błędnie wpisana opcja zatrzymuje polecenie, zanim cokolwiek zostanie zainstalowane."
 }

@@ -22,7 +22,7 @@ final class NuGitHub
 	private const MAX_DOWNLOAD = 64 * 1048576;
 	/** Automatic check (before: on / off = once a day): never, once a day, a week or a month – value = days. */
 	public const EVERY = ['never' => 0, 'day' => 1, 'week' => 7, 'month' => 30];
-	/** Tests: answers check() instead of GitHub – fn(string $url): string, may throw. */
+	/** Tests: answers get() instead of GitHub – fn(string $url): string, may throw. */
 	public static ?Closure $transport = null;
 
 	/** @return array{repo: string, pre: bool, auto: bool, every: string, checked_at: int, latest: ?array, error: string} */
@@ -95,7 +95,7 @@ final class NuGitHub
 		$s['checked_at'] = time();
 		try {
 			$url = sprintf(self::API, $s['repo']);
-			$json = self::$transport ? (string)(self::$transport)($url) : self::get($url, 1048576, 15);
+			$json = self::get($url, 1048576, 15);
 			$list = json_decode($json, true);
 			if (!is_array($list) || !array_is_list($list)) throw new RuntimeException(t('gh_err_answer'));
 			$s['latest'] = self::pick($list, $s['pre']);
@@ -223,6 +223,12 @@ final class NuGitHub
 		$headers = ['Accept: ' . ($file || $raw ? 'application/octet-stream' : 'application/vnd.github+json'), 'X-GitHub-Api-Version: 2022-11-28', 'User-Agent: nuBuilder-Next/' . NU_VERSION];
 		for ($hop = 0; $hop < 6; $hop++) {
 			if (!self::hostAllowed($url)) throw new RuntimeException(t('gh_err_host', (string)parse_url($url, PHP_URL_HOST)));
+			if (self::$transport) {
+				$body = (string)(self::$transport)($url);
+				if ($file === null) return $body;
+				file_put_contents($file, $body);
+				return '';
+			}
 			[$status, $location, $body] = function_exists('curl_init') ? self::curl($url, $headers, $max, $timeout, $file) : self::stream($url, $headers, $max, $timeout, $file);
 			if ($status >= 300 && $status < 400 && $location !== '') { $url = $location; continue; }
 			if ($status === 404) throw new RuntimeException(t('gh_err_404'));

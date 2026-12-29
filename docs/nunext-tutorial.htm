@@ -927,6 +927,7 @@ function nuBeforeSave() { return confirm('Save this task?'); }</code></pre>
 		<h3>Library packs and the File Manager</h3>
 		<ul>
 			<li>Seven libraries are not in the package but come as signed <strong>library packs</strong>: TCPDF (reports), PHPMailer (e-mail), TinyMCE (editor fields), and optionally phpMyAdmin, Adminer, Uppy (uploads) and PhpSpreadsheet (reading Excel files). <a data-open="update" data-args="tab=libraries">Update → Libraries</a> installs them from GitHub or as an uploaded zip, tests and rolls them back.</li>
+			<li><em>Update all</em> updates every library in use at once: it lists the old and the new versions first, tests each library after installing and goes back to the version before when a test fails.</li>
 			<li>The <strong>File Manager</strong> (nuFiles) is a custom page that comes with nuBuilder Next: it runs on the nuBuilder Next login, shows <em>shares</em> (folders) per permission item or access level, and has a recycle bin and older versions. The globeadmin sets it up with one click.</li>
 		</ul>
 		<div class="tut-task">
@@ -941,6 +942,7 @@ function nuBeforeSave() { return confirm('Save this task?'); }</code></pre>
 			<li><em>Update from GitHub</em> finds the newest release and looks for a new one automatically – never, daily, weekly or monthly; a new version shows a badge on the Update tile. Only signed packages can be installed.</li>
 			<li>A package can also be copied by FTP into the folder <code>_update</code> – useful for a small upload limit.</li>
 			<li>Unattended: <code>php nucron.php update --github</code> (or <code>--zip=…</code>, <code>--dry-run</code>, <code>--backup=…</code>; <code>--quiet</code> for a scheduled task: no output while the newest release is installed) – run it as the web server's user. The same is possible through the REST API.</li>
+			<li><code>--libs</code> also updates the installed library packs. An unknown or misspelled option stops the command before anything is installed.</li>
 			<li>Every update makes a backup first (default: all <code>zzzzsys_*</code> tables); <em>Rollback</em> brings back the program files.</li>
 		</ul>
 		<div class="tut-task">

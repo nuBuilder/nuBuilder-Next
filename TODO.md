@@ -458,6 +458,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Tom Select 2.7.0** (0.8.1131) – searchable selects in light / dark (caret, empty option first, search with ß / umlauts).
 
 ## Update page, backups and admin tools
+- [ ] **Update all library packs** (0.8.1716) – please verify on the live server: Update → Libraries → *Update all* with several packs from GitHub in one go (time limit of the server), then a test e-mail, an upload and a PDF report
 - [ ] **Sort by any column** (0.8.1607) – please verify on the live server: Users → *Newest first*, *Sort by* → Created on a phone; users from before the update got their created date from the log.
 - [ ] **Plugins, please verify** (0.8.1364) – on a live server: upload into plugins/ (folder rights of the web server; with an unwritable folder the copy by FTP), a plugin's tables on SQL Server (dropping them with Remove), a fatal PHP error inside a plugin's file (switched off at the end of the request), and a real third-party plugin against the API – which events / hooks are still missing.
 - [ ] **Dumps with views on a host without CREATE VIEW, please verify** (0.8.1454) – Reset database / installer with a dump holding views as a database user without the right: the check names the views, the import only runs with "Import without these views", their SQL is shown at the end; a backup restore leaves them out and logs their SQL.

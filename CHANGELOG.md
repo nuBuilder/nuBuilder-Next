@@ -3,6 +3,32 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1717 – Release gate
+- Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
+- Help: *Update all* for the library packs, the self-test after installing, a cron job with a log file, and how to see when which version was installed on a
+  server; the tutorial names the new options.
+- The translations of the help are complete again in all ten languages.
+
+## 0.8.1716 – Update all library packs at once
+- **Update → Libraries: "Update all"** – one button installs every library pack that has a newer version. A dialogue first lists the old and
+  the new versions and marks a new major version. It shows from two updates on; libraries that are not installed and versions that were
+  rolled back are left out.
+- Every installation of a library from this page (*Update*, *Install / update selected*, *Update all*) is now followed by the self-test. If it
+  fails, the version used before comes back by itself, and the other libraries are still updated. The result is shown in the row.
+- The tick in the table's header first takes the libraries with an update, at the second click all – so a library without an update is no
+  longer installed again by accident.
+
+## 0.8.1715 – Unattended update: options are checked
+- Fixed: `php nucron.php update … --ignore-integrity` had no effect (only `--ignore-integrity=1` worked).
+- Safer: an unknown or misspelled option of `php nucron.php update` is refused (exit code 2) and nothing runs. Before, it was ignored, so `--dryrun` instead of
+  `--dry-run` installed the new version. Please check your scheduled tasks for misspelled options.
+
+## 0.8.1714 – Unattended update also for the library packs
+- New option `--libs` for unattended updates: `php nucron.php update --github --backup=sql --libs --quiet` also updates the library packs (TCPDF, PHPMailer,
+  TinyMCE …), also when nuBuilder Next itself is up to date; `php nucron.php update --libs` updates only the packs. Off without the option.
+- Only installed packs are updated, only signed ones are accepted, and the version before stays. Each pack is tested after installing: when the test fails, the
+  version before is in use again and the run ends with an error. A version you rolled back yourself is not installed again.
+
 ## 0.8.1713 – Release gate
 - Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
 - The translations of the help are complete again in all ten languages.

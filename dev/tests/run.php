@@ -2050,5 +2050,26 @@ check('App cloner: settings on one line of nuconfig.php', [$got['nuConfigDBType'
 	=== ['mysql', 'new', 3307, 'p$"', 'h'], json_encode($got));
 unlink($cfgFile);
 
+// Unattended update: the report of the library packs joins the one of nuBuilder Next
+$upd = ['ok' => true, 'status' => 'up_to_date', 'errors' => []];
+$tc = ['library' => 'TCPDF', 'from' => '7.1.2', 'to' => '7.1.3'];
+$got = NuAutoUpdate::withPacks($upd, ['ok' => true, 'dry_run' => false, 'status' => 'up_to_date', 'packs' => [], 'packs_kept' => [$tc], 'errors' => []]);
+check('update --libs: nothing to do', $got['ok'] && $got['status'] === 'up_to_date' && $got['packs_kept'] === [$tc]);
+$got = NuAutoUpdate::withPacks($upd, ['ok' => false, 'dry_run' => false, 'status' => 'failed', 'packs' => [$tc], 'errors' => ['x']]);
+check('update --libs: one pack failed', !$got['ok'] && $got['status'] === 'failed' && $got['errors'] === ['x'] && $got['packs'] === [$tc]);
+$need = [['library' => 'tcpdf', 'min' => '7.1.3'], ['library' => 'uppy', 'min' => '6.0.0']];
+$got = NuAutoUpdate::withPacks(['status' => 'done', 'libraries' => $need] + $upd, ['ok' => true, 'dry_run' => false, 'status' => 'libraries_updated', 'packs' => [$tc], 'errors' => []]);
+check('update --libs: a met requirement is gone', $got['status'] === 'done' && array_column($got['libraries'], 'library') === ['uppy']);
+
+// nucron.php update: every option arrives, everything else is refused
+[$got, $sw, $bad] = NuAutoUpdate::arguments(['--github', '--ignore-integrity', '--dry-run=1', '--libs=no', '--backup=sql', '--quiet']);
+check('nucron.php update: options', !$bad && $got === ['backup' => 'sql'] && $sw === ['github' => true, 'ignore_integrity' => true, 'dry_run' => true, 'libs' => false, 'quiet' => true], json_encode([$got, $sw, $bad]));
+[$o] = NuAutoUpdate::options($got + $sw, true);
+check('nucron.php update: switches reach the update', $o['github'] && $o['ignore_integrity'] && $o['dry_run'] && !$o['reinstall'] && $o['backup'] === 'sql');
+foreach (['--dryrun', '--dry_run', '-n', 'dry-run', '--backup', '--backup=', '--dry-run=maybe', '--lib', '--Github', 'update'] as $a1) {
+	check('nucron.php update refuses ' . $a1, count(NuAutoUpdate::arguments(['--github', $a1])[2]) === 1);
+}
+check('nucron.php update --status <job>', NuAutoUpdate::arguments(['--status', 'abc']) === [['_job' => 'abc'], ['status' => true], []]);
+
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

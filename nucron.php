@@ -22,11 +22,14 @@ declare(strict_types=1);
  *             --reinstall               install even when the package is not newer
  *             --ignore-integrity        install although the integrity check of the database found problems
  *             --json                    output as JSON
- *             --quiet                   no output when the newest release is already installed (--github; an update, a dry run that finds a newer
+ *             --quiet                   no output when everything is up to date (--github, --libs; an update, a dry run that finds a newer
  *                                       version and every error are printed) – for scheduled tasks
+ *             --libs                    also update the library packs (TCPDF, PHPMailer, TinyMCE …) that are installed – after nuBuilder Next, from the
+ *                                       GitHub release "libraries", with a self-test; a version you rolled back is not installed again
+ *     php nucron.php update --libs [--dry-run] [--json] [--quiet]     only the library packs
  *     php nucron.php update --status [job]     the last jobs / one job
  *     php nucron.php update --finish=<job>     database steps of an installed job (started automatically in a new process)
- *   Exit code: 0 = done / checked / already up to date (--github), 1 = failed, 2 = wrong call.
+ *   Exit code: 0 = done / checked / already up to date (--github), 1 = failed, 2 = wrong call (also an unknown or misspelled option: nothing runs).
  *
  * Run a procedure – the crontab decides when, e.g. every day at 6:00:  0 6 * * *  php /var/www/html/nunext/nucron.php run my_procedure
  *     php nucron.php run <procedure code> [--user=<login name>] [--mail=<address>] [--quiet] [name=value …]
@@ -406,12 +409,13 @@ if (($args[0] ?? '') !== 'update') {
 }
 
 // ---------------------------------------------------------------------- update
-$opt = [];
-$flags = [];
-foreach (array_slice($args, 1) as $a) {
-	if (preg_match('/^--([a-z0-9-]+)=(.*)$/s', $a, $m)) $opt[str_replace('-', '_', $m[1])] = $m[2];
-	elseif (preg_match('/^--([a-z0-9-]+)$/', $a, $m)) $flags[str_replace('-', '_', $m[1])] = true;
-	else $opt['_job'] = $a;
+[$opt, $flags, $wrong] = NuAutoUpdate::arguments(array_slice($args, 1));
+$usage = "Usage: php nucron.php update --url=https://…/nunext.zip | --zip=/path/nunext.zip | --github [--dry-run] [--sha256=…] [--backup=…] [--schema=…]\n"
+	. "           [--sample=…] [--reinstall] [--ignore-integrity] [--libs] [--json] [--quiet]\n"
+	. "       php nucron.php update --libs [--dry-run] [--json] [--quiet]\n       php nucron.php update --status [job]\n";
+if ($wrong) {                                      // never go on: a misspelled --dry-run would install
+	fwrite(STDERR, implode("\n", $wrong) . "\n" . $usage);
+	exit(2);
 }
 $json = !empty($flags['json']);
 $out = static function (array $r) use ($json): void {
@@ -429,6 +433,9 @@ $out = static function (array $r) use ($json): void {
 				foreach ((array)($it['sql'] ?? []) as $q) $lines[] = '    ' . str_replace("\n", ' ', $q);
 			}
 			$v = $lines;
+		}
+		if (in_array($k, ['packs', 'packs_kept'], true) && is_array($v)) {
+			$v = array_map(static fn($x) => $x['library'] . ' ' . $x['from'] . ($k === 'packs' ? ' → ' . $x['to'] : ' stays: ' . $x['to'] . ' was rolled back'), $v);
 		}
 		if (is_array($v)) $v = array_is_list($v) ? implode("\n" . str_repeat(' ', 16), array_map(static fn($x) => is_array($x) ? json_encode($x, JSON_UNESCAPED_UNICODE) : (string)$x, $v))
 			: json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -450,25 +457,33 @@ if (isset($opt['finish'])) {
 	exit(!empty($r['ok']) ? 0 : 1);
 }
 
-[$o, $errors] = NuAutoUpdate::options($opt + ['dry_run' => !empty($flags['dry_run']), 'reinstall' => !empty($flags['reinstall']), 'github' => !empty($flags['github'])], true);
+// a step with the NEW code: a new PHP process (the classes of this one are the old ones); null = could not be started
+$child = static function (string $args): ?array {
+	if (!function_exists('proc_open')) return null;
+	$p = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' update ' . $args . ' --json', [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	if (!is_resource($p)) return null;
+	$res = json_decode((string)stream_get_contents($pipes[1]), true);
+	fclose($pipes[1]); fclose($pipes[2]);
+	proc_close($p);
+	return is_array($res) ? $res : null;
+};
+// nothing to report with --quiet: everything is up to date
+$quiet = static fn(array $r): bool => !empty($flags['quiet']) && !empty($r['ok']) && ($r['status'] ?? '') === 'up_to_date';
+$libs = !empty($flags['libs']);
+if ($libs && empty($flags['github']) && !array_intersect_key($opt, ['url' => 1, 'zip' => 1])) {      // only the library packs
+	$r = NuAutoUpdate::packs(!empty($flags['dry_run']));
+	if (!$quiet($r)) $out($r);
+	exit($r['ok'] ? 0 : 1);
+}
+
+[$o, $errors] = NuAutoUpdate::options($opt + $flags, true);
 if ($errors) {
-	fwrite(STDERR, implode("\n", $errors)
-		. "\nUsage: php nucron.php update --url=https://…/nunext.zip | --zip=/path/nunext.zip | --github [--dry-run] [--sha256=…] [--backup=…] [--schema=…] [--sample=…] [--reinstall] [--json] [--quiet]\n");
+	fwrite(STDERR, implode("\n", $errors) . "\n" . $usage);
 	exit(2);
 }
 $r = NuAutoUpdate::run($o, 'cli');
 if ($r['ok'] && ($r['status'] ?? '') === 'installed') {
-	// the database steps with the NEW code: a new PHP process (the classes of this one are the old ones)
-	$cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/nucron.php') . ' update --finish=' . escapeshellarg((string)$r['job']) . ' --json';
-	$res = null;
-	if (function_exists('proc_open')) {
-		$p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-		if (is_resource($p)) {
-			$res = json_decode((string)stream_get_contents($pipes[1]), true);
-			fclose($pipes[1]); fclose($pipes[2]);
-			proc_close($p);
-		}
-	}
+	$res = $child('--finish=' . escapeshellarg((string)$r['job']));                  // the database steps
 	if (is_array($res)) {
 		$r['status'] = (string)($res['status'] ?? $r['status']);
 		$r['ok'] = !empty($res['ok']);
@@ -479,5 +494,9 @@ if ($r['ok'] && ($r['status'] ?? '') === 'installed') {
 	}
 	if (!empty($r['sample_refreshed'])) $r['sample_passwords'] = 'The sample users have new passwords: Admin tools → Sample data → New passwords.';
 }
-if (empty($flags['quiet']) || ($r['status'] ?? '') !== 'up_to_date') $out($r);
+if ($libs && $r['ok']) {
+	$p = in_array($r['status'], ['up_to_date', 'checked'], true) ? NuAutoUpdate::packs($o['dry_run']) : (isset($r['pending']) ? null : $child('--libs'));
+	$r = $p !== null ? NuAutoUpdate::withPacks($r, $p) : $r + ['packs_pending' => 'Library packs not updated yet: php nucron.php update --libs'];
+}
+if (!$quiet($r)) $out($r);
 exit(!empty($r['ok']) ? 0 : 1);

@@ -610,5 +610,7 @@
     "945d25aedc35": "De wijzigingsgeschiedenis op de pagina <em>Bijwerken</em> toont wat elke nieuwe versie brengt.",
     "c4d9d234b1e4": "Ruim op wat deze tutorial heeft aangemaakt als je het niet meer nodig hebt: het formulier en de tabel `tutorial_task`, de procedure `tutorial_hello`, de gebruiker `tutorial_user` en het toegangsniveau `tutorial_level` (uit de gevorderde lessen ook `tutorial_page`, `tutorial_contact` en het eigen gebruikersveld `location`) – en de voorbeeldgegevens (<em>Voorbeeldgegevens → Verwijderen</em>).",
     "a7ebabf8923c": "Markeer deze les als afgerond – en begin met het bouwen van je eigen applicatie.",
-    "93e0b026bc56": "Onbeheerd: `php nucron.php update --github` (of `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` voor een geplande taak: geen uitvoer zolang de nieuwste release geïnstalleerd is) – voer dit uit als de gebruiker van de webserver. Hetzelfde kan via de REST-API."
+    "93e0b026bc56": "Onbeheerd: `php nucron.php update --github` (of `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` voor een geplande taak: geen uitvoer zolang de nieuwste release geïnstalleerd is) – voer dit uit als de gebruiker van de webserver. Hetzelfde kan via de REST-API.",
+    "6bca2f2d1246": "<em>Alles bijwerken</em> werkt in één keer elke gebruikte bibliotheek bij: eerst worden de oude en de nieuwe versies getoond, na het installeren wordt elke bibliotheek getest en als een test mislukt, wordt de vorige versie hersteld.",
+    "8a0b7ccd7ee3": "`--libs` werkt ook de geïnstalleerde bibliotheekpakketten bij. Een onbekende of verkeerd gespelde optie stopt de opdracht voordat er iets wordt geïnstalleerd."
 }

@@ -610,5 +610,7 @@
     "945d25aedc35": "<em>更新</em>页面的更改历史显示每个新版本带来的内容。",
     "c4d9d234b1e4": "不再需要时，请清理本教程创建的内容：表单和表 `tutorial_task`、过程 `tutorial_hello`、用户 `tutorial_user` 和访问级别 `tutorial_level`（如果学习了进阶课程，还有 `tutorial_page`、`tutorial_contact` 和自定义用户字段 `location`）——以及示例数据（<em>示例数据 → 移除</em>）。",
     "a7ebabf8923c": "将本课标记为已完成——然后开始构建您自己的应用程序。",
-    "93e0b026bc56": "无人值守：`php nucron.php update --github`（或 `--zip=…`、`--dry-run`、`--backup=…`；计划任务使用 `--quiet`：只要已安装的是最新版本，就没有任何输出）——请以 Web 服务器的用户身份运行。通过 REST API 也可以实现同样的操作。"
+    "93e0b026bc56": "无人值守：`php nucron.php update --github`（或 `--zip=…`、`--dry-run`、`--backup=…`；计划任务使用 `--quiet`：只要已安装的是最新版本，就没有任何输出）——请以 Web 服务器的用户身份运行。通过 REST API 也可以实现同样的操作。",
+    "6bca2f2d1246": "<em>全部更新</em>一次更新所有正在使用的库：先列出旧版本和新版本，安装后逐个测试每个库，某项测试失败时退回到之前的版本。",
+    "8a0b7ccd7ee3": "`--libs` 还会更新已安装的库包。未知或拼写错误的选项会使命令在安装任何内容之前停止。"
 }

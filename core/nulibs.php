@@ -748,6 +748,43 @@ final class NuLibs
 		return $r;
 	}
 
+	/**
+	 * installCandidate() and then the self-test. When it fails, the version used before comes back (the pack before, or the copy in an old
+	 * place once the pack is gone); without one the library is removed. The same version installed again stays: there is nothing better.
+	 * @return array{version: string, test: string, text: string, back: ?string} test 'fail' with back = the version in use again ('' = none, null = nothing changed)
+	 */
+	public static function installTested(string $slot, array $c, string $before): array
+	{
+		$had = self::activeVersion($slot);
+		$ver = (string)self::installCandidate($c)['version'];
+		[$test, $text] = self::selfTest($slot);
+		$back = null;
+		if ($test === 'fail' && $had !== $ver) {
+			if ((string)(self::state()[$slot]['prev'] ?? '') === '') self::remove($slot);
+			else self::rollback($slot);
+			$back = $before;
+		}
+		return ['version' => $ver, 'test' => (string)$test, 'text' => (string)$text, 'back' => $back];
+	}
+
+	/** Was $version installed and is no longer the one in use (rolled back)? "Update all" and the scheduled update leave it alone. @param array $x row of overview() */
+	public static function rolledBack(array $x, string $version): bool
+	{
+		return $x['pack'] !== $version && in_array($version, array_column($x['installed'], 'version'), true);
+	}
+
+	/** What "Update all" takes: libraries in use with a newer version. @return array{take: array, kept: array} slot => row of overview(); kept = rolled back */
+	public static function updatable(array $view): array
+	{
+		$out = ['take' => [], 'kept' => []];
+		foreach ($view as $slot => $x) {
+			$cur = $x['pack'] !== '' ? $x['pack'] : $x['version'];
+			if ($cur === '' || !$x['best'] || !self::newer((string)$x['best']['version'], $cur)) continue;
+			$out[self::rolledBack($x, (string)$x['best']['version']) ? 'kept' : 'take'][$slot] = $x;
+		}
+		return $out;
+	}
+
 	// ================================================================== overview
 
 	/** Is the slot of use on this database type? phpMyAdmin is MySQL / MariaDB only. */

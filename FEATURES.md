@@ -147,7 +147,7 @@ page) for how to use it.
 - **Compact settings** – a switch on the settings overview and its sections hides the descriptions (remembered per device)
 - **Installable app** – install on phones and computers with its own icon and window, the branding's name and colour,
   favourites as shortcuts, a faster start and a clear page when offline.
-- **Unattended updates** – `php nucron.php update --github --quiet` as a scheduled task installs a new release with backup and signature check, and is silent and successful while the newest one is installed; also through the REST API.
+- **Unattended updates** – `php nucron.php update --github --quiet` as a scheduled task installs a new release with backup and signature check, and is silent and successful while the newest one is installed; `--libs` also updates the library packs, with a self-test and automatic roll back; also through the REST API.
 - **Procedures by cron** – one command runs a procedure from the server's cron, as a chosen user, with a log entry and an
 - **Health check** – `?p=health` answers monitoring tools in JSON: database, free disk space, age of the newest backup and of the last cron run; details only with a key, limits in Settings → Data & logs, also `php nucron.php health`.
   e-mail when it fails.
@@ -189,7 +189,7 @@ page) for how to use it.
   editor; global JavaScript / CSS; system status; logged-in users; phpMyAdmin, Adminer and a file manager (recycle bin,
   versions, code editor, tiles with picture thumbnails; made for phones too).
 - **Plugins** – extensions of other developers in `plugins/<id>/`: pages, start page tiles, menu entries, admin rights, settings, events (save, delete, sign-in, e-mail), REST routes and cron tasks through a versioned plugin API; signed packages, upload only when switched on, switched off by themselves after an error, safe mode, checked before every update.
-- **Library packs** – install, update, roll back and remove older versions of the bundled libraries (TCPDF 7, PHPMailer, TinyMCE …) from the browser.
+- **Library packs** – install, update (one by one or all at once, with a self-test and automatic roll back), roll back and remove older versions of the bundled libraries (TCPDF 7, PHPMailer, TinyMCE …) from the browser.
 - **Easy start** – installer, setup wizard, a tutorial (basic, in depth, coming from nuBuilder Forte) and built-in
   documentation.
 - **Installer with a nuBuilder Forte dump** – a complete dump of a Forte database (any size from `_install/`, checked statement by

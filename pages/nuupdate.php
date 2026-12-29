@@ -798,6 +798,7 @@ $lpGh = NuLibs::ghState();
 $lpTests = $_SESSION[NuSess::LIBPACK_TEST] ?? [];
 unset($_SESSION[NuSess::LIBPACK_TEST]);
 $lpCan = NuUpdate::enabled();
+$lpAll = $lpCan ? NuLibs::updatable($lpView) : ['take' => [], 'kept' => []];   // "Update all": from two libraries on
 $lpFrom = static fn(array $x): string => match ($x['from']) { 'pack' => t('lp_from_pack'), 'nubuilder' => t('lp_from_nubuilder'), 'manual' => t('lp_from_manual'), default => '' };
 $lpTip = static fn(string $tip,
 	string $icon = 'bi-info-circle'): string => '<span class="nuInfoTip ms-1" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-custom-class="nuTipWide nuTipPre" aria-label="'
@@ -822,7 +823,7 @@ $lpTip = static fn(string $tip,
 	</div>
 	<div class="table-responsive">
 		<table class="table table-sm nu-table mb-0 small align-middle" data-nu-phcards id="lpTable">
-			<thead><tr><th class="nuLpCheck"><input class="form-check-input" type="checkbox" id="lpAll"
+			<thead><tr><th class="nuLpCheck"><input class="form-check-input" type="checkbox" id="lpAll"<?= $lpUpdates ? ' title="' . h(t('lp_select_upd')) . '"' : '' ?>
 				aria-label="<?= h(t('lp_select_all')) ?>"></th><th><?= h(t('upd_libs_name')) ?></th><th class="d-none d-md-table-cell"><?= h(t('lp_col_inuse')) ?></th><th class="d-none d-md-table-cell"><?= h(t('lp_col_available')) ?></th><th class="d-none d-md-table-cell"><?= h(t('upd_libs_state')) ?></th><th class="text-end"><span class="visually-hidden"><?= h(t('lp_col_actions')) ?></span></th></tr></thead>
 			<tbody>
 			<?php foreach ($lpView as $sl => $x):
@@ -836,7 +837,7 @@ $lpTip = static fn(string $tip,
 				};
 				$test = $lpTests[$sl] ?? null; ?>
 				<tr data-slot="<?= h($sl) ?>" class="nuLpRow">
-					<td class="nuLpCheck"><input class="form-check-input" type="checkbox" form="lpForm" name="slots[]" value="<?= h($sl) ?>" id="lpSel-<?= h($sl) ?>" aria-label="<?= h($x['title']) ?>"></td>
+					<td class="nuLpCheck"><input class="form-check-input" type="checkbox" form="lpForm" name="slots[]" value="<?= h($sl) ?>"<?= isset($lpAll['take'][$sl]) ? ' data-lp-update' : '' ?> id="lpSel-<?= h($sl) ?>" aria-label="<?= h($x['title']) ?>"></td>
 					<td><label class="fw-semibold"
 						for="lpSel-<?= h($sl) ?>"><?= h($x['title']) ?></label><?php if (($lpPrj = NuLibs::projectUrl($sl)) !== ''): ?><a class="ms-1 small text-body-secondary nuLpProject"
 						href="<?= h($lpPrj) ?>" target="_blank" rel="noopener noreferrer" title="<?= h(t('upd_libs_project', $x['title'])) ?>"
@@ -919,8 +920,22 @@ $lpTip = static fn(string $tip,
 				class="btn btn-danger nuLpOldGo"><i class="bi bi-trash me-1"></i><?= h(t('lp_remove_old_ok')) ?></button></div>
 		</form></div></div>
 	<?php endforeach; endif; ?>
+	<?php if (count($lpAll['take']) > 1):
+		$lpLines = [];
+		foreach ($lpAll['take'] as $x) {
+			[$a, $b] = [$x['pack'] !== '' ? $x['pack'] : $x['version'], (string)$x['best']['version']];
+			$lpLines[] = $x['title'] . ' ' . $a . ' → ' . $b . ((int)NuLibs::numeric($b) > (int)NuLibs::numeric($a) ? ' · ' . t('lp_new_major') : '');
+		}
+		$lpNote = t('lp_update_all_note') . ($lpAll['kept'] ? ' ' . t('lp_update_all_kept', implode(', ', array_column($lpAll['kept'], 'title'))) : ''); ?>
+		<form method="post" action="<?= h(nu_url('update')) ?>" id="lpAllForm" class="d-none" data-nu-once data-title="<?= h(t('lp_update_all_title')) ?>"
+			data-ask="<?= h(t('lp_update_all_ask')) ?>" data-lines="<?= h((string)json_encode($lpLines, JSON_UNESCAPED_UNICODE)) ?>" data-note="<?= h($lpNote) ?>"
+			data-ok="<?= h(t('lp_update_all')) ?>"><?= nu_csrf_field() ?><input type="hidden" name="action" value="lp_install">
+			<?php foreach (array_keys($lpAll['take']) as $sl): ?><input type="hidden" name="slots[]" value="<?= h($sl) ?>"><?php endforeach; ?></form>
+	<?php endif; ?>
 	<form method="post" action="<?= h(nu_url('update')) ?>" id="lpForm" class="card-footer d-flex flex-wrap align-items-center gap-2" data-nu-once><?= nu_csrf_field() ?>
-		<?php if ($lpCan): ?><button class="btn btn-sm btn-primary" type="submit" name="action" value="lp_install" id="lpInstallSel" data-lp-bulk disabled
+		<?php if (count($lpAll['take']) > 1): ?><button class="btn btn-sm btn-primary" type="submit" form="lpAllForm" id="lpUpdateAll"
+			data-nu-busy="<?= h(t('lp_installing')) ?>"><i class="bi bi-download me-1"></i><?= h(t('lp_update_all')) ?> (<?= count($lpAll['take']) ?>)</button><?php endif; ?>
+		<?php if ($lpCan): ?><button class="btn btn-sm <?= count($lpAll['take']) > 1 ? 'btn-outline-secondary' : 'btn-primary' ?>" type="submit" name="action" value="lp_install" id="lpInstallSel" data-lp-bulk disabled
 			data-nu-busy="<?= h(t('lp_installing')) ?>"><i class="bi bi-download me-1"></i><?= h(t('lp_install_sel')) ?></button><?php endif; ?>
 		<button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="lp_test" id="lpTestSel" data-lp-bulk
 			disabled><i class="bi bi-clipboard2-pulse me-1"></i><?= h(t('lp_test_sel')) ?></button>

@@ -269,6 +269,8 @@ users_more_menu
 update_folder
 github_update
 update_up_to_date
+update_libs
+libs_update_all
 uuid_keys
 column_change
 tutorial_tracks

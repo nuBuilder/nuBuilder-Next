@@ -21,6 +21,8 @@ final class NuAutoUpdate
 	public const BACKUPS = ['auto', 'files', 'nubuilder', 'sql', 'sql_nologs'];
 	public const SCHEMAS = ['none', 'missing', 'safe', 'all'];
 	public const SAMPLES = ['auto', 'yes', 'no'];
+	private const CLI_SWITCHES = ['github', 'dry_run', 'reinstall', 'ignore_integrity', 'libs', 'json', 'quiet', 'status'];
+	private const CLI_VALUES = ['url', 'zip', 'sha256', 'backup', 'schema', 'sample', 'finish'];
 	private const MAX_DOWNLOAD = 64 * 1048576;
 	private const JOB_RE = '/^[a-f0-9]{16}$/';
 
@@ -42,6 +44,31 @@ final class NuAutoUpdate
 			if (!in_array($o[$k], $allowed, true)) $e[$k] = $k . ' must be one of: ' . implode(', ', $allowed) . '.';
 		}
 		return [$o, $e];
+	}
+
+	/**
+	 * The arguments of "nucron.php update". Everything unknown is an error: a misspelled --dry-run must not install.
+	 * @return array{0: array<string, string>, 1: array<string, bool>, 2: list<string>} [options with a value, switches, errors]
+	 */
+	public static function arguments(array $args): array
+	{
+		$opt = $flags = $wrong = [];
+		foreach ($args as $a) {
+			$name = preg_match('/^--([a-z0-9-]+)(=.*)?$/s', (string)$a, $m) ? str_replace('-', '_', $m[1]) : '';
+			$value = isset($m[2]) ? substr($m[2], 1) : null;
+			if (in_array($name, self::CLI_SWITCHES, true)) {
+				if ($value !== null && !in_array(strtolower($value), ['1', 'true', 'yes', 'on', '0', 'false', 'no', 'off'], true)) $wrong[] = "$a: this option takes no value.";
+				$flags[$name] = $value === null || self::bool($value);
+			} elseif (in_array($name, self::CLI_VALUES, true)) {
+				if ($value === null || $value === '') $wrong[] = "$a: a value is missing (--" . $m[1] . '=…).';
+				else $opt[$name] = $value;
+			} elseif ($name === '' && !str_starts_with((string)$a, '-') && !empty($flags['status']) && !isset($opt['_job'])) {
+				$opt['_job'] = (string)$a;
+			} else {
+				$wrong[] = 'Unknown option: ' . $a;
+			}
+		}
+		return [$opt, $flags, $wrong];
 	}
 
 	private static function bool(mixed $v): bool
@@ -170,6 +197,61 @@ final class NuAutoUpdate
 			flock($lock, LOCK_UN);
 			fclose($lock);
 		}
+	}
+
+	/**
+	 * Updates the library packs in use to the newest ones of the GitHub release "libraries" (nucron.php update --libs). Only packs that are
+	 * installed, never a new one. A version that is here but not in use was rolled back by hand and stays so. After installing, the
+	 * self-test runs: when it fails, the version before is in use again. @return array ok, status, packs, packs_kept, errors
+	 */
+	public static function packs(bool $dry): array
+	{
+		$r = ['ok' => false, 'dry_run' => $dry, 'status' => 'failed', 'packs' => [], 'packs_kept' => [], 'errors' => []];
+		if (!NuUpdate::enabled()) { $r['errors'][] = 'Updates are switched off ($nuConfigEnableDatabaseUpdate = false).'; return $r; }
+		$lock = self::lock();
+		if (!$lock) { $r['errors'][] = 'Another update is running.'; return $r; }
+		try {
+			$gh = NuLibs::ghCheck();
+			if ($gh['error'] !== '') throw new RuntimeException('Library packs: ' . $gh['error']);
+			foreach (NuLibs::overview(false, $gh) as $slot => $l) {
+				$best = $l['best'];
+				if ($l['pack'] === '' || !$best || !NuLibs::newer((string)$best['version'], $l['pack'])) continue;
+				$x = ['library' => $l['title'], 'from' => $l['pack'], 'to' => (string)$best['version']];
+				if (NuLibs::rolledBack($l, $x['to'])) { $r['packs_kept'][] = $x; continue; }
+				if ($dry) { $r['packs'][] = $x; continue; }
+				try {
+					$t = NuLibs::installTested($slot, $best, $x['from']);
+					if ($t['test'] === 'fail') throw new RuntimeException('self-test failed, ' . $x['from'] . ' is in use again: ' . $t['text']);
+					$r['packs'][] = $x;
+				} catch (Throwable $e) {
+					$r['errors'][] = $l['title'] . ' ' . $x['to'] . ': ' . $e->getMessage();
+				}
+			}
+			$r['ok'] = !$r['errors'];
+			if ($r['ok']) $r['status'] = !$r['packs'] ? 'up_to_date' : ($dry ? 'checked' : 'libraries_updated');
+		} catch (Throwable $e) {
+			$r['errors'][] = $e->getMessage();
+		} finally {
+			flock($lock, LOCK_UN);
+			fclose($lock);
+		}
+		return $r;
+	}
+
+	/** Adds the report of packs() to the one of run(): one status, one list of errors; a requirement a pack has met is no longer listed. */
+	public static function withPacks(array $r, array $p): array
+	{
+		$r['packs'] = $p['packs'] ?? [];
+		$r['packs_kept'] = $p['packs_kept'] ?? [];
+		$r['errors'] = array_merge($r['errors'] ?? [], $p['errors'] ?? []);
+		if (empty($p['dry_run'])) {
+			$now = array_column($r['packs'], 'to', 'library');
+			$r['libraries'] = array_values(array_filter($r['libraries'] ?? [], static fn($l) => !isset($now[$t = NuLibs::SLOTS[$l['library']]['title'] ?? ''])
+				|| version_compare(NuLibs::numeric((string)$now[$t]), (string)$l['min'], '<')));
+		}
+		if ($r['status'] === 'up_to_date') $r['status'] = (string)($p['status'] ?? 'failed');
+		if (empty($p['ok'])) $r['ok'] = false;
+		return $r;
 	}
 
 	/** Schema keys to apply: none, missing columns only, safe (= the page's preselection: missing + larger types), all. */

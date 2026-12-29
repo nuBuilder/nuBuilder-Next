@@ -610,5 +610,7 @@
     "945d25aedc35": "La cronologia delle modifiche della pagina <em>Aggiornamento</em> mostra che cosa porta ogni nuova versione.",
     "c4d9d234b1e4": "Quando non ti serve più, elimina ciò che hai creato con questo tutorial: il modulo e la tabella `tutorial_task`, la procedura `tutorial_hello`, l’utente `tutorial_user` e il livello di accesso `tutorial_level` (dalle lezioni avanzate anche `tutorial_page`, `tutorial_contact` e il campo utente personalizzato `location`) – e i dati di esempio (<em>Dati di esempio → Rimuovi</em>).",
     "a7ebabf8923c": "Segna questa lezione come fatta – e inizia a creare la tua applicazione.",
-    "93e0b026bc56": "Senza intervento: `php nucron.php update --github` (oppure `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` per un’attività pianificata: nessun output finché è installata la release più recente) – eseguilo come utente del server web. Lo stesso è possibile tramite l’API REST."
+    "93e0b026bc56": "Senza intervento: `php nucron.php update --github` (oppure `--zip=…`, `--dry-run`, `--backup=…`; `--quiet` per un’attività pianificata: nessun output finché è installata la release più recente) – eseguilo come utente del server web. Lo stesso è possibile tramite l’API REST.",
+    "6bca2f2d1246": "<em>Aggiorna tutte</em> aggiorna in una volta sola tutte le librerie in uso: prima elenca le versioni vecchie e quelle nuove, dopo l’installazione prova ogni libreria e, se una prova fallisce, torna alla versione precedente.",
+    "8a0b7ccd7ee3": "`--libs` aggiorna anche i pacchetti di librerie installati. Un’opzione sconosciuta o scritta in modo errato ferma il comando prima che venga installato qualcosa."
 }

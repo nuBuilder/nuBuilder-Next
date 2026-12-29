@@ -22,6 +22,13 @@ T.integrity = async (s) => {
 			expect(code === 1, 'nucron.php integrity exit code: ' + code);
 		}
 		const pkg = process.env.PKG;
+		if (SITE && pkg && fs.existsSync(pkg)) {                    // unattended: stopped by the problems, not with --ignore-integrity
+			const { spawnSync } = require('child_process');
+			const cli = (...a) => { const r = spawnSync('php', ['nucron.php', 'update', '--zip=' + path.resolve(pkg), '--reinstall', '--dry-run', ...a], { cwd: SITE, encoding: 'utf8' }); return { c: r.status, o: r.stdout + r.stderr }; };
+			const no = cli(), go = cli('--ignore-integrity');
+			expect(no.c === 1 && /Integrity check: /.test(no.o), 'problems do not stop the update: ' + no.c + ' ' + no.o.slice(0, 500));
+			expect(go.c === 0 && /^status +checked$/m.test(go.o) && /^integrity /m.test(go.o), '--ignore-integrity: ' + go.c + ' ' + go.o.slice(0, 500));
+		}
 		if (pkg && fs.existsSync(pkg)) {
 			await open(p, 'index.php?p=update');
 			if (!(await p.locator('#updOther').isVisible())) { await p.click('#updOtherBtn'); await p.waitForTimeout(500); }
@@ -1501,6 +1508,10 @@ T.update_up_to_date = async (s) => {
 			expect(r.c === 1 && r.o.includes(t) && !/up_to_date/.test(r.o), gh + ' ' + a + ': ' + r.c + ' ' + r.o.slice(0, 400));
 		}
 		expect(run(cur, '--quiet').c === 2, 'a wrong call');
+		for (const a of ['--dryrun', '--dry_run', '--backup', 'x']) { const r = run(higher, '--github', a); expect(r.c === 2 && /^Unknown option|a value is missing/.test(r.o) && /Usage: /.test(r.o), a + ' was not refused: ' + r.c + ' ' + r.o.slice(0, 300)); }
+		for (const a of [['--github', '--libs', '--quiet'], ['--libs', '--quiet']]) {                      // the packs' release has no index: a failure
+			const r = run(cur, ...a); expect(r.c === 1 && /Library packs: /.test(r.o) && !/Warning|Undefined/.test(r.o), a + ': ' + r.c + ' ' + r.o.slice(0, 400));
+		}
 		expect(backups() === before && logs() === log, 'a backup, job or log entry was made');
 		// REST API: 200 without a job, 409 for a failure
 		if (!/nuConfigApi\s*=\s*true/.test(fs.readFileSync(path.join(site, 'nuconfig.php'), 'utf8'))) { console.log('      (REST part skipped: $nuConfigApi is off on the test site)'); return; }
@@ -1521,5 +1532,119 @@ T.update_up_to_date = async (s) => {
 		for (const f of [cli, apiFile]) if (fs.existsSync(f)) fs.unlinkSync(f);
 		sql("DELETE FROM zzzzsys_nunext_api_client WHERE zzzzsys_nunext_api_client_id = 'e2eupdapi'");
 		sql(kept ? 'UPDATE zzzzsys_nunext_setting SET setting_value = \'' + kept.replace(/\\/g, '\\\\').replace(/'/g, "''") + "' WHERE zzzzsys_nunext_setting_id = 'github_update'" : "DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'github_update'");
+	}
+};
+
+// "php nucron.php update --libs": library packs in use are updated; not installed ones and versions rolled back by hand are left alone; a pack
+// whose self-test fails is taken back (packs signed with the owner's key, GitHub simulated)
+T.update_libs = async (s) => {
+	const { spawnSync } = require('child_process'); const root = path.resolve(__dirname, '../..');
+	const key = process.env.NUNEXT_SIGNING_KEY && fs.existsSync(process.env.NUNEXT_SIGNING_KEY) ? process.env.NUNEXT_SIGNING_KEY : path.resolve(__dirname, '../../../nunext-signing.key');
+	if (!SITE || !fs.existsSync(key)) { s.skip = 'SITE or signing key missing'; return; }
+	const cur = /'NU_VERSION', '([^']+)'/.exec(fs.readFileSync(path.join(SITE, 'core/nuapp.php'), 'utf8'))[1];
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nulu-')), tp = path.join(SITE, 'vendor/packs'), saved = path.join(tmp, 'saved'), hadPacks = fs.existsSync(tp);
+	const src = path.join(root, 'dev/libsrc/phpmailer'), broken = path.join(tmp, 'broken'), cli = path.join(SITE, 'e2e_ulib.php');
+	if (hadPacks) fs.cpSync(tp, saved, { recursive: true });
+	const build = (v, from) => { const out = path.join(tmp, v); execSync(`php dev/libpack.php ${JSON.stringify(out)} ${JSON.stringify(key)} phpmailer=${JSON.stringify(from)}@${v} uppy=${JSON.stringify(path.join(tmp, 'uppy'))}@${v}`, { cwd: root }); return out; };
+	const run = (dir, ...a) => { const r = spawnSync('php', ['-d', 'display_errors=1', cli, 'update', ...a], { encoding: 'utf8', timeout: 90000, env: Object.assign({}, process.env, { E2E_DIR: dir, E2E_CUR: cur }) }); return { c: r.status, o: r.stdout + r.stderr }; };
+	const inUse = () => { const j = JSON.parse(fs.readFileSync(path.join(tp, 'nunext-libs.php'), 'utf8').split('\n').slice(1).join('\n')); return (j.phpmailer || {}).active + (j.uppy ? ' uppy' : ''); };
+	const is = (r, code, re, v, what) => expect(r.c === code && re.test(r.o) && inUse() === v && !/Warning|Undefined|Deprecated/.test(r.o), what + ': ' + r.c + ' in use ' + inUse() + ' ' + r.o.slice(0, 600));
+	try {
+		fs.mkdirSync(path.join(tmp, 'uppy')); fs.writeFileSync(path.join(tmp, 'uppy/uppy.min.js'), '/* e2e */'); fs.writeFileSync(path.join(tmp, 'uppy/uppy.min.css'), '');
+		fs.cpSync(src, broken, { recursive: true }); fs.writeFileSync(path.join(broken, 'PHPMailer.php'), "<?php throw new RuntimeException('e2e: broken');\n");
+		const d1 = build('99.0.1', src), d2 = build('99.0.2', src), d3 = build('99.0.3', broken), d4 = build('99.0.4', src);
+		const c = fs.readFileSync(path.join(SITE, 'nucron.php'), 'utf8'); expect(c.includes('\nnu_config();'), 'nucron.php changed');
+		fs.writeFileSync(cli, c.replace('\nnu_config();', () => "\nnu_config();\nNuGitHub::$transport = static function (string $url): string {\n"
+			+ "\t$d = (string)getenv('E2E_DIR'); $b = 'https://github.com/e/e/releases/download/x/';\n"
+			+ "\tif (str_ends_with($url, '/tags/libraries')) return json_encode(['assets' => array_map(fn($f) => ['name' => basename($f), 'browser_download_url' => $b . basename($f)], glob($d . '/*'))]);\n"
+			+ "\tif (str_starts_with($url, $b)) return (string)file_get_contents($d . '/' . basename($url));\n"
+			+ "\treturn json_encode([['tag_name' => 'v' . getenv('E2E_CUR'), 'prerelease' => true, 'assets' => [['name' => 'nunext.zip', 'browser_download_url' => $b . 'nunext.zip']]]]);\n};\n"));
+		// only PHPMailer 99.0.1 is installed
+		fs.rmSync(tp, { recursive: true, force: true });
+		execSync('php', { cwd: SITE, input: "<?php require 'core/nuapp.php'; nu_config(); NuLibs::install('" + path.join(d1, 'nunext-lib-phpmailer-99.0.1.zip') + "', 'e2e');" });
+		expect(inUse() === '99.0.1', 'start: ' + inUse());
+		is(run(d1, '--github', '--libs', '--quiet'), 0, /^$/, '99.0.1', 'all up to date');
+		is(run(d2, '--github', '--quiet'), 0, /^$/, '99.0.1', 'without --libs');
+		is(run(d2, '--github', '--libs', '--dry-run', '--quiet'), 0, /^status +checked$[^]*^packs +PHPMailer 99\.0\.1 → 99\.0\.2$/m, '99.0.1', 'dry run');
+		is(run(d2, '--github', '--libs', '--quiet'), 0, /^status +libraries_updated$[^]*^packs +PHPMailer 99\.0\.1 → 99\.0\.2$/m, '99.0.2', 'update');
+		is(run(d2, '--libs', '--quiet'), 0, /^$/, '99.0.2', 'again');
+		// rolled back by hand: stays, also in the next night
+		execSync('php', { cwd: SITE, input: "<?php require 'core/nuapp.php'; nu_config(); NuLibs::rollback('phpmailer');" });
+		is(run(d2, '--github', '--libs', '--quiet'), 0, /^$/, '99.0.1', 'rolled back, quiet');
+		is(run(d2, '--libs'), 0, /^status +up_to_date$[^]*^packs_kept +PHPMailer 99\.0\.1 stays: 99\.0\.2 was rolled back$/m, '99.0.1', 'rolled back');
+		// a pack that does not work: back to the one before, reported once
+		is(run(d3, '--github', '--libs', '--quiet'), 1, /^ok +no$[^]*self-test failed, 99\.0\.1 is in use again: e2e: broken/m, '99.0.1', 'broken pack');
+		is(run(d3, '--github', '--libs', '--quiet'), 0, /^$/, '99.0.1', 'broken pack, next run');
+		// a changed file is refused by its checksum
+		const zip = path.join(d4, 'nunext-lib-phpmailer-99.0.4.zip'), good = fs.readFileSync(zip); fs.writeFileSync(zip, Buffer.concat([good.subarray(0, -1), Buffer.from([good[good.length - 1] ^ 1])]));
+		is(run(d4, '--libs', '--quiet'), 1, /PHPMailer 99\.0\.4: /, '99.0.1', 'changed file');
+		fs.writeFileSync(zip, good);
+		const j = JSON.parse(run(d4, '--libs', '--json').o); expect(j.ok && j.status === 'libraries_updated' && j.packs[0].to === '99.0.4' && inUse() === '99.0.4', JSON.stringify(j));
+		expect(!fs.readdirSync(path.join(SITE, '_update')).some(f => /99\.0\.|\.part$/.test(f)), 'files left in _update/');
+	} finally {
+		if (fs.existsSync(cli)) fs.unlinkSync(cli);
+		fs.rmSync(tp, { recursive: true, force: true }); if (hadPacks) fs.cpSync(saved, tp, { recursive: true });
+		if (fs.existsSync(path.join(SITE, '_update'))) for (const f of fs.readdirSync(path.join(SITE, '_update'))) if (/99\.0\./.test(f)) fs.unlinkSync(path.join(SITE, '_update', f));
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'github_libs'");
+		fs.rmSync(tmp, { recursive: true, force: true });
+	}
+};
+
+// Update page → Libraries → "Update all": the dialogue names old → new version, a pack whose self-test fails is taken back, the others are
+// updated; versions rolled back stay out; the tick in the header takes the libraries with an update first (packs in _update/, owner's key)
+T.libs_update_all = async (s) => {
+	const root = path.resolve(__dirname, '../..');
+	const key = process.env.NUNEXT_SIGNING_KEY && fs.existsSync(process.env.NUNEXT_SIGNING_KEY) ? process.env.NUNEXT_SIGNING_KEY : path.resolve(__dirname, '../../../nunext-signing.key');
+	if (!SITE || !fs.existsSync(key)) { s.skip = 'SITE or signing key missing'; return; }
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nuua-')), tp = path.join(SITE, 'vendor/packs'), up = path.join(SITE, '_update'), hadPacks = fs.existsSync(tp);
+	const src = path.join(root, 'dev/libsrc/phpmailer'), broken = path.join(tmp, 'broken'), uppy = path.join(tmp, 'uppy'), p = s.ga;
+	if (hadPacks) fs.cpSync(tp, path.join(tmp, 'saved'), { recursive: true });
+	const build = (v, from) => execSync(`php dev/libpack.php ${JSON.stringify(path.join(tmp, v))} ${JSON.stringify(key)} phpmailer=${JSON.stringify(from)}@${v} uppy=${JSON.stringify(uppy)}@${v}`, { cwd: root });
+	const offer = (v) => ['phpmailer', 'uppy'].forEach(n => fs.copyFileSync(path.join(tmp, v, `nunext-lib-${n}-${v}.zip`), path.join(up, `nunext-lib-${n}-${v}.zip`)));
+	const inUse = () => { const j = JSON.parse(fs.readFileSync(path.join(tp, 'nunext-libs.php'), 'utf8').split('\n').slice(1).join('\n')); return j.phpmailer.active + ' ' + j.uppy.active; };
+	const go = async () => {
+		const u = () => 'index.php?p=update&tab=libraries&ua=' + Date.now();
+		await open(p, u());
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, u()); }
+	};
+	const all = async () => { await p.click('#lpUpdateAll'); await p.waitForSelector('#nuConfirm.show'); await p.waitForTimeout(400); return p.locator('#nuConfirm').innerText(); };
+	const ok = () => Promise.all([p.waitForNavigation({ timeout: 90000 }), p.click('#nuConfirm .js-confirm-ok')]);
+	try {
+		fs.mkdirSync(uppy); fs.writeFileSync(path.join(uppy, 'uppy.min.js'), '/* e2e */'); fs.writeFileSync(path.join(uppy, 'uppy.min.css'), '');
+		fs.cpSync(src, broken, { recursive: true }); fs.writeFileSync(path.join(broken, 'PHPMailer.php'), "<?php throw new RuntimeException('e2e: broken');\n");
+		build('99.0.1', src); build('99.0.2', src); build('100.0.1', broken);
+		fs.rmSync(tp, { recursive: true, force: true }); fs.mkdirSync(up, { recursive: true });
+		execSync('php', { cwd: SITE, input: "<?php require 'core/nuapp.php'; nu_config(); foreach (['phpmailer', 'uppy'] as $n) NuLibs::install('" + path.join(tmp, '99.0.1') + "/nunext-lib-' . $n . '-99.0.1.zip', 'e2e');" });
+		await go();
+		expect(await p.locator('#lpUpdateAll').count() === 0, 'Update all without an update');
+		offer('99.0.2'); await go();
+		expect(/\(2\)/.test(await p.locator('#lpUpdateAll').innerText()), 'count on the button');
+		const ticked = () => p.$$eval('#lpTable input[name="slots[]"]:checked', l => l.map(x => x.value).join());
+		await p.click('#lpAll'); expect(await ticked() === 'phpmailer,uppy', 'header tick, first click: ' + await ticked());
+		await p.click('#lpAll'); expect((await ticked()).split(',').length === await p.locator('#lpTable input[name="slots[]"]').count(), 'second click: ' + await ticked());
+		await p.click('#lpAll'); expect(await ticked() === '', 'third click: ' + await ticked());
+		let d = await all();
+		expect(/PHPMailer 99\.0\.1 → 99\.0\.2/.test(d) && /Uppy 99\.0\.1 → 99\.0\.2/.test(d) && !/major/.test(d) && !/TCPDF/.test(d), 'dialogue: ' + d);
+		await p.click('#nuConfirm .modal-footer [data-bs-dismiss=modal]'); await p.waitForTimeout(500);
+		expect(inUse() === '99.0.1 99.0.1', 'Cancel installed something');
+		await all(); await ok();
+		expect(inUse() === '99.0.2 99.0.2', 'after Update all: ' + inUse());
+		expect(await p.locator('tr[data-slot=phpmailer] .nuLpTest-ok').count() === 1, 'result of the self-test not shown');
+		// the new PHPMailer does not work: back to 99.0.2, Uppy is updated all the same
+		offer('100.0.1'); await go();
+		d = await all(); expect(/PHPMailer 99\.0\.2 → 100\.0\.1 · new major version/.test(d), 'major version: ' + d);
+		await ok();
+		expect(inUse() === '99.0.2 100.0.1', 'broken pack: ' + inUse());
+		expect(/PHPMailer 100\.0\.1: the self-test failed, 99\.0\.2 is in use again\. .*e2e: broken/.test(await p.locator('.alert-danger').first().innerText()), 'message');
+		// rolled back: offered in its row, not part of Update all
+		offer('100.0.1'); await go();
+		expect(await p.locator('tr[data-slot=phpmailer] .nuLpInstall').count() === 1 && await p.locator('#lpUpdateAll').count() === 0, 'rolled back version is part of Update all');
+		// a single Update is tested too
+		await Promise.all([p.waitForNavigation({ timeout: 90000 }), p.click('tr[data-slot=phpmailer] .nuLpInstall')]);
+		expect(inUse() === '99.0.2 100.0.1' && await p.locator('.alert-danger').count() >= 1, 'single update: ' + inUse());
+	} finally {
+		fs.rmSync(tp, { recursive: true, force: true }); if (hadPacks) fs.cpSync(path.join(tmp, 'saved'), tp, { recursive: true });
+		for (const f of fs.existsSync(up) ? fs.readdirSync(up) : []) if (/-(99|100)\.0\./.test(f)) fs.unlinkSync(path.join(up, f));
+		fs.rmSync(tmp, { recursive: true, force: true });
 	}
 };

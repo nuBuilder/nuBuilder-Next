@@ -355,19 +355,30 @@ final class NuUpdatePage
 				$g = NuLibs::ghCheck();
 				if ($g['error'] === '') $ov = NuLibs::overview(false, $g);
 			}
-			$done = $fail = [];
+			$done = $fail = $tests = [];
 			foreach ($slots as $sl) {
 				$best = $ov[$sl]['best'] ?? null;
 				try {
 					if (!$best) throw new RuntimeException(t('lp_err_nothing'));
-					$r = NuLibs::installCandidate($best);
-					$done[] = NuLibs::SLOTS[$sl]['title'] . ' ' . $r['version'];
+					$title = NuLibs::SLOTS[$sl]['title'];
+					$r = NuLibs::installTested($sl, $best, $ov[$sl]['pack'] !== '' ? $ov[$sl]['pack'] : $ov[$sl]['version']);
+					if ($r['test'] === 'fail') {
+						$fail[] = match ($r['back']) {
+							null => t('lp_fail_same', $title, $r['version'], $r['text']),
+							'' => t('lp_fail_removed', $title, $r['version'], $r['text']),
+							default => t('lp_fail_back', $title, $r['version'], $r['back'], $r['text']),
+						};
+						continue;
+					}
+					$tests[$sl] = [$r['test'], $r['text']];
+					$done[] = $title . ' ' . $r['version'];
 				} catch (Throwable $e) {
 					$fail[] = NuLibs::SLOTS[$sl]['title'] . ': ' . $e->getMessage();
 				}
 			}
 			if ($done) nu_flash('success', t('lp_installed_list', implode(', ', $done)), true);
 			foreach ($fail as $m) nu_flash('danger', $m);
+			if ($tests) $_SESSION[NuSess::LIBPACK_TEST] = $tests;
 			// from "Check package": back to the checked package
 			if (preg_match('/^[a-f0-9]{16}$/', nu_post('back_check')) && is_file(self::uploadPath(nu_post('back_check')))) nu_redirect(nu_url('update', ['check' => nu_post('back_check')]));
 			nu_redirect($back);
