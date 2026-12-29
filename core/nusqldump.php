@@ -157,7 +157,7 @@ final class NuSqlDump
 	private static function sqliteColumns(PDO $pdo, string $schema, string $table): array
 	{
 		$all = $pdo->query("PRAGMA $schema.table_xinfo(\"" . str_replace('"', '""', $table) . '")')->fetchAll(PDO::FETCH_ASSOC);
-		return array_values(array_map('strval', array_column(array_filter($all, static fn($c) => (int)$c['hidden'] === 0), 'name')));
+		return array_map('strval', array_column(array_filter($all, static fn($c) => (int)$c['hidden'] === 0), 'name'));
 	}
 
 	/**

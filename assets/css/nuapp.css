@@ -395,7 +395,6 @@ span.nuActionButton:where(:not(.btn)) { border-radius: 3px; margin: 5px 0 0; }
 .nuHelpBody .doc-see { font-size: .9rem; border-top: 1px solid var(--bs-border-color-translucent); padding-top: .5rem; margin-top: 1rem; }
 .nuHelpBody details.doc-src { font-size: .85rem; color: var(--bs-secondary-color); }
 .nuHelpBody details.doc-src ul { margin: .25rem 0 0; columns: 2; }
-.nuHelpBody pre.doc-diagram { white-space: pre; overflow-x: auto; }
 /* help diagrams as inline SVG (architecture request flow): colours by class, light and dark */
 .nuHelpBody .doc-figure { margin: 1rem 0 1.25rem; overflow-x: auto; }
 .nuHelpBody svg.doc-flow { display: block; width: 100%; max-width: 680px; min-width: 520px; height: auto; font-family: var(--bs-body-font-family); }
@@ -1144,9 +1143,6 @@ label > .nuMarkUnique, .form-label > .nuMarkUnique { margin-inline-start: .25em;
 .nuHomeList .nu-tile-icon { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; }
 .nuHomeTabs { margin-bottom: 0; }
 /* start page edit mode: the page itself is edited – tools on the tiles, drag with mouse or (hold, then drag) finger */
-.nuHeBar { position: sticky; top: calc(var(--nu-nav-h, 0px) + .5rem); z-index: 1010;   /* below the top bar (1020) and its menus */
-	 margin-bottom: 1rem; padding: .55rem .75rem; border: 1px solid var(--bs-primary-border-subtle);
-	border-radius: .75rem; background: var(--bs-body-bg); box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .07); }
 /* start page edit mode: Start from ▾ */
 .nuHeStartMenu { width: 25rem; max-width: calc(100vw - 2rem); max-height: min(70vh, 38rem); overflow-y: auto; }
 .nuHeStartMenu .dropdown-header { white-space: normal; }
@@ -1157,7 +1153,6 @@ label > .nuMarkUnique, .form-label > .nuMarkUnique { margin-inline-start: .25em;
 .nuHeNote { line-height: 1.4; }
 /* Save as new layout → Based on */
 .nuHlBaseBox { padding: .85rem 1rem 1rem; border-radius: .75rem; background: var(--nu-page); border: 1px solid var(--bs-border-color-translucent); }
-.nuHeBarRow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .nuHomeEditing .nuHeItem { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .nuHomeEditing .nuHeItem > .nu-tile { position: relative; border: 1px dashed var(--bs-primary-border-subtle); }
 .nuHomeEditing .nuHeItem > .nu-tile:hover { transform: none; box-shadow: 0 .35rem .9rem rgba(0, 0, 0, .07) !important; border-color: var(--bs-primary); }
@@ -1205,9 +1200,6 @@ label > .nuMarkUnique, .form-label > .nuMarkUnique { margin-inline-start: .25em;
 .nuHeTabGrip { font-size: .85rem; }
 .nuHeTab.nuHeOver .nav-link { background: var(--bs-primary-bg-subtle); border-color: var(--bs-primary); }
 .nuHeTab.nuHePlaceholder { opacity: .4; }
-.nuHeHidden { padding: .85rem 1rem 1rem; border: 1px dashed var(--bs-border-color); border-radius: .75rem; }
-.nuHeHidden .nuHeItem:not(.nuHePlaceholder) > .nu-tile, .nuHeHidden .list-group-item.nuHeItem { opacity: .6; }
-.nuHeHidden .nuHeItem:hover > .nu-tile, .nuHeHidden .list-group-item.nuHeItem:hover { opacity: 1; }
 
 /* demo mode (core/nudemo.php): badge in the top bar, "Try the demo" on the login page */
 .nuDemoBadge { background: #fff4e5; color: #8a4b00; border: 1px solid #f5c98b; font-weight: 600; padding: .45em .7em; white-space: nowrap; }
@@ -1279,8 +1271,6 @@ html.nuNoNavbar .nu-navbar { display: none !important; }
 	--nu-cursor-grab: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cGF0aCBkPSJNMTMgMTlWMTBhMyAzIDAgMCAxIDYgMHY3VjdhMyAzIDAgMCAxIDYgMHYxMFYxMGEzIDMgMCAwIDEgNiAwdjEybDEtM2EzIDMgMCAwIDEgNiAxbC0yIDEwYy0xIDUtNSA4LTExIDhoLTVjLTQgMC03LTItOS01TDMgMjRhMyAzIDAgMCAxIDUtM2w1IDZ6IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMyNjMyMzgiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+") 16 18, grab;
 	--nu-cursor-grabbing: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cGF0aCBkPSJNOSAxNmEzIDMgMCAwIDEgNiAwdjNhMyAzIDAgMCAxIDYtMWEzIDMgMCAwIDEgNiAwYTMgMyAwIDAgMSA2IDJsMiA2YzEgNy00IDEyLTExIDEyaC02Yy01IDAtOC0zLTEwLTdMNCAyM2EzIDMgMCAwIDEgNS0zbDMgNHoiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzI2MzIzOCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=") 16 18, grabbing;
 }
-.nuGrab { cursor: var(--nu-cursor-grab); }
-.nuGrab:active { cursor: var(--nu-cursor-grabbing); }
 .nuInfoTip { color: var(--bs-secondary-color); cursor: help; }
 .nuInfoTip:hover, .nuInfoTip:focus { color: var(--bs-primary); outline: none; }
 .nuInfoTip, [data-nu-doc] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -1395,7 +1385,6 @@ body > .ts-dropdown { z-index: 1065; }
 	.nuHeGroupTitle.form-control { flex: 1 1 auto; min-width: 0; }
 	.nuHeGroupHead .nuHeGroupTab { max-width: 7rem; }
 }
-@media (max-width: 575.98px) { .nuHeBar .form-select { max-width: 9.5rem; } }
 
 /* ▾ menu of the Database tile / card: star = make this tool the default */
 .nuDbItem .dropdown-item { padding-right: .5rem; }
@@ -1612,7 +1601,7 @@ button.nuDbStar:hover, button.nuDbStar:focus-visible { background: var(--bs-tert
 @media (hover: none) { .nuHeFavMark { display: none; } }
 .nuHeFavInline { color: #e0a800; font-size: .85em; }
 .nuHeFavOnly .nuHeItem:not([data-fav]) { display: none !important; }
-.nuHeFavOnly .nuHeGroup:not(:has([data-fav])), .nuHeFavOnly .nuHeHidden { display: none !important; }
+.nuHeFavOnly .nuHeGroup:not(:has([data-fav])) { display: none !important; }
 
 /* compact start page tiles: the description as tooltip – mouse over, or a long tap on phones (no copy / link menu then) */
 [data-nu-hint] { -webkit-touch-callout: none; }
@@ -2495,7 +2484,8 @@ input.nuOwnPwToggle::-ms-reveal { display: none; }
 @media (max-width: 575.98px) {
 	.nuListCard > .nuListHead.nuTitleBar { display: flex; flex-wrap: wrap; align-items: center; column-gap: .125rem; row-gap: 0; padding-top: .25rem; padding-bottom: .25rem; }
 	.nuListCard > .nuListHead.nuTitleBar > .d-flex { display: contents !important; }
-	.nuListCard > .nuListHead > h1 { order: 0; flex: 1 1 0; min-width: 6.5rem; margin: 0; font-size: 1.2rem; font-weight: 650; display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.nuListCard > .nuListHead > h1 { order: 0; flex: 1 1 0; min-width: 6.5rem; margin: 0; font-size: 1.2rem; line-height: 1.2; font-weight: 650;
+		display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }   /* a long title takes two lines */
 	.nuListCard > .nuListHead > h1 > .btn { margin-left: .3rem; vertical-align: .05em; }
 	.nuListCard > .nuListHead > :not(h1):not(.d-flex), .nuListCard > .nuListHead .nuTitleSub { order: 3; flex: 0 0 100%; }
 	.nuListCard > .nuListHead > .d-flex .btn:not(.dropdown-item) { order: 1; --bs-btn-border-color: transparent; --bs-btn-bg: transparent; --bs-btn-hover-bg: var(--bs-tertiary-bg); --bs-btn-hover-border-color: transparent; --bs-btn-active-bg: var(--bs-secondary-bg); --bs-btn-active-border-color: transparent; border-color: transparent; background-color: transparent; box-shadow: none; }
@@ -2782,7 +2772,7 @@ a.nuPhBackOwn { display: none; }
 /* H3: list title bars on phones – extra actions live in ⋮ (nuapp.js) */
 @media (max-width: 575.98px) {
 	.nuListCard > .nuListHead .nuPhOverflow { display: none !important; }
-	.nuListCard > .nuListHead .nuMoreMenu { order: 2; }
+	.nuListCard > .nuListHead > .d-flex > .nuMoreMenu { order: 2; }                     /* the last icon, on every list */
 	/* the menu never wider than the screen; a long entry wraps instead of running out of it */
 	.nuListCard > .nuListHead .nuMoreMenu > .dropdown-menu { max-width: calc(100vw - 1rem); }
 	.nuListCard > .nuListHead .nuMoreMenu .dropdown-item { white-space: normal; }
@@ -3161,7 +3151,6 @@ html.nuSetCompact .nuSetLink { padding-top: .55rem; padding-bottom: .55rem; alig
 .nuHfPanel.show { display: flex; flex-direction: column; }
 .nuHfHead { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .65rem .85rem; border-bottom: 1px solid var(--bs-border-color); }
 .nuHfTitle { font-weight: 600; }
-.nuHfCount { font-size: .8rem; color: var(--bs-secondary-color); }
 .nuHfSearch { margin-left: auto; width: 14rem; max-width: 100%; }
 .nuHfList { overflow-y: auto; padding: .25rem 0; min-height: 0; }
 .nuHfRow { display: flex; gap: .75rem; align-items: flex-start; padding: .55rem .85rem; }
@@ -3511,7 +3500,7 @@ kbd { background: #f1f3f5; color: #212529; border: 1px solid #dee2e6; border-bot
 	.form-switch:not(.form-check-reverse) > .form-check-input { margin-left: -3.4rem; margin-top: 0; }
 	.form-check-label { padding-top: .1rem; }
 	.btn.btn-sm:not(.dropdown-item), .btn.btn-link { min-height: 24px; }
-	a.badge, button.badge, .nuLvChip, .nuAdvChip { display: inline-flex; align-items: center; min-height: 24px; }
+	a.badge, button.badge, .nuLvChip, .nuAdvChip { display: inline-flex; align-items: center; column-gap: .25em; min-height: 24px; }
 	details > summary { min-height: 24px; }
 	.btn-close { min-width: 24px; min-height: 24px; }
 }

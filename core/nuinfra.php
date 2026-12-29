@@ -361,9 +361,14 @@ final class NuSchema
 	public static function ensureIndexes(): void
 	{
 		$db = nu_db();
+		$have = [];                                         // "table.column" that lead an index already
+		if ($db->type === 'mysql') {
+			foreach ($db->all("SELECT DISTINCT table_name AS t, column_name AS c FROM information_schema.statistics
+				WHERE table_schema = DATABASE() AND seq_in_index = 1 AND table_name LIKE 'zzzzsys!_nunext!_%' ESCAPE '!'") as $r) $have[strtolower($r['t'] . '.' . $r['c'])] = true;
+		}
 		foreach (self::TABLES as $table => $def) {
 			if (!$db->tableExists($table)) continue;
-			foreach ((array)($def['index'] ?? []) as $col) { try { NuDDL::ensureIndex($table, (string)$col); } catch (Throwable $e) { error_log("nuBuilder Next: index $table.$col: " . $e->getMessage()); } }
+			foreach ((array)($def['index'] ?? []) as $col) { if (isset($have[strtolower($table . '.' . $col)])) continue; try { NuDDL::ensureIndex($table, (string)$col); } catch (Throwable $e) { error_log("nuBuilder Next: index $table.$col: " . $e->getMessage()); } }
 		}
 		// composite indexes: (object, record_id) – record info, log filters; (user_id, event, log_time) – "Last login" of the users list (review B1)
 		foreach (['ix_zzzzsys_nunext_log_object_record' => 'object, record_id', 'ix_zzzzsys_nunext_log_user_event' => 'user_id, event, log_time'] as $ix => $cols) {
@@ -416,6 +421,7 @@ final class NuSchema
 	public static function create(): void
 	{
 		$db = nu_db();
+		$db->primeColumns(array_filter(array_keys(self::TABLES), static fn($t) => $db->tableExists($t)));
 		foreach (self::TABLES as $table => $def) {
 			if ($db->tableExists($table)) {
 				try {

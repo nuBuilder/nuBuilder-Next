@@ -145,7 +145,9 @@ final class NuSqlSelect
 	{
 		$db = nu_db();
 		$out = [];
-		foreach (NuReport::tables($system) as $t) $out[$t] = array_keys($db->columns($t));
+		$tables = NuReport::tables($system);
+		$db->primeColumns($tables);
+		foreach ($tables as $t) $out[$t] = array_keys($db->columns($t));
 		return $out;
 	}
 

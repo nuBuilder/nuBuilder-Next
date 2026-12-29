@@ -135,6 +135,7 @@ design_box_code_refresh
 userhome_obj_menu
 object_icons
 users_email_col
+users_cards_no_email
 user_perm_all
 config_editor_fill
 config_insert
@@ -176,6 +177,7 @@ data_export
 apiclients_list
 notify_format
 edit_conflict
+save_deleted_record
 save_offline
 add_btn_phone_icon
 ui_review_1005
@@ -271,6 +273,7 @@ github_update
 update_up_to_date
 update_libs
 libs_update_all
+odd_parameters
 uuid_keys
 column_change
 tutorial_tracks

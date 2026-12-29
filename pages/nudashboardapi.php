@@ -21,9 +21,9 @@ if (!is_array($in)) NuDashboardApiPage::out(['ok' => false, 'error' => 'Invalid 
 NuTranslate::activate();
 $u = NuAuth::user();
 $ga = (bool)$u['globeadmin'];
-$action = (string)($in['action'] ?? '');
-$range = (string)($in['range'] ?? '');
-$dates = NuDashboard::range(in_array($range, NuDashboard::RANGES, true) ? $range : '30d', (string)($in['from'] ?? ''), (string)($in['to'] ?? ''));
+$action = nu_scalar($in['action'] ?? '');
+$range = nu_scalar($in['range'] ?? '');
+$dates = NuDashboard::range(in_array($range, NuDashboard::RANGES, true) ? $range : '30d', nu_scalar($in['from'] ?? ''), nu_scalar($in['to'] ?? ''));
 $errMsg = static fn(Throwable $e) => $ga || nu_debug() ? $e->getMessage() : t('dash_error');
 
 try {
@@ -41,8 +41,8 @@ try {
 		NuDashboardApiPage::out(['ok' => true, 'widget' => NuDashboard::clientWidget($w), 'data' => $data, 'ms' => (int)round((microtime(true) - $t0) * 1000), 'msgs' => NuDashboard::messages()]);
 	}
 
-	$d = NuDashboard::byCode((string)($in['code'] ?? ''));
-	if (!$d) NuDashboardApiPage::out(['ok' => false, 'error' => t('dash_err_missing', (string)($in['code'] ?? ''))], 404);
+	$d = NuDashboard::byCode($dash = nu_scalar($in['code'] ?? ''));
+	if (!$d) NuDashboardApiPage::out(['ok' => false, 'error' => t('dash_err_missing', $dash)], 404);
 	if (!NuDashboard::visible($d)) NuDashboardApiPage::out(['ok' => false, 'error' => t('err_forbidden'), 'hide' => true]);   // hidden, not an error: no 403 in the browser console
 
 	$meta = null;

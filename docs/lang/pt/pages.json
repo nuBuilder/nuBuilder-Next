@@ -3529,7 +3529,6 @@
     "e1ce1684913e": "a página de ajuda da alteração",
     "a245b03e1b72": "O Claude atualiza primeiro a documentação: as páginas de ajuda de tudo desde o último gate, README, CLAUDE.md, TODO.md e o tutorial",
     "de07d0720955": "Verificações",
-    "58de047382f3": "`php -l` de cada ficheiro, `dev/check_lang.php`, testes unitários `dev/tests/run.php`, PHPStan (nível 4; as ocorrências do código mais antigo estão enumeradas em `dev/phpstan-baseline.neon`, pelo que só o código novo tem de estar limpo), ESLint – e ainda, à mão, os testes e2e das áreas alteradas (`ONLY=…`) e capturas de ecrã",
     "6723ceb479bc": "tudo isso e ainda os conjuntos de testes de navegador na instalação de teste: teste smoke, todos os testes e2e, o teste cruzado com o nuBuilder Forte 4.9 (`compat.js`) e, quando o OWASP ZAP está instalado ao lado do projeto, a análise de segurança (`zap.js`); um teste falhado interrompe o lançamento",
     "3c99f1f33643": "Manifesto",
     "f771acba8f2d": "`\"gated\": false` – a página de atualização mostra <em>Não totalmente testado</em>",
@@ -3749,5 +3748,7 @@
     "66ac7b4b2ac9": "<strong>Testadas depois de instalar</strong>: <em>Instalar</em>, <em>Atualizar</em>, <em>Instalar / atualizar as selecionadas</em> e <em>Atualizar todas</em> executam em seguida o autoteste. Quando este falha, a versão usada antes regressa por si e as outras bibliotecas são atualizadas na mesma. O teste mostra que a biblioteca funciona, não que o seu próprio código funciona – depois de uma nova versão principal, experimente os procedimentos e formulários que a utilizam. <em>Carregar um pacote</em> instala sem o teste: execute <em>Autoteste</em> no menu ⋮.",
     "a7dc92e9d9dc": "A caixa de verificação no cabeçalho da tabela assinala ao primeiro clique as bibliotecas com uma atualização, ao segundo todas e ao terceiro nenhuma.",
     "1ce584b02aa4": "<strong>Automaticamente</strong>: uma tarefa agendada com `php nucron.php update --github --backup=sql --libs --quiet` atualiza também os pacotes instalados – ver <a1>Atualização sem supervisão</a1>.",
-    "4ef55dd69330": "Atualização sem supervisão a partir de um URL, de um ficheiro zip ou do GitHub; `--github --quiet` para uma tarefa agendada: sem qualquer saída enquanto estiver instalada a release mais recente, `--libs` atualiza também os pacotes de bibliotecas (<a1>Atualização sem supervisão</a1>)"
+    "4ef55dd69330": "Atualização sem supervisão a partir de um URL, de um ficheiro zip ou do GitHub; `--github --quiet` para uma tarefa agendada: sem qualquer saída enquanto estiver instalada a release mais recente, `--libs` atualiza também os pacotes de bibliotecas (<a1>Atualização sem supervisão</a1>)",
+    "1928b551d9ea": "<strong>Eliminado entretanto</strong>: se alguém eliminou o registo enquanto estava aberto, Guardar avisa e não guarda nada. Os dados introduzidos permanecem na página, pelo que podem ser copiados; <em>Clonar</em> guarda-os como um novo registo.",
+    "0386b40d2b34": "`php -l` de cada ficheiro, `dev/check_lang.php`, testes unitários `dev/tests/run.php`, PHPStan (nível 5; as ocorrências do código mais antigo estão enumeradas em `dev/phpstan-baseline.neon`, pelo que só o código novo tem de estar limpo), ESLint – e ainda, à mão, os testes e2e das áreas alteradas (`ONLY=…`) e capturas de ecrã"
 }

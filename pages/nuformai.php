@@ -16,7 +16,10 @@ $meta = null;
 if ($formId !== '') {
 	$meta = NuFormMeta::load($formId, true);
 	if (!$meta) { http_response_code(404); nu_fatal(t('form_err_not_found'), '', true); }
-	if ($meta->isSystem() || $meta->isPage()) nu_fatal(t('fai_err_form_kind'), '', true);
+	if ($meta->isSystem() || $meta->isPage()) {
+		http_response_code(400);
+		nu_fatal(t('fai_err_form_kind'), '', true);
+	}
 	$formId = $meta->id;
 }
 $canCreate = NuFormDraft::canEdit();

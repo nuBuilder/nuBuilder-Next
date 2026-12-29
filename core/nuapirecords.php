@@ -174,7 +174,7 @@ final class NuApiRecords
 	/** ?fields=a,b (null = all) – unknown names are an error. */
 	private static function only(NuFormMeta $meta): ?array
 	{
-		$s = trim((string)($_GET['fields'] ?? ''));
+		$s = trim(nu_scalar($_GET['fields'] ?? ''));
 		if ($s === '') return null;
 		$all = self::fields($meta);
 		$want = array_values(array_filter(array_map('trim', explode(',', $s)), static fn($x) => $x !== '' && $x !== 'id'));
@@ -187,7 +187,7 @@ final class NuApiRecords
 	private static function includes(NuFormMeta $meta, bool $default): array
 	{
 		$subs = self::subforms($meta);
-		$s = trim((string)($_GET['include'] ?? ''));
+		$s = trim(nu_scalar($_GET['include'] ?? ''));
 		if ($s === '') return $default ? array_keys($subs) : [];
 		if ($s === 'none') return [];
 		if ($s === 'all' || $s === 'subforms') return array_keys($subs);
@@ -200,7 +200,7 @@ final class NuApiRecords
 	/** ?expand=lookup1,lookup2 | all – lookup fields become {id, code, description}. */
 	private static function expands(NuFormMeta $meta): array
 	{
-		$s = trim((string)($_GET['expand'] ?? ''));
+		$s = trim(nu_scalar($_GET['expand'] ?? ''));
 		if ($s === '') return [];
 		$lookups = array_keys(array_filter(self::fields($meta), static fn($f) => $f[0]['sob_all_type'] === 'lookup' && !NuFieldAccess::masked($f[0])));
 		if ($s === 'all') return $lookups;
@@ -277,7 +277,7 @@ final class NuApiRecords
 		$where = [];
 		$params = [];
 		// the list: Before Browse + browse SQL (+ search)
-		$q = trim((string)($_GET['q'] ?? ''));
+		$q = trim(nu_scalar($_GET['q'] ?? ''));
 		if (trim((string)$meta->form['sfo_browse_sql']) !== '') {
 			$hash = NuHash::forForm($meta, '', [], []);
 			NuPhp::reset();
@@ -333,7 +333,7 @@ final class NuApiRecords
 		}
 		// sort
 		$order = [];
-		foreach (array_filter(array_map('trim', explode(',', (string)($_GET['sort'] ?? '')))) as $s) {
+		foreach (array_filter(array_map('trim', explode(',', nu_scalar($_GET['sort'] ?? '')))) as $s) {
 			$desc = str_starts_with($s, '-');
 			$order[] = $colOf(ltrim($s, '-+')) . ($desc ? ' DESC' : ' ASC');
 		}
@@ -472,7 +472,7 @@ final class NuApiRecords
 	private static function save(NuFormMeta $meta, array $p): array
 	{
 		$res = NuRecord::save($meta, $p);
-		if (empty($res['ok']) && !empty($res['rules_warn']) && empty($res['errors']) && in_array((string)($_GET['accept_warnings'] ?? ''), ['1', 'true'], true)) {
+		if (empty($res['ok']) && !empty($res['rules_warn']) && empty($res['errors']) && in_array(nu_scalar($_GET['accept_warnings'] ?? ''), ['1', 'true'], true)) {
 			$res = NuRecord::save($meta, $p + ['rules_ok' => array_column($res['rules_warn'], 'id')]);
 		}
 		if (empty($res['ok'])) self::refused($res);

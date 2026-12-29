@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1717');
+define('NU_VERSION', '0.8.1721');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -452,7 +452,10 @@ function nu_boot(): void
 	NuHousekeeping::maybe();                           // without cron: tokens, sessions, log retention … now and then (core/nuhousekeeping.php)
 
 	set_exception_handler(static function (Throwable $e) {
-		if ($e instanceof NuDemoBlocked) nu_fatal(t('demo_not_available'), t('demo_blocked_hint'), true);   // demo mode: code that writes
+		if ($e instanceof NuDemoBlocked) {                  // demo mode: code that writes
+			http_response_code(403);
+			nu_fatal(t('demo_not_available'), t('demo_blocked_hint'), true);
+		}
 		error_log('nuBuilder Next: ' . $e);
 		nu_fatal(t('err_unexpected'), nu_debug() ? $e->getMessage() : t('err_unexpected_hint'));
 	});
@@ -740,6 +743,35 @@ function nu_post(string $key, string $default = ''): string
 {
 	$v = $_POST[$key] ?? $default;
 	return is_string($v) ? trim($v) : $default;
+}
+
+/**
+ * The address as nuBuilder Next's pages read it: every parameter is one text. A list (?q[]=…, a changed or broken link) is dropped, NUL bytes are
+ * removed. Pages that run code of the application keep its lists – only the names such a page reads itself are cleaned.
+ */
+function nu_clean_query(string $route): void
+{
+	$own = match ($route) {
+		'page', 'pageasset' => ['f'],
+		'plugin', 'pluginasset' => ['id', 'f'],
+		'form', 'formapi', 'formexport', 'home', 'report', 'reportpdf', 'runphp', 'procedures', 'upload' =>
+			['f', 'r', 'id', 'i', 'q', 'sort', 'dir', 'pg', 'per', 'tab', 'lo', 'lookup', 'run', 'view', 'design', 'back'],
+		default => null,
+	};
+	$lists = ['cloner' => ['follow', 'extra'], 'codesearch' => ['lang', 'place', 'f']][$route] ?? [];   // lists the page reads itself
+	foreach ($_GET as $k => $v) {
+		if (is_array($v)) {
+			if (!in_array((string)$k, $lists, true) && ($own === null || in_array((string)$k, $own, true))) unset($_GET[$k]);
+		} elseif (is_string($v) && str_contains($v, "\0")) {
+			$_GET[$k] = str_replace("\0", '', $v);
+		}
+	}
+}
+
+/** Text of a value from outside (JSON body, form field): anything that is not a single value counts as empty. */
+function nu_scalar(mixed $v): string
+{
+	return is_scalar($v) ? (string)$v : '';
 }
 
 function nu_check(string $key): string
@@ -1231,7 +1263,7 @@ function nu_maxlen(array &$errors, string $field, string $value, int $max): void
 
 function nu_valid_date(string $ymd): bool
 {
-	$d = DateTime::createFromFormat('!Y-m-d', $ymd);
+	$d = str_contains($ymd, "\0") ? false : DateTime::createFromFormat('!Y-m-d', $ymd);   // PHP refuses NUL bytes with an exception
 	return $d && $d->format('Y-m-d') === $ymd;
 }
 

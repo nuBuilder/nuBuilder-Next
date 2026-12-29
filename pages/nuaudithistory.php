@@ -10,7 +10,10 @@ defined('NU_ROOT') || exit;
 $fid = (string)($_GET['f'] ?? '');
 $rid = (string)($_GET['r'] ?? '');
 $meta = $fid !== '' ? NuFormMeta::load($fid) : null;
-if (!$meta || $rid === '' || $meta->table() === '') nu_fatal(t('record_not_found'), '', true);
+if (!$meta || $rid === '' || $meta->table() === '') {
+	http_response_code(404);
+	nu_fatal(t('record_not_found'), '', true);
+}
 NuAcl::require($meta->id);
 $db = nu_db();
 $exists = NuRecord::load($meta, $rid) !== null;

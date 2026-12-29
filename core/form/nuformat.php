@@ -361,20 +361,30 @@ final class NuFormat
 	/** Where a format is used: [['form' => …, 'object' => …], …]. */
 	public static function usage(string $key): array
 	{
-		$db = nu_db();
-		$out = [];
-		if ($db->tableExists('zzzzsys_object')) {
-			foreach ($db->all('SELECT o.sob_all_zzzzsys_form_id AS f, o.sob_all_id AS id FROM zzzzsys_object o WHERE o.sob_input_format = ? OR o.sob_calc_format = ? ORDER BY o.sob_all_zzzzsys_form_id, o.sob_all_id',
-				[$key, $key]) as $r) {
-				$out[] = ['form' => (string)$r['f'], 'object' => (string)$r['id']];
+		return self::usages()[strtolower($key)] ?? [];
+	}
+
+	/** Uses of every format, read once per request: format in lower case (the database compares without case) => list as in usage(). */
+	private static function usages(): array
+	{
+		return NuMemo::get('format:usages', ['zzzzsys_object', 'zzzzsys_browse'], static function (): array {
+			$db = nu_db();
+			$out = [];
+			if ($db->tableExists('zzzzsys_object')) {
+				foreach ($db->all("SELECT sob_all_zzzzsys_form_id AS f, sob_all_id AS id, sob_input_format AS a, sob_calc_format AS b FROM zzzzsys_object
+					WHERE sob_input_format <> '' OR sob_calc_format <> '' ORDER BY sob_all_zzzzsys_form_id, sob_all_id") as $r) {
+					foreach (array_unique([strtolower(rtrim((string)$r['a'])), strtolower(rtrim((string)$r['b']))]) as $k) {
+						if ($k !== '') $out[$k][] = ['form' => (string)$r['f'], 'object' => (string)$r['id']];
+					}
+				}
 			}
-		}
-		if ($db->tableExists('zzzzsys_browse')) {
-			foreach ($db->all('SELECT sbr_zzzzsys_form_id AS f, sbr_title AS id FROM zzzzsys_browse WHERE sbr_format = ?', [$key]) as $r) {
-				$out[] = ['form' => (string)$r['f'], 'object' => (string)$r['id'] . ' (' . t('fmt_browse_column') . ')'];
+			if ($db->tableExists('zzzzsys_browse')) {
+				foreach ($db->all("SELECT sbr_zzzzsys_form_id AS f, sbr_title AS id, sbr_format AS a FROM zzzzsys_browse WHERE sbr_format <> ''") as $r) {
+					$out[strtolower(rtrim((string)$r['a']))][] = ['form' => (string)$r['f'], 'object' => (string)$r['id'] . ' (' . t('fmt_browse_column') . ')'];
+				}
 			}
-		}
-		return $out;
+			return $out;
+		});
 	}
 
 	private static function renameUsage(string $old, string $new): void

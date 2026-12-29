@@ -1027,3 +1027,24 @@ T.proc_tab_reopen = async (s) => {
 	expect(afterReload === 'access' && reopened === 'php' && back === 'access', JSON.stringify({afterReload, reopened, back}));
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
+
+// parameters nobody expects: lists instead of text, NUL bytes, unknown IDs – never an error page or a PHP message (nu_clean_query, nu_scalar)
+T.odd_parameters = async (s) => {
+	const p = s.ga; await open(p, 'index.php?p=home');
+	const r = await p.evaluate(async () => {
+		const out = [];
+		const look = async (u, o) => { const x = await fetch(u, o), t = await x.text(); if (x.status >= 500 || /(Warning|Deprecated|Fatal error)<?\/?b?>?: |Uncaught /.test(t)) out.push(u + (o ? ' POST' : '') + ' ' + x.status); return x.status; };
+		for (const u of ['users&sort[]=1', 'users&q[]=1', 'forms&sort[a][b]=x', 'log&sort[]=x', 'items&id[]=1', 'user&id[]=1', 'reset&u[]=1', 'pwa&a[]=1', 'form&f[]=samplecustomer', 'form&f=samplecustomer&lookup[]=1',
+			'debug&from=a%00b', 'debug&to=%00', 'translations&f[]=1', 'pivot&f[]=1', 'plugin&id[]=1']) await look('index.php?p=' + u);
+		const unknown = await look('index.php?p=audithistory&f=zz_none&r=1');
+		const csrf = document.querySelector('meta[name="nu-csrf"]').content;
+		await look('index.php?p=notifyapi', { method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'act', id: [{ a: 1 }], comment: ['x'] }) });
+		await look('index.php?p=dashboardapi', { method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: [[1]] }) });
+		await look('index.php?p=notifications', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '_csrf=' + encodeURIComponent(csrf) + '&action=save&audience=x' });
+		return { out, unknown };
+	});
+	expect(r.out.length === 0, r.out.join(' | ')); expect(r.unknown === 404, 'history of an unknown form: ' + r.unknown);
+	// the lists of the Form cloner stay lists
+	const f = await p.evaluate(async () => (await fetch('index.php?p=cloner&refs=sampleorder&extra[]=table%7Csample_product')).text());
+	expect(/sample_product/.test(f), 'cloner: ' + f.slice(0, 200));
+};

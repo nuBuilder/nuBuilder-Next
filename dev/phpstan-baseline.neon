@@ -773,3 +773,9 @@ parameters:
 			identifier: nullCoalesce.offset
 			count: 1
 			path: ../pages/nuvendor.php
+
+		-
+			message: '#^Parameter \#1 \$array \(array\{\}\) to function array_values is empty, call has no effect\.$#'
+			identifier: arrayValues.empty
+			count: 1
+			path: ../core/nudashboard.php

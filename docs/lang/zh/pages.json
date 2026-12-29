@@ -3536,7 +3536,6 @@
     "e1ce1684913e": "本次改动的帮助页面",
     "a245b03e1b72": "Claude 先更新文档：上次 gate 以来所有内容的帮助页面、README、CLAUDE.md、TODO.md 和教程",
     "de07d0720955": "检查",
-    "58de047382f3": "对每个文件执行 `php -l`、`dev/check_lang.php`、单元测试 `dev/tests/run.php`、PHPStan（级别 4；旧代码的问题列在 `dev/phpstan-baseline.neon` 中，因此只要求新代码无问题）、ESLint——外加手动运行改动部分的端到端测试（`ONLY=…`）和截图",
     "6723ceb479bc": "上述全部，外加在测试安装上运行浏览器测试套件：冒烟测试、所有端到端测试、与 nuBuilder Forte 4.9 的交叉测试（`compat.js`），以及在项目旁安装了 OWASP ZAP 时的安全扫描（`zap.js`）；任何一项测试失败都会中止发布",
     "3c99f1f33643": "清单文件",
     "f771acba8f2d": "`\"gated\": false`——更新页面显示<em>未经完整测试</em>",
@@ -3749,5 +3748,7 @@
     "66ac7b4b2ac9": "<strong>安装后测试</strong>：<em>安装</em>、<em>更新</em>、<em>安装 / 更新所选</em>和<em>全部更新</em>之后都会运行自检。自检失败时，之前使用的版本会自动恢复，其他库仍会更新。该测试说明库本身能工作，而不代表您自己的代码能工作——在新的主版本之后，请试一试使用它的过程和表单。<em>上传包</em>安装时不做测试：请运行 ⋮ 菜单中的<em>自检</em>。",
     "a7dc92e9d9dc": "表头中的复选框第一次点击时选中有更新的库，第二次点击时全部选中，第三次点击时全部不选。",
     "1ce584b02aa4": "<strong>自动进行</strong>：运行 `php nucron.php update --github --backup=sql --libs --quiet` 的计划任务还会更新已安装的库包——参见<a1>无人值守更新</a1>。",
-    "4ef55dd69330": "从 URL、zip 文件或 GitHub 进行无人值守更新；计划任务使用 `--github --quiet`：只要安装的是最新发布版本就没有输出，`--libs` 还会更新库包（<a1>无人值守更新</a1>）"
+    "4ef55dd69330": "从 URL、zip 文件或 GitHub 进行无人值守更新；计划任务使用 `--github --quiet`：只要安装的是最新发布版本就没有输出，`--libs` 还会更新库包（<a1>无人值守更新</a1>）",
+    "1928b551d9ea": "<strong>已被他人删除</strong>：如果在您打开记录期间有人删除了它，保存时会给出提示，并且不会保存任何内容。您输入的内容仍保留在页面上，可以复制；<em>克隆</em>会将其保存为新记录。",
+    "0386b40d2b34": "对每个文件执行 `php -l`、`dev/check_lang.php`、单元测试 `dev/tests/run.php`、PHPStan（级别 5；旧代码的问题列在 `dev/phpstan-baseline.neon` 中，因此只要求新代码无问题）、ESLint——外加手动运行改动部分的端到端测试（`ONLY=…`）和截图"
 }

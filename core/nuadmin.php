@@ -249,8 +249,9 @@ final class NuAdmin
 	public static function get(string $id): ?array
 	{
 		if (!self::ready() || $id === '') return null;
-		$r = nu_db()->one('SELECT * FROM ' . self::ROLE_TABLE . ' WHERE ' . self::ROLE_TABLE . '_id = ?', [$id]);
-		return $r ? self::row($r) : null;
+		// the roles are few and pages ask for them one by one
+		$all = NuMemo::get('admin:roles', [self::ROLE_TABLE], static fn(): array => array_column(nu_db()->all('SELECT * FROM ' . self::ROLE_TABLE), null, self::ROLE_TABLE . '_id'));
+		return isset($all[$id]) ? self::row($all[$id]) : null;
 	}
 
 	/** Users with this role: [id, login, name]. */
@@ -369,7 +370,8 @@ final class NuAdmin
 	/** Creates the tables (NuSchema) and the default roles when there are none. */
 	public static function ensure(): void
 	{
-		NuSchema::create();
+		NuSchema::ensure();
+		if (!nu_db()->tableExists(self::ROLE_TABLE) || !nu_db()->tableExists(self::USER_TABLE)) NuSchema::create();
 		self::seed();
 	}
 

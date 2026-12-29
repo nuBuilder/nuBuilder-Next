@@ -338,7 +338,7 @@ final class NuDashboard
 		$title = mb_substr(trim((string)($in['title'] ?? '')), 0, 200);
 		if (!preg_match(self::CODE_RE, $code)) $errors['code'] = t('dash_err_code');
 		elseif ((int)$db->value('SELECT COUNT(*) FROM ' . self::TD . ' WHERE code = ? AND zzzzsys_nunext_dashboard_id <> ?', [$code, $id])) $errors['code'] = t('dash_err_code_taken');
-		$access = array_values(array_unique(array_filter(array_map('strval', (array)($in['access'] ?? [])), static fn($a) => preg_match('/^[\w.-]{1,40}$/', $a))));
+		$access = array_values(array_unique(array_filter(array_map('strval', array_filter((array)($in['access'] ?? []), 'is_string')), static fn($a) => preg_match('/^[\w.-]{1,40}$/', $a))));
 		$range = in_array((string)($in['date_range'] ?? ''), self::RANGES, true) && $in['date_range'] !== 'custom' ? (string)$in['date_range'] : '30d';
 		if ($errors) return [null, $errors];
 		$row = ['code' => $code, 'title' => $title, 'description' => mb_substr(trim((string)($in['description'] ?? '')), 0, 1000),

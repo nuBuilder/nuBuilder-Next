@@ -471,7 +471,7 @@ final class NuAuth
 	{
 		$cfg = nu_cfg('nuConfig2FASafeIPAddresses');
 		if (!is_array($cfg) || !isset($cfg[$kind])) return false;
-		$lists = $kind === 'globeadmin' ? [$cfg[$kind]] : array_values(array_intersect_key((array)$cfg[$kind], array_flip(array_filter(['*', $login], 'strlen'))));
+		$lists = $kind === 'globeadmin' ? [$cfg[$kind]] : array_values(array_intersect_key((array)$cfg[$kind], array_flip(array_filter(['*', $login], static fn($x) => (string)$x !== ''))));
 		$ip = NuIpAccess::ip($ip);
 		if (!filter_var($ip, FILTER_VALIDATE_IP)) return false;
 		foreach ($lists as $list) {

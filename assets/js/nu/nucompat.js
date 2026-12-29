@@ -400,7 +400,7 @@
 	api('nuIsPopup', function () { try { return !!(window.frameElement && window.frameElement.closest('#nuPopupModal')); } catch (e) { return false; } });
 	api('nuSetBrowserTabTitle', function (prefix) {
 		var t = N.title || N.form.description || '';
-		document.title = (prefix ? prefix + ' - ' : '') + $('<div>').html(t).text();
+		document.title = (prefix ? prefix + ' - ' : '') + NuUtil.text(t);
 	});
 	api('nuConsoleErrorsToMessage', function (cancel) {
 		if (cancel) { window.onerror = function () { return true; }; return; }

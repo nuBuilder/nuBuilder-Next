@@ -1907,6 +1907,7 @@
 		var subs = subformPayload();
 		// untouched: names only – still hash variables ('') of Before / After Save, as Forte's hash holds every field
 		var payload = {values: values, edited: edited, untouched: untouched, subforms: subs, clone: !!N.cloning, clone_from: N.cloning ? (N.cloneFrom || '') : ''};
+		if (N.stored && !N.cloning) payload.stored = 1;                     // deleted by somebody else since: the save is refused
 		if (N.cc && !N.cloning && N.record_id !== '-1') payload.cc = ccPayload(edited, subs);        // concurrent edits
 		if (window.nuNextRules) {                                           // validation rules: errors at once, the server checks again
 			var pre = window.nuNextRules.check(values, subs);
@@ -3323,7 +3324,7 @@
 			var c = rows[i], oid = bid;   // the column's id (zzzzsys_browse_id) – copied as nuBuilder Forte's menu does (data-nu-title-id)
 			var set = function (part) { saveCols(colRows().map(function (r) { return r.id === bid ? $.extend(r, part) : r; })); };
 			var move = function (d) { var r = colRows(), x0 = r.splice(i, 1)[0]; r.splice(i + d, 0, x0); saveCols(r); };
-			var name = $('<div>').html(c.title).text() || c.display;
+			var name = NuUtil.text(c.title) || c.display;
 			var head = $('<li></li>').append($('<button type="button" class="dropdown-item nuOmHead"></button>')
 				.append($('<span class="fw-semibold me-1"></span>').text(name)).append($('<small class="text-body-secondary"></small>').text(oid))
 				.attr('title', T.copied.replace('%s', oid))

@@ -3,6 +3,7 @@
  * before nuapp.js and the page's own script. One place to review instead of a copy in every file:
  *   NuUtil.el(tag, classOrAttrs, textOrChildren)  an element: 'cls' or {class, text, html, onclick …, other attributes}; a text, a node or a list
  *   NuUtil.esc(value)                             HTML-escaped text (& < > " ')
+ *   NuUtil.text(html)                             the plain text of HTML, nothing in it runs
  *   NuUtil.csrf()                                 the form token of the page
  *   NuUtil.post(url, body, opt)                   fetch POST with the token: an object goes as JSON; answers the parsed JSON
  *   NuUtil.toast(text, ok, opt)                   a short message bottom right (ok false = error); opt {box: id, action: [label, fn], ms}
@@ -14,6 +15,9 @@
 	if (window.NuUtil) return;
 
 	var ESC = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+	/** Plain text of HTML. In a document of its own: scripts and event attributes of the text never run (they do in $('<div>').html(…)). */
+	function text(html) { return new DOMParser().parseFromString(String(html === null || html === undefined ? '' : html), 'text/html').body.textContent; }
+
 	function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
 
 	function add(e, c) {
@@ -147,7 +151,7 @@
 		return a;
 	}
 
-	window.NuUtil = {el: el, esc: esc, csrf: csrf, get: get, post: post, form: form, copy: copy, save: save, fileName: fileName, toast: toast, splitter: splitter};
+	window.NuUtil = {el: el, esc: esc, text: text, csrf: csrf, get: get, post: post, form: form, copy: copy, save: save, fileName: fileName, toast: toast, splitter: splitter};
 
 	function store(kind) {
 		var s = function () { try { return window[kind]; } catch (e) { return null; } };

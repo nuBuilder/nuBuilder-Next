@@ -69,7 +69,7 @@ final class NuAdvSearch
 			$type = self::typeOf($c);
 			$need = self::OPS[$type][$op] ?? null;
 			if ($need === null) continue;
-			if ($need === 'list') { $list = is_array($v) ? $v : (preg_split('/\s*[;\n]\s*/', (string)$v) ?: []); $v = array_values(array_filter(array_map('trim', $list), 'strlen')); if (!$v) continue; }
+			if ($need === 'list') { $list = is_array($v) ? $v : (preg_split('/\s*[;\n]\s*/', (string)$v) ?: []); $v = array_values(array_filter(array_map('trim', $list), static fn($x) => (string)$x !== '')); if (!$v) continue; }
 			elseif ($need === 1 || $need === '2') {
 				$v = is_array($v) ? '' : trim((string)$v);
 				if ($type === 'number') { $v = self::number($v); $v2 = $need === '2' ? self::number($v2) : ''; }

@@ -121,7 +121,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       integrity check reports, Install with the backup tick, sign in to Next, then two or three forms in nuBuilder Forte on the same copy;
       a hand-written nuconfig.php on a second copy shows the backup note. (Forte's demo database: covered by dev/tests/install.js, which
       now also signs in to nuBuilder Forte afterwards and saves an access level without a change, and e2e.)
-- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.5.0 (0.8.1576) with that server.
+- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.5.2 (0.8.1720) with that server.
 - [ ] **Cron and unattended updates**: `php nucron.php update` as the web server's user (--url over https, proxy), unattended update from
       GitHub; after the entry file rename (0.8.825 / 0.8.826) the crontab line (`nucron.php`) and Adminer bookmarks – `api.php` and
       `oauth.php` unchanged, a REST client and the OAuth 2 mail login still work.

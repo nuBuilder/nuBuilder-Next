@@ -3493,7 +3493,6 @@
     "e1ce1684913e": "die Hilfeseite der Änderung",
     "a245b03e1b72": "Claude bringt zuerst die Dokumentation auf den neuesten Stand: die Hilfeseiten zu allem seit dem letzten Gate, README, CLAUDE.md, TODO.md und das Tutorial",
     "de07d0720955": "Prüfungen",
-    "58de047382f3": "`php -l` für jede Datei, `dev/check_lang.php`, Unit-Tests `dev/tests/run.php`, PHPStan (Level 4; Befunde des älteren Codes stehen in `dev/phpstan-baseline.neon`, sodass nur neuer Code sauber sein muss), ESLint – dazu von Hand die e2e-Tests der geänderten Bereiche (`ONLY=…`) und Screenshots",
     "6723ceb479bc": "alle diese und dazu die Browser-Testreihen auf der Testinstallation: Smoke-Test, alle e2e-Tests, der Vergleichstest mit nuBuilder Forte 4.9 (`compat.js`) und, wenn OWASP ZAP neben dem Projekt installiert ist, der Sicherheitsscan (`zap.js`); ein fehlgeschlagener Test stoppt das Release",
     "3c99f1f33643": "Manifest",
     "f771acba8f2d": "`\"gated\": false` – die Update-Seite zeigt <em>Nicht vollständig getestet</em>",
@@ -3749,5 +3748,7 @@
     "66ac7b4b2ac9": "<strong>Nach der Installation getestet</strong>: <em>Installieren</em>, <em>Aktualisieren</em>, <em>Ausgewählte installieren / aktualisieren</em> und <em>Alle aktualisieren</em> führen anschließend den Selbsttest aus. Schlägt er fehl, kommt die zuvor verwendete Version von selbst zurück, und die anderen Bibliotheken werden trotzdem aktualisiert. Der Test zeigt, dass die Bibliothek funktioniert, nicht dass der eigene Code es tut – nach einer neuen Hauptversion die Prozeduren und Formulare ausprobieren, die sie verwenden. <em>Paket hochladen</em> installiert ohne den Test: <em>Selbsttest</em> im Menü ⋮ ausführen.",
     "a7dc92e9d9dc": "Das Häkchen in der Kopfzeile der Tabelle wählt beim ersten Klick die Bibliotheken mit einem Update, beim zweiten alle und beim dritten keine.",
     "1ce584b02aa4": "<strong>Von selbst</strong>: Eine geplante Aufgabe mit `php nucron.php update --github --backup=sql --libs --quiet` aktualisiert auch die installierten Pakete – siehe <a1>Unbeaufsichtigtes Update</a1>.",
-    "4ef55dd69330": "Unbeaufsichtigtes Update von einer URL, aus einer Zip-Datei oder von GitHub; `--github --quiet` für eine geplante Aufgabe: keine Ausgabe, solange das neueste Release installiert ist, `--libs` aktualisiert auch die Bibliothekspakete (<a1>Unbeaufsichtigtes Update</a1>)"
+    "4ef55dd69330": "Unbeaufsichtigtes Update von einer URL, aus einer Zip-Datei oder von GitHub; `--github --quiet` für eine geplante Aufgabe: keine Ausgabe, solange das neueste Release installiert ist, `--libs` aktualisiert auch die Bibliothekspakete (<a1>Unbeaufsichtigtes Update</a1>)",
+    "1928b551d9ea": "<strong>Inzwischen gelöscht</strong>: Hat jemand den Datensatz gelöscht, während er geöffnet war, meldet Speichern das und speichert nichts. Die Eingaben bleiben auf der Seite und lassen sich kopieren; <em>Klonen</em> speichert sie als neuen Datensatz.",
+    "0386b40d2b34": "`php -l` für jede Datei, `dev/check_lang.php`, Unit-Tests `dev/tests/run.php`, PHPStan (Level 5; Befunde des älteren Codes stehen in `dev/phpstan-baseline.neon`, sodass nur neuer Code sauber sein muss), ESLint – dazu von Hand die e2e-Tests der geänderten Bereiche (`ONLY=…`) und Screenshots"
 }

@@ -3521,3 +3521,39 @@ T.login_late_request = async () => {
 		expect(!/p=login/.test(p.url()), 'the first sign-in was refused: ' + p.url());
 	} finally { await ctx.close(); }
 };
+
+// cards of the users list on a phone: no e-mail line (built-in views Default and Newest first); the search still finds the address
+T.users_cards_no_email = async () => {
+	const p = await login(GA[0], GA[1], { viewport: { width: 390, height: 844 } });
+	const was = sql("SELECT IFNULL(sus_email, '') FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
+	try {
+		sql("UPDATE zzzzsys_user SET sus_email = 'e2e.card@example.com' WHERE sus_login_name = 'sample_anna'");
+		await open(p, 'index.php?p=users&q=e2e.card%40example.com');
+		const c = p.locator('.nuLvCards .nuLvCard');
+		expect(await c.count() === 1, 'search by e-mail: ' + await c.count());
+		const t = await c.first().innerText();
+		expect(/sample_anna/.test(t) && !/e2e\.card@/.test(t), 'card: ' + t);
+		expect(await p.locator('#nuLvTable, table.nu-table').first().evaluate(el => /e2e\.card@example\.com/.test(el.textContent)), 'e-mail column missing in the table');
+	} finally {
+		sql("UPDATE zzzzsys_user SET sus_email = " + (was === '' ? 'NULL' : "'" + was + "'") + " WHERE sus_email = 'e2e.card@example.com'");   // mail_redirect needs it
+		await p.context().close();
+	}
+};
+
+// Setup wizard: a value that Next refused is not written when the last step is opened by its address and finished – the wizard goes back to it.
+T.wizard_wrong_value = async (s) => {
+	const p = s.ga, cfg = path.join(process.env.SITE, 'nuconfig.php'), before = fs.readFileSync(cfg, 'utf8');
+	await open(p, 'index.php?p=setupwizard&step=basics');
+	const tm = await p.inputValue('#timeout');
+	await p.evaluate(() => { document.querySelector('#wizForm').noValidate = true; });
+	await p.fill('#timeout', '0');
+	await Promise.all([p.waitForNavigation(), p.click('#wizNext')]);
+	expect(await p.locator('#timeout.is-invalid').count() === 1, 'Next takes 0 minutes');
+	await open(p, 'index.php?p=setupwizard&step=summary');
+	await Promise.all([p.waitForNavigation(), p.click('#wizApply')]);
+	expect(await p.locator('#timeout.is-invalid').count() === 1, 'not back at the wrong value: ' + p.url());
+	expect(fs.readFileSync(cfg, 'utf8') === before, 'nuconfig.php was written');
+	await p.fill('#timeout', tm);
+	await Promise.all([p.waitForNavigation(), p.click('#wizNext')]);
+	expect(/step=look/.test(p.url()), 'right value: ' + p.url());
+};

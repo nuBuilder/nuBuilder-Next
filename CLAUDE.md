@@ -24,7 +24,7 @@ run again; the runner itself repeats a test once, and says so, when only the bro
 - Every request ends as a **new version**: bump, changelog, manifest, zips sent to the owner, who installs `nunext.zip` with Admin
   tools → *Update*. Version scheme 0.8.x, one step per delivery (0.8.201 → 0.8.202).
 - Use **`python3 dev/release.py <version> "<title>" <changes.txt>`** – checks (php -l of all files, check_lang, `dev/tests/run.php`,
-  PHPStan (level 4 + baseline) if `../phpstan.phar` exists, ESLint if `../node_modules/eslint` exists (unused variables = warnings, 0.8.1349) – see "Test environment"), README title, CHANGELOG.md
+  PHPStan (level 5 + baseline) if `../phpstan.phar` exists, ESLint if `../node_modules/eslint` exists (unused variables = warnings, 0.8.1349) – see "Test environment"), README title, CHANGELOG.md
   section, `NU_VERSION`, the manifest (hashes of every **deployed** file + the `changes` entry), the Ed25519 signature and
   two zips: **`../nunext.zip`** (install package: without CLAUDE.md, TODO.md, .gitignore, .deepsource.toml, dev/, .github/ – these are readable on a web
   server) and **`../nunext-dev.zip`** (everything). Send both; the owner sends `nunext-dev.zip` to the next session.
@@ -87,8 +87,8 @@ run again; the runner itself repeats a test once, and says so, when only the bro
    axe-core: `npm install --no-save --prefix .. axe-core@4.10.2`. In release.py: NUNEXT_TEST_A11Y=1. Rules that keep it green:
    colours in the "accessibility" blocks at the end of nuapp.css (4.5:1), assets/js/nuapp.js names unnamed fields (label, sub-form
    column title, lookup) and makes scrolling boxes focusable – new pages need nothing extra; icons with aria-label need role="img".
-   **PHPStan level 4** (0.8.1353, code review Q3; level 3 since 0.8.368) with `dev/phpstan-baseline.neon` = the findings of the older code
-   (all false alarms of the kind described in dev/phpstan.neon) – new code must be clean at level 4; renew the baseline only after
+   **PHPStan level 5** (0.8.1719; level 4 since 0.8.1353) with `dev/phpstan-baseline.neon` = the findings of the older code
+   (all false alarms of the kind described in dev/phpstan.neon) – new code must be clean at level 5; renew the baseline only after
    checking each new entry (command in dev/phpstan.neon).
    **Database statements per page** (0.8.1341): `BASE=… DB=… node dev/tests/perf.js` – needs developer mode (`#nuPerf`), the sample application
    and the user sample_anna; fails when a page asks more than its budget × 1.15 + 2 (`dev/tests/perf-budget.json`, `--write` to renew).
@@ -550,6 +550,9 @@ write the SELECT / COUNT + update / insert by hand again. `NuDB::tableExists()` 
 - Rights: `NuAcl::can(NuAcl::FORM_X, 'save'|'delete'|'clone'|'add')`, `NuAcl::require(...)`. Admin pages (formerly globeadmin only) use
   **`NuAdmin::require('<right>')`** (core/nuadmin.php, 0.8.323: view on GET, change on POST; `NuAdmin::can($right, 'view'|'change')`) – a new
   admin tool gets an entry in `NuAdmin::RIGHTS` (+ `NuHome::TILE_RIGHTS`). `['globeadmin']` checks are left for things only the real globeadmin does.
+- **Request values** (0.8.1719): `nu_clean_query()` (index.php) drops arrays from `$_GET` unless the page reads lists itself (its `$lists`: cloner, codesearch – a new page with name="x[]" in a GET form goes there); values of a JSON body
+  or of `$_POST` that are read directly go through `nu_scalar($v)` (text, '' for an array) – never `(string)$in['x']` on JSON. Reading the columns of
+  many tables: `nu_db()->primeColumns([tables])` first. Plain text of HTML in scripts: `NuUtil.text(html)`, never `$('<div>').html(…).text()`.
 - Log every change: `NuLog::write('event_name', table, id, details)`; the log shows `t('ev_event_name')` – add that key.
 - **Secrets in the database**: a new table with secrets is either `zzzzsys_nunext_*` or goes into `NuDemo::HIDDEN_TABLES`; secret keys in
   `sus_json` are masked by `NuSecurity::demoMask` (LOGIN_TOKEN, 2FA_, OTP_, PASSWORD_, NUNEXT_AUTOLOGIN) – extend the pattern for new ones.
@@ -778,14 +781,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1717)
+## Where things stand (December 2026, 0.8.1721)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1717 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1714–0.8.1717). Published: v0.8.1713 (tag, zip and signature checked 29 Dec 2026).
+Last gate 0.8.1721 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1718–0.8.1721). Published: v0.8.1717 (tag, zip and signature checked 29 Dec 2026).
 
 **Open with the owner** (27 Dec 2026):
 - nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1717 (fast releases, not pushed unless noted): nothing yet.
+Since the gate 0.8.1721 (fast releases, not pushed unless noted): nothing yet.

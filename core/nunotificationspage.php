@@ -52,7 +52,7 @@ final class NuNotificationsPage
 			$n = $nid !== '' ? NuNotify::load($nid) : null;
 			if ($nid !== '' && (!$n || !NuNotify::canEdit($n))) NuAcl::require('-');
 			if ($a === 'save') {
-				$in = $_POST + ['audience' => []];
+				$in = ['audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : []] + $_POST;
 				foreach (['pinned', 'must_confirm', 'email'] as $k) $in[$k] = nu_check($k);
 				$in['audience']['all'] = !$own && nu_check('aud_all') === '1';
 				[$newId, $errors] = NuNotify::save($nid, $in, nu_post('publish') === '1');

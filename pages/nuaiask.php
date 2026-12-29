@@ -34,7 +34,7 @@ if ($action === 'ask') {
 	}
 	$messages[] = ['user', (string)($_POST['prompt'] ?? '')];
 	$prev = (string)($_POST['prev'] ?? '');
-	$errors = array_values(array_filter(array_map('strval', (array)($_POST['errors'] ?? [])), 'strlen'));
+	$errors = array_values(array_filter(array_map('strval', (array)($_POST['errors'] ?? [])), static fn($x) => (string)$x !== ''));
 	if ($prev !== '' && $errors) { $messages[] = ['assistant', $prev]; $messages[] = ['user', NuAiProvider::fixMessage($errors)]; }
 	$d = NuAiProvider::get($id);
 	session_write_close();                                            // a long request must not block the user's other pages

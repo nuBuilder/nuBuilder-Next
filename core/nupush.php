@@ -25,6 +25,8 @@ final class NuPush
 	/** Tests: fn(string $endpoint, list<string> $headers, string $body): int (HTTP code) instead of the network. @var callable|null */
 	public static $transport = null;
 	private static bool $shutdown = false;
+	/** Texts of messages, language + key => text: many devices, few languages. @var array<string, string> */
+	private static array $texts = [];
 
 	// ================================================================= settings
 
@@ -251,8 +253,7 @@ final class NuPush
 	{
 		$l = strtolower(substr($lang, 0, 2));
 		if (!isset(NU_LANGS[$l])) $l = 'en';
-		$d = require NU_ROOT . '/lang/' . $l . '.php';
-		return (string)($d[$key] ?? t($key));
+		return self::$texts[$l . $key] ??= (string)((require NU_ROOT . '/lang/' . $l . '.php')[$key] ?? t($key));
 	}
 
 	/** A test message to this device. @return string '' or what went wrong */

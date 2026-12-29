@@ -1,5 +1,5 @@
 {
-"assets/css/nuapp.css": 315149,
+"assets/css/nuapp.css": 314260,
 "assets/css/nubuilder.css": 3411,
 "assets/css/nudesign.css": 41210,
 "assets/css/nuform.css": 108797,
@@ -10,7 +10,7 @@
 "assets/js/nu/nuadvsearch.js": 11528,
 "assets/js/nu/nucalendar.js": 14505,
 "assets/js/nu/nucodetools.js": 88519,
-"assets/js/nu/nucompat.js": 71616,
+"assets/js/nu/nucompat.js": 71605,
 "assets/js/nu/nudesign.js": 330375,
 "assets/js/nu/nudesigner.js": 35419,
 "assets/js/nu/nuformaccess.js": 23596,
@@ -21,7 +21,7 @@
 "assets/js/nu/nujqmigrate.js": 1554,
 "assets/js/nu/nupivot.js": 30783,
 "assets/js/nu/nurules.js": 8313,
-"assets/js/nu/nuruntime.js": 452742,
+"assets/js/nu/nuruntime.js": 452856,
 "assets/js/nu/nusuggest.js": 16367,
 "assets/js/nu/nutooltip.js": 15712,
 "assets/js/nuaccesslevel.js": 7929,
@@ -117,7 +117,7 @@
 "assets/js/nuuser.js": 46448,
 "assets/js/nuuserfields.js": 3021,
 "assets/js/nuuserhelp.js": 7867,
-"assets/js/nuutil.js": 11905,
+"assets/js/nuutil.js": 12304,
 "assets/js/nuview.js": 25491,
 "assets/js/nuwebhooks.js": 617
 }

@@ -846,6 +846,8 @@ $c = NuHtmlClean::cell('<i class="fas fa-times" onclick="x()"></i> <b style="col
 check('htmlclean cell: icons and formatting kept, scripts / events / bad links removed', str_contains($c, '<i class="fas fa-times"></i>') && str_contains($c, '<b style="color:red">Ok</b>')
 	&& !str_contains($c, 'script') && !str_contains($c, 'onerror') && !str_contains($c, 'onclick') && !str_contains($c, 'javascript') && str_contains($c, '<img src="x">')
 	&& str_contains($c, 'rel="noopener noreferrer"') && str_contains($c, '<span>s</span>'), $c);
+$c = NuHtmlClean::cell('<a class="stretched-link text-danger" href="index.php?p=x">l</a><div class="position-fixed p-2" style="position: fixed; top:0">x</div><b style="posi/**/tion:fixed">y</b>');
+check('htmlclean cell: nothing can lie over the page', !preg_match('~stretched|fixed|/\*~', $c) && str_contains($c, 'text-danger') && str_contains($c, 'p-2'), $c);
 check('htmlclean cell: plain text stays text', NuHtmlClean::cell('a < b & c') === 'a &lt; b &amp; c' && NuHtmlClean::cell('AT&T') === 'AT&amp;T'
 	&& NuHtmlClean::cellText('<i class="x"></i> Name &amp; more') === 'Name & more' && NuHtmlClean::cellText('a < b') === 'a < b', NuHtmlClean::cell('a < b & c'));
 check('notify: bodyHtml by format', NuNotify::bodyHtml('<b>x</b>') === '&lt;b&gt;x&lt;/b&gt;' && NuNotify::bodyHtml('<b>x</b><script>1</script>', 'html') === '<b>x</b>'

@@ -2,6 +2,12 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1721, newest first:
+- 0.8.1721 release gate: translations of the help up to date
+- 0.8.1720 PHPMailer 7.5.2 (dev/libsrc/phpmailer from the GitHub tag v7.5.2, same flat layout; security: endless loop with Japanese / Korean ISO-2022 character sets, plus fixes); pack + libraries.json (--keep the GitHub index) in ../libpacks-1720 uploaded by the owner to the GitHub release libraries (checked: both files identical)
+- 0.8.1719 code and UI review: a save of a record deleted meanwhile is refused instead of reported as saved (client sends `stored`, NuRecord::save after Before Save; notice #nuNoSuchRecord where the record is missing and the form could save nothing else); request values (nu_clean_query, nu_scalar); fewer statements (NuDB::primeColumns, NuSchema::ensureIndexes in one read, NuAdmin / NuFormat / NuSecurity::adminRightsOf / NuPush memos); list cells may not cover the page (NuHtmlClean COVER_CLASSES, position fixed / sticky); PHPStan level 5; the setup wizard validates all steps before it writes; e2e save_deleted_record, odd_parameters, wizard_wrong_value. Checked without a finding: axe-core in all five modes, large data, rights matrix per user, 147 markup attacks on the cleaner, markup in every readable text column on 136 pages (only object labels / titles are HTML, as in Forte)
+- 0.8.1718 users list on phones: cards of the built-in views default / newest without the e-mail line (view all keeps it; own and shared views unchanged); e2e users_cards_no_email
+
 Up to the gate 0.8.1717, newest first:
 - 0.8.1716 Update → Libraries "Update all" (#lpUpdateAll, form #lpAllForm, asks through nulibpacks.js): NuLibs::updatable() {take, kept} / rolledBack(); NuLibs::installTested() = install +
   selfTest + back to the version before, used by the page's lp_install and by NuAutoUpdate::packs() (not by the upload of a pack); header tick: updates → all → none; e2e libs_update_all

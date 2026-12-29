@@ -11,7 +11,7 @@ final class NuPwpolicyPage
 		if (nu_is_post() && nu_post('action') === 'test') {          // JSON: the policy's verdict on a typed password (never stored or logged)
 			header('Content-Type: application/json; charset=utf-8');
 			header('Cache-Control: no-store');
-			$v = NuPwPolicy::violations((string)($_POST['pw'] ?? ''), ['login' => (string)($_POST['login'] ?? '')]);
+			$v = NuPwPolicy::violations(nu_scalar($_POST['pw'] ?? ''), ['login' => nu_scalar($_POST['login'] ?? '')]);
 			echo json_encode(['ok' => !$v, 'message' => $v ? NuPwPolicy::message($v) : t('pwp_test_ok')], JSON_UNESCAPED_UNICODE);
 			exit;
 		}

@@ -169,7 +169,7 @@ curl -s -H 'Authorization: Bearer &lt;access_token&gt;' '<?= h($base) ?>/users?l
 								<option value=""></option>
 								<?php foreach ($users as $u): if (isset($taken[(string)$u['zzzzsys_user_id']])) continue; ?>
 									<option value="<?= h((string)$u['zzzzsys_user_id']) ?>"<?= $uSel === (string)$u['zzzzsys_user_id'] ? ' selected' : '' ?>
-										data-sub="<?= h(implode(' · ', array_filter([(string)$u['sus_name'], (string)$u['sal_code']], 'strlen'))) ?>"
+										data-sub="<?= h(implode(' · ', array_filter([(string)$u['sus_name'], (string)$u['sal_code']], static fn($x) => (string)$x !== ''))) ?>"
 										data-access="<?= h(trim((string)$u['sal_code'] . ((string)$u['sal_description'] !== '' ? ' – ' . $u['sal_description'] : ''), ' –')) ?>"><?= h((string)$u['sus_login_name']) ?></option>
 								<?php endforeach; ?>
 							</select><?= nu_feedback($errors, 'user_id') ?>

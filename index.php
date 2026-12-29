@@ -196,16 +196,18 @@ $routes = [
 	'pageasset'   => [],                 // css / js / images of a page folder
 ];
 
+$route = is_string($_GET['p'] ?? null) ? $_GET['p'] : '';
+
 // nuBuilder Forte's nuGetURLParams(): parameters of an entry address (no route – index.php?country=CA, the auto login ?u=…,
 // a permalink) are kept for the session, newer values replace older ones; p (the password hash of the auto login) never
-if (!nu_is_post() && $_GET && !isset($routes[(string)($_GET['p'] ?? '')])) {
+if (!nu_is_post() && $_GET && !isset($routes[$route])) {
 	$keep = (array)($_SESSION[NuSess::URL_PARAMS] ?? []);
 	foreach ($_GET as $k => $v) if (is_string($k) && $k !== 'p' && is_string($v) && strlen($k) <= 64 && strlen($v) <= 2000 && count($keep) < 50) $keep[$k] = $v;
 	$_SESSION[NuSess::URL_PARAMS] = $keep;
 }
 
 // nuBuilder's auto login: index.php?u=<login>[&p=<password hash>][&f=<form>&r=<record>][&h=<home>] – here p is the hash, not a page
-if (is_string($_GET['u'] ?? null) && !isset($routes[(string)($_GET['p'] ?? '')]) && !nu_is_post()) {
+if (is_string($_GET['u'] ?? null) && !isset($routes[$route]) && !nu_is_post()) {
 	require __DIR__ . '/pages/nuautologin.php';
 	exit;
 }
@@ -229,6 +231,8 @@ if (!is_string($p) || !isset($routes[$p])) {
 	http_response_code(404);
 	nu_fatal(t('err_not_found'), '', true);
 }
+
+nu_clean_query($p);
 
 // page forms: a fetch / XHR of the page gets JSON answers (401 login, 400 csrf …) instead of HTML pages
 $pageJson = ($p === 'page' || $p === 'pageasset') && NuPage::wantsJson();

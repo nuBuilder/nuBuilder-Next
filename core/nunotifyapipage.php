@@ -29,20 +29,20 @@ final class NuNotifyApiPage
 		if (nu_is_post()) {
 			$in = json_decode((string)file_get_contents('php://input'), true);
 			$in = is_array($in) ? $in : [];
-			$a = (string)($in['action'] ?? '');
+			$a = nu_scalar($in['action'] ?? '');
 			if ($a === 'act') {                                  // a button of the notification (procedure of form code)
-				$r = NuNotify::act((string)($in['id'] ?? ''), (int)($in['i'] ?? -1), (string)($in['comment'] ?? ''));
+				$r = NuNotify::act(nu_scalar($in['id'] ?? ''), (int)($in['i'] ?? -1), nu_scalar($in['comment'] ?? ''));
 				if (!$r['ok']) NuNotifyApiPage::out(['ok' => false, 'error' => $r['error']] + NuNotify::summary(), 422);
 				NuNotifyApiPage::out(['ok' => true, 'message' => $r['message']] + NuNotify::summary());
 			}
 			if ($a === 'push_on' || $a === 'push_off' || $a === 'push_test') {       // this device (assets/js/nunotifyset.js)
 				$e = '';
-				if ($a === 'push_off') NuPush::unsubscribe((string)($in['id'] ?? ''));
+				if ($a === 'push_off') NuPush::unsubscribe(nu_scalar($in['id'] ?? ''));
 				else $e = $a === 'push_on' ? NuPush::subscribe($in) : NuPush::test();
 				NuNotifyApiPage::out($e === '' ? self::device() : ['ok' => false, 'error' => $e], $e === '' ? 200 : 422);
 			}
 			if ($a === 'readall') NuNotify::readAll();
-			elseif (!NuNotify::setState((string)($in['id'] ?? ''), $a)) NuNotifyApiPage::out(['ok' => false, 'error' => t('err_not_found')], 404);
+			elseif (!NuNotify::setState(nu_scalar($in['id'] ?? ''), $a)) NuNotifyApiPage::out(['ok' => false, 'error' => t('err_not_found')], 404);
 		}
 		return [];
 	}

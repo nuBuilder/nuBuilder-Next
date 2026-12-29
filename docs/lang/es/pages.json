@@ -3525,7 +3525,6 @@
     "e1ce1684913e": "la página de ayuda del cambio",
     "a245b03e1b72": "Claude pone primero al día la documentación: las páginas de ayuda de todo lo hecho desde el último gate, README, CLAUDE.md, TODO.md y el tutorial",
     "de07d0720955": "Comprobaciones",
-    "58de047382f3": "`php -l` de todos los archivos, `dev/check_lang.php`, pruebas unitarias `dev/tests/run.php`, PHPStan (nivel 4; los hallazgos del código más antiguo figuran en `dev/phpstan-baseline.neon`, de modo que solo el código nuevo debe estar limpio), ESLint; además, a mano, las pruebas e2e de las áreas modificadas (`ONLY=…`) y capturas de pantalla",
     "6723ceb479bc": "todo lo anterior más las pruebas de navegador en la instalación de prueba: prueba de humo, todas las pruebas e2e, la prueba cruzada con nuBuilder Forte 4.9 (`compat.js`) y, si OWASP ZAP está instalado junto al proyecto, el análisis de seguridad (`zap.js`); una prueba fallida detiene la publicación",
     "3c99f1f33643": "Manifiesto",
     "f771acba8f2d": "`\"gated\": false`: la página de actualización muestra <em>No probado por completo</em>",
@@ -3749,5 +3748,7 @@
     "66ac7b4b2ac9": "<strong>Probadas después de instalar</strong>: <em>Instalar</em>, <em>Actualizar</em>, <em>Instalar / actualizar las seleccionadas</em> y <em>Actualizar todas</em> ejecutan después la autoprueba. Cuando falla, la versión que se usaba antes vuelve sola y las demás bibliotecas se actualizan igualmente. La prueba muestra que la biblioteca funciona, no que lo haga su propio código; después de una nueva versión principal, pruebe los procedimientos y formularios que la utilizan. <em>Subir un paquete</em> instala sin la prueba: ejecute <em>Autoprueba</em> en el menú ⋮.",
     "a7dc92e9d9dc": "La casilla del encabezado de la tabla marca con el primer clic las bibliotecas con una actualización, con el segundo todas y con el tercero ninguna.",
     "1ce584b02aa4": "<strong>Por sí solo</strong>: una tarea programada con `php nucron.php update --github --backup=sql --libs --quiet` actualiza también los paquetes instalados; consulte <a1>Actualización sin supervisión</a1>.",
-    "4ef55dd69330": "Actualización sin supervisión desde una URL, un archivo zip o GitHub; `--github --quiet` para una tarea programada: sin salida mientras esté instalada la release más reciente, `--libs` actualiza también los paquetes de bibliotecas (<a1>Actualización sin supervisión</a1>)"
+    "4ef55dd69330": "Actualización sin supervisión desde una URL, un archivo zip o GitHub; `--github --quiet` para una tarea programada: sin salida mientras esté instalada la release más reciente, `--libs` actualiza también los paquetes de bibliotecas (<a1>Actualización sin supervisión</a1>)",
+    "1928b551d9ea": "<strong>Eliminado mientras tanto</strong>: si alguien eliminó el registro mientras lo tenía abierto, Guardar lo indica y no guarda nada. Los datos introducidos permanecen en la página, de modo que se pueden copiar; <em>Clonar</em> los guarda como un registro nuevo.",
+    "0386b40d2b34": "`php -l` de todos los archivos, `dev/check_lang.php`, pruebas unitarias `dev/tests/run.php`, PHPStan (nivel 5; los hallazgos del código más antiguo figuran en `dev/phpstan-baseline.neon`, de modo que solo el código nuevo debe estar limpio), ESLint; además, a mano, las pruebas e2e de las áreas modificadas (`ONLY=…`) y capturas de pantalla"
 }

@@ -269,6 +269,7 @@ $client = [
 	'rights' => $rights,
 	// concurrent edits (core/form/nuconflict.php): signatures of the record as opened; the "also open by …" hint
 	'cc' => $mode === 'edit' && !$isNew && $dbRow && $rights['save'] && NuConflict::enabled() && NuConflict::$formCheck !== false ? NuConflict::forRecord($meta, (string)$r, $dbRow) : null,
+	'stored' => $mode === 'edit' && !$isNew && (bool)$dbRow,           // the record exists
 	'presence' => $mode === 'edit' && !$isNew && $dbRow && NuConflict::presenceEnabled() && NuConflict::$formPresence !== false,
 	'fileMaxKB' => max(1, (int)(nu_cfg('nuConfigFileMaxKB') ?: 300)),
 	'ux' => (object)NuSettings::uxOptions(),     // nuBuilder's nuUXOptions (settings table or nuconfig.php)
@@ -458,7 +459,7 @@ $custom = $safe ? '' : NuFormPage::script((string)$meta->form['sfo_javascript'],
 if ($mode === 'browse' && is_array($client['browse'] ?? null)) {
 	// nuFORM.getCurrent().browse_sql: nuBuilder Forte sends the browse SQL with its hash variables filled in – form code checks whether a
 	// #name# is still in it (property not set yet). Only those unset #names# are sent, never the SQL itself
-	$client['browse']['unset'] = array_values(array_map(static fn($n) => '#' . $n . '#', array_keys(array_filter(NuBrowse::$shown['vars'] ?? [], static fn($v) => $v === null))));
+	$client['browse']['unset'] = array_map(static fn($n) => '#' . $n . '#', array_keys(array_filter(NuBrowse::$shown['vars'] ?? [], static fn($v) => $v === null)));
 	$client['browse']['smooth'] = $custom === '' && empty($printMode) && !$design && NuIncludes::jsTags() === '' && stripos(NuIncludes::setupTags(), '<script') === false;
 }
 // nuCurrentProperties() / nuFORM.getCurrent() as nuBuilder Forte's breadcrumb (nuform.php nuGetFormObject + nuformclass.js
@@ -504,7 +505,7 @@ if ($mode === 'browse' && is_array($client['browse'] ?? null) && isset(NuBrowse:
 	$bsCols = [$meta->primaryKey()];
 	foreach ($client['crumb']['columns'] as $bc) if (trim((string)$bc['display']) !== '') $bsCols[] = trim((string)$bc['display']);
 	$bsSql = rtrim(trim((string)preg_replace('/\s+/', ' ', (string)NuBrowse::$shown['sql'])), ';');
-	$bsFull = 'SELECT ' . implode(',', array_filter($bsCols, 'strlen')) . ' FROM (SELECT * FROM (' . $bsSql . ') AS wrapped) AS wrapped_query WHERE 1';
+	$bsFull = 'SELECT ' . implode(',', array_filter($bsCols, static fn($x) => (string)$x !== '')) . ' FROM (SELECT * FROM (' . $bsSql . ') AS wrapped) AS wrapped_query WHERE 1';
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		$bsKeep = (array)($_SESSION[NuSess::BROWSE_SQL] ?? []);
 		unset($bsKeep[$meta->id]);
@@ -794,6 +795,8 @@ if (!$bare && in_array($formStatus, [NuFormStatus::MAINT, NuFormStatus::ARCHIVED
 </div>
 <?php endif; ?>
 <?php if (!$bare && NuFormStatus::canChange() && !$meta->isSystem() && ($design || $formStatus === NuFormStatus::MAINT)) echo NuFormStatus::clientHtml(); ?>
+<?php if ($mode === 'edit' && !$isNew && !$dbRow && !$design && NuFormPage::savesOnlyRecord($meta)): // an old link, a deleted record ?>
+<div class="alert alert-warning small py-2" id="nuNoSuchRecord" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><?= h(t('form_no_such_record')) ?></div><?php endif; ?>
 <?php if ($uppyNotice !== ''): ?><div class="alert alert-warning small py-2" id="nuUppyMissing"><i class="bi bi-exclamation-triangle me-1"></i><?= h($uppyNotice) ?></div><?php endif; ?>
 <?php if ($apexNotice !== ''): ?><div class="alert alert-warning small py-2 d-flex flex-wrap align-items-center gap-2"><span class="flex-grow-1"><i class="bi bi-exclamation-triangle me-1"></i><?= h($apexNotice) ?></span><?= NuSettings::fromDb() ? '<a href="' . h(nu_url('settings')) . '">' . h(t('access_2fa_cfg_settings')) . '</a>' : NuConfigFile::enableButton('nuConfigIncludeApexCharts', t('apex_on'), t('apex_on_confirm'), 'form', ['f' => $meta->id, 'r' => (string)($r ?? '')]) ?></div><?php endif; ?>
 <?php foreach ($errors as $e): ?>

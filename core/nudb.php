@@ -560,17 +560,43 @@ final class NuDB
 		};
 
 		$cols = [];
-		foreach ($rows as $r) {
-			$t = strtolower((string)$r['t']);
-			$cols[(string)$r['n']] = [
-				'type'     => $t,
-				'auto'     => str_contains(strtolower((string)$r['x']), 'auto_increment'),
-				'numeric'  => (bool)preg_match('/int|dec|num|float|double|real|money|bit/', $t),
-				'temporal' => (bool)preg_match('/date|time|year/', $t),
-				'length'   => isset($r['l']) && $r['l'] !== null && (int)$r['l'] > 0 ? (int)$r['l'] : null,   // characters of text columns
-			];
-		}
+		foreach ($rows as $r) $cols[(string)$r['n']] = self::columnInfo($r);
 		return self::$columnCache[$key] = $cols;
+	}
+
+	/** One entry of columns(): row with n (name), t (type), x (auto_increment), l (length). */
+	private static function columnInfo(array $r): array
+	{
+		$t = strtolower((string)$r['t']);
+		return [
+			'type'     => $t,
+			'auto'     => str_contains(strtolower((string)$r['x']), 'auto_increment'),
+			'numeric'  => (bool)preg_match('/int|dec|num|float|double|real|money|bit/', $t),
+			'temporal' => (bool)preg_match('/date|time|year/', $t),
+			'length'   => isset($r['l']) && (int)$r['l'] > 0 ? (int)$r['l'] : null,   // characters of text columns
+		];
+	}
+
+	/** Before a loop over many tables: reads the columns of all of them with one statement per 500 (MySQL / MariaDB; elsewhere columns() asks per table). */
+	public function primeColumns(array $tables): void
+	{
+		if ($this->type !== 'mysql') return;
+		$want = [];
+		foreach ($tables as $t) if (!isset(self::$columnCache[strtolower((string)$t)])) $want[strtolower((string)$t)] = (string)$t;
+		if (count($want) < 3) return;
+		foreach (array_chunk($want, 500, true) as $chunk) {
+			$found = [];
+			foreach ($this->all('SELECT TABLE_NAME AS tb, COLUMN_NAME AS n, DATA_TYPE AS t, EXTRA AS x, CHARACTER_MAXIMUM_LENGTH AS l FROM information_schema.COLUMNS
+				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ') ORDER BY TABLE_NAME, ORDINAL_POSITION', array_values($chunk)) as $r) {
+				// two tables may differ only in upper / lower case (Linux): the first one asked for counts, as in columns()
+				if (($chunk[strtolower((string)$r['tb'])] ?? '') !== '') $found[(string)$r['tb']][(string)$r['n']] = self::columnInfo($r);
+			}
+			foreach ($chunk as $key => $t) {
+				$hit = $found[$t] ?? null;
+				if ($hit === null) foreach ($found as $name => $c) if (strtolower((string)$name) === $key) { $hit = $c; break; }
+				if ($hit !== null) self::$columnCache[$key] = $hit;
+			}
+		}
 	}
 
 	public static function ident(string $s): string

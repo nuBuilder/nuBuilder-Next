@@ -3331,3 +3331,29 @@ T.breadcrumb_index_as_forte = async (s) => {
 	expect(p.url() === at && await p.evaluate(() => window.e2eBc) === 0, 'nuOnBeforeGetBreadcrumb returning false did not stop it');
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
+
+// somebody deletes the record while it is open: the save is refused (nothing could be written), Clone keeps the entries as a new record;
+// an address with an ID that does not exist says so – not on a form with sub-forms, which is opened that way on purpose
+T.save_deleted_record = async (s) => {
+	const p = s.ga, one = (q) => sql(q);
+	sql("INSERT INTO sample_product (sample_product_id, pro_code, pro_name) VALUES ('e2e_gone', 'E2EGONE', 'to be deleted')");
+	try {
+		await open(p, 'index.php?p=form&f=sampleproduct&r=e2e_gone');
+		expect(await p.locator('#nuNoSuchRecord').count() === 0, 'notice on an existing record');
+		await p.fill('#pro_name', 'typed meanwhile');
+		sql("DELETE FROM sample_product WHERE sample_product_id = 'e2e_gone'");
+		await p.click('#nuSaveButton'); await p.waitForTimeout(1200);
+		const txt = await p.evaluate(() => document.body.innerText);
+		expect(/deleted in the meantime/.test(txt) && await p.inputValue('#pro_name') === 'typed meanwhile', 'the save looked successful');
+		await p.evaluate(() => document.querySelectorAll('.jconfirm-buttons button').forEach(b => b.click())); await p.waitForTimeout(500);
+		await p.evaluate(() => nuCloneAction()); await p.waitForTimeout(700);
+		await p.fill('#pro_code', 'E2ECLONE'); await p.click('#nuSaveButton'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(900);
+		expect(one("SELECT pro_name FROM sample_product WHERE pro_code = 'E2ECLONE'") === 'typed meanwhile', 'Clone did not keep the entries');
+		await open(p, 'index.php?p=form&f=sampleproduct&r=e2e_gone');
+		expect(await p.locator('#nuNoSuchRecord').isVisible(), 'no notice for an ID without a record');
+		await open(p, 'index.php?p=form&f=sampleorder&r=e2e_none');
+		expect(await p.locator('#nuNoSuchRecord').count() === 0, 'notice on a form with sub-forms');
+	} finally {
+		sql("DELETE FROM sample_product WHERE sample_product_id = 'e2e_gone' OR pro_code LIKE 'E2E%'");
+	}
+};

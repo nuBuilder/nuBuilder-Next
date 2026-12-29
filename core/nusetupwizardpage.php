@@ -18,6 +18,12 @@ final class NuSetupwizardPage
 				nu_redirect(nu_url('home'));
 			}
 			if ($action === 'apply') {
+				foreach (array_values($steps) as $n => $st) {                    // a step left with a wrong value (its Next refused it): back there, nothing is written
+					$errors = NuSetupWizard::validate((string)$st, $state);
+					if (!$errors) continue;
+					$step = (string)$st; $i = $n;
+					return compact('state', 'step', 'errors', 'i', 'steps');
+				}
 				$res = NuSetupWizard::apply($state);
 				unset($_SESSION[NuSess::SETUP_WIZARD]);
 				$state['pw1'] = $state['pw2'] = '';

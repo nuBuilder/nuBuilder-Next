@@ -3534,7 +3534,6 @@
     "e1ce1684913e": "de helppagina van de wijziging",
     "a245b03e1b72": "Claude werkt eerst de documentatie bij: de helppagina's van alles sinds de laatste gate, README, CLAUDE.md, TODO.md en de tutorial",
     "de07d0720955": "Controles",
-    "58de047382f3": "`php -l` van elk bestand, `dev/check_lang.php`, unittests `dev/tests/run.php`, PHPStan (niveau 4; bevindingen in de oudere code staan in `dev/phpstan-baseline.neon`, zodat alleen nieuwe code schoon hoeft te zijn), ESLint – plus met de hand de e2e-tests van de gewijzigde delen (`ONLY=…`) en schermafbeeldingen",
     "6723ceb479bc": "al deze controles plus de browsersuites op de testinstallatie: smoketest, alle e2e-tests, de kruistest met nuBuilder Forte 4.9 (`compat.js`) en, als OWASP ZAP naast het project is geïnstalleerd, de beveiligingsscan (`zap.js`); een mislukte test stopt de release",
     "3c99f1f33643": "Manifest",
     "f771acba8f2d": "`\"gated\": false` – de updatepagina toont <em>Niet volledig getest</em>",
@@ -3749,5 +3748,7 @@
     "66ac7b4b2ac9": "<strong>Getest na het installeren</strong>: <em>Installeren</em>, <em>Bijwerken</em>, <em>Selectie installeren / bijwerken</em> en <em>Alles bijwerken</em> voeren daarna de zelftest uit. Als die mislukt, komt de eerder gebruikte versie vanzelf terug en worden de andere bibliotheken toch bijgewerkt. De test laat zien dat de bibliotheek werkt, niet dat je eigen code dat doet – probeer na een nieuwe hoofdversie de procedures en formulieren die haar gebruiken. <em>Pakket uploaden</em> installeert zonder de test: voer <em>Zelftest</em> uit in het ⋮-menu.",
     "a7dc92e9d9dc": "Het vinkje in de kop van de tabel selecteert bij de eerste klik de bibliotheken met een update, bij de tweede alle en bij de derde geen.",
     "1ce584b02aa4": "<strong>Vanzelf</strong>: een geplande taak met `php nucron.php update --github --backup=sql --libs --quiet` werkt ook de geïnstalleerde pakketten bij – zie <a1>Onbeheerde update</a1>.",
-    "4ef55dd69330": "Onbeheerde update vanaf een URL, een zipbestand of GitHub; `--github --quiet` voor een geplande taak: geen uitvoer zolang de nieuwste release is geïnstalleerd, `--libs` werkt ook de bibliotheekpakketten bij (<a1>Onbeheerde update</a1>)"
+    "4ef55dd69330": "Onbeheerde update vanaf een URL, een zipbestand of GitHub; `--github --quiet` voor een geplande taak: geen uitvoer zolang de nieuwste release is geïnstalleerd, `--libs` werkt ook de bibliotheekpakketten bij (<a1>Onbeheerde update</a1>)",
+    "1928b551d9ea": "<strong>Intussen verwijderd</strong>: als iemand het record heeft verwijderd terwijl het geopend was, meldt Opslaan dat en wordt er niets opgeslagen. De invoer blijft op de pagina staan en kan dus worden gekopieerd; <em>Klonen</em> slaat die op als nieuw record.",
+    "0386b40d2b34": "`php -l` van elk bestand, `dev/check_lang.php`, unittests `dev/tests/run.php`, PHPStan (niveau 5; bevindingen in de oudere code staan in `dev/phpstan-baseline.neon`, zodat alleen nieuwe code schoon hoeft te zijn), ESLint – plus met de hand de e2e-tests van de gewijzigde delen (`ONLY=…`) en schermafbeeldingen"
 }

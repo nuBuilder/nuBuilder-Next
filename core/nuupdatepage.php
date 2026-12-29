@@ -107,8 +107,8 @@ final class NuUpdatePage
 			}
 			$exp = NuSchemaCheck::fromZip($zip, $qi['prefix']);
 			$cmp = $exp ? NuSchemaCheck::compare($exp) : null;
-			$_POST['schema'] = $cmp ? array_values(array_map(static fn($c) => (string)$c['key'],
-				array_merge($cmp['missing'], array_values(array_filter($cmp['changed'], static fn($c) => $c['safe']))))) : [];
+			$_POST['schema'] = $cmp ? array_map(static fn($c) => (string)$c['key'],
+				array_merge($cmp['missing'], array_values(array_filter($cmp['changed'], static fn($c) => $c['safe'])))) : [];
 			$_POST['id'] = $id;
 			$_POST['backup_db'] = 'none';
 			$_POST['sample_refresh'] = NuSample::status()['installed'] ? '1' : '0';

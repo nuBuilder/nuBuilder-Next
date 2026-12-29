@@ -539,7 +539,7 @@ if ($admin || $userPage) {
 		// … and Hide: in the layout on admin start pages, for me on user start pages (same rights as the ☆)
 		'hideMode' => !$editorPage && NuSidebar::canFav() ? ($mode === 'user' ? 'me' : 'layout') : '',
 		// a user's own favourites and hidden tiles
-		'mine' => $mode === 'user' ? ['fav' => $myFav, 'order' => (object)$mineOrder, 'hide' => array_values(array_map('strval', array_keys($mineHidden))), 'own' => array_key_exists('fav', $mine) || $hideList !== [] || $mineOrder !== []] : null,
+		'mine' => $mode === 'user' ? ['fav' => $myFav, 'order' => (object)$mineOrder, 'hide' => array_map('strval', array_keys($mineHidden)), 'own' => array_key_exists('fav', $mine) || $hideList !== [] || $mineOrder !== []] : null,
 		// View panel: the layout's view, this person's own changes, where a change may go, the saved layouts
 		'view' => ['layout' => $layout['view'], 'overlay' => $myView, 'editable' => (bool)$hlCur['editable'],
 			'scope' => $mode === 'admin' ? (string)$hlCur['scope'] : ($mode === 'level' ? 'level' : 'shared'), 'id' => (string)$hlCur['id'],

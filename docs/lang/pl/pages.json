@@ -3536,7 +3536,6 @@
     "e1ce1684913e": "strona pomocy dotycząca zmiany",
     "a245b03e1b72": "Claude najpierw aktualizuje dokumentację: strony pomocy dotyczące wszystkiego od ostatniego gate, README, CLAUDE.md, TODO.md i samouczek",
     "de07d0720955": "Kontrole",
-    "58de047382f3": "`php -l` każdego pliku, `dev/check_lang.php`, testy jednostkowe `dev/tests/run.php`, PHPStan (poziom 4; znaleziska w starszym kodzie są wymienione w `dev/phpstan-baseline.neon`, więc tylko nowy kod musi być czysty), ESLint – a do tego ręcznie testy e2e zmienionych obszarów (`ONLY=…`) i zrzuty ekranu",
     "6723ceb479bc": "wszystko powyższe oraz zestawy testów w przeglądarce na instalacji testowej: smoke test, wszystkie testy e2e, test krzyżowy z nuBuilder Forte 4.9 (`compat.js`) i – gdy OWASP ZAP jest zainstalowany obok projektu – skan bezpieczeństwa (`zap.js`); nieudany test zatrzymuje wydanie",
     "3c99f1f33643": "Manifest",
     "f771acba8f2d": "`\"gated\": false` – strona aktualizacji pokazuje <em>Nie w pełni przetestowane</em>",
@@ -3749,5 +3748,7 @@
     "66ac7b4b2ac9": "<strong>Test po instalacji</strong>: <em>Zainstaluj</em>, <em>Aktualizuj</em>, <em>Zainstaluj / aktualizuj zaznaczone</em> i <em>Zaktualizuj wszystkie</em> uruchamiają potem autotest. Gdy się nie powiedzie, poprzednio używana wersja wraca sama, a pozostałe biblioteki i tak są aktualizowane. Test pokazuje, że biblioteka działa, a nie że działa Twój własny kod – po nowej wersji głównej wypróbuj procedury i formularze, które z niej korzystają. <em>Prześlij pakiet</em> instaluje bez testu: uruchom <em>Autotest</em> w menu ⋮.",
     "a7dc92e9d9dc": "Pole wyboru w nagłówku tabeli przy pierwszym kliknięciu zaznacza biblioteki z aktualizacją, przy drugim wszystkie, a przy trzecim żadnej.",
     "1ce584b02aa4": "<strong>Samoczynnie</strong>: zaplanowane zadanie z `php nucron.php update --github --backup=sql --libs --quiet` aktualizuje także zainstalowane pakiety – zobacz <a1>Aktualizacja bez nadzoru</a1>.",
-    "4ef55dd69330": "Aktualizacja bez nadzoru z adresu URL, pliku zip lub GitHuba; `--github --quiet` dla zaplanowanego zadania: brak danych wyjściowych, dopóki zainstalowane jest najnowsze wydanie, `--libs` aktualizuje także pakiety bibliotek (<a1>Aktualizacja bez nadzoru</a1>)"
+    "4ef55dd69330": "Aktualizacja bez nadzoru z adresu URL, pliku zip lub GitHuba; `--github --quiet` dla zaplanowanego zadania: brak danych wyjściowych, dopóki zainstalowane jest najnowsze wydanie, `--libs` aktualizuje także pakiety bibliotek (<a1>Aktualizacja bez nadzoru</a1>)",
+    "1928b551d9ea": "<strong>Usunięto w międzyczasie</strong>: jeśli ktoś usunął rekord, gdy był on otwarty, przycisk Zapisz informuje o tym i niczego nie zapisuje. Wprowadzone dane pozostają na stronie, więc można je skopiować; <em>Klonuj</em> zapisuje je jako nowy rekord.",
+    "0386b40d2b34": "`php -l` każdego pliku, `dev/check_lang.php`, testy jednostkowe `dev/tests/run.php`, PHPStan (poziom 5; znaleziska w starszym kodzie są wymienione w `dev/phpstan-baseline.neon`, więc tylko nowy kod musi być czysty), ESLint – a do tego ręcznie testy e2e zmienionych obszarów (`ONLY=…`) i zrzuty ekranu"
 }

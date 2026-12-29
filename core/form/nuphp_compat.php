@@ -111,7 +111,7 @@ if (!function_exists('db_fetch_value')) {
 			$rows = $db->all('SELECT COLUMN_NAME AS f, COLUMN_TYPE AS t, COLUMN_KEY AS k FROM information_schema.COLUMNS
 				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION', [$t]);
 			return [array_column($rows, 'f'), array_column($rows, 't'),
-				array_values(array_column(array_filter($rows, static fn($r) => $r['k'] === 'PRI'), 'f'))];
+				array_column(array_filter($rows, static fn($r) => $r['k'] === 'PRI'), 'f')];
 		}
 		if ($db->type === 'sqlsrv') {
 			$rows = $db->all("SELECT COLUMN_NAME AS f, DATA_TYPE + CASE WHEN CHARACTER_MAXIMUM_LENGTH IS NULL OR CHARACTER_MAXIMUM_LENGTH > 99999 THEN ''
@@ -121,7 +121,7 @@ if (!function_exists('db_fetch_value')) {
 		}
 		$rows = $db->all('PRAGMA table_info(' . NuDB::ident($t) . ')');
 		return [array_column($rows, 'name'), array_column($rows, 'type'),
-			array_values(array_column(array_filter($rows, static fn($r) => (int)$r['pk'] > 0), 'name'))];
+			array_column(array_filter($rows, static fn($r) => (int)$r['pk'] > 0), 'name')];
 	}
 
 	/** True when the table has the column (nuBuilder returned false for the first column – fixed). */

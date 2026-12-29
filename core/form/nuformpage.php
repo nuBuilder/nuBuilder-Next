@@ -125,6 +125,22 @@ final class NuFormPage
 		foreach (array_keys(NuPhp::$deleted) as $k) unset($props[$k], $locked[$k]);
 	}
 
+	/**
+	 * Does a save of this form write the record itself and nothing else? Then an ID without a record is a mistake. Forms with sub-forms
+	 * are opened on purpose with the ID of another record (as in nuBuilder Forte), those with a Before Save may insert the row themselves.
+	 */
+	public static function savesOnlyRecord(NuFormMeta $meta): bool
+	{
+		if ($meta->table() === '' || $meta->type() === 'launch' || trim((string)$meta->php('BS')) !== '') return false;
+		$cols = array_change_key_case(nu_db()->columns($meta->table()), CASE_LOWER);
+		$own = false;
+		foreach ($meta->objects as $o) {
+			if ($o['sob_all_type'] === 'subform') return false;
+			$own = $own || isset($cols[strtolower((string)$o['sob_all_id'])]);
+		}
+		return $own;
+	}
+
 	/** Content of a list cell: the value (with its class), or – with a click action – a real button: link look, button or icon. */
 	public static function browseCell(string $v, string $cls, array $c, bool $act): string
 	{

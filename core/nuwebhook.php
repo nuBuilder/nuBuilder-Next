@@ -61,7 +61,7 @@ final class NuWebhook
 
 	private static function decode(array $r): array
 	{
-		$list = static function ($v): array { $j = json_decode((string)$v, true); return is_array($j) ? array_values(array_filter(array_map('strval', $j), 'strlen')) : []; };
+		$list = static function ($v): array { $j = json_decode((string)$v, true); return is_array($j) ? array_values(array_filter(array_map('strval', $j), static fn($x) => (string)$x !== '')) : []; };
 		return ['id' => (string)$r[self::T . '_id'], 'name' => (string)$r['name'], 'active' => (string)$r['active'] === '1',
 			'forms' => $list($r['forms']), 'events' => array_values(array_intersect(self::EVENTS, $list($r['events']))), 'url' => (string)$r['url'],
 			'secret' => (string)$r['secret'], 'fields' => (string)($r['fields'] ?? ''), 'template' => (string)($r['template'] ?? ''),
@@ -93,7 +93,7 @@ final class NuWebhook
 		if ($uErr !== '') $errors['url'] = $uErr;
 		$template = trim((string)($in['template'] ?? ''));
 		if ($template !== '' && ($tErr = self::checkTemplate($template)) !== '') $errors['template'] = $tErr;
-		$fields = implode(', ', array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', (string)($in['fields'] ?? '')) ?: []), 'strlen')));
+		$fields = implode(', ', array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', (string)($in['fields'] ?? '')) ?: []), static fn($x) => (string)$x !== '')));
 		if ($errors) return [$id, $errors, null];
 
 		$db = nu_db();

@@ -113,7 +113,7 @@ final class NuAiProvider
 			if (!is_array($pj) || ($pj && array_is_list($pj))) $errors['params'] = t('aip_err_params');
 		}
 		$access = in_array((string)($in['access'] ?? ''), self::ACCESS, true) ? (string)$in['access'] : 'all';
-		$levels = array_values(array_unique(array_filter(array_map('strval', (array)($in['levels'] ?? [])), 'strlen')));
+		$levels = array_values(array_unique(array_filter(array_map('strval', (array)($in['levels'] ?? [])), static fn($x) => (string)$x !== '')));
 		if ($access === 'levels' && !$levels) $errors['levels'] = t('aip_err_levels');
 		$pw = (string)($in['password'] ?? '');
 		$wasPw = $old && self::pwMode($old);

@@ -377,7 +377,7 @@ final class NuApi
 		[$limit, $offset] = self::page();
 		$where = ["COALESCE(u.sus_login_name, '') <> ''"];
 		$p = [];
-		$q = trim((string)($_GET['q'] ?? ''));
+		$q = trim(nu_scalar($_GET['q'] ?? ''));
 		foreach (preg_split('/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY) as $term) {
 			$cols = ['u.sus_login_name', 'u.sus_name', 'u.sus_first_name', 'u.sus_last_name', 'u.sus_email', 'u.sus_code', 'u.sus_department', 'u.sus_team'];
 			$where[] = '(' . implode(' OR ', array_map(static fn($c) => "$c LIKE ? ESCAPE '!'", $cols)) . ')';
@@ -386,11 +386,11 @@ final class NuApi
 		if (isset($_GET['access_level_id'])) { $where[] = 'u.sus_zzzzsys_access_id = ?'; $p[] = (string)$_GET['access_level_id']; }
 		if (isset($_GET['login'])) { $where[] = 'u.sus_login_name = ?'; $p[] = (string)$_GET['login']; }
 		if (isset($_GET['email'])) { $where[] = 'u.sus_email = ?'; $p[] = (string)$_GET['email']; }
-		$state = (string)($_GET['state'] ?? 'all');
+		$state = nu_scalar($_GET['state'] ?? 'all');
 		$today = $db->datetime(date('Y-m-d')); $zero = $db->datetime('1900-01-02');
 		if ($state === 'active') { $where[] = '(u.sus_expires_on IS NULL OR u.sus_expires_on >= ? OR u.sus_expires_on < ?)'; array_push($p, $today, $zero); }
 		if ($state === 'expired') { $where[] = '(u.sus_expires_on < ? AND u.sus_expires_on > ?)'; array_push($p, $today, $zero); }
-		$sort = ['login' => 'u.sus_login_name', 'name' => 'u.sus_name', 'email' => 'u.sus_email'][(string)($_GET['sort'] ?? 'login')] ?? 'u.sus_login_name';
+		$sort = ['login' => 'u.sus_login_name', 'name' => 'u.sus_name', 'email' => 'u.sus_email'][nu_scalar($_GET['sort'] ?? 'login')] ?? 'u.sus_login_name';
 		$from = ' FROM zzzzsys_user u LEFT JOIN zzzzsys_access a ON a.zzzzsys_access_id = u.sus_zzzzsys_access_id WHERE ' . implode(' AND ', $where);
 		$total = (int)$db->value('SELECT COUNT(*)' . $from, $p);
 		$rows = $db->page('SELECT u.*, a.sal_code' . $from, $p, $sort, $limit, $offset);
@@ -855,7 +855,7 @@ final class NuApi
 		[$limit, $offset] = self::page();
 		$where = ['1 = 1'];
 		$p = [];
-		if (($q = trim((string)($_GET['q'] ?? ''))) !== '') { $where[] = "(sal_code LIKE ? ESCAPE '!' OR sal_description LIKE ? ESCAPE '!')"; array_push($p, NuDB::like($q), NuDB::like($q)); }
+		if (($q = trim(nu_scalar($_GET['q'] ?? ''))) !== '') { $where[] = "(sal_code LIKE ? ESCAPE '!' OR sal_description LIKE ? ESCAPE '!')"; array_push($p, NuDB::like($q), NuDB::like($q)); }
 		if (isset($_GET['group'])) { $where[] = "COALESCE(sal_group, '') = ?"; $p[] = (string)$_GET['group']; }
 		if (isset($_GET['code'])) { $where[] = 'sal_code = ?'; $p[] = (string)$_GET['code']; }
 		$from = ' FROM zzzzsys_access WHERE ' . implode(' AND ', $where);

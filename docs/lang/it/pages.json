@@ -3514,7 +3514,6 @@
     "e1ce1684913e": "la pagina della guida relativa alla modifica",
     "a245b03e1b72": "Claude aggiorna prima la documentazione: le pagine della guida di tutto ciò che è cambiato dall’ultimo gate, README, CLAUDE.md, TODO.md e il tutorial",
     "de07d0720955": "Controlli",
-    "58de047382f3": "`php -l` di ogni file, `dev/check_lang.php`, test unitari `dev/tests/run.php`, PHPStan (livello 4; le segnalazioni del codice meno recente sono elencate in `dev/phpstan-baseline.neon`, quindi solo il nuovo codice deve essere pulito), ESLint – più, a mano, i test e2e delle parti modificate (`ONLY=…`) e schermate",
     "6723ceb479bc": "tutti questi, più le serie di test nel browser sull’installazione di prova: smoke test, tutti i test e2e, il test incrociato con nuBuilder Forte 4.9 (`compat.js`) e, quando OWASP ZAP è installato accanto al progetto, la scansione di sicurezza (`zap.js`); un test non riuscito ferma la release",
     "3c99f1f33643": "Manifest",
     "f771acba8f2d": "`\"gated\": false` – la pagina di aggiornamento mostra <em>Non testato completamente</em>",
@@ -3749,5 +3748,7 @@
     "66ac7b4b2ac9": "<strong>Provate dopo l’installazione</strong>: <em>Installa</em>, <em>Aggiorna</em>, <em>Installa / aggiorna le selezionate</em> e <em>Aggiorna tutte</em> eseguono poi l’autotest. Se fallisce, la versione usata in precedenza torna da sola e le altre librerie vengono comunque aggiornate. La prova mostra che la libreria funziona, non che funzioni il tuo codice – dopo una nuova versione principale prova le procedure e i moduli che la usano. <em>Carica un pacchetto</em> installa senza la prova: esegui <em>Autotest</em> nel menu ⋮.",
     "a7dc92e9d9dc": "La casella nell’intestazione della tabella seleziona al primo clic le librerie con un aggiornamento, al secondo tutte e al terzo nessuna.",
     "1ce584b02aa4": "<strong>Da sé</strong>: un’attività pianificata con `php nucron.php update --github --backup=sql --libs --quiet` aggiorna anche i pacchetti installati – vedi <a1>Aggiornamento senza intervento</a1>.",
-    "4ef55dd69330": "Aggiornamento senza intervento da un URL, da un file zip o da GitHub; `--github --quiet` per un’attività pianificata: nessun output finché è installata la release più recente, `--libs` aggiorna anche i pacchetti di librerie (<a1>Aggiornamento senza intervento</a1>)"
+    "4ef55dd69330": "Aggiornamento senza intervento da un URL, da un file zip o da GitHub; `--github --quiet` per un’attività pianificata: nessun output finché è installata la release più recente, `--libs` aggiorna anche i pacchetti di librerie (<a1>Aggiornamento senza intervento</a1>)",
+    "1928b551d9ea": "<strong>Eliminato nel frattempo</strong>: se qualcuno ha eliminato il record mentre era aperto, Salva lo segnala e non salva nulla. I dati inseriti restano nella pagina, quindi si possono copiare; <em>Clona</em> li salva come nuovo record.",
+    "0386b40d2b34": "`php -l` di ogni file, `dev/check_lang.php`, test unitari `dev/tests/run.php`, PHPStan (livello 5; le segnalazioni del codice meno recente sono elencate in `dev/phpstan-baseline.neon`, quindi solo il nuovo codice deve essere pulito), ESLint – più, a mano, i test e2e delle parti modificate (`ONLY=…`) e schermate"
 }

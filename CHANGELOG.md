@@ -3,6 +3,37 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1721 – Release gate
+- Release gate: the full test suite passed with everything since 0.8.1717.
+- The help is translated completely again in all languages.
+
+## 0.8.1720 – PHPMailer 7.5.2
+- PHPMailer 7.5.2 (library pack and the copy in the install package). It closes a security gap: a message in a Japanese or Korean ISO-2022
+  character set could keep the server busy without end. Also fixed: a recipient with an international domain was left out when the same address was
+  the reply address, servers that announce STARTTLS or sign-in methods in lower case are recognised, and a server that refuses the greeting is
+  reported as a failed connection.
+
+## 0.8.1719 – Code and UI review
+- **Fixed: a save could be lost.** When somebody else had deleted the record while it was open, Save reported success although nothing was
+  stored. Now Save says that the record was deleted, keeps the entries on the page, and Clone saves them as a new record. A link to a record
+  that does not exist (any more) shows a note above the form when nothing entered there could be saved.
+- Fixed: unusual parameters in an address, a form or a REST call (a list where one value is expected, control characters) no longer cause
+  PHP warnings or an error page; they are ignored or answered with a clear message.
+- Fixed: the setup wizard could write a refused value (for example a session timeout of 0 minutes) when its last step was opened directly; it now
+  goes back to the step with the wrong value and writes nothing.
+- Fixed: an action that demo mode refuses deep inside a page is answered with "not allowed" (403) instead of a server error.
+- Security: formatted text in list columns can no longer lie over other parts of the page (fixed positions and covering links are removed).
+- Security: the plain text of formatted labels and column titles is read in a way that never runs anything contained in them.
+- Faster: the first sign-in of an administrator, Admin roles, the SQL builder, Formats and the notifications ask the database far less often.
+- Phones: the ⋮ menu is always the last button in a list's title bar, long list titles use two lines, and the filter chips have a space after
+  the colon.
+- Clean-up: unused texts, styles and code removed; stricter static analysis; new tests for the points above. Help: "Two people editing the
+  same record" describes the deleted record.
+
+## 0.8.1718 – Users list: cards without the e-mail address
+- Users list on phones: the cards no longer show the e-mail address, so more users fit on the screen. This applies to the built-in views *Default* and
+  *Newest first*; the view with all columns, own and shared views and the table on wider screens are unchanged, and the search still finds an address.
+
 ## 0.8.1717 – Release gate
 - Release gate: all tests passed – smoke, end-to-end, comparison with nuBuilder Forte, installer wizard and the security scan (OWASP ZAP).
 - Help: *Update all* for the library packs, the self-test after installing, a cron job with a log file, and how to see when which version was installed on a

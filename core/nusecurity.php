@@ -147,15 +147,21 @@ final class NuSecurity
 	public static function adminRightsOf(string $accessId): array
 	{
 		if ($accessId === '') return [];
-		$out = [];
-		$rows = nu_db()->all('SELECT slf_zzzzsys_form_id, ' . implode(', ', self::ADMIN_RIGHTS) . ' FROM zzzzsys_access_form WHERE slf_zzzzsys_access_id = ?', [$accessId]);
-		foreach ($rows as $r) {
-			$f = (string)$r['slf_zzzzsys_form_id'];
-			if (!in_array($f, self::ADMIN_FORMS, true)) continue;
-			$cols = array_values(array_filter(self::ADMIN_RIGHTS, static fn($c) => (string)$r[$c] === '1'));
-			if ($cols) $out[$f] = $cols;
-		}
-		return $out;
+		$key = static fn(mixed $id): string => mb_strtolower(rtrim((string)$id, ' '));   // ids compare as in the database (and in NuAcl): without case
+		// all levels at once: lists of levels ask for every one of them
+		$all = NuMemo::get('acl:admin', ['zzzzsys_access_form'], static function () use ($key): array {
+			$out = [];
+			$rows = nu_db()->all('SELECT slf_zzzzsys_access_id, slf_zzzzsys_form_id, ' . implode(', ', self::ADMIN_RIGHTS) . ' FROM zzzzsys_access_form WHERE slf_zzzzsys_form_id IN ('
+				. implode(', ', array_fill(0, count(self::ADMIN_FORMS), '?')) . ')', self::ADMIN_FORMS);
+			foreach ($rows as $r) {
+				$f = $key($r['slf_zzzzsys_form_id']);
+				if (!in_array($f, self::ADMIN_FORMS, true)) continue;
+				$cols = array_values(array_filter(self::ADMIN_RIGHTS, static fn($c) => (string)$r[$c] === '1'));
+				if ($cols) $out[$key($r['slf_zzzzsys_access_id'])][$f] = $cols;
+			}
+			return $out;
+		});
+		return $all[$key($accessId)] ?? [];
 	}
 
 	/**

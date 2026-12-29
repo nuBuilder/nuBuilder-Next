@@ -143,6 +143,7 @@ final class NuHtmlClean
 				$keep = [];
 				foreach (self::CELL_ATTRS as $a) if ($c->hasAttribute($a)) $keep[$a] = $c->getAttribute($a);
 				if (isset($keep['style'])) { $st = self::safeStyle($keep['style']); if ($st === '') unset($keep['style']); else $keep['style'] = $st; }
+				if (isset($keep['class'])) $keep['class'] = trim((string)preg_replace(self::COVER_CLASSES, ' ', $keep['class']));
 				foreach (['width', 'height'] as $a) if (isset($keep[$a]) && !preg_match('~^\d{1,4}(px|%)?$~', $keep[$a])) unset($keep[$a]);
 				$href = $tag === 'a' ? self::safeLink($c->getAttribute('href')) : '';
 				$src = $tag === 'img' ? self::safeSrc($c->getAttribute('src')) : '';
@@ -181,11 +182,14 @@ final class NuHtmlClean
 		return preg_match('~^[\w./%-]+(\?[^\s"<>]*)?$~', $s) && !str_starts_with($s, '//') ? $s : '';
 	}
 
-	/** Inline style without urls, expressions, imports or escapes. */
+	/** Bootstrap classes that lift an element out of its cell: data could cover the page with a link of its own. */
+	private const COVER_CLASSES = '~(?<![\w-])(?:position-(?:fixed|sticky)|fixed-(?:top|bottom)|sticky-[\w-]+|stretched-link|modal|modal-backdrop|offcanvas)(?![\w-])~i';
+
+	/** Inline style without urls, expressions, imports or escapes, and staying in its place (no position: fixed / sticky). */
 	private static function safeStyle(string $st): string
 	{
 		$st = trim($st);
-		if ($st === '' || strlen($st) > 500 || preg_match('~url\s*\(|expression|javascript:|@import|behavior|-moz-binding|[\\\\<>]~i', $st)) return '';
+		if ($st === '' || strlen($st) > 500 || preg_match('~url\s*\(|expression|javascript:|@import|behavior|-moz-binding|position\s*:\s*(?:fixed|sticky)|/\*|[\\\\<>]~i', $st)) return '';
 		return $st;
 	}
 
