@@ -130,7 +130,7 @@ final class NuBrowse
 				while ($i + 1 < $len && (ctype_alnum($sql[$i + 1]) || $sql[$i + 1] === '_')) $i++;
 			}
 		}
-		if (!$hits || $hits[0][0] !== 'SELECT' || $hits[0][1] !== 0) return null;
+		if (!$hits || $hits[0][0] !== 'SELECT') return null;            // text in front of SELECT is ignored, as nuBuilder Forte does
 		$parts = [];
 		$from = null;
 		foreach ($hits as $k => [$kw, $pos, $l]) {

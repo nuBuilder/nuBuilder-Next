@@ -45,6 +45,7 @@
 	api('nuDisplayError', function (data) {
 		var errs = (data && data.errors) || [];
 		if (!errs.length) return false;
+		if (g('nuProgressUpdate')) window.nuAbortSave();                     // the buttons nuSavingProgressMessage() has hidden
 		var box = nuMessage(errs.map(function (e) { return esc(e.message || e); }));
 		callHook('nuOnMessage', box, errs);                                  // nuBuilder: (messageDiv, errors)
 		errs.forEach(function (e) { if (e.field) $('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid'); });

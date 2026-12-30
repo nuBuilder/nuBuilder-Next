@@ -2073,5 +2073,9 @@ foreach (['--dryrun', '--dry_run', '-n', 'dry-run', '--backup', '--backup=', '--
 }
 check('nucron.php update --status <job>', NuAutoUpdate::arguments(['--status', 'abc']) === [['_job' => 'abc'], ['status' => true], []]);
 
+// As nuBuilder Forte: text in front of a list query's SELECT is ignored, older names of time zones are accepted
+check('list query with a note in front of SELECT', NuBrowse::splitSelect('orders: SELECT a, b FROM t WHERE x = 1 ORDER BY b') == NuBrowse::splitSelect('SELECT a, b FROM t WHERE x = 1 ORDER BY b'));
+check('older time zone names', nu_timezone_ok('Asia/Calcutta') && nu_timezone_ok('US/Eastern') && nu_timezone_ok('Europe/Zurich') && !nu_timezone_ok('Nowhere/Town') && !nu_timezone_ok(''));
+
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

@@ -3,6 +3,22 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1723 – Release gate
+- Release gate: the full test suite passed with everything since 0.8.1721.
+- The help is translated completely again in all languages.
+
+## 0.8.1722 – Compatibility with nuBuilder Forte
+- **Compared with nuBuilder Forte on another Forte database** (all forms, lists, business steps, reports, as administrator and as normal users). What was different is fixed:
+- Sub-forms: all rows are shown when the sub-form's query sorts by a column it does not select or selects two columns of the same name (the rows were missing).
+- Lists: text in front of `SELECT` in a list query is ignored, as in nuBuilder Forte.
+- Calculated fields: a result that differs from the stored value is saved with the record – in the form and in its sub-form rows, also when only another field was edited.
+- `nuDisplayError()` in After Save and After Delete: the message is shown on the saved record (it was lost with the reload).
+- Selects without a blank option: a choice made by the form's own code stays.
+- Lookups: a value set by code that has no record (`nuGetLookupId('N/A', …)`) stays, as in nuBuilder Forte.
+- Content boxes have nuBuilder Forte's parts `box_<id>` and `content_<id>`: colours and frames set by form code or CSS are shown.
+- New functions of nuBuilder Forte: `nuSavingProgressMessage()`, `nuAbortSave()`, `nuUpdateMessage()`, `nuGetReport()`.
+- Time zone: the older names of nuBuilder Forte's list (US/Eastern, Asia/Calcutta …) are used; until now the server's time zone was used without a word. `Etc/GMT+1`, the value nuBuilder Forte is delivered with, still means the server's time zone.
+
 ## 0.8.1721 – Release gate
 - Release gate: the full test suite passed with everything since 0.8.1717.
 - The help is translated completely again in all languages.

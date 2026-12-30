@@ -103,7 +103,7 @@ function grabFields(ids) {
 	document.querySelectorAll('input[id], select[id], textarea[id]').forEach(e => {
 		if (!re.test(e.id) || /^title_/.test(e.id) || ['button', 'submit', 'file'].includes(e.type)) return;
 		const rec = e.closest('[id$="nuRECORD"]');                      // nuBuilder Forte: the blank row of a sub-form without Add is
-		if (rec && rec.style.display === 'none') return;                  // rendered and hidden – no row of the record (0.8.956)
+		if (rec && rec.tagName !== 'TD' && rec.style.display === 'none') return;                  // rendered and hidden – no row of the record (0.8.956)
 		o[e.id] = e.type === 'checkbox' ? (e.checked ? '1' : '0') : e.tagName === 'SELECT' && e.multiple ? [...e.selectedOptions].map(x => x.value).join(',') : e.value;
 	});
 	return o;

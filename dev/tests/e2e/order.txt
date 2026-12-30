@@ -616,6 +616,8 @@ subform_free_height
 size_review_pages
 text_grows
 help_faq
+forte_app_habits
+forte_app_messages
 passkey_offer
 review_sections
 review_dark_select

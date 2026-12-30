@@ -304,9 +304,12 @@ final class NuRender
 	{
 		$classes = $this->styleClasses($o);
 		$title   = trim((string)$o['sob_all_label']);
-		return '<div id="' . h($o['sob_all_id']) . '" class="nuContentBoxContainer ' . h($classes['content']) . '"' . $this->styleAttr($o) . '>'
-			. ($title !== '' ? '<div class="nuContentBoxTitle ' . h($classes['title']) . '" id="label_' . h($o['sob_all_id']) . '">' . $title . '</div>' : '')
-			. ($inner !== '' ? '<div class="nuContentBoxBody">' . $inner . '</div>' : '') . '</div>';
+		$id      = h($o['sob_all_id']);
+		// box_<id> and content_<id> as in nuBuilder Forte: form code colours, frames or hides the box by them. Fixed layout: the objects
+		// lie on top of the box, so its content is an empty layer
+		return '<div id="' . $id . '" class="nuContentBoxContainer ' . h($classes['content']) . '"' . $this->styleAttr($o) . '><div class="nuContentBox" id="box_' . $id . '">'
+			. ($title !== '' ? '<div class="nuContentBoxTitle ' . h($classes['title']) . '" id="label_' . $id . '">' . $title . '</div>' : '')
+			. '<div class="nuContentBoxContent' . ($inner !== '' ? ' nuContentBoxBody' : '') . '" id="content_' . $id . '">' . $inner . '</div></div></div>';
 	}
 
 	/**

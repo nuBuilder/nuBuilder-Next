@@ -33,6 +33,25 @@
 	});
 	api('nuSetSaved', function () { nuHasNotBeenEdited(); });
 
+	// nuBuilder Forte's progress sign: form code shows it before a long procedure (#nuProgressUpdate, the buttons are hidden meanwhile)
+	// and removes it itself – or nuAbortSave / nuUpdateMessage, an error message, the next page
+	api('nuSavingProgressMessage', function () {
+		$('.nuUpdateMessageProgress').remove();
+		$('<div id="nuProgressUpdate" class="nuUpdateMessageProgress" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span></div>')
+			.append($('<span class="visually-hidden">').text(M.report_running || '…')).appendTo('#nuActionHolder');
+		$('.nuActionButton').hide();
+	});
+	api('nuAbortSave', function () {
+		$('#nuProgressUpdate').hide();
+		$('.nuActionButton').show();
+		return true;
+	});
+	api('nuUpdateMessage', function (msg) {
+		var own = {save: M.saved || 'Record Saved', 'delete': M.deleted || 'Record Deleted', refresh_required: nuTranslate('Refresh Required')};
+		window.nuAbortSave();
+		nuToast(own[msg] || nuTranslate(String(msg)), true);
+	});
+
 	api('nuChange', function (e) {
 		var el = e && (e.target || e);
 		if (!el || el.classList.contains('nuLookupCode') || el.classList.contains('nuLookupDescription')) return;

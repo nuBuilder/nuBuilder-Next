@@ -2,6 +2,10 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1723, newest first:
+- 0.8.1723 release gate: translations of the help up to date
+- 0.8.1722 Compatibility with nuBuilder Forte (comparison on another Forte database): NuRecord::subformRowsForte (fallback when the sub-form query cannot be wrapped), NuBrowse::splitSelect ignores text before SELECT, 180-save-delete-clone.js recalculated() / keepErrors() (session storage nuNextErrors, shown by 370-start.js), noBlank() once per select, nuGetLookupId keeps a value without a record, content box parts box_ / content_, 4 more Forte functions, nu_timezone_ok() (older names; Etc/GMT+1 = Forte's delivered default is left out in nu_timezone()). Accepted differences: 281.075 is shown as .08 (Forte .07), an outdated select value stays visible, a new record (r=-1) without the Add right is refused. e2e forte_app_habits, forte_app_messages; data_export waits until the preview dialogue is open: the CI job PHP 8.6 of 0.8.1721 failed once, Close was clicked while it slid in
+
 Up to the gate 0.8.1721, newest first:
 - 0.8.1721 release gate: translations of the help up to date
 - 0.8.1720 PHPMailer 7.5.2 (dev/libsrc/phpmailer from the GitHub tag v7.5.2, same flat layout; security: endless loop with Japanese / Korean ISO-2022 character sets, plus fixes); pack + libraries.json (--keep the GitHub index) in ../libpacks-1720 uploaded by the owner to the GitHub release libraries (checked: both files identical)

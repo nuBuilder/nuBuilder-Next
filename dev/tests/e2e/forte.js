@@ -2292,3 +2292,83 @@ T.forte_hash_functions = async (s) => {
 		if (has) sql('UPDATE zzzzsys_browse SET sbr_html = NULL');
 	}
 };
+
+// Behaviour of nuBuilder Forte that applications rely on: a sub-form sorted by a column its query does not select, a list query with a note in
+// front of SELECT, a blank option taken out / a choice made by form code, a calculation that differs from the stored value (saved with the record)
+T.forte_app_habits = async (s) => {
+	const p = s.ga;
+	const order = sql('SELECT ori_sample_order_id FROM sample_order_item GROUP BY ori_sample_order_id HAVING COUNT(*) > 1 ORDER BY 1 LIMIT 1');
+	if (!order) { s.skip = 'no sample data'; return; }
+	const get = (c, f) => sql('SELECT ' + c + " FROM zzzzsys_form WHERE zzzzsys_form_id = '" + f + "'");
+	const subSql = get('sfo_browse_sql', 'sampleorderitem'), listSql = get('sfo_browse_sql', 'sampleorder');
+	const total = sql("SELECT ord_total FROM sample_order WHERE sample_order_id = '" + order + "'");
+	const qty = Number(sql("SELECT SUM(ori_qty) FROM sample_order_item WHERE ori_sample_order_id = '" + order + "'"));
+	const want = sql("SELECT sample_order_item_id FROM sample_order_item JOIN sample_product ON sample_product_id = ori_sample_product_id WHERE ori_sample_order_id = '" + order + "' ORDER BY pro_code DESC, sample_order_item_id").split('\n');
+	const setJs = (v) => execSync('mysql ' + DB, {input: 'UPDATE zzzzsys_form SET sfo_edit_javascript = ' + (v === '' ? 'NULL' : JSON.stringify(v)) + " WHERE zzzzsys_form_id = 'samplecustomer'"});
+	const jsRaw = execSync('mysql -N -r ' + DB, {input: "SELECT COALESCE(sfo_edit_javascript, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'"}).toString().replace(/\n$/, '');
+	const val = sql("SELECT COALESCE(sob_all_validate, '') FROM zzzzsys_object WHERE zzzzsys_object_id = 'sample_customer_o5'");
+	try {
+		sql("UPDATE zzzzsys_object SET sob_all_validate = '1' WHERE zzzzsys_object_id = 'sample_customer_o5'");
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = 'SELECT sample_order_item.*, sample_product.sample_product_id FROM sample_order_item JOIN sample_product ON sample_product_id = ori_sample_product_id ORDER BY pro_code DESC, sample_order_item_id' WHERE zzzzsys_form_id = 'sampleorderitem'");
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = 'orders: " + listSql.replace(/'/g, "''") + "' WHERE zzzzsys_form_id = 'sampleorder'");
+		sql("UPDATE zzzzsys_php SET zzzzsys_php_id = 'e2e_off_AS' WHERE zzzzsys_php_id = 'sampleorder_AS'");
+		sql("UPDATE zzzzsys_object SET sob_all_id = 'ord_total' WHERE zzzzsys_object_id = 'sample_order_o6'");
+		sql("UPDATE sample_order SET ord_total = 1.5 WHERE sample_order_id = '" + order + "'");
+		await open(p, 'index.php?p=form&f=sampleorder');
+		expect(await p.locator('div.nuCell[data-nu-primary-key="' + order + '"]').count() > 0, 'list with a note in front of SELECT');
+		await open(p, 'index.php?p=form&f=sampleorder&r=' + order);
+		const ids = await p.evaluate(() => [...document.querySelectorAll('[id^="sample_items"][id$="nuRECORD"]')].map(e => e.getAttribute('data-nu-primary-key')).filter((v, i, l) => v && v !== '-1' && l.indexOf(v) === i));
+		expect(ids.join() === want.join(), 'sub-form rows: ' + ids.join() + ' / ' + want.join());
+		await p.fill('#ord_note', 'e2e habits'); await p.locator('#ord_note').dispatchEvent('change');
+		await p.click('#nuSaveButton'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(1200);
+		expect(Number(sql("SELECT ord_total FROM sample_order WHERE sample_order_id = '" + order + "'")) === qty, 'the calculated value was not saved');
+		setJs(jsRaw + "\n$('#cus_country option[value=\"\"]').remove(); $('#cus_country').val('CA');\n");
+		await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
+		const st = await p.evaluate(() => [$('#cus_country').val(), document.querySelector('#cus_country').outerHTML.slice(0, 400)]);
+		expect(st[0] === 'CA', 'choice made by form code: ' + st.join(' ') + p.errors.join());
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql("UPDATE zzzzsys_object SET sob_all_validate = '" + val + "' WHERE zzzzsys_object_id = 'sample_customer_o5'");
+		setJs(jsRaw);
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = '" + subSql.replace(/'/g, "''") + "' WHERE zzzzsys_form_id = 'sampleorderitem'");
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = '" + listSql.replace(/'/g, "''") + "' WHERE zzzzsys_form_id = 'sampleorder'");
+		sql("UPDATE zzzzsys_php SET zzzzsys_php_id = 'sampleorder_AS' WHERE zzzzsys_php_id = 'e2e_off_AS'");
+		sql("UPDATE zzzzsys_object SET sob_all_id = 'ord_qty_total' WHERE zzzzsys_object_id = 'sample_order_o6'");
+		sql('UPDATE sample_order SET ord_total = ' + (total === 'NULL' || total === '' ? 'NULL' : total) + ", ord_note = NULL WHERE sample_order_id = '" + order + "'");
+	}
+};
+
+// nuDisplayError() in After Save is shown on the saved record; Forte's progress functions, nuGetReport(), a lookup value without a record and
+// the parts of a content box (box_… / content_…)
+T.forte_app_messages = async (s) => {
+	const p = s.ga;
+	const cus = sql('SELECT sample_customer_id FROM sample_customer ORDER BY cus_code LIMIT 1');
+	const tab = sql("SELECT zzzzsys_tab_id FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = 'samplecustomer' ORDER BY syt_order LIMIT 1");
+	const old = sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = '" + cus + "'");
+	try {
+		sql("UPDATE zzzzsys_php SET zzzzsys_php_id = 'e2e_off_AS' WHERE zzzzsys_php_id = 'samplecustomer_AS'");
+		sql("INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_system, sph_php) VALUES ('samplecustomer_AS', 'samplecustomer_AS', 'e2e', 'hide', '0', 'nuDisplayError(''E2E after save'');')");
+		sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_type, sob_all_id, sob_all_label, sob_all_order, sob_all_top, sob_all_left, sob_all_width, sob_all_height, sob_all_access)
+			VALUES ('e2e_hbox', 'samplecustomer', '${tab}', 'contentbox', 'e2e_hbox', 'E2E box', 998, 400, 600, 300, 200, '0')`);
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus);
+		const box = await p.evaluate(() => { const b = document.getElementById('box_e2e_hbox'), c = document.getElementById('content_e2e_hbox'); c.style.backgroundColor = 'rgb(1, 2, 3)';
+			return [!!b, b.contains(c), Math.round(c.getBoundingClientRect().height), c.classList.contains('nuContentBoxContent')]; });
+		expect(box[0] && box[1] && box[2] > 180 && box[3], 'content box parts: ' + JSON.stringify(box));
+		await setField(p, '#cus_name', 'E2E message');
+		await p.click('#nuSaveButton'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(1500);
+		expect(sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = '" + cus + "'") === 'E2E message', 'the record was not saved');
+		expect(/E2E after save/.test(await msgText(p) + await p.textContent('body')), 'the After Save message is not shown');
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus);
+		const fn = await p.evaluate(() => { nuSavingProgressMessage(); nuUpdateMessage('e2e'); nuAbortSave(); return ['nuGetReport', 'nuAbortSave'].map(n => typeof window[n]).join(); });
+		expect(fn === 'function,function', 'functions: ' + fn);
+		await open(p, 'index.php?p=form&f=sampleorder&r=-1');
+		await p.evaluate(() => { nuGetLookupId('N/A', 'ord_sample_customer_id'); });
+		await p.waitForLoadState('networkidle'); await p.waitForTimeout(600);
+		const lk = await p.evaluate(() => [$('#ord_sample_customer_id').val(), $('#ord_sample_customer_idcode').val()]);
+		expect(lk[0] === 'N/A' && !lk[1], 'lookup value set by code: ' + JSON.stringify(lk));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_AS'; UPDATE zzzzsys_php SET zzzzsys_php_id = 'samplecustomer_AS' WHERE zzzzsys_php_id = 'e2e_off_AS'; DELETE FROM zzzzsys_object WHERE zzzzsys_object_id = 'e2e_hbox'");
+		sql("UPDATE sample_customer SET cus_name = '" + old.replace(/'/g, "''") + "' WHERE sample_customer_id = '" + cus + "'");
+	}
+};

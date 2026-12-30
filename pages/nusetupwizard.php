@@ -98,14 +98,16 @@ nu_layout_start(t('wiz_title'), 'home', ['head' => nu_ts_head()]);
 		if ($wizPages): ?><p class="small text-end mb-2"><a href="<?= h($wizPages[0][2]) ?>" id="wizInSettings"><i class="bi bi-sliders me-1"></i><?= h(t('sh_in_settings')) ?></a></p><?php endif; ?>
 		<?php if (!$writable): ?><div class="alert alert-warning small" id="wizNotWritable"><?= h(t('wiz_not_writable', NuConfigFile::path())) ?></div><?php endif; ?>
 
-		<?php if ($step === 'basics'): ?>
+		<?php if ($step === 'basics'):
+			$tzList = timezone_identifiers_list();
+			if ($v['timezone'] !== '' && !in_array($v['timezone'], $tzList, true)) array_unshift($tzList, $v['timezone']); ?>
 		<div class="row g-3">
 			<div class="col-sm-auto"><label class="form-label" for="lang"><?= h(t('wiz_lang')) ?></label><?= $tip(t('wiz_lang_tip')) ?>
 				<select class="form-select<?= $inv('lang') ?>" id="lang" name="lang"
 					data-wiz-lang><?php foreach (nu_lang_choices() as $code => $own): ?><option value="<?= h($code) ?>"<?= $code === $v['lang'] ? ' selected' : '' ?>><?= h($own) ?></option><?php endforeach; ?></select><?= $fb('lang') ?></div>
 			<div class="col-sm-auto"><label class="form-label" for="timezone"><?= h(t('ins_opt_timezone')) ?></label><?= $tip(t('wiz_timezone_tip')) ?>
 				<select class="form-select nuListTomSelect<?= $inv('timezone') ?>" id="timezone"
-					name="timezone"><option value=""><?= h(t('wiz_tz_default', date_default_timezone_get())) ?></option><?php foreach (timezone_identifiers_list() as $tz): ?><option<?= $tz === $v['timezone'] ? ' selected' : '' ?>><?= h($tz) ?></option><?php endforeach; ?></select><?= $fb('timezone') ?></div>
+					name="timezone"><option value=""><?= h(t('wiz_tz_default', date_default_timezone_get())) ?></option><?php foreach ($tzList as $tz): ?><option<?= $tz === $v['timezone'] ? ' selected' : '' ?>><?= h($tz) ?></option><?php endforeach; ?></select><?= $fb('timezone') ?></div>
 			<div class="col-12"><label class="form-label" for="base_url"><?= h(t('ins_opt_url')) ?></label><?= $tip(t('ins_opt_url_hint')) ?>
 				<input class="form-control<?= $inv('base_url') ?>" id="base_url" name="base_url" value="<?= h($v['base_url']) ?>" placeholder="<?= h(nu_base_url()) ?>"><?= $fb('base_url') ?></div>
 			<div class="col-sm-auto"><label class="form-label" for="timeout"><?= h(t('ins_opt_timeout')) ?></label>

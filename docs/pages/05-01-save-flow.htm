@@ -57,7 +57,7 @@
 	<h3 id="save-flow-fields">Which fields are written</h3>
 	<ul>
 		<li>Only objects that save to a column (input, select, lookup, calc, textarea …) and whose id is a column of the table; buttons and file-system uploads never.</li>
-		<li>Existing record: only fields the user <em>edited</em> – so changes others made to other fields are kept.</li>
+		<li>Existing record: only fields the user <em>edited</em> – so changes others made to other fields are kept. A calculated field whose result differs from the stored value counts as edited and is saved with the record.</li>
 		<li>New record: untouched empty fields are not written, so the column default or <code>NULL</code> applies (as in nuBuilder Forte (4.x)). <em>nuAutoNumber</em> inputs get the next number.</li>
 		<li>Fields limited by <a href="#data-access">field data access</a> and fields with an access condition are dropped from the post. Read-only and hidden fields (access 1–4) are dropped too while the Security setting <em>Do not save read-only and hidden fields from the browser</em> is on (new installations: on) – otherwise they are saved as in nuBuilder Forte; see <a href="#security-protect-fields">the rule</a>. A value the form's <em>Before Save</em> sets on the server (<code>nuSetNuDataValue()</code>, <code>nuNextSetSaveValue()</code>) is not from the browser: it is saved into read-only, hidden, insert-only and update-only fields too – protected, masked and withheld fields stay closed. A clone takes dropped values from the source record in the database.</li>
 		<li>Values are converted to the column's type (dates, numbers); text with a mask is stored with or without the mask characters, as the format says.</li>
@@ -76,7 +76,7 @@
 	<h3 id="save-flow-hooks">What hooks can do during a save</h3>
 	<ul>
 		<li>Before Save: stop with <code>nuDisplayError()</code>; read the posted values from <code>#nuFORMdata#</code> / <code>nuGetNuDataValue()</code> and change what is saved with <code>nuSetNuDataValue()</code> – or, simpler, <code>nuNextSaveValue('field')</code> / <code>nuNextSetSaveValue('field', $value)</code> (sub-form row: <code>nuNextSetSaveValue('field', $value, 'subform_id', $row)</code>); add JavaScript with <code>nuAddJavascript()</code>.</li>
-		<li>After Save: the record is written; <code>#RECORD_ID#</code> is its id; <code>nuReturnNewRecord()</code> makes the form open another record.</li>
+		<li>After Save: the record is written; <code>#RECORD_ID#</code> is its id; <code>nuReturnNewRecord()</code> makes the form open another record. <code>nuDisplayError()</code> cannot stop the save any more: its message is shown on the saved record (in After Delete likewise).</li>
 	</ul>
 </div>
 <p>Delete works the same way: visibility check, Before Delete, one transaction for the record and its sub-form rows with audit trail, After Delete.</p>

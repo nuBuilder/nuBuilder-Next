@@ -114,6 +114,11 @@ html.tox-fullscreen .nuAbsoluteCanvas { isolation: auto; }
 .nuContentBoxTitle { font-weight: 600; font-size: .9rem; padding: .35rem .75rem; }
 .nuAbs .nuContentBoxTitle { position: absolute; top: -.75rem; left: .6rem; padding: 0 .4rem; background: var(--bs-body-bg); border-radius: .3rem; line-height: 1.4; }
 .nuContentBoxBody { padding: .25rem .9rem .9rem; }
+.nuContentBox { border-radius: inherit; }
+.nuAbs .nuContentBox, .nuAbs .nuContentBoxContent { position: absolute; inset: 0; border-radius: inherit; }
+.nuAbs .nuContentBoxTitle { z-index: 1; }
+.nuContentBoxContainer:has(> .nuContentBox[style*="display: none"]) { border-color: transparent; background: none; }   /* $('#box_…').hide() in form code */
+[data-bs-theme="dark"] .nuAbs .nuContentBoxContent { background-color: transparent !important; }   /* a light colour set by form code: the labels on it are light in dark mode */
 /* content boxes as containers (core/form/nucontainer.php, nuruntime 295-boxes.js): objects of a folded or hidden box go with it */
 .nuAbsoluteCanvas > .nuBoxFolded, .nuAbsoluteCanvas > .nuBoxOff { display: none !important; }
 .nuContentBoxTitle.nuBoxFoldTitle { cursor: pointer; user-select: none; }

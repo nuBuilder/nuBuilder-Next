@@ -31,7 +31,8 @@
 		return call('lookupid', {object_id: info.object, pk: pk, values: mainValues()}).then(function (res) {
 			window.nuLOOKUPSTATE[info.object] = 'found';
 			if (res.ok === false) { nuDisplayError(res); return; }
-			setLookup(target, res.count ? res : {pk: '', code: '', description: ''});
+			// no such record: the value set by code stays (e.g. 'N/A' of an After Browse), code and description are empty – as nuBuilder Forte
+			setLookup(target, res.count ? res : {pk: pk, code: '', description: ''});
 		});
 	});
 

@@ -1,13 +1,15 @@
 	// =================================================================== searchable / multiple selects (Tom Select)
 	/** nuBuilder Forte 4.9.2: a select whose validation allows no blank has no empty item – with nothing chosen no option is
 	 *  selected (selectedIndex -1, $(el).val() = null, nuGetValue() = ''), not the first one the browser would pick. */
-	function noBlank(root) {
+	function noBlank(root) {     // once per select, before the form's own code runs: what that code chooses or removes stays as it is
 		$(root || document).find('select[data-nu-noblank]').each(function () {
-			if (this.closest('template')) return;
+			if (this.nuNoBlank || this.closest('template')) return;
+			this.nuNoBlank = true;
 			for (var i = 0; i < this.options.length; i++) if (this.options[i].defaultSelected) return;
 			this.selectedIndex = -1;
 		});
 	}
+	noBlank(document);
 	/** An outdated stored value (option.nuSelStale, core/form/nurender.php) is shown greyed while it is the chosen one. */
 	$(document).on('change', 'select.form-select', function () {
 		var o = this.options[this.selectedIndex];

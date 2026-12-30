@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1721');
+define('NU_VERSION', '0.8.1723');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -216,6 +216,12 @@ function nu_config(): array
 	];
 }
 
+/** A time zone PHP knows – with the older names (US/Eastern, Asia/Calcutta, Etc/GMT+1 …) that nuBuilder Forte's list of time zones offers too. */
+function nu_timezone_ok(string $tz): bool
+{
+	return $tz !== '' && in_array($tz, timezone_identifiers_list(DateTimeZone::ALL_WITH_BC), true);
+}
+
 /**
  * The time zone PHP uses: [name, source] – source 'config' ($nuConfigTimezone), 'setup' (nuBuilder's Setup → Time zone,
  * zzzzsys_setup / zzzzsys_timezone – what nuBuilder itself uses) or 'server' (PHP's default, e.g. the host's zone).
@@ -225,7 +231,7 @@ function nu_timezone(): array
 {
 	static $r = null;
 	if ($r !== null) return $r;
-	$valid = static fn(string $tz): bool => $tz !== '' && in_array($tz, timezone_identifiers_list(), true);
+	$valid = nu_timezone_ok(...);
 	$tz = trim((string)nu_cfg('nuConfigTimezone'));
 	if ($valid($tz)) return $r = [$tz, 'config'];
 	if (session_status() === PHP_SESSION_ACTIVE && is_string($_SESSION[NuSess::SETUP_TZ] ?? null)) {
@@ -234,7 +240,8 @@ function nu_timezone(): array
 		$tz = trim((string)(NuMailer::setupRow()['set_timezone'] ?? ''));
 		if (session_status() === PHP_SESSION_ACTIVE) $_SESSION[NuSess::SETUP_TZ] = $tz;
 	}
-	if ($valid($tz)) return $r = [$tz, 'setup'];
+	// Etc/GMT+1 (= UTC-1) is what nuBuilder Forte is delivered with, not a choice: the server's zone is right far more often
+	if ($tz !== 'Etc/GMT+1' && $valid($tz)) return $r = [$tz, 'setup'];
 	return $r = [date_default_timezone_get(), 'server'];
 }
 

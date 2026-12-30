@@ -145,7 +145,7 @@ final class NuSetupWizard
 		$e = [];
 		if ($step === 'basics') {
 			if (!isset(nu_lang_choices()[$v['lang']])) $e['lang'] = t('err_required');
-			if ($v['timezone'] !== '' && !in_array($v['timezone'], timezone_identifiers_list(), true)) $e['timezone'] = t('ins_err_timezone');
+			if ($v['timezone'] !== '' && !nu_timezone_ok($v['timezone'])) $e['timezone'] = t('ins_err_timezone');
 			if ($v['base_url'] !== '' && !preg_match('~^https?://[^\s/?#]+[^\s]*$~i', $v['base_url'])) $e['base_url'] = t('ins_err_url');
 			if ($v['timeout'] < 5 || $v['timeout'] > 1440) $e['timeout'] = t('ins_err_timeout');
 			if ($v['timeout_ga'] < 5 || $v['timeout_ga'] > 1440) $e['timeout_ga'] = t('ins_err_timeout');

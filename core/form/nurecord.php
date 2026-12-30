@@ -24,9 +24,48 @@ final class NuRecord
 		$sql = trim((string)$sub->form['sfo_browse_sql']);
 		$table = trim((string)$sfObject['sob_subform_table']) ?: $sub->table();
 		if ($sql === '') $sql = 'SELECT * FROM ' . NuDB::ident($table);
-		[$inner, $order] = NuBrowse::splitOrder(NuHash::replace($sql, NuHash::forForm($sub, $parentId), NuHash::SQL));
+		$sql = NuHash::replace($sql, NuHash::forForm($sub, $parentId), NuHash::SQL);
+		[$inner, $order] = NuBrowse::splitOrder($sql);
 		$pk = NuDB::ident($sub->primaryKey());
-		return nu_db()->all("SELECT * FROM ($inner) nuT WHERE nuT.$fk = ? ORDER BY " . NuDB::uniqueOrder(($order !== '' ? $order . ', ' : '') . $pk), [$parentId]);   // sub-form rows: no repeated item (SQL Server)
+		$by = NuDB::uniqueOrder(($order !== '' ? $order . ', ' : '') . $pk);          // no repeated item (SQL Server)
+		try {
+			return nu_db()->all("SELECT * FROM ($inner) nuT WHERE nuT.$fk = ? ORDER BY $by", [$parentId]);
+		} catch (PDOException $e) {
+			$rows = self::subformRowsForte($sub, $sql, $table, $fk, $parentId);
+			if ($rows === null) throw $e;
+			return $rows;
+		}
+	}
+
+	/**
+	 * The rows of a sub-form whose query cannot be read as a derived table (ORDER BY a column that is not selected, two columns of the
+	 * same name …) – as nuBuilder Forte does: only FROM, WHERE and ORDER BY of the query give the ids, the rows come from the table.
+	 */
+	private static function subformRowsForte(NuFormMeta $sub, string $sql, string $table, string $fk, string $parentId): ?array
+	{
+		$p = NuBrowse::splitSelect($sql);
+		if (!$p || $p['group'] !== '' || $p['having'] !== '') return null;
+		$db = nu_db();
+		$pk = NuDB::ident($sub->primaryKey());
+		$where = $p['where'] !== '' ? ' AND (' . preg_replace('/^WHERE\b/i', '', $p['where']) . ')' : '';
+		try {
+			$ids = $db->all("SELECT $pk AS nu_id {$p['from']} WHERE ($fk = ?)$where" . ($p['order'] !== '' ? ' ORDER BY ' . $p['order'] : ''), [$parentId]);
+			$rows = [];
+			foreach (array_chunk(array_unique(array_map(static fn($r) => (string)$r['nu_id'], $ids)), 500) as $part) {
+				$in = implode(',', array_fill(0, count($part), '?'));
+				foreach ($db->all('SELECT t.*, t.' . $pk . ' AS nu_id FROM ' . NuDB::ident($table) . " t WHERE t.$pk IN ($in)", $part) as $r) {
+					$key = strtolower((string)$r['nu_id']);
+					unset($r['nu_id']);
+					$rows[$key] = $r;
+				}
+			}
+			$out = [];
+			foreach ($ids as $r) if (isset($rows[strtolower((string)$r['nu_id'])])) $out[] = $rows[strtolower((string)$r['nu_id'])];
+			return $out;
+		} catch (PDOException $ig) {
+			nu_ignored($ig, 'sub-form rows');
+			return null;
+		}
 	}
 
 	// ================================================================= nuBuilder's <table>_nulog

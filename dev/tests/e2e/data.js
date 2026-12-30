@@ -113,7 +113,7 @@ T.data_export = async (s) => {
 		const count = parseInt(await p.textContent('#dxpMsg'), 10);
 		const expected = parseInt(sql("SELECT COUNT(*) FROM sample_order WHERE ord_total > 100"), 10);
 		expect(count === expected && count > 0, 'count ' + count + ' <> ' + expected);
-		await p.click('#dxpPreviewBtn'); await p.waitForSelector('#dxpPreviewDlg.show');
+		await p.click('#dxpPreviewBtn'); await p.waitForSelector('#dxpPreviewDlg.show'); await p.waitForTimeout(600);   // Bootstrap ignores Close while the dialogue slides in
 		const heads = await p.$$eval('.dxpPreview thead th', th => th.map(x => x.textContent));
 		expect(heads[0] === 'ord_number' && heads.indexOf('Total') > 0 && heads.indexOf('ord_note') < 0 && await p.locator('.dxpPreview tbody tr').count() === Math.min(20, count), 'preview columns / rows: ' + heads.join());
 		await p.click('#dxpPreviewDlg .btn-close'); await p.waitForSelector('#dxpPreviewDlg', { state: 'hidden' }); await p.waitForTimeout(300);

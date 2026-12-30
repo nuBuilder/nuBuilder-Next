@@ -30,6 +30,11 @@
 			return res;
 		}, function () { if (w) w.close(); });
 	});
+	/** nuBuilder Forte: nuGetReport(launchForm, reportId) – opens a report as the list Reports does: its launch form, or the PDF at once. */
+	api('nuGetReport', function (formId, reportId) {
+		var url = N.base + '?p=report&c=' + encodeURIComponent(reportId === undefined ? formId : reportId);
+		if (reportId === undefined || !formId || formId === 'nublank') window.open(url, '_blank'); else window.location.href = url;
+	});
 	/** nuBuilder Next: the PDF in a dialog on this page. */
 	api('nuPreviewReport', function (code) {
 		return reportRun(code).then(function (res) {

@@ -8,7 +8,12 @@
 	}
 	/** nuBuilder saves a field of a new record only when it was edited or came with a value (core/nuform.js marks those as edited):
 	 *  an untouched empty field is not sent, so its column keeps the default / NULL. */
-	function untouchedNew(el) { return !el.classList.contains('nuEdited') && startValue(el) === ''; }
+	function untouchedNew(el) { return !el.classList.contains('nuEdited') && startValue(el) === '' && !recalculated(el); }
+	/** A calculation whose result is not the stored value: saved with the record, as nuBuilder Forte (it writes every calculation) – the
+	 *  table then holds the total that the form shows. Not a reason to ask when leaving, and not in the blank row of a sub-form. */
+	function recalculated(el) {
+		return el.hasAttribute('data-nu-formula') && window.nuEnableCalculation !== false && el.value !== el.defaultValue && !el.closest('.nuNewRow');
+	}
 
 	function subformPayload() {
 		var out = {};
@@ -21,7 +26,7 @@
 					if (!el) return;
 					if (newRow && untouchedNew(el)) return;                     // new row: as nuBuilder
 					values[f] = rawValue(el);
-					if (el.classList.contains('nuEdited')) edited.push(f);
+					if (el.classList.contains('nuEdited') || (!newRow && recalculated(el))) edited.push(f);
 				});
 				var del = g(p + 'nuDelete');
 				var pk = this.getAttribute('data-nu-primary-key') || '';
@@ -71,6 +76,13 @@
 			boxWidth: Math.min(480, window.innerWidth - 24) + 'px', type: 'orange', buttons: {open: {text: M.net_open, btnClass: 'btn-orange', action: open}, cancel: {text: M.cancel}}});
 	}
 
+	/** Messages of After Save / After Delete, shown by the next page (370-start.js). */
+	function keepErrors(res) {
+		if (!res.errors || !res.errors.length) return false;
+		nuStore.session.set('nuNextErrors', JSON.stringify(res.errors));
+		return true;
+	}
+
 	api('nuSaveAction', function (close) {      // nuBuilder: nuSaveAction(true) = Save & Close (back to the previous breadcrumb)
 		syncEditors();
 		var then = N.afterSave; N.afterSave = null;       // set by the leave dialog: where to go after a successful save
@@ -97,6 +109,10 @@
 		}
 		var btn = $('#nuSaveButton').prop('disabled', true);
 		var edited = $('#nuEditForm .nuEdited').map(function () { return this.getAttribute('data-nu-prefix') ? null : this.getAttribute('data-nu-field'); }).get();
+		$('#nuEditForm [data-nu-formula]').each(function () {
+			var f = this.getAttribute('data-nu-field');
+			if (!this.getAttribute('data-nu-prefix') && recalculated(this) && edited.indexOf(f) < 0) edited.push(f);
+		});
 		var values = mainValues(), untouched = [];
 		if (N.record_id === '-1' && !N.cloning) {                          // new record: untouched empty fields are not sent (as nuBuilder)
 			Object.keys(values).forEach(function (f) {
@@ -131,6 +147,15 @@
 			try { if (res.js && res.js.length) sessionStorage.setItem('nuNextPendingJs', JSON.stringify(res.js)); } catch (x) { /* ignore */ }
 			if (res.warnings && res.warnings.length) nuStore.session.set('nuNextPhpWarn', JSON.stringify(res.warnings));   // shown after the reload
 			N.edited = false;
+			// nuDisplayError() in After Save: the record is saved, the message stays to be read – as in nuBuilder Forte the form stays open
+			// (no leaving, no nuAfterSave); a new record is opened by its id, so that Save again does not add it twice
+			if (keepErrors(res)) {
+				var ue = new URL(window.location.href);
+				ue.searchParams.set('r', res.open_id !== undefined && res.open_id !== null ? String(res.open_id) : res.record_id);
+				ue.searchParams.delete('saved');
+				window.location.replace(ue.toString());
+				return;
+			}
 			var afterSaveNow = function () {
 				callHook('nuAfterSaveGlobal');
 				if (window.nuAfterSave) { try { window.nuAfterSave(); } catch (x) { reportError(x.message, 'nuAfterSave'); } }
@@ -243,6 +268,8 @@
 			try { sessionStorage.setItem('nuNextToast', JSON.stringify([M.deleted || 'Record deleted.', 'success', res.recycle ? {undo: res.recycle, t: Date.now()} : null])); } catch (x) { /* ignore */ }
 			var bc = N.breadcrumbs || [];
 			var back = bc.length > 1 && bc[bc.length - 2].url ? bc[bc.length - 2].url : N.base + '?p=home';
+			if (/[?&]p=form(&|$)/.test(back)) keepErrors(res);
+			else if (res.errors && res.errors.length) window.alert(res.errors.map(function (e) { return e.message || e; }).join('\n'));   // not a form page: it shows no messages
 			window.location.replace(back);
 		}, function (err) { nuMessage([esc(err.message)]); });
 	}

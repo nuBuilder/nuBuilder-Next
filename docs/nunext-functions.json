@@ -4974,6 +4974,35 @@
    },
    {
     "g": "form",
+    "n": "nuSavingProgressMessage",
+    "s": "nuSavingProgressMessage()",
+    "d": "Shows a progress sign in the button bar and hides the buttons, e.g. before a long procedure. The sign is the element #nuProgressUpdate; it goes away with nuAbortSave(), nuUpdateMessage(), an error message or the next page.",
+    "o": "nb",
+    "e": "nuSavingProgressMessage();\nnuRunPHPHidden('month_end');"
+   },
+   {
+    "g": "form",
+    "n": "nuAbortSave",
+    "s": "nuAbortSave()",
+    "d": "Removes the progress sign of nuSavingProgressMessage() and shows the buttons again.",
+    "r": "true",
+    "x": "true",
+    "o": "nb",
+    "e": "nuAbortSave();"
+   },
+   {
+    "g": "form",
+    "n": "nuUpdateMessage",
+    "s": "nuUpdateMessage(message)",
+    "d": "Ends the progress sign of nuSavingProgressMessage() and shows a short message. 'save', 'delete' and 'refresh_required' have a text of their own.",
+    "o": "nb",
+    "e": "nuUpdateMessage('Prices updated');",
+    "p": {
+     "message": "the text, or save / delete / refresh_required"
+    }
+   },
+   {
+    "g": "form",
     "n": "nuSetSaved",
     "s": "nuSetSaved()",
     "d": "Same as nuHasNotBeenEdited.",
@@ -7178,6 +7207,18 @@
     "p": {
      "code": "report code",
      "iFrame": "iframe object (none = new tab)"
+    }
+   },
+   {
+    "g": "server",
+    "n": "nuGetReport",
+    "s": "nuGetReport(formId, reportId)",
+    "d": "Opens a report like the list of reports does: with a launch form its criteria first, otherwise the PDF in a new tab.",
+    "o": "nb",
+    "e": "nuGetReport('nublank', nuBrowseRow(event).pk);",
+    "p": {
+     "formId": "launch form of the report ('nublank' = none)",
+     "reportId": "id or code of the report"
     }
    },
    {

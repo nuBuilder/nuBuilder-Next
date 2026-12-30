@@ -862,6 +862,7 @@
 	api('nuDisplayError', function (data) {
 		var errs = (data && data.errors) || [];
 		if (!errs.length) return false;
+		if (g('nuProgressUpdate')) window.nuAbortSave();                     // the buttons nuSavingProgressMessage() has hidden
 		var box = nuMessage(errs.map(function (e) { return esc(e.message || e); }));
 		callHook('nuOnMessage', box, errs);                                  // nuBuilder: (messageDiv, errors)
 		errs.forEach(function (e) { if (e.field) $('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid'); });
@@ -1350,6 +1351,25 @@
 	});
 	api('nuSetSaved', function () { nuHasNotBeenEdited(); });
 
+	// nuBuilder Forte's progress sign: form code shows it before a long procedure (#nuProgressUpdate, the buttons are hidden meanwhile)
+	// and removes it itself – or nuAbortSave / nuUpdateMessage, an error message, the next page
+	api('nuSavingProgressMessage', function () {
+		$('.nuUpdateMessageProgress').remove();
+		$('<div id="nuProgressUpdate" class="nuUpdateMessageProgress" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span></div>')
+			.append($('<span class="visually-hidden">').text(M.report_running || '…')).appendTo('#nuActionHolder');
+		$('.nuActionButton').hide();
+	});
+	api('nuAbortSave', function () {
+		$('#nuProgressUpdate').hide();
+		$('.nuActionButton').show();
+		return true;
+	});
+	api('nuUpdateMessage', function (msg) {
+		var own = {save: M.saved || 'Record Saved', 'delete': M.deleted || 'Record Deleted', refresh_required: nuTranslate('Refresh Required')};
+		window.nuAbortSave();
+		nuToast(own[msg] || nuTranslate(String(msg)), true);
+	});
+
 	api('nuChange', function (e) {
 		var el = e && (e.target || e);
 		if (!el || el.classList.contains('nuLookupCode') || el.classList.contains('nuLookupDescription')) return;
@@ -1653,7 +1673,8 @@
 		return call('lookupid', {object_id: info.object, pk: pk, values: mainValues()}).then(function (res) {
 			window.nuLOOKUPSTATE[info.object] = 'found';
 			if (res.ok === false) { nuDisplayError(res); return; }
-			setLookup(target, res.count ? res : {pk: '', code: '', description: ''});
+			// no such record: the value set by code stays (e.g. 'N/A' of an After Browse), code and description are empty – as nuBuilder Forte
+			setLookup(target, res.count ? res : {pk: pk, code: '', description: ''});
 		});
 	});
 
@@ -1807,7 +1828,12 @@
 	}
 	/** nuBuilder saves a field of a new record only when it was edited or came with a value (core/nuform.js marks those as edited):
 	 *  an untouched empty field is not sent, so its column keeps the default / NULL. */
-	function untouchedNew(el) { return !el.classList.contains('nuEdited') && startValue(el) === ''; }
+	function untouchedNew(el) { return !el.classList.contains('nuEdited') && startValue(el) === '' && !recalculated(el); }
+	/** A calculation whose result is not the stored value: saved with the record, as nuBuilder Forte (it writes every calculation) – the
+	 *  table then holds the total that the form shows. Not a reason to ask when leaving, and not in the blank row of a sub-form. */
+	function recalculated(el) {
+		return el.hasAttribute('data-nu-formula') && window.nuEnableCalculation !== false && el.value !== el.defaultValue && !el.closest('.nuNewRow');
+	}
 
 	function subformPayload() {
 		var out = {};
@@ -1820,7 +1846,7 @@
 					if (!el) return;
 					if (newRow && untouchedNew(el)) return;                     // new row: as nuBuilder
 					values[f] = rawValue(el);
-					if (el.classList.contains('nuEdited')) edited.push(f);
+					if (el.classList.contains('nuEdited') || (!newRow && recalculated(el))) edited.push(f);
 				});
 				var del = g(p + 'nuDelete');
 				var pk = this.getAttribute('data-nu-primary-key') || '';
@@ -1870,6 +1896,13 @@
 			boxWidth: Math.min(480, window.innerWidth - 24) + 'px', type: 'orange', buttons: {open: {text: M.net_open, btnClass: 'btn-orange', action: open}, cancel: {text: M.cancel}}});
 	}
 
+	/** Messages of After Save / After Delete, shown by the next page (370-start.js). */
+	function keepErrors(res) {
+		if (!res.errors || !res.errors.length) return false;
+		nuStore.session.set('nuNextErrors', JSON.stringify(res.errors));
+		return true;
+	}
+
 	api('nuSaveAction', function (close) {      // nuBuilder: nuSaveAction(true) = Save & Close (back to the previous breadcrumb)
 		syncEditors();
 		var then = N.afterSave; N.afterSave = null;       // set by the leave dialog: where to go after a successful save
@@ -1896,6 +1929,10 @@
 		}
 		var btn = $('#nuSaveButton').prop('disabled', true);
 		var edited = $('#nuEditForm .nuEdited').map(function () { return this.getAttribute('data-nu-prefix') ? null : this.getAttribute('data-nu-field'); }).get();
+		$('#nuEditForm [data-nu-formula]').each(function () {
+			var f = this.getAttribute('data-nu-field');
+			if (!this.getAttribute('data-nu-prefix') && recalculated(this) && edited.indexOf(f) < 0) edited.push(f);
+		});
 		var values = mainValues(), untouched = [];
 		if (N.record_id === '-1' && !N.cloning) {                          // new record: untouched empty fields are not sent (as nuBuilder)
 			Object.keys(values).forEach(function (f) {
@@ -1930,6 +1967,15 @@
 			try { if (res.js && res.js.length) sessionStorage.setItem('nuNextPendingJs', JSON.stringify(res.js)); } catch (x) { /* ignore */ }
 			if (res.warnings && res.warnings.length) nuStore.session.set('nuNextPhpWarn', JSON.stringify(res.warnings));   // shown after the reload
 			N.edited = false;
+			// nuDisplayError() in After Save: the record is saved, the message stays to be read – as in nuBuilder Forte the form stays open
+			// (no leaving, no nuAfterSave); a new record is opened by its id, so that Save again does not add it twice
+			if (keepErrors(res)) {
+				var ue = new URL(window.location.href);
+				ue.searchParams.set('r', res.open_id !== undefined && res.open_id !== null ? String(res.open_id) : res.record_id);
+				ue.searchParams.delete('saved');
+				window.location.replace(ue.toString());
+				return;
+			}
 			var afterSaveNow = function () {
 				callHook('nuAfterSaveGlobal');
 				if (window.nuAfterSave) { try { window.nuAfterSave(); } catch (x) { reportError(x.message, 'nuAfterSave'); } }
@@ -2042,6 +2088,8 @@
 			try { sessionStorage.setItem('nuNextToast', JSON.stringify([M.deleted || 'Record deleted.', 'success', res.recycle ? {undo: res.recycle, t: Date.now()} : null])); } catch (x) { /* ignore */ }
 			var bc = N.breadcrumbs || [];
 			var back = bc.length > 1 && bc[bc.length - 2].url ? bc[bc.length - 2].url : N.base + '?p=home';
+			if (/[?&]p=form(&|$)/.test(back)) keepErrors(res);
+			else if (res.errors && res.errors.length) window.alert(res.errors.map(function (e) { return e.message || e; }).join('\n'));   // not a form page: it shows no messages
 			window.location.replace(back);
 		}, function (err) { nuMessage([esc(err.message)]); });
 	}
@@ -3485,6 +3533,11 @@
 			return res;
 		}, function () { if (w) w.close(); });
 	});
+	/** nuBuilder Forte: nuGetReport(launchForm, reportId) – opens a report as the list Reports does: its launch form, or the PDF at once. */
+	api('nuGetReport', function (formId, reportId) {
+		var url = N.base + '?p=report&c=' + encodeURIComponent(reportId === undefined ? formId : reportId);
+		if (reportId === undefined || !formId || formId === 'nublank') window.open(url, '_blank'); else window.location.href = url;
+	});
 	/** nuBuilder Next: the PDF in a dialog on this page. */
 	api('nuPreviewReport', function (code) {
 		return reportRun(code).then(function (res) {
@@ -4354,13 +4407,15 @@
 	// =================================================================== searchable / multiple selects (Tom Select)
 	/** nuBuilder Forte 4.9.2: a select whose validation allows no blank has no empty item – with nothing chosen no option is
 	 *  selected (selectedIndex -1, $(el).val() = null, nuGetValue() = ''), not the first one the browser would pick. */
-	function noBlank(root) {
+	function noBlank(root) {     // once per select, before the form's own code runs: what that code chooses or removes stays as it is
 		$(root || document).find('select[data-nu-noblank]').each(function () {
-			if (this.closest('template')) return;
+			if (this.nuNoBlank || this.closest('template')) return;
+			this.nuNoBlank = true;
 			for (var i = 0; i < this.options.length; i++) if (this.options[i].defaultSelected) return;
 			this.selectedIndex = -1;
 		});
 	}
+	noBlank(document);
 	/** An outdated stored value (option.nuSelStale, core/form/nurender.php) is shown greyed while it is the chosen one. */
 	$(document).on('change', 'select.form-select', function () {
 		var o = this.options[this.selectedIndex];
@@ -7054,6 +7109,8 @@
 			var w = (N.php_warnings || []).slice(), kept = nuStore.session.get('nuNextPhpWarn');
 			if (kept) { nuStore.session.remove('nuNextPhpWarn'); try { w = JSON.parse(kept).concat(w); } catch (x) { /* expected: not JSON */ } }
 			phpWarnings(w);
+			var errs = nuStore.session.get('nuNextErrors');               // nuDisplayError() in After Save / After Delete
+			if (errs) { nuStore.session.remove('nuNextErrors'); try { nuDisplayError({errors: JSON.parse(errs)}); } catch (x) { /* expected: not JSON */ } }
 		})();
 		if (typeof window.nuNextPageHook === 'function') window.nuNextPageHook();   // Global JS: nuOnPageLoad / nu:pageload after nuOnLoad
 		if (N.mode === 'edit') {                                            // nuAfterSave of the save that reloaded this page
