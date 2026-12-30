@@ -35,6 +35,7 @@
 
 	function formatNumber(v, p, negative) {
 		var n = parseFloat(String(v).replace(',', '.'));
+		if (String(v) === 'NaN') return '';                 // 0 / 0 in a calculation: empty, as nuBuilder Forte
 		if (isNaN(n) || !/^\s*-?[\d.,]+\s*$/.test(String(v))) return String(v);
 		var s = numberSpec(p), fixed = Math.abs(n).toFixed(s.places).split('.');
 		var body = s.prefix + fixed[0].replace(/\B(?=(\d{3})+(?!\d))/g, s.sep) + (s.places ? s.dec + fixed[1] : '') + s.suffix;

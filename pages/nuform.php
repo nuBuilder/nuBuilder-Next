@@ -10,6 +10,7 @@ defined('NU_ROOT') || exit;
  */
 
 NuTranslate::activate();   // texts in the reader's language (zzzzsys_translate)
+NuPhp::$pageGuard = true;   // form code that ends with die('…'): its message on a page
 // form drafts: draft=<id> starts the preview of a draft in this session, draft=off ends it
 if (is_string($_GET['draft'] ?? null) && $_GET['draft'] !== '') {
 	// off = this form only (the previews of other forms stay), alloff = every form
@@ -48,6 +49,7 @@ if ($meta->type() === 'page') NuPage::wrapper($meta);
 
 $u        = NuAuth::user();
 $rights   = NuAcl::rights($meta->id);
+if (($_GET['r'] ?? '') === '-1' && !$rights['create'] && NuAcl::newOffered($meta->id)) $rights['create'] = true;
 $iframe   = ($_GET['iframe'] ?? '') === '1';
 // the detail form of a list's row details (core/form/nurowdetails.php): read only in a frame – no save, delete, clone or new
 $rdView   = $iframe && ($_GET['rdv'] ?? '') === '1';

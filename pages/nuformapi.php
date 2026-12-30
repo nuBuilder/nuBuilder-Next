@@ -19,6 +19,7 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) NuFormApiPage::error('Invalid request');
 
 NuTranslate::activate();   // texts in the reader's language (zzzzsys_translate)
+NuPhp::$pageGuard = NuPhp::$guardJson = true;   // code that ends with die('…'): its message in the answer
 $meta = NuFormMeta::load((string)($in['form_id'] ?? ''));
 if (!$meta) NuFormApiPage::error(t('form_err_not_found'), 404);
 if (!NuAcl::can($meta->id)) NuFormApiPage::error(t('err_forbidden'), 403);
@@ -51,7 +52,7 @@ try {
 			// access level (as nuBuilder 4.9): "no changes to existing records" / "browse only"
 			if (!$isNew && !empty($rights['no_edits'])) NuFormApiPage::error(t('acl_no_edits'), 403);
 			if (empty($rights['edit']) && $meta->type() !== 'launch') NuFormApiPage::error(t('acl_form_type_denied'), 403);
-			if (!$rights[$isNew ? 'create' : 'save']) NuFormApiPage::error(t('err_forbidden'), 403);
+			if (!$rights[$isNew ? 'create' : 'save'] && !($isNew && NuAcl::newOffered($meta->id))) NuFormApiPage::error(t('err_forbidden'), 403);
 			if (NuSecurity::runtimeBlocked($meta)) NuFormApiPage::error(t('secchk_err_system_form'), 403);   // users, rights, code: globeadmin only
 			NuFormApiPage::previewGuard($meta, $in);
 			$first = NuSaveOnce::answer($meta->id, $record, $in);          // sent again after a lost connection, and the first one had arrived
@@ -187,8 +188,16 @@ try {
 			NuPhp::reset();
 			// nuRunPHP (window): the procedure runs as if on its output page – $_SERVER['REQUEST_URI'] / $_GET are that page's
 			$t = !empty($in['window']) ? NuRunPhp::token($meta->id, (string)($in['code'] ?? ''), $hash) : '';
+			// a procedure that ends with exit / die: in a window its text is the output, as in nuBuilder Forte; hidden without a text: done
+			NuPhp::$stoppedAnswer = static function (string $text) use ($t): ?array {
+				if ($t === '') return trim($text) === '' ? ['ok' => !NuPhp::$errors] + NuPhp::result() : null;
+				if (strlen($text) > NuRunPhp::MAX_OUTPUT) return ['ok' => true, 'output' => $text] + NuPhp::result();
+				NuRunPhp::keepOutput($t, $text, NuPhp::$errors);
+				return ['ok' => !NuPhp::$errors, 'url' => NuRunPhp::url($t)] + NuPhp::result();
+			};
 			$r = $t !== '' ? NuRunPhp::asPage($t, static fn() => NuPhp::procedure((string)($in['code'] ?? ''), $hash))
 				: NuPhp::procedure((string)($in['code'] ?? ''), $hash);
+			NuPhp::$stoppedAnswer = null;
 			if (!$r['ok']) NuFormApiPage::error($r['error'], 403);
 			$out = NuPhp::result();
 			$out['ok'] = !$out['errors'];

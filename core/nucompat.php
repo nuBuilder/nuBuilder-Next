@@ -326,7 +326,7 @@ final class NuCompat
 		// G13: relative addresses in form code that exist only in nuBuilder Forte's folder (links, window.open, fetch, files) – they
 		// resolve below nuBuilder Next's folder; images, frames, scripts and stylesheets fall back to Forte's folder in the browser
 		'G13' => null,
-		// G14: code that calls nuBuilder Forte's own server scripts (core/nuapi.php …) or reads its session id (nuSESSION, empty here) –
+		// G14: code that calls nuBuilder Forte's own server scripts (core/nuapi.php …) or reads its session id (nuSESSION) –
 		// mostly pages a procedure prints for nuRunPHP. Such pages call the form that opened them: window.opener.nuRunPHP()
 		'G14' => null,
 		// FE: forms for everyone (NuFormEveryone) that access levels created in nuBuilder Forte do not have yet

@@ -54,9 +54,15 @@
 	}
 
 	api('nuHide', function (ids) { arr(ids).forEach(hideOne); });
-	// openTab: accepted for nuBuilder compatibility – Bootstrap tabs need no re-layout after showing objects
+	// openTab: Bootstrap tabs need no re-layout after showing objects. An object with Access: Hidden stays hidden, as in nuBuilder Forte,
+	// where the tab opened again hides it – with openTab = false it is shown there and here
 	api('nuShow', function (ids, visible, openTab) {
-		arr(ids).forEach(function (id) { if (visible === false) hideOne(id); else showOne(id); });
+		arr(ids).forEach(function (id) {
+			if (visible === false) { hideOne(id); return; }
+			var w = wrapOf(id);
+			if (openTab !== false && w && w.hasAttribute('data-nu-access-hidden')) return;
+			showOne(id);
+		});
 	});
 	api('nuRemove', function (ids) {
 		arr(ids).forEach(function (id) {

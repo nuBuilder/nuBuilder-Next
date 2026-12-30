@@ -18,8 +18,8 @@
 		if (on) row.title = labels.pending || ''; else row.removeAttribute('title');
 		$$('input, select, textarea, button, a[href]', row).forEach(function (c) {      // crossed-out fields leave the tab order
 			if (btn && (c === btn || btn.contains(c))) return;
-			if (on) { if (!c.hasAttribute('data-nu-tab')) c.setAttribute('data-nu-tab', c.getAttribute('tabindex') || ''); c.setAttribute('tabindex', '-1'); }
-			else if (c.hasAttribute('data-nu-tab')) { var t = c.getAttribute('data-nu-tab'); if (t === '') c.removeAttribute('tabindex'); else c.setAttribute('tabindex', t); c.removeAttribute('data-nu-tab'); }
+			if (on) { if (!c.hasAttribute('data-nu-taborder')) c.setAttribute('data-nu-taborder', c.getAttribute('tabindex') || ''); c.setAttribute('tabindex', '-1'); }
+			else if (c.hasAttribute('data-nu-taborder')) { var t = c.getAttribute('data-nu-taborder'); if (t === '') c.removeAttribute('tabindex'); else c.setAttribute('tabindex', t); c.removeAttribute('data-nu-taborder'); }
 		});
 		if (btn) {
 			var icon = btn.querySelector('i');

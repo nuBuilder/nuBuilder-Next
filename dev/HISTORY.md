@@ -2,6 +2,10 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1725, newest first:
+- 0.8.1725 release gate: translations of the help up to date
+- 0.8.1724 Compatibility with nuBuilder Forte, part 2 (another Forte database): NuRender::tabAttr (data-nu-tab on fields, labels, lookup parts, sub-forms; nuToggleRemoved keeps the tab order in data-nu-taborder), NuAcl::newOffered (new record with Save but without Add only where the application offers it; Forte asks for Save only), data-nu-access-hidden + nuShow(), NuLookup::tableRow, NuPhp::pageStopped (exit / die in application code: $pageGuard, $guardJson, $stoppedAnswer), NaN → '' in nuformat.js, image size 0, box-sizing of form controls in HTML objects, nuSESSION. Forte 4.9.2 wraps complex list queries in a sub-query: ORDER BY is lost on MariaDB and lists without the key / with double column names fail – Next shows them right. e2e forte_app_details
+
 Up to the gate 0.8.1723, newest first:
 - 0.8.1723 release gate: translations of the help up to date
 - 0.8.1722 Compatibility with nuBuilder Forte (comparison on another Forte database): NuRecord::subformRowsForte (fallback when the sub-form query cannot be wrapped), NuBrowse::splitSelect ignores text before SELECT, 180-save-delete-clone.js recalculated() / keepErrors() (session storage nuNextErrors, shown by 370-start.js), noBlank() once per select, nuGetLookupId keeps a value without a record, content box parts box_ / content_, 4 more Forte functions, nu_timezone_ok() (older names; Etc/GMT+1 = Forte's delivered default is left out in nu_timezone()). Accepted differences: 281.075 is shown as .08 (Forte .07), an outdated select value stays visible, a new record (r=-1) without the Add right is refused. e2e forte_app_habits, forte_app_messages; data_export waits until the preview dialogue is open: the CI job PHP 8.6 of 0.8.1721 failed once, Close was clicked while it slid in

@@ -618,6 +618,7 @@ text_grows
 help_faq
 forte_app_habits
 forte_app_messages
+forte_app_details
 passkey_offer
 review_sections
 review_dark_select

@@ -1480,7 +1480,6 @@
     "18cc80bb4852": "<b>历史</b>：谁在何时更改了什么，并显示更改前后的代码。",
     "cb305fd73c6d": "模板和系统过程是只读的——请<em>克隆</em>它们以创建您自己的过程。",
     "1a615e13db69": "PHP 钩子和过程",
-    "da59afd17392": "表单钩子与 nuBuilder Forte (4.x) 中的相同：Before Browse、Before Edit、Before Save、After Save、Before Delete、After Delete；查找的 <em>After Browse</em> 代码（`nuLookupRecord()` = 所选行，其主键为 `ID`）。",
     "e054cf3125fc": "<strong>`nuOnProcessObjects()` 和 `nuOnProcessBrowseRows()`</strong>（与 nuBuilder Forte 相同）：在 <em>Before Edit</em> 中声明的同名函数会在表单绘制之前更改对象——`$f-&gt;objects`，每个对象带有 `id`、`label`、`value`、`top`、`left`、`width`、`height`、`read`（访问级别 0–4）、`valid`、`align`；在 <em>Before Browse</em> 中声明的函数会更改列表页面的行——`$f-&gt;browse_rows`，每行的 `[0]` = 主键，`[1]`、`[2]` … = 各列按存储原样（格式化之前）的值。该函数并不会被调用：其函数体带着 `$f` 运行，与 nuBuilder Forte 中相同。",
     "60f4271482a4": "<strong>全局钩子</strong>（与 nuBuilder Forte 4.9 相同）：使用以下代码之一的过程会为每个表单运行——`nu_before_save`（在每个表单的 Before Browse 和 Before Save 之前）、`nu_before_edit`（在 Before Edit 之前）、`nu_before_delete`（在 Before Delete 之前）、`nu_startup`（每次登录后；`$error` 中的文本会结束会话并改为显示该文本）、`nu_invalid_login`（登录失败后，`#LOGIN_NAME#` = 所输入的名称）、`nu_check_password_policy`（新密码：`$newPassword`、`$userId` 以及 nuBuilder Forte 模板的哈希变量 `#new_password#`、`#confirm_password#`、`#old_password#`——旧密码仅在用户修改自己的密码时提供；`$check = false` 或 `nuDisplayError()` 会拒绝该密码，其消息以纯文本显示，换行变为空格——适用于用户表单、修改自己的密码、重置链接、REST API）、`nu_after_update`（在更新的数据库步骤之后）和 `nu_debug_result_added`（每次 `nuDebug()` 之后：`$nuDebugId`、`$nuDebugMessage`）。保存钩子中的错误会中止保存。",
     "ab2eb3d570ac": "<strong>nuFORMdata</strong>：在 Before Save 和 After Save 中，`$nudata`（与 nuBuilder Forte 相同）和 `nuHash()['nuFORMdata']`（以及 `$_POST['nudata']`，即相同的对象，与 nuBuilder Forte 的设置方式一致）保存着提交的编辑表单（`nuBuilder4EditForm`）及其子表单；`nuGetNuDataValue($nudata, '', 'field')` 读取值，在 Before Save 中用 `nuSetNuDataValue($nudata, '', 'field', $value)` 更改要保存的内容（子表单：传入子表单对象 id，作用于第一行）。nuBuilder Next 更简单的一对函数两者都不需要：`nuNextSaveValue('field'[, 'subform_id', $row])` 读取，`nuNextSetSaveValue('field', $value[, 'subform_id', $row])` 更改——适用于子表单的任意行（0 = 第一行）。",
@@ -3129,7 +3128,6 @@
     "2246bbbd6609": "<strong>将脚本移到 nuBuilder Next 的子文件夹中</strong>（例如 `nunext/tools/myscripts/`），并像上面那样使用 `NuNextUser::require()`。然后让表单代码中的链接指向那里。",
     "68b3648d95a2": "<strong>将其保留在 Forte 的文件夹中</strong>，并用票据打开它（`nuNextTicketOpen()`）。在两者并行使用期间，脚本可以同时接受两种登录：",
     "484430ebfb10": "表单代码中的相对地址（`myscripts/getfile.php`）在 nuBuilder Next 的文件夹下解析。那里不存在的图片、框架、脚本和样式表会自动从 nuBuilder Forte 的文件夹加载；链接、`window.open()`、`fetch()` 和 `$.ajax()` 则不会。<a1>兼容性检查</a1> → <em>nuBuilder Forte 4.9 功能</em>会列出仅存在于 Forte 文件夹中的此类地址。",
-    "e875cfa670a8": "<strong>过程打印的页面</strong>（`nuRunPHP()` 的输出窗口）有时带有用 `window.opener.nuSESSION` 向 nuBuilder Forte 的 `core/nuapi.php` 提交请求的按钮。在 nuBuilder Next 中，`nuSESSION` 为空，该脚本不会响应。请改为让按钮调用打开该页面的表单；过程将带着表单的哈希变量运行，页面的值作为属性一并传递：",
     "aec3656cc34b": "在 iframe 中请使用 `parent` 而不是 `window.opener`。兼容性检查会列出使用 `nuSESSION`、`core/nuapi.php` 或 `core/nurun….php` 的代码，也包括过程中的 HTML 内部——由多个部分拼接而成的文本可能会漏检。",
     "d0c769b90050": "Forte 的 `core/nusession.php` 会启动 Forte 自己的会话：仅在 Forte 分支中、在 nuBuilder Next 检查之后引入它。",
     "2c36f71613b6": "用过程 nu_home 和 nu_home_user 更改起始页。",
@@ -3750,5 +3748,9 @@
     "45d020915498": "nuBuilder Next 写入和显示的所有时间（日志、审计列、备份、验证码）所用的时区，例如 `Europe/London`。未设置时：使用 nuBuilder Forte 的 <em>Setup → Time zone</em>（`Etc/GMT+1` 除外，它是 nuBuilder Forte 出厂时的值，表示 UTC−1），否则使用服务器默认值——此时会向管理员显示警告。在 MySQL / MariaDB 上，数据库会话也会获得该时区当前的偏移量（与 nuBuilder Forte 相同），因此 SQL 中的 `NOW()` 和 `FROM_UNIXTIME()` 在两个产品中给出相同的时间。",
     "3364138536e3": "JavaScript（434）",
     "8762885c4747": "<strong>Fast Report</strong>（5）——Fast Report 未移植。报表本身使用 nuBuilder Next 自己的报表运行器和设计器运行（`nuRunReport`、`nuRunReportAction`、`nuRunReportSave` 可用）。",
-    "5451c749d23a": "<strong>导航、Ajax、会话和窗口处理</strong>（42）——属于 nuBuilder Forte 单页客户端的一部分（Ajax 调用、导航路径、来源标签页、对话框），或已被 nuBuilder Next 自己的页面和按钮取代。"
+    "5451c749d23a": "<strong>导航、Ajax、会话和窗口处理</strong>（42）——属于 nuBuilder Forte 单页客户端的一部分（Ajax 调用、导航路径、来源标签页、对话框），或已被 nuBuilder Next 自己的页面和按钮取代。",
+    "44c9179512b8": "表单钩子与 nuBuilder Forte (4.x) 中的相同：Before Browse、Before Edit、Before Save、After Save、Before Delete、After Delete；查找的 <em>After Browse</em> 代码（`nuLookupRecord()` = 所选记录，包含其表的所有列，其主键为 `ID`）。",
+    "440522e9fbbf": "代码可以用 `exit` 或 `die('…')` 结束：在 `nuRunPHP` 的窗口中，其文本就是输出；在表单上（Before Browse、Before Edit）以及保存和删除事件中，文本会显示为消息。<strong>After Save</strong> 的代码以这种方式结束时，记录仍然已保存。",
+    "ffe401bd30cb": "<strong>有保存权限但没有添加权限</strong>：列表中没有<em>添加</em>按钮，也不能通过地址打开新记录。如果应用程序自身提供新记录（记录为 `-1` 的 Run 按钮，或用户可以打开的表单的代码中带有 `'-1'` 的 `nuForm()` / `nuPopup()`），则新记录可以打开并保存，与 nuBuilder Forte 相同。",
+    "07cce9fba9b5": "<strong>过程打印的页面</strong>（`nuRunPHP()` 的输出窗口）有时带有用 `window.opener.nuSESSION` 向 nuBuilder Forte 的 `core/nuapi.php` 提交请求的按钮。该脚本不接受 nuBuilder Next 的会话 ID，因此不会响应。请改为让按钮调用打开该页面的表单；过程将带着表单的哈希变量运行，页面的值作为属性一并传递："
 }

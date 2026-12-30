@@ -95,6 +95,7 @@ html.tox-fullscreen .nuAbsoluteCanvas { isolation: auto; }
 /* sizes as in the browser (nuBuilder Forte loads no global border-box): a box of an HTML object with height + padding gets its padding on
    top of the height, as the object's code expects */
 :where(.nuHtml:not(.nuHasDash)) :where(*, *::before, *::after) { box-sizing: content-box; }
+:where(.nuHtml:not(.nuHasDash)) :where(button, select, input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="color"], [type="search"])) { box-sizing: border-box; }
 .nuLabelLeft { position: absolute; right: calc(100% + 6px); top: 4px; margin: 0; white-space: nowrap; font-size: .85rem; color: var(--bs-secondary-color); text-align: right; }
 .nuLabelTop { position: absolute; bottom: calc(100% + 2px); left: 0; margin: 0; font-size: .85rem; color: var(--bs-secondary-color); }
 .nuAbs.nuWrap_contentbox { pointer-events: none; }

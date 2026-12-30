@@ -2372,3 +2372,82 @@ T.forte_app_messages = async (s) => {
 		sql("UPDATE sample_customer SET cus_name = '" + old.replace(/'/g, "''") + "' WHERE sample_customer_id = '" + cus + "'");
 	}
 };
+
+// More habits of nuBuilder Forte applications: the tab number on every field, Access: Hidden and nuShow(), attributes of a content box, an image
+// of size 0, code that ends with die() / exit, all columns in nuLookupRecord(), new records through a run button without the Add right
+T.forte_app_details = async (s) => {
+	const p = s.ga;
+	const cus = sql('SELECT sample_customer_id FROM sample_customer ORDER BY cus_code LIMIT 1');
+	const mail = sql("SELECT cus_email FROM sample_customer WHERE sample_customer_id = '" + cus + "'");
+	const tab = sql("SELECT zzzzsys_tab_id FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = 'samplecustomer' ORDER BY syt_order LIMIT 1");
+	const oTab = sql("SELECT zzzzsys_tab_id FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = 'sampleorder' ORDER BY syt_order LIMIT 1");
+	const php = (id, code) => { execSync('mysql ' + DB, {input: "DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '" + id + "'; INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_system, sph_php) VALUES ('"
+		+ id + "', '" + id + "', 'e2e', 'window', '0', '" + code.replace(/\\/g, '\\\\').replace(/'/g, "''") + "')"}); };
+	const obj = (id, form, tb, type, extra) => { const k = Object.keys(extra);
+		sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_type, sob_all_id, sob_all_label, sob_all_order, sob_all_top, sob_all_left${k.map(x => ', ' + x).join('')})
+			VALUES ('${id}', '${form}', '${tb}', '${type}', '${id}', 'E2E', 990, 420, 600${k.map(x => ", '" + extra[x] + "'").join('')})`); };
+	try {
+		obj('e2e_fbox', 'samplecustomer', tab, 'contentbox', {sob_all_width: 200, sob_all_height: 60, sob_all_access: 0, sob_input_attribute: 'e2e_mark'});
+		obj('e2e_fimg', 'samplecustomer', tab, 'image', {sob_all_width: 0, sob_all_height: 0, sob_all_access: 0});
+		sql("UPDATE zzzzsys_object SET sob_all_access = '2' WHERE zzzzsys_object_id = 'sample_customer_o4'");
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus);
+		const a = await p.evaluate(() => { const vis = () => document.getElementById('cus_phone').getClientRects().length > 0, r = {};
+			r.tab = ['cus_name', 'label_cus_name', 'cus_country', 'e2e_fbox'].map(i => document.getElementById(i).getAttribute('data-nu-tab')).join();
+			r.x = document.getElementById('cus_phone').getAttribute('data-nu-tab');
+			nuShow('cus_phone'); r.kept = vis(); nuShow('cus_phone', true, false); r.shown = vis();
+			r.mark = document.getElementById('e2e_fbox').hasAttribute('e2e_mark'); r.img = document.getElementById('e2e_fimg').getBoundingClientRect().width;
+			r.nan = NuFormatLib.add('NaN', 'N|1,000.00'); r.session = nuSESSION !== '' && nuSESSION === nuCurrentProperties().session_id; return r; });
+		expect(a.tab === '0,0,0,0' && a.x === 'x', 'data-nu-tab: ' + JSON.stringify(a));
+		expect(!a.kept && a.shown, 'Access: Hidden and nuShow(): ' + JSON.stringify(a));
+		expect(a.mark && a.img === 0 && a.nan === '' && a.session, 'attributes, image, NaN, session id: ' + JSON.stringify(a));
+		sql("UPDATE zzzzsys_object SET sob_all_access = '0' WHERE zzzzsys_object_id = 'sample_customer_o4'");
+
+		// die() in Before Browse: its text on a page; in After Save: the record is saved and the text shown; exit in a window: the output
+		php('samplecustomer_BB', "die('E2E <b>stopped</b> here');");
+		await p.goto(BASE + 'index.php?p=form&f=samplecustomer');
+		expect(/E2E stopped here/.test(await p.textContent('main .card')), 'die() in Before Browse');
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_BB'");
+		php('samplecustomer_AS', "die('E2E after save died');");
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus);
+		await setField(p, '#cus_email', 'e2e@example.com');
+		await p.click('#nuSaveButton'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(1500);
+		expect(sql("SELECT cus_email FROM sample_customer WHERE sample_customer_id = '" + cus + "'") === 'e2e@example.com', 'the record was not saved');
+		expect(/E2E after save died/.test(await msgText(p) + await p.textContent('body')), 'die() in After Save: its text');
+		php('e2e_exit', "echo '<p>E2E output</p>'; exit;");
+		await open(p, 'index.php?p=form&f=samplecustomer&r=' + cus);
+		const [w] = await Promise.all([p.context().waitForEvent('page'), p.evaluate(() => nuRunPHP('e2e_exit'))]);
+		await w.waitForURL(/p=runphp/, {timeout: 8000}); await w.waitForLoadState();
+		expect(/E2E output/.test(await w.textContent('body')), 'output of a procedure that ends with exit');
+		await w.close();
+
+		// lookup: a column the list does not select
+		const listSql = sql("SELECT sfo_browse_sql FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = 'SELECT sample_customer_id, cus_code, cus_name FROM sample_customer' WHERE zzzzsys_form_id = 'samplecustomer'");
+		php('sample_order_o3_AB', "nuSetFormValue('ord_note', 'mail ' . nuLookupRecord()->cus_email);");
+		try {
+			await open(p, 'index.php?p=form&f=sampleorder&r=-1');
+			await p.evaluate(id => nuGetLookupId(id, 'ord_sample_customer_id'), cus);
+			await p.waitForLoadState('networkidle'); await p.waitForTimeout(700);
+			expect(await p.inputValue('#ord_note') === 'mail e2e@example.com', 'nuLookupRecord() with all columns: ' + await p.inputValue('#ord_note'));
+		} finally { sql("UPDATE zzzzsys_form SET sfo_browse_sql = '" + listSql.replace(/'/g, "''") + "' WHERE zzzzsys_form_id = 'samplecustomer'"); }
+
+		// Save without Add: refused by address, allowed when a form the user can open has a run button for a new record
+		sql("UPDATE zzzzsys_access_form SET slf_add_button = '0', slf_new_button = '0' WHERE slf_zzzzsys_access_id = 'sample_editor' AND slf_zzzzsys_form_id = 'samplecustomer'");
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_AS'");
+		const u = await login('sample_ben', UPW);
+		const r1 = await u.goto(BASE + 'index.php?p=form&f=samplecustomer&r=-1');
+		expect(r1.status() === 403, 'new record without the Add right: ' + r1.status());
+		obj('e2e_frun', 'sampleorder', oTab, 'run', {sob_all_width: 100, sob_all_height: 30, sob_all_access: 0, sob_run_zzzzsys_form_id: 'samplecustomer', sob_run_id: '-1', sob_run_method: 'b'});
+		const r2 = await u.goto(BASE + 'index.php?p=form&f=samplecustomer&r=-1');
+		expect(r2.status() === 200, 'new record offered by a run button: ' + r2.status());
+		await setField(u, '#cus_code', 'E2ENEW'); await setField(u, '#cus_name', 'E2E new');
+		await u.evaluate(() => nuSaveAction()); await u.waitForLoadState('networkidle'); await u.waitForTimeout(1200);
+		expect(sql("SELECT COUNT(*) FROM sample_customer WHERE cus_code = 'E2ENEW'") === '1', 'the new record was not saved: ' + await msgText(u));
+		await u.context().close();
+	} finally {
+		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id IN ('e2e_fbox', 'e2e_fimg', 'e2e_frun'); DELETE FROM zzzzsys_php WHERE zzzzsys_php_id IN ('samplecustomer_BB', 'samplecustomer_AS', 'e2e_exit', 'sample_order_o3_AB')");
+		sql("UPDATE zzzzsys_object SET sob_all_access = '0' WHERE zzzzsys_object_id = 'sample_customer_o4'; DELETE FROM sample_customer WHERE cus_code = 'E2ENEW'");
+		sql("UPDATE zzzzsys_access_form SET slf_add_button = '1', slf_new_button = '1' WHERE slf_zzzzsys_access_id = 'sample_editor' AND slf_zzzzsys_form_id = 'samplecustomer'");
+		sql("UPDATE sample_customer SET cus_email = '" + mail + "' WHERE sample_customer_id = '" + cus + "'");
+	}
+};

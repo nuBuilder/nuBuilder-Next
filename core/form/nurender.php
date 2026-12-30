@@ -30,6 +30,25 @@ final class NuRender
 	/** The hash for what goes into the page as text (HTML objects): withheld fields empty, masked ones masked. */
 	private array $pageHash = [];
 
+	/** Number of the tab being drawn, for data-nu-tab. */
+	private string $tabNo = '';
+
+	/**
+	 * data-nu-tab as nuBuilder Forte (nuAddDataTab): the number of the tab on every field, label and part of a lookup, x = Access: Hidden.
+	 * Form code reads it, e.g. to lock all fields of a tab for a user: $('input').each(… attr('data-nu-tab') == '0' … nuDisable(id)).
+	 */
+	private function tabAttr(array $o, string $prefix = ''): string
+	{
+		if ((string)($o['sob_all_access'] ?? '') === '2') return ' data-nu-tab="x"';
+		if ($prefix === '') return ' data-nu-tab="' . $this->tabNo . '"';
+		$n = 0;                                               // a sub-form's cell: the tab inside the sub-form's own form
+		$form = NuFormMeta::load((string)($o['sob_all_zzzzsys_form_id'] ?? ''));
+		foreach ($form ? $form->tabs : [] as $i => $t) {
+			if ((string)$t['zzzzsys_tab_id'] === (string)($o['sob_all_zzzzsys_tab_id'] ?? '')) { $n = $i; break; }
+		}
+		return ' data-nu-tab="' . $n . '"';
+	}
+
 	// ================================================================= tabs
 
 	public function tabs(): string
@@ -46,6 +65,7 @@ final class NuRender
 				. ' data-nu-tab-id="' . h($t['zzzzsys_tab_id']) . '" data-bs-toggle="tab" data-bs-target="#nuPane' . $i . '" role="tab"'
 				. ' aria-controls="nuPane' . $i . '" aria-selected="' . ($i === 0 ? 'true' : 'false') . '">' . h($this->tabTitle($t)) . '</button></li>';
 			$objects = $this->meta->objectsOfTab((string)$t['zzzzsys_tab_id']);
+			$this->tabNo = (string)$i;
 			// the pane carries data-nu-pane-tab, not data-nu-tab-id: in nuBuilder Forte only the tab has that attribute, and form code
 			// such as $('div[data-nu-tab-id=…]').html(title) (Forte's Procedures form) would otherwise empty the pane
 			$panes .= '<div class="tab-pane nuTabPane' . ($i === 0 ? ' show active' : '') . '" id="nuPane' . $i . '" role="tabpanel" aria-labelledby="nuTab' . $i
@@ -165,7 +185,10 @@ final class NuRender
 	{
 		$class .= NuResponsive::hideClass($o);               // hidden on phones / tablets / desktops
 		$hidden = NuRecord::hiddenFor($o);
-		if ($hidden) $style .= ($style !== '' ? ';' : '') . 'display:none';
+		if ($hidden) {
+			$style .= ($style !== '' ? ';' : '') . 'display:none';
+			$attrs .= ' data-nu-access-hidden="1"';           // nuShow() leaves it hidden, as nuBuilder Forte does with Access: Hidden
+		}
 		return '<div id="nuw_' . h($o['sob_all_id']) . '" class="nuWrap nuWrap_' . h($o['sob_all_type']) . ' ' . $class . '"'
 			. ' data-nu-object-id="' . h($o['zzzzsys_object_id']) . '"' . $attrs . ($this->phoneFold($o) ? ' data-nu-ph-fold="1"' : '') . ($style !== '' ? ' style="' . h($style) . '"' : '') . '>' . $inner . '</div>';
 	}
@@ -254,7 +277,7 @@ final class NuRender
 		$cls .= ' ' . self::validClass($o);
 		$marks = $o['sob_all_type'] !== 'subform' ? $this->marks($o) : '';
 		$marks .= NuUserHelp::mark($o);                          // user help page of the field (sob_all_json nunext.help)
-		return '<label id="label_' . h($id) . '" for="' . h($for) . '" class="' . $cls . '">' . $text . $marks . '</label>';
+		return '<label id="label_' . h($id) . '"' . $this->tabAttr($o) . ' for="' . h($for) . '" class="' . $cls . '">' . $text . $marks . '</label>';
 	}
 
 	// ================================================================= validation markers (sob_all_validate) – display only
@@ -307,7 +330,7 @@ final class NuRender
 		$id      = h($o['sob_all_id']);
 		// box_<id> and content_<id> as in nuBuilder Forte: form code colours, frames or hides the box by them. Fixed layout: the objects
 		// lie on top of the box, so its content is an empty layer
-		return '<div id="' . $id . '" class="nuContentBoxContainer ' . h($classes['content']) . '"' . $this->styleAttr($o) . '><div class="nuContentBox" id="box_' . $id . '">'
+		return '<div id="' . $id . '"' . $this->tabAttr($o) . ' class="nuContentBoxContainer ' . h($classes['content']) . '"' . $this->attributes($o) . $this->styleAttr($o) . '><div class="nuContentBox" id="box_' . $id . '">'
 			. ($title !== '' ? '<div class="nuContentBoxTitle ' . h($classes['title']) . '" id="label_' . $id . '">' . $title . '</div>' : '')
 			. '<div class="nuContentBoxContent' . ($inner !== '' ? ' nuContentBoxBody' : '') . '" id="content_' . $id . '">' . $inner . '</div></div></div>';
 	}
@@ -335,7 +358,7 @@ final class NuRender
 		// row prefixes from it (el.attr('data-nu-form') + row number)
 		$nuForm = $prefix === '' ? '' : (string)preg_replace('/(\d{3}|__ROW__)$/', '', $prefix);
 		$common = ' id="' . h($id) . '" data-nu-field="' . h($field) . '" data-nu-prefix="' . h($prefix) . '" data-nu-form="' . h($nuForm) . '" data-nu-object-id="' . h($o['zzzzsys_object_id']) . '"'
-			. ' data-nu-type="' . h($type) . '"' . ($o['sob_all_validate'] ? ' data-nu-validate="' . h($o['sob_all_validate']) . '"' : '')
+			. $this->tabAttr($o, $prefix) . ' data-nu-type="' . h($type) . '"' . ($o['sob_all_validate'] ? ' data-nu-validate="' . h($o['sob_all_validate']) . '"' : '')
 			. $this->attributes($o) . ($type === 'lookup' ? '' : $events) . ($style !== '' && $type !== 'lookup' ? ' style="' . h($style) . '"' : '');
 		$ro = $acc['readonly'];
 		if ($type !== 'lookup') $common .= $this->ariaRequired($o, $ro);
@@ -639,7 +662,7 @@ final class NuRender
 		$descW = self::lookupDescWidth($o);
 		$codeW = (int)$o['sob_all_width'];
 		$attrs = ' data-nu-prefix="' . h($prefix) . '" data-nu-form="' . h($prefix === '' ? '' : (string)preg_replace('/(\d{3}|__ROW__)$/', '', $prefix))
-			. '" data-nu-object-id="' . h($o['zzzzsys_object_id']) . '" data-nu-target="' . h($id) . '"'
+			. '" data-nu-object-id="' . h($o['zzzzsys_object_id']) . '" data-nu-target="' . h($id) . '"' . $this->tabAttr($o, $prefix)
 			. ' data-nu-lookup-form="' . h($o['sob_lookup_zzzzsys_form_id']) . '"';
 		$hidden = '<input type="hidden" class="nuLookupId nuHiddenLookup"' . $common . ' value="' . h($value) . '">';
 		// auto / grid layouts: code and description share the width of the cell in the proportion of their stored widths (Width : Description
@@ -1098,7 +1121,7 @@ final class NuRender
 
 		$h = (int)$o['sob_all_height'];
 		if ($isForm) {
-			return '<div class="nuSubform nuSubformForm" id="' . h($sf) . '" data-nu-subform="' . h($sf) . '" data-nu-object-id="'
+			return '<div class="nuSubform nuSubformForm" id="' . h($sf) . '"' . $this->tabAttr($o) . ' data-nu-subform="' . h($sf) . '" data-nu-object-id="'
 				. h($o['zzzzsys_object_id']) . '" style="width:100%">'
 				. '<div class="nuSubformScroll" id="' . h($sf) . 'scrollDiv"' . ($h > 0 ? ' style="max-height:' . max(120, $h) . 'px"' : '') . '>'
 				. '<div class="nuSubformBody">' . $body . '</div></div>' . $template . '</div>';
@@ -1107,7 +1130,7 @@ final class NuRender
 		$phCards = ((($o['nunext'] ?? NuFormMeta::nunextJson($o['sob_all_json'] ?? null))['phone'] ?? '') !== 'table') ? ' nuSfPhCards' : '';
 		// width / height inline (100 % of the wrapper = the object's size) as nuBuilder Forte sets them on its sub-form div: a style of the
 		// application for .nuSubform (display, width …) must not shrink the box to its columns
-		return '<div class="nuSubform" id="' . h($sf) . '" data-nu-subform="' . h($sf) . '" data-nu-object-id="' . h($o['zzzzsys_object_id'])
+		return '<div class="nuSubform" id="' . h($sf) . '"' . $this->tabAttr($o) . ' data-nu-subform="' . h($sf) . '" data-nu-object-id="' . h($o['zzzzsys_object_id'])
 			. '" style="width:100%">'
 			. '<div class="nuSubformScroll" id="' . h($sf) . 'scrollDiv"' . ($h > 0 ? ' style="max-height:' . max(80, $h) . 'px"' : '') . '>'
 			. '<table class="table table-sm align-middle mb-0 nuSubformTable' . $phCards . ($fit ? ' nuSubformFit" style="min-width:' . $fitMin . 'px' : '')
@@ -1522,6 +1545,7 @@ final class LayoutSize
 	{
 		$w = (int)$o['sob_all_width'];
 		if ($o['sob_all_type'] === 'lookup') $w += NuRender::lookupDescWidth($o) + 34;
+		if ($o['sob_all_type'] === 'image' && ($w <= 0 || (int)$o['sob_all_height'] <= 0)) return 0;   // size 0 = not shown, as nuBuilder Forte
 		return max($w, 10);
 	}
 

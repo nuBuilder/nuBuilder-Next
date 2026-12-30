@@ -211,7 +211,7 @@
 	if (!String.prototype.containsAny) String.prototype.containsAny = function (arr) { for (var i = 0; i < (arr || []).length; i++) if (this.indexOf(arr[i]) > -1) return true; return false; };
 	if (!String.prototype.nuCapitalise) String.prototype.nuCapitalise = function () { return this.charAt(0).toUpperCase() + this.slice(1); };
 	if (!String.prototype.nuToTitleCase) String.prototype.nuToTitleCase = function () { return this.replace(/\w\S*/g, function (t) { return t.charAt(0).toUpperCase() + t.substr(1); }); };
-	window.nuSESSION = window.nuSESSION || '';
+	window.nuSESSION = window.nuSESSION || (N.crumb && N.crumb.session_id) || '';   // the id nuCurrentProperties().session_id gives, for scripts in other folders
 	window.nuUXOptions = Object.assign({}, N.ux || {}, window.nuUXOptions || {});   // settings (nuUXOptions) – code may still change them
 	window.nuLOOKUPSTATE = window.nuLOOKUPSTATE || {};
 	// nuBuilder's flags of an empty browse list (nuBrowseHandleNoDataScenario): no rows at all / none for the search

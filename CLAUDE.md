@@ -781,14 +781,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1723)
+## Where things stand (December 2026, 0.8.1725)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1723 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1722–0.8.1723). Published: v0.8.1721 (tag, zip and signature checked 29 Dec 2026).
+Last gate 0.8.1725 (smoke, e2e, compat, installer wizard, ZAP; pushed 0.8.1724–0.8.1725). Published: v0.8.1723 (tag, zip and signature checked 30 Dec 2026).
 
 **Open with the owner** (27 Dec 2026):
 - nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1723 (fast releases, not pushed unless noted): nothing yet.
+Since the gate 0.8.1725 (fast releases, not pushed unless noted): nothing yet.

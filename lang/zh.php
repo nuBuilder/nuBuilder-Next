@@ -4340,7 +4340,7 @@ return [
 	'compat_f_g11' => '等待页面加载的表单代码（DOMContentLoaded、window load、readystatechange）– 这类处理程序在 nuBuilder Forte 中从不运行，nuBuilder Next 同样会忽略它们；请将代码移到 nuOnLoad() 中',
 	'compat_f_g12' => '读取 nuBuilder Forte 自身请求变量（$_POST[\'nuSTATE\'] …）的 PHP 代码——表单代码运行时 nuBuilder Next 只设置 $_POST[\'nudata\'] 和 $_POST[\'nuHash\']；请使用 nuHash() 或 nuGetNuDataValue()',
 	'compat_f_g13' => '表单代码中只存在于 nuBuilder Forte 文件夹的相对地址（链接、window.open()、fetch()、过程的文件）——它们会指向 nuBuilder Next 文件夹之下；请把文件移到 nuBuilder Next 的子文件夹，或用 nuNextTicketOpen() 打开（图片、框架、脚本和样式表会自动从 Forte 的文件夹加载）',
-	'compat_f_g14' => '调用 nuBuilder Forte 自身服务器脚本（core/nuapi.php 等）或读取 nuSESSION 的代码，通常是过程输出的页面——nuSESSION 在 nuBuilder Next 中为空；请改为调用表单的 window.opener.nuRunPHP() 或 nuRunPHPHidden()',
+	'compat_f_g14' => '调用 nuBuilder Forte 自身服务器脚本（core/nuapi.php 等）或读取 nuSESSION 的代码，通常是过程输出的页面——它们不接受 nuBuilder Next 的会话 ID；请改为调用表单的 window.opener.nuRunPHP() 或 nuRunPHPHidden()',
 	'compat_f_fe' => '部分访问级别缺少的“对所有人开放”表单（在 nuBuilder Forte 中创建的级别）——打开表单的访问级别并保存即可添加',
 	'compat_f_bsq' => '读取列表 SQL（browse_sql）的 JavaScript，但该表单不会把它发送到浏览器——在需要的地方，于设计模式 → 列表中开启“将列表的 SQL 发送给表单的 JavaScript”',
 	'compat_f_bs6' => 'Bootstrap 6 将更改的 Bootstrap 5 标记（响应式类，如 d-md-none → md:d-none、offcanvas、accordion、window.bootstrap）– 目前无需处理，这是一项准备工作，仅在开发者模式下显示',

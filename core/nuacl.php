@@ -93,6 +93,42 @@ final class NuAcl
 		return self::$cache[$key] = $r;
 	}
 
+	/**
+	 * A new record of a form the user may save but not add to: allowed when the application offers it – a run button with the record -1, or
+	 * nuForm() / nuPopup() with -1 in the code of a form the user can open (nuBuilder Forte only asks for the right to save; its Add right
+	 * just hides the Add button of the list). An address typed by hand stays refused.
+	 */
+	public static function newOffered(string $formId): bool
+	{
+		static $known = [];
+		if (isset($known[$formId])) return $known[$formId];
+		$r = self::rights($formId);
+		// data mode "no changes to existing records" switches Save off, a new record may still be saved: the button itself counts
+		$save = $r['save'];
+		if (!$save && $r['no_edits'] && ($u = NuAuth::user())) {
+			foreach (NuUserAccess::levels($u) as $lv) if ((string)(self::levelRows($lv)[self::formKey($formId)]['slf_save_button'] ?? '') === '1') $save = true;
+		}
+		if (!$r['view'] || !$save || str_starts_with($formId, 'nu') || !preg_match('/^\w+$/', $formId) || NuImpersonate::readOnly()) return $known[$formId] = false;
+		$db = nu_db();
+		$from = $db->all("SELECT sob_all_zzzzsys_form_id AS f FROM zzzzsys_object WHERE sob_run_zzzzsys_form_id = ? AND sob_run_id = '-1'", [$formId]);
+		foreach ($from as $o) if ((string)$o['f'] !== $formId && self::can((string)$o['f'])) return $known[$formId] = true;
+		// the same in code: buttons with an onclick event, HTML objects, the form's JavaScript
+		$like = '%' . $formId . '%';
+		$code = [];
+		foreach ([
+			'SELECT sob_all_zzzzsys_form_id AS f, sob_html_code AS c FROM zzzzsys_object WHERE sob_html_code LIKE ?' => [$like],
+			'SELECT sob_all_zzzzsys_form_id AS f, sev_javascript AS c FROM zzzzsys_event JOIN zzzzsys_object ON zzzzsys_object_id = sev_zzzzsys_object_id WHERE sev_javascript LIKE ?' => [$like],
+			'SELECT zzzzsys_form_id AS f, sfo_javascript AS c FROM zzzzsys_form WHERE sfo_javascript LIKE ?' => [$like],
+			'SELECT zzzzsys_form_id AS f, sfo_edit_javascript AS c FROM zzzzsys_form WHERE sfo_edit_javascript LIKE ?' => [$like],
+			'SELECT zzzzsys_form_id AS f, sfo_browse_javascript AS c FROM zzzzsys_form WHERE sfo_browse_javascript LIKE ?' => [$like],
+		] as $sql => $params) {
+			try { array_push($code, ...$db->all($sql, $params)); } catch (Throwable $ig) { nu_ignored($ig, 'older database without this column'); }
+		}
+		$call = '/\bnu(?:Form|Popup)\s*\(\s*[\'"]' . preg_quote($formId, '/') . '[\'"]\s*,\s*[\'"]?-1\b/';
+		foreach ($code as $c) if (preg_match($call, (string)$c['c']) && self::can((string)$c['f'])) return $known[$formId] = true;
+		return $known[$formId] = false;
+	}
+
 	/** Rights an access level gives on a form (zzzzsys_access_form only – no admin role, no globeadmin); for the self-test. */
 	public static function levelRights(string $accessId, string $formId): array
 	{

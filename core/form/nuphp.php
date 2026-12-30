@@ -98,6 +98,42 @@ final class NuPhp
 		return $out;
 	}
 
+	/** Set by the form page: code that ends the request itself (die('message')) gets its message shown on a page. */
+	public static bool $pageGuard = false;
+	/** The form API: the same as a JSON answer. $stoppedAnswer = what is true at this point (After Save: the record is saved), or a
+	 *  function that makes the answer from the text (a procedure in its own window: the text is its output). */
+	public static bool $guardJson = false;
+	public static array|Closure|null $stoppedAnswer = null;
+	private static bool $guardOn = false;
+	private static ?array $active = null;                 // [label, output level] while code of the application runs
+
+	/**
+	 * At the end of a request that the application's code stopped with exit / die: its text as a message with a way back, like the message
+	 * box of nuBuilder Forte – not a bare white page. Redirects, downloads and complete HTML pages of the code are left alone.
+	 */
+	public static function pageStopped(): void
+	{
+		if (self::$active === null) return;
+		$last = error_get_last();
+		if ($last && ($last['type'] & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR))) return;
+		foreach (headers_list() as $hd) if (preg_match('~^(location|content-disposition):|^content-type:(?!\s*(text/html|application/json))~i', $hd)) return;
+		if (headers_sent()) return;
+		[$label, $level] = self::$active;
+		$text = '';
+		while (ob_get_level() > $level) $text = (string)ob_get_clean() . $text;
+		$json = static function (array $a): void { echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); };
+		if (self::$guardJson && self::$stoppedAnswer instanceof Closure && ($a = (self::$stoppedAnswer)(self::$output . $text)) !== null) { $json($a); return; }
+		if (self::$guardJson ? json_decode($text) !== null : preg_match('/<(html|script|body)\b/i', $text)) { echo $text; return; }
+		$plain = trim(html_entity_decode(strip_tags((string)preg_replace('/<br\s*\/?>/i', ' ', $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+		if (self::$guardJson) {
+			$known = is_array(self::$stoppedAnswer) ? self::$stoppedAnswer : null;
+			if ($known !== null && $plain === '') { $json($known + self::result()); return; }        // a plain exit in After Save: nothing to tell
+			$json(($known ?? ['ok' => false]) + ['errors' => [['message' => h($plain !== '' ? $plain : t('form_err_php', $label)), 'field' => '']]]);
+			return;
+		}
+		nu_fatal(t('form_error'), $plain !== '' ? $plain : t('form_err_php', $label), true);
+	}
+
 	/** How many pieces of form / procedure code ran in this request (NuBrowse::dropTempTable: none = no #TABLE_ID# table to drop). */
 	public static int $runs = 0;
 
@@ -137,6 +173,9 @@ final class NuPhp
 		foreach (['nuHash', 'nudata'] as $k) $postKeep[$k] = array_key_exists($k, $_POST) ? [$_POST[$k]] : null;
 		$_POST['nuHash'] = $hash;
 		if (array_key_exists('nudata', $vars)) $_POST['nudata'] = $vars['nudata'];
+		if (self::$pageGuard && !self::$guardOn) { register_shutdown_function([self::class, 'pageStopped']); self::$guardOn = true; }
+		$activeBefore = self::$active;
+		self::$active = $activeBefore ?? [$label, ob_get_level()];
 		ob_start();
 		try {
 			nu_db()->native(static fn () => self::evaluate($code, $vars));   // code of the application: server-side prepares
@@ -153,6 +192,7 @@ final class NuPhp
 				'field' => '',
 			];
 		} finally {
+			self::$active = $activeBefore;
 			self::$output .= (string)ob_get_clean();
 			restore_error_handler();
 			foreach ($postKeep as $k => $v) { if ($v === null) unset($_POST[$k]); else $_POST[$k] = $v[0]; }

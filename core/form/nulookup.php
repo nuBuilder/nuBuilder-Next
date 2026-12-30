@@ -181,13 +181,29 @@ final class NuLookup
 		return ['pk' => $pk, 'code' => $code, 'description' => $desc, 'row' => $row];
 	}
 
+	/** The whole row of the lookup form's table; [] when the form has no table of its own. */
+	private static function tableRow(array $o, string $pk): array
+	{
+		$m = NuFormMeta::load((string)($o['sob_lookup_zzzzsys_form_id'] ?? ''));
+		if (!$m || $pk === '' || $m->table() === '' || $m->primaryKey() === '') return [];
+		try {
+			return nu_db()->one('SELECT * FROM ' . NuDB::ident($m->table()) . ' WHERE ' . NuDB::ident($m->primaryKey()) . ' = ?', [$pk]) ?: [];
+		} catch (Throwable $ig) {
+			nu_ignored($ig, 'lookup record');
+			return [];
+		}
+	}
+
 	/** Runs the lookup's After Browse code (<object id>_AB) with nuLookupRecord() = the chosen row. */
 	public static function afterBrowse(array $o, array $record, array $hash): array
 	{
 		NuPhp::reset();
-		NuPhp::$lookupRow = (object)(['ID' => (string)$record['pk']] + (array)$record['row']);   // nuBuilder: the row with its key as ID
 		// through NuFormMeta: in a draft preview the draft's code
 		$code = NuFormMeta::load((string)$o['sob_all_zzzzsys_form_id'])?->objectPhp((string)$o['zzzzsys_object_id'], 'AB');
+		// nuBuilder Forte: the row of the lookup form's table with its key as ID – all columns, not only those of its list
+		$row = (array)$record['row'];
+		if (trim((string)$code) !== '') $row = self::tableRow($o, (string)$record['pk']) + $row;
+		NuPhp::$lookupRow = (object)(['ID' => (string)$record['pk']] + $row);
 		NuPhp::run($code, $hash, 'Lookup ' . $o['sob_all_id']);
 		return NuPhp::result();
 	}

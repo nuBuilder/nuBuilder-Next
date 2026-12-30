@@ -3,6 +3,22 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1725 – Release gate
+- Release gate: the full test suite passed with everything since 0.8.1723.
+- The help is translated completely again in all languages.
+
+## 0.8.1724 – Compatibility with nuBuilder Forte, part 2
+- **Compared with nuBuilder Forte on another Forte database** (start forms with their linked forms, lists and filters, new and changed records, buttons, as administrator and as normal users). What was different is fixed:
+- Fields, labels and lookups carry the number of their tab (`data-nu-tab`), as in nuBuilder Forte. Form code that locks all fields of a tab for normal users by it works again – the fields stayed editable.
+- New records without the *Add* right: a user who may save gets the new record where the application offers it (a run button, `nuForm()` / `nuPopup()` with `-1`). It was refused. An address typed by hand stays refused.
+- Objects with Access *Hidden* stay hidden when form code calls `nuShow()`, as in nuBuilder Forte (`nuShow(id, true, false)` shows them).
+- `nuLookupRecord()` holds all columns of the lookup's table, not only those of its list.
+- Code that ends with `exit` or `die('…')`: a procedure in its own window shows its output (the window stayed empty), on forms and after saving the text is shown as a message instead of a white page or "HTTP 200".
+- Content boxes: the attributes of the object are written.
+- Calculations without a result (0 / 0) are empty instead of "NaN".
+- Images of width or height 0 are not shown; buttons, selects and checkboxes inside HTML objects have the size they have in nuBuilder Forte.
+- `nuSESSION` holds the same id as `nuCurrentProperties().session_id`, for scripts in other folders.
+
 ## 0.8.1723 – Release gate
 - Release gate: the full test suite passed with everything since 0.8.1721.
 - The help is translated completely again in all languages.

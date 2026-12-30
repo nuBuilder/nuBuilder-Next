@@ -280,7 +280,9 @@ final class NuRecord
 		self::logChanges($meta, $oldRow, $written, $posted, $isNew, $newId);
 		$hash[$meta->primaryKey()] = $newId;
 		NuPhp::$openRecord = null;
+		NuPhp::$stoppedAnswer = ['ok' => true, 'record_id' => $newId];     // code that stops with die(): the record is saved all the same
 		NuPhp::run($meta->php('AS'), $hash, 'After Save', ['nudata' => $formData]);
+		NuPhp::$stoppedAnswer = null;
 		NuPlugin::emit('record.after_save', ['form' => $meta->code(), 'form_id' => $meta->id, 'table' => $meta->table(), 'record_id' => (string)$newId, 'new' => $isNew]);
 		$open = NuPhp::$openRecord !== null && NuPhp::$openRecord !== (string)$newId ? ['open_id' => NuPhp::$openRecord] : [];   // nuReturnNewRecord()
 
@@ -500,7 +502,9 @@ final class NuRecord
 		if (nu_cfg('nuConfigLogRecordChanges') && !(NuAudit::on() && NuAudit::audited($meta->table()))) {
 			NuLog::write('record_deleted', $meta->code(), $recordId, ['table' => $meta->table(), 'fields' => NuLog::diff([], $row)]);
 		}
+		NuPhp::$stoppedAnswer = ['ok' => true];
 		NuPhp::run($meta->php('AD'), $hash, 'After Delete');
+		NuPhp::$stoppedAnswer = null;
 		NuPlugin::emit('record.after_delete', ['form' => $meta->code(), 'form_id' => $meta->id, 'table' => $meta->table(), 'record_id' => $recordId]);
 		return ['ok' => true] + ($recycleId !== null ? ['recycle' => $recycleId] : []) + NuPhp::result();
 	}
