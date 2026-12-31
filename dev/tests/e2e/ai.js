@@ -174,7 +174,8 @@ T.form_ai_design = async (s) => {
 		sql("UPDATE zzzzsys_nunext_form_draft SET status = 'discarded' WHERE form_id = '" + F + "' AND status = 'open'");
 		await open(p, 'index.php?p=form&f=' + F + '&r=-1&design=1'); await p.waitForSelector('#nuDsAi'); await p.waitForTimeout(400);
 		const step = async (newId, label) => {
-			await p.click('#nuDsAi'); await p.waitForSelector('#nuDsAiDlg.show');
+			await p.click('#nuDsAi');
+			await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'nuDsAiReq', null, { timeout: 10000 });   // the dialogue has opened
 			await p.fill('#nuDsAiReq', 'Add ' + label);
 			const pr = await p.evaluate(async () => {
 				const b = new URLSearchParams({_csrf: window.nuNext.csrf, action: 'prompt', request: 'x'});

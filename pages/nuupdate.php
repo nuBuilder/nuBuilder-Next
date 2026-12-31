@@ -121,7 +121,7 @@ $schemaList = static function (?array $cmp, string $formId): string {
 	return $html;
 };
 
-$req = NuUpdate::requirements();
+$req = NuUpdate::requirements(!empty($check['ok']) ? (array)$check['manifest'] : null);
 $reqOk = !in_array(false, array_column($req, 1), true);
 $maint = NuUpdate::maintenance();
 /** Database changes of an update, grouped by table, with the SQL (core/nudbchanges.php). */

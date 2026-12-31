@@ -600,8 +600,9 @@
 			plan, ddlBox
 		];
 		aiDlg = {root: modal('nuDsAiDlg', t('fai_ask'), body, [apply], true)};
+		// after the dialogue has opened (Bootstrap puts the focus on the dialogue itself then), not while something in it is used already
+		aiDlg.root.addEventListener('shown.bs.modal', function () { if (!/^(TEXTAREA|INPUT|BUTTON)$/.test((document.activeElement || {}).tagName || '')) req.focus(); });
 		show(aiDlg.root);
-		setTimeout(function () { req.focus(); }, 300);
 	}
 
 	// Publish: the change note; warnings → "Publish anyway", a conflict → the builder (it compares)

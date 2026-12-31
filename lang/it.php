@@ -5498,6 +5498,8 @@ return [
 	'upd_err_stage' => 'Nessuna cartella temporanea disponibile.',
 	'upd_err_checksum' => 'Checksum errato – pacchetto danneggiato: %s',
 	'upd_err_write' => 'Impossibile scrivere %s (permessi?).',
+	'upd_err_dirs' => 'PHP non può scrivere in queste cartelle: %1$s. Non è stato modificato nulla. Appartengono a un altro utente, ad esempio perché un aggiornamento precedente è stato avviato come root. Correzione via SSH come root: chown -R %2$s %3$s',
+	'upd_restore_failed' => 'Non è stato possibile ripristinare completamente i file precedenti: %1$s. Dopo aver risolto la causa, tornare al backup %2$s.',
 	'upd_err_backup' => 'Impossibile scrivere il backup.',
 	'upd_err_backup_invalid' => 'Non è un backup di nuBuilder Next.',
 	'upd_err_upload' => 'Il caricamento non è riuscito.',

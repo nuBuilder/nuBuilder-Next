@@ -470,6 +470,13 @@ $child = static function (string $args): ?array {
 // nothing to report with --quiet: everything is up to date
 $quiet = static fn(array $r): bool => !empty($flags['quiet']) && !empty($r['ok']) && ($r['status'] ?? '') === 'up_to_date';
 $libs = !empty($flags['libs']);
+// database steps of an earlier run that could not start a second process (proc_open switched off): finished now, by the new code
+$finished = [];
+if (empty($flags['dry_run'])) foreach (NuAutoUpdate::finishPending() as $job) $finished[$job] = NuAutoUpdate::job($job) ?? [];
+foreach ($finished as $job => $j) {
+	if (!$json) echo str_pad('finished', 18) . 'job ' . $job . '  ' . ($j['from'] ?? '') . ' → ' . ($j['to'] ?? '') . '  ' . ($j['status'] ?? '') . "\n";
+	if (($j['status'] ?? '') === 'failed') { fwrite(STDERR, implode("\n", (array)($j['errors'] ?? [])) . "\n"); exit(1); }
+}
 if ($libs && empty($flags['github']) && !array_intersect_key($opt, ['url' => 1, 'zip' => 1])) {      // only the library packs
 	$r = NuAutoUpdate::packs(!empty($flags['dry_run']));
 	if (!$quiet($r)) $out($r);
@@ -490,7 +497,8 @@ if ($r['ok'] && ($r['status'] ?? '') === 'installed') {
 		foreach (['steps', 'sample_error', 'errors', 'finished'] as $k) if (isset($res[$k])) $r[$k] = $res[$k];
 		if (isset($res['sample'])) $r['sample_refreshed'] = $res['sample'];
 	} else {
-		$r['pending'] = 'Database steps not run yet: php nucron.php update --finish=' . $r['job'] . ' (or the next run of nucron.php, or the update page).';
+		$r['pending'] = 'Database steps not run yet: php nucron.php update --finish=' . $r['job'] . ' (or the next run of nucron.php, or the update page).'
+			. (function_exists('proc_open') ? '' : ' PHP may not start a second process here: proc_open is in disable_functions (php.ini).');
 	}
 	if (!empty($r['sample_refreshed'])) $r['sample_passwords'] = 'The sample users have new passwords: Admin tools → Sample data → New passwords.';
 }

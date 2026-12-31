@@ -129,10 +129,11 @@ final class NuAutoUpdate
 			if ($info['ok'] && !version_compare($r['to'], NU_VERSION, '>') && !$o['reinstall']) $r['errors'][] = 'The package (' . $r['to']
 				. ') is not newer than the installed version (' . NU_VERSION . ') – use reinstall.';
 			$r['requirements'] = [];
-			foreach (NuUpdate::requirements() as [$label, $ok, $detail]) {
+			foreach (NuUpdate::requirements($info['ok'] ? (array)$info['manifest'] : null) as [$label, $ok, $detail]) {
 				if ($label === t('upd_req_upload')) continue;                 // no upload here
 				$r['requirements'][] = ['check' => $label, 'ok' => (bool)$ok, 'detail' => (string)$detail];
 				if (!$ok) $r['errors'][] = 'Requirement not met: ' . $label . ' (' . $detail . ')';
+				if (!$ok && $label === t('upd_req_writable')) $r['errors'][] = 'Nothing was changed. Fix as root: chown -R ' . (NuUpdate::phpUser() ?: 'www-data') . ' ' . NU_ROOT;
 			}
 			if (!$info['ok']) return $r;
 

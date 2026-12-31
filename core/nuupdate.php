@@ -239,18 +239,61 @@ final class NuUpdate
 		return t('upd_req_writable_help', $u, NU_ROOT);
 	}
 
-	/** Server requirements: [label, ok, detail]. */
-	public static function requirements(): array
+	/**
+	 * Folders an update writes into: those of all files of the manifest (every file is replaced by a new one next to it, also an unchanged
+	 * one), for a new folder the nearest one that exists. @return list<string> relative to the installation, '' = its root
+	 */
+	public static function targetDirs(array $manifest, string $root = NU_ROOT): array
 	{
-		$dirs = [NU_ROOT];
-		foreach (['core', 'core/form', 'core/lists', 'pages', 'assets/js', 'assets/js/nu', 'assets/css', 'lang', 'docs', 'install'] as $d) if (is_dir(NU_ROOT . '/' . $d)) $dirs[] = NU_ROOT . '/' . $d;
-		$notWritable = array_values(array_filter($dirs, static fn($d) => !is_writable($d)));
+		$dirs = ['' => true];
+		foreach (array_keys((array)($manifest['files'] ?? [])) as $rel) {
+			$d = dirname((string)$rel);
+			while ($d !== '.' && $d !== '' && !is_dir($root . '/' . $d)) $d = dirname($d);
+			$dirs[$d === '.' ? '' : $d] = true;
+		}
+		return array_map('strval', array_keys($dirs));
+	}
+
+	/** Folders an update cannot write into (without $manifest: judged by the files of the installed version); a folder inside a listed one is left out. */
+	public static function notWritable(?array $manifest = null): array
+	{
+		$bad = array_values(array_filter(self::targetDirs($manifest ?? self::installedManifest() ?? []), static fn($d) => !is_writable(NU_ROOT . '/' . $d)));
+		return self::topDirs($bad);
+	}
+
+	/** Leaves out folders that lie inside another one of the list. */
+	public static function topDirs(array $dirs): array
+	{
+		return array_values(array_filter($dirs, static function (string $d) use ($dirs): bool {
+			foreach ($dirs as $p) if ($p !== $d && ($p === '' || str_starts_with($d, $p . '/'))) return false;
+			return true;
+		}));
+	}
+
+	/** The folders of notWritable() as text, at most ten. */
+	private static function dirsText(array $dirs): string
+	{
+		$names = array_map(static fn($d) => $d === '' ? '/' : $d, $dirs);
+		return implode(', ', array_slice($names, 0, 10)) . (count($names) > 10 ? ' … (' . count($names) . ')' : '');
+	}
+
+	/** Stops an update that would fail while copying – before a backup is made or anything is changed. */
+	public static function requireWritable(array $manifest): void
+	{
+		$bad = self::notWritable($manifest);
+		if ($bad) throw new RuntimeException(t('upd_err_dirs', self::dirsText($bad), self::phpUser() ?: 'www-data', NU_ROOT));
+	}
+
+	/** Server requirements: [label, ok, detail]. $manifest: the package to install (its folders are checked too). */
+	public static function requirements(?array $manifest = null): array
+	{
+		$notWritable = self::notWritable($manifest);
 		$free = function_exists('disk_free_space') ? @disk_free_space(NU_ROOT) : false;   // may be disabled (disable_functions)
 		$bdir = self::backupDir();
 		return [
 			['PHP ≥ 8.1', PHP_VERSION_ID >= 80100, PHP_VERSION],
 			['ZipArchive', class_exists('ZipArchive'), class_exists('ZipArchive') ? 'ok' : t('upd_req_zip')],
-			[t('upd_req_writable'), !$notWritable, $notWritable ? implode(', ', array_map(static fn($d) => substr($d, strlen(NU_ROOT)) ?: '/', $notWritable)) : 'ok'],
+			[t('upd_req_writable'), !$notWritable, $notWritable ? self::dirsText($notWritable) : 'ok'],
 			[t('upd_req_backup'), is_dir($bdir) && is_writable($bdir), $bdir],
 			[t('upd_req_space'), $free === false || $free > 50 * 1024 * 1024, $free === false ? '?' : self::spaceText((float)$free)],
 			// packages are about 2 MB; PHP's default upload_max_filesize is 2M – below 16 MB the upload may fail (not a blocker: the
@@ -389,6 +432,7 @@ final class NuUpdate
 	{
 		nu_time_limit($sqlScope === 'none' ? 300 : 0);
 		$m = $info['manifest'];
+		self::requireWritable($m);
 		$stage = self::stage($zipFile, $info);
 		try {
 			$backup = self::backup('update to ' . $m['version'], $sqlScope, $withoutLogs, $withPages);
@@ -400,7 +444,11 @@ final class NuUpdate
 				file_put_contents($stage . '/' . self::MANIFEST, json_encode($m, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 				self::put($stage . '/' . self::MANIFEST, self::MANIFEST);   // last: from now on this is the installed version
 			} catch (Throwable $e) {
-				self::restoreFiles(self::backupDir() . '/' . $backup, $m);
+				try {
+					self::restoreFiles(self::backupDir() . '/' . $backup, $m);
+				} catch (Throwable $e2) {                  // old and new files are mixed: maintenance mode stays on until it expires
+					throw new RuntimeException(t('upd_err_copy', $e->getMessage()) . ' ' . t('upd_restore_failed', $e2->getMessage(), $backup), 0, $e2);
+				}
 				self::maintenanceOff();
 				throw new RuntimeException(t('upd_err_copy', $e->getMessage()) . ' ' . t('upd_restored'), 0, $e);
 			}
@@ -446,7 +494,7 @@ final class NuUpdate
 		$dest = NU_ROOT . '/' . $rel;
 		if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0775, true)) throw new RuntimeException(t('upd_err_write', $rel));
 		$tmp = $dest . '.nunew';
-		if (@copy($src, $tmp) === false) throw new RuntimeException(t('upd_err_write', $rel));
+		if (@copy($src, $tmp) === false) { @unlink($tmp); throw new RuntimeException(t('upd_err_write', $rel)); }
 		if (!@rename($tmp, $dest)) {                     // Windows: rename does not replace
 			@unlink($dest);
 			if (!@rename($tmp, $dest)) { @unlink($tmp); throw new RuntimeException(t('upd_err_write', $rel)); }
@@ -850,7 +898,12 @@ final class NuUpdate
 				if (!is_dir(dirname($stage . '/' . $rel))) mkdir(dirname($stage . '/' . $rel), 0700, true);
 				file_put_contents($stage . '/' . $rel, $data);
 			}
-			foreach ((array)$meta['files'] as $rel) if (is_file($stage . '/' . $rel)) self::put($stage . '/' . $rel, (string)$rel);
+			foreach ((array)$meta['files'] as $rel) {
+				$src = $stage . '/' . $rel;
+				$dest = NU_ROOT . '/' . $rel;
+				// a file that is as in the backup is left alone: after a failed update the folder that could not be written has only such files
+				if (is_file($src) && !(is_file($dest) && @hash_file('sha256', $dest) === hash_file('sha256', $src))) self::put($src, (string)$rel);
+			}
 			$removed = [];
 			foreach (array_keys((array)($current['files'] ?? [])) as $rel) {
 				$rel = (string)$rel;

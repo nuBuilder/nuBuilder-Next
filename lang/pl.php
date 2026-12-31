@@ -5499,6 +5499,8 @@ return [
 	'upd_err_stage' => 'Brak dostępnego folderu tymczasowego.',
 	'upd_err_checksum' => 'Nieprawidłowa suma kontrolna – uszkodzony pakiet: %s',
 	'upd_err_write' => 'Nie można zapisać %s (uprawnienia?).',
+	'upd_err_dirs' => 'PHP nie może zapisywać w tych folderach: %1$s. Nic nie zostało zmienione. Należą do innego użytkownika, na przykład dlatego, że wcześniejszą aktualizację uruchomiono jako root. Naprawa przez SSH jako root: chown -R %2$s %3$s',
+	'upd_restore_failed' => 'Nie udało się w pełni przywrócić poprzednich plików: %1$s. Po usunięciu przyczyny należy wrócić do kopii zapasowej %2$s.',
 	'upd_err_backup' => 'Nie udało się zapisać kopii zapasowej.',
 	'upd_err_backup_invalid' => 'To nie jest kopia zapasowa nuBuilder Next.',
 	'upd_err_upload' => 'Przesyłanie nie powiodło się.',

@@ -5498,6 +5498,8 @@ return [
 	'upd_err_stage' => 'Não há nenhuma pasta temporária disponível.',
 	'upd_err_checksum' => 'Soma de verificação errada – pacote danificado: %s',
 	'upd_err_write' => 'Não é possível escrever %s (permissões?).',
+	'upd_err_dirs' => 'O PHP não consegue escrever nestas pastas: %1$s. Nada foi alterado. Pertencem a outro utilizador, por exemplo porque uma atualização anterior foi iniciada como root. Correção por SSH como root: chown -R %2$s %3$s',
+	'upd_restore_failed' => 'Não foi possível repor completamente os ficheiros anteriores: %1$s. Depois de corrigida a causa, voltar à cópia de segurança %2$s.',
 	'upd_err_backup' => 'Não foi possível escrever a cópia de segurança.',
 	'upd_err_backup_invalid' => 'Não é uma cópia de segurança do nuBuilder Next.',
 	'upd_err_upload' => 'O envio falhou.',

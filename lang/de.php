@@ -4850,6 +4850,8 @@ return [
 	'upd_err_stage' => 'Kein temporärer Ordner verfügbar.',
 	'upd_err_checksum' => 'Prüfsumme falsch – beschädigtes Paket: %s',
 	'upd_err_write' => '%s kann nicht geschrieben werden (Berechtigungen?).',
+	'upd_err_dirs' => 'PHP kann in diese Ordner nicht schreiben: %1$s. Es wurde nichts geändert. Sie gehören einem anderen Benutzer, zum Beispiel weil ein früheres Update als root gestartet wurde. Beheben per SSH als root: chown -R %2$s %3$s',
+	'upd_restore_failed' => 'Die vorherigen Dateien konnten nicht vollständig zurückgespielt werden: %1$s. Nach dem Beheben der Ursache auf die Sicherung %2$s zurückgehen.',
 	'upd_err_backup' => 'Die Sicherung konnte nicht geschrieben werden.',
 	'upd_err_backup_invalid' => 'Keine nuBuilder Next-Sicherung.',
 	'upd_err_upload' => 'Das Hochladen ist fehlgeschlagen.',

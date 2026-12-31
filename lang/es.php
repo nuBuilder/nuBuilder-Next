@@ -5498,6 +5498,8 @@ return [
 	'upd_err_stage' => 'No hay ninguna carpeta temporal disponible.',
 	'upd_err_checksum' => 'Suma de comprobación incorrecta; paquete dañado: %s',
 	'upd_err_write' => 'No se puede escribir %s (¿permisos?).',
+	'upd_err_dirs' => 'PHP no puede escribir en estas carpetas: %1$s. No se ha cambiado nada. Pertenecen a otro usuario, por ejemplo porque una actualización anterior se inició como root. Solución por SSH como root: chown -R %2$s %3$s',
+	'upd_restore_failed' => 'No se pudieron restablecer por completo los archivos anteriores: %1$s. Una vez corregida la causa, volver a la copia de seguridad %2$s.',
 	'upd_err_backup' => 'No se pudo escribir la copia de seguridad.',
 	'upd_err_backup_invalid' => 'No es una copia de seguridad de nuBuilder Next.',
 	'upd_err_upload' => 'La subida ha fallado.',

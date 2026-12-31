@@ -98,7 +98,7 @@ final class NuUpdatePage
 			$why = '';
 			if (!$qi['ok']) $why = implode(' · ', $qi['errors']);
 			elseif (!version_compare($qi['version'], NU_VERSION, '>')) $why = t('upd_err_not_newer', $qi['version']);
-			elseif (in_array(false, array_column(NuUpdate::requirements(), 1), true)) $why = t('upd_quick_req');
+			elseif (in_array(false, array_column(NuUpdate::requirements((array)$qi['manifest']), 1), true)) $why = t('upd_quick_req');
 			elseif (array_filter(NuLibs::unmet(NuLibs::required((array)$qi['manifest']), null, NuLibs::available()), static fn($x) => $x['needed'] && $x['have'] === '')) $why = t('upd_quick_libs');
 			elseif (NuIntegrity::forPackage($zip, $qi['prefix'])['errors']) $why = t('upd_quick_integrity');
 			if ($why !== '') {
@@ -179,6 +179,7 @@ final class NuUpdatePage
 		$info = NuUpdate::inspect($zip);
 		if (!$info['ok']) throw new RuntimeException(implode(' · ', $info['errors']));
 		if (version_compare($info['version'], NU_VERSION, '<=') && nu_check('reinstall') !== '1') throw new RuntimeException(t('upd_err_not_newer', $info['version']));
+		NuUpdate::requireWritable((array)$info['manifest']);   // before the database structure is changed
 		// integrity check: problems that make an update fail or damage data need the tick "go on anyway"
 		$ic = NuIntegrity::forPackage($zip, $info['prefix']);
 		if ($ic['errors'] && nu_check('integrity_ack') !== '1') throw new RuntimeException(t('ic_ack_needed'));

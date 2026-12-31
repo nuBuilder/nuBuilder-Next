@@ -3,6 +3,18 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1728 – Updating: folders are checked first, open steps are finished
+- Updating: **every folder the update writes into is checked first**, before the backup is made and before anything is changed. Folders that
+  belong to another user (usually because an earlier update was started as root) are named, with the command that fixes it. Before, only the main folders
+  were checked and the update stopped while copying.
+- Updating: when copying fails, the previous files are put back and maintenance mode ends at once. It could stay on for up to 15 minutes, and
+  users could not work during that time.
+- `php nucron.php update` finishes open database steps of an earlier update first. They stay open on servers where the PHP function `proc_open`
+  is switched off; the message says so now.
+- *Form with AI* in design mode: the cursor is in the first field when the dialogue has opened, also on slow devices.
+- Help: servers without `proc_open` and folders that belong to root (Updating → Unattended update).
+- Release gate: the full test suite passed.
+
 ## 0.8.1727 – Release gate
 - Release gate: the full test suite passed with everything since 0.8.1725 (TCPDF 7.1.5, PHPMailer 7.5.3, js-beautify 2.1.0, CodeMirror 6.44.5).
 

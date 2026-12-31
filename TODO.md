@@ -195,6 +195,10 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Fingerprint sign-in on phones** (0.8.1681) – please verify on a real phone (Android and iPhone): the card after the sign-in, *Set up*, the next sign-in with *Sign in with a passkey*.
 
 ## Forms and design mode
+
+- [ ] **Content box with tabs** (0.8.1728, a wish from the forum) – a container content box whose objects are spread over tabs of its own, so that only this
+  area of the form switches. Today: container boxes that fold, form tabs, `nuShow` / `nuHide`. Open: how many tabs, sub-forms inside, what nuBuilder Forte shows (it
+  ignores the box's tabs, so objects of different tabs in the same place would overlap there).
 - [ ] **Design mode status line, Preview, column type** (0.8.1589–0.8.1594) – please verify on a real form: the status line at the bottom (state, last change, Saved / Undone messages, an error that stays until ×); *Preview* opens the draft in a new tab; the column type under *ID / field*; dragging objects below the form's end and several objects to the top / left edge.
 - [ ] **Draft preview per form** (0.8.1595) – please verify with two or three previewed forms: the bar names the form of the page, *Previews: n* lists the others, the *Preview n* pill on other pages, Leave preview ends only that form, the eye in the forms list.
 - [ ] **Back keeps the tab** (0.8.1603, a tester's report) – please verify: a form opened from a tab of a launch form, then Back / breadcrumb: the launch form opens on that tab again.

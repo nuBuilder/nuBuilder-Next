@@ -5498,6 +5498,8 @@ return [
 	'upd_err_stage' => '没有可用的临时文件夹。',
 	'upd_err_checksum' => '校验和错误——安装包已损坏：%s',
 	'upd_err_write' => '无法写入 %s（权限问题？）。',
+	'upd_err_dirs' => 'PHP 无法写入以下文件夹：%1$s。未作任何更改。这些文件夹属于其他用户，例如因为之前的更新是以 root 身份启动的。请通过 SSH 以 root 身份修复：chown -R %2$s %3$s',
+	'upd_restore_failed' => '无法完全恢复之前的文件：%1$s。排除原因后，请回滚到备份 %2$s。',
 	'upd_err_backup' => '无法写入备份。',
 	'upd_err_backup_invalid' => '不是 nuBuilder Next 备份。',
 	'upd_err_upload' => '上传失败。',

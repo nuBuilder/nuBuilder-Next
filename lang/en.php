@@ -4842,6 +4842,8 @@ return [
 	'upd_err_stage' => 'No temporary folder available.',
 	'upd_err_checksum' => 'Checksum wrong – damaged package: %s',
 	'upd_err_write' => 'Cannot write %s (permissions?).',
+	'upd_err_dirs' => 'PHP cannot write into these folders: %1$s. Nothing was changed. They belong to another user, for example because an earlier update was started as root. Fix by SSH as root: chown -R %2$s %3$s',
+	'upd_restore_failed' => 'The previous files could not be put back completely: %1$s. Roll back to the backup %2$s once the cause is fixed.',
 	'upd_err_backup' => 'The backup could not be written.',
 	'upd_err_backup_invalid' => 'Not a nuBuilder Next backup.',
 	'upd_err_upload' => 'The upload failed.',

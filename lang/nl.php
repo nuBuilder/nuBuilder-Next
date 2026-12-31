@@ -5499,6 +5499,8 @@ return [
 	'upd_err_stage' => 'Geen tijdelijke map beschikbaar.',
 	'upd_err_checksum' => 'Controlesom onjuist – beschadigd pakket: %s',
 	'upd_err_write' => 'Kan %s niet schrijven (rechten?).',
+	'upd_err_dirs' => 'PHP kan niet in deze mappen schrijven: %1$s. Er is niets gewijzigd. Ze zijn van een andere gebruiker, bijvoorbeeld omdat een eerdere update als root is gestart. Oplossen via SSH als root: chown -R %2$s %3$s',
+	'upd_restore_failed' => 'De vorige bestanden konden niet volledig worden teruggezet: %1$s. Ga terug naar de back-up %2$s zodra de oorzaak is verholpen.',
 	'upd_err_backup' => 'De back-up kon niet worden geschreven.',
 	'upd_err_backup_invalid' => 'Geen back-up van nuBuilder Next.',
 	'upd_err_upload' => 'Het uploaden is mislukt.',

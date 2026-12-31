@@ -2071,6 +2071,10 @@ check('nucron.php update: switches reach the update', $o['github'] && $o['ignore
 foreach (['--dryrun', '--dry_run', '-n', 'dry-run', '--backup', '--backup=', '--dry-run=maybe', '--lib', '--Github', 'update'] as $a1) {
 	check('nucron.php update refuses ' . $a1, count(NuAutoUpdate::arguments(['--github', $a1])[2]) === 1);
 }
+$mf = ['files' => ['index.php' => [], 'core/nuapp.php' => [], 'docs/lang/ar/pages.json' => [], 'newdir/sub/a.php' => [], 'core/new/x.php' => []]];
+check('folders an update writes into', NuUpdate::targetDirs($mf) === ['', 'core', 'docs/lang/ar']);
+check('folders inside a listed one are left out', NuUpdate::topDirs(['docs/lang', 'docs/lang/ar', 'docs/language', 'lang']) === ['docs/lang', 'docs/language', 'lang']
+	&& NuUpdate::topDirs(['core', '', 'lang']) === ['']);
 check('nucron.php update --status <job>', NuAutoUpdate::arguments(['--status', 'abc']) === [['_job' => 'abc'], ['status' => true], []]);
 
 // As nuBuilder Forte: text in front of a list query's SELECT is ignored, older names of time zones are accepted

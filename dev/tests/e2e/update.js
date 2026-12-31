@@ -1648,3 +1648,53 @@ T.libs_update_all = async (s) => {
 		fs.rmSync(tmp, { recursive: true, force: true });
 	}
 };
+
+// An update that cannot write everywhere: refused before anything changes, all folders named; a copy that fails half-way is undone and maintenance
+// mode ends; without proc_open the database steps are left for the next run, which finishes them. On a copy of the site, not as root
+T.update_folders_writable = async (s) => {
+	const { spawnSync } = require('child_process'); const os = require('os'); const site = process.env.SITE, pkg = process.env.PKG;
+	if (!site || !pkg) { s.skip = 'SITE / PKG not set'; return; }
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nunext-upd-')), app = path.join(dir, 'app'), zip = path.join(dir, 'nunext.zip');
+	const root = process.getuid && process.getuid() === 0, as = root ? { uid: 33, gid: 33 } : {};
+	const php = (args, off) => { const r = spawnSync('php', [...(off ? ['-d', 'disable_functions=proc_open'] : []), ...args], Object.assign({ cwd: app, encoding: 'utf8', timeout: 180000 }, as)); return { c: r.status, o: r.stdout + r.stderr }; };
+	const upd = (off, ...a) => php(['nucron.php', 'update', '--zip=' + zip, '--reinstall', '--ignore-integrity', '--backup=files', '--schema=none', '--sample=no', ...a], off);
+	const sums = () => execSync("find . -type f -not -path './_backup/*' -not -path './temp/*' -not -path './_update/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum", { cwd: app }).toString();
+	const backups = () => fs.readdirSync(path.join(app, '_backup')).filter(f => /^nunext-.*\.zip$/.test(f)).length;
+	const maint = () => fs.existsSync(path.join(app, '_backup/maintenance.json'));
+	const locked = ['docs/lang/ar', 'vendor/bundled/formatter'];
+	try {
+		execSync(`rsync -a --exclude /_backup --exclude /temp --exclude /vendor/packs '${site}/' '${app}/'`); fs.copyFileSync(pkg, zip);
+		for (const d of ['_backup', 'temp']) fs.mkdirSync(path.join(app, d), { recursive: true });
+		fs.chmodSync(dir, 0o755); execSync(`chmod -R u+rwX '${dir}'`); if (root) execSync(`chown -R 33:33 '${dir}'`);
+		const before = sums();
+		// 1. folders that cannot be written
+		for (const d of locked) fs.chmodSync(path.join(app, d), 0o555);
+		for (const a of [['--dry-run'], []]) {
+			const r = upd(false, ...a);
+			expect(r.c === 1 && locked.every(d => r.o.includes(d)) && r.o.includes('Nothing was changed') && r.o.includes('chown -R') && !/Warning|Fatal/.test(r.o), 'locked folders ' + a + ': ' + r.c + ' ' + r.o.slice(0, 900));
+		}
+		expect(backups() === 0 && !maint() && sums() === before, 'something changed: ' + backups() + ' ' + maint());
+		// 2. putting back leaves files alone that are as in the backup, also in such a folder
+		fs.writeFileSync(path.join(dir, 'r.php'), "<?php chdir($argv[1]); require $argv[1] . '/core/nuapp.php'; NuAuth::cliGlobeadmin(); $b = NuUpdate::backup('e2e'); file_put_contents(NU_ROOT . '/README.md', 'x'); NuUpdate::restoreFiles(NuUpdate::backupDir() . '/' . $b); echo 'restored';");
+		const rs = php([path.join(dir, 'r.php'), app]);
+		expect(rs.o === 'restored' && sums() === before, 'restore: ' + rs.o.slice(0, 400));
+		for (const d of locked) fs.chmodSync(path.join(app, d), 0o755);
+		// 3. copying fails half-way (a folder where a file belongs)
+		const f = path.join(app, 'pages/nuupdate.php'), txt = fs.readFileSync(f); fs.unlinkSync(f); fs.mkdirSync(f); fs.writeFileSync(path.join(f, 'x'), '1'); if (root) execSync(`chown -R 33:33 '${f}'`);
+		const broken = sums(), h = upd(false);
+		expect(h.c === 1 && /Copying failed: .*pages\/nuupdate\.php.*The previous files were put back/.test(h.o), 'half-way: ' + h.c + ' ' + h.o.slice(0, 900));
+		expect(!maint() && sums() === broken, 'maintenance mode ' + maint() + ' or files not as before');
+		fs.rmSync(f, { recursive: true }); fs.writeFileSync(f, txt); if (root) fs.chownSync(f, 33, 33);
+		// 4. an open job is finished by the next run, whatever that run does
+		const cur = /'NU_VERSION', '([^']+)'/.exec(fs.readFileSync(path.join(app, 'core/nuapp.php'), 'utf8'))[1], job = path.join(app, '_backup/update-job-00000000000000e2.json');
+		const open1 = () => { fs.writeFileSync(job, JSON.stringify({ job: '00000000000000e2', status: 'installed', from: '0.8.1', to: cur, by: 'cli', started: '2026-01-01 00:00:00', sample_refresh: false })); if (root) fs.chownSync(job, 33, 33); };
+		const st = () => JSON.parse(fs.readFileSync(job, 'utf8')).status;
+		open1(); upd(true, '--dry-run'); expect(st() === 'installed', 'a dry run finished the job');
+		const n = php(['nucron.php', 'update', '--zip=' + dir + '/none.zip'], true);
+		expect(st() === 'done' && /^finished +job 00000000000000e2 .*done$/m.test(n.o), 'open job: ' + st() + ' ' + n.o.slice(0, 500));
+		// 5. a real update without proc_open says why its database steps are open
+		const i = upd(true); expect(i.c === 0 && /^pending .*--finish=.*proc_open is in disable_functions/m.test(i.o), 'without proc_open: ' + i.c + ' ' + i.o.slice(-900));
+	} finally {
+		execSync(`chmod -R u+rwX '${dir}'`); fs.rmSync(dir, { recursive: true, force: true });
+	}
+};

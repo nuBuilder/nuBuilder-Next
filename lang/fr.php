@@ -5498,6 +5498,8 @@ return [
 	'upd_err_stage' => 'Aucun dossier temporaire disponible.',
 	'upd_err_checksum' => 'Somme de contrôle incorrecte – paquet endommagé : %s',
 	'upd_err_write' => 'Impossible d\'écrire %s (permissions ?).',
+	'upd_err_dirs' => 'PHP ne peut pas écrire dans ces dossiers : %1$s. Rien n\'a été modifié. Ils appartiennent à un autre utilisateur, par exemple parce qu\'une mise à jour précédente a été lancée en tant que root. Correction par SSH en tant que root : chown -R %2$s %3$s',
+	'upd_restore_failed' => 'Les fichiers précédents n\'ont pas pu être entièrement remis en place : %1$s. Une fois la cause corrigée, revenir à la sauvegarde %2$s.',
 	'upd_err_backup' => 'La sauvegarde n\'a pas pu être écrite.',
 	'upd_err_backup_invalid' => 'Ce n\'est pas une sauvegarde nuBuilder Next.',
 	'upd_err_upload' => 'L’envoi a échoué.',

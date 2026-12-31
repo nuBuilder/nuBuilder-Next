@@ -3752,5 +3752,7 @@
     "44c9179512b8": "表单钩子与 nuBuilder Forte (4.x) 中的相同：Before Browse、Before Edit、Before Save、After Save、Before Delete、After Delete；查找的 <em>After Browse</em> 代码（`nuLookupRecord()` = 所选记录，包含其表的所有列，其主键为 `ID`）。",
     "440522e9fbbf": "代码可以用 `exit` 或 `die('…')` 结束：在 `nuRunPHP` 的窗口中，其文本就是输出；在表单上（Before Browse、Before Edit）以及保存和删除事件中，文本会显示为消息。<strong>After Save</strong> 的代码以这种方式结束时，记录仍然已保存。",
     "ffe401bd30cb": "<strong>有保存权限但没有添加权限</strong>：列表中没有<em>添加</em>按钮，也不能通过地址打开新记录。如果应用程序自身提供新记录（记录为 `-1` 的 Run 按钮，或用户可以打开的表单的代码中带有 `'-1'` 的 `nuForm()` / `nuPopup()`），则新记录可以打开并保存，与 nuBuilder Forte 相同。",
-    "07cce9fba9b5": "<strong>过程打印的页面</strong>（`nuRunPHP()` 的输出窗口）有时带有用 `window.opener.nuSESSION` 向 nuBuilder Forte 的 `core/nuapi.php` 提交请求的按钮。该脚本不接受 nuBuilder Next 的会话 ID，因此不会响应。请改为让按钮调用打开该页面的表单；过程将带着表单的哈希变量运行，页面的值作为属性一并传递："
+    "07cce9fba9b5": "<strong>过程打印的页面</strong>（`nuRunPHP()` 的输出窗口）有时带有用 `window.opener.nuSESSION` 向 nuBuilder Forte 的 `core/nuapi.php` 提交请求的按钮。该脚本不接受 nuBuilder Next 的会话 ID，因此不会响应。请改为让按钮调用打开该页面的表单；过程将带着表单的哈希变量运行，页面的值作为属性一并传递：",
+    "eb295c7ecae0": "<strong>“PHP 无法写入以下文件夹”</strong>：在更改任何内容之前，更新会检查它要写入的每个文件夹，并列出属于其他用户的文件夹。常见原因是之前的更新以 root 身份启动。请将文件交还给 Web 服务器用户（`sudo chown -R www-data:www-data /path/to/nunext`），并始终以该用户身份启动 `nucron.php`，切勿使用 root。",
+    "c168d4e8cf35": "<strong>没有 `proc_open` 的服务器</strong>：有些服务器会关闭此 PHP 函数（`php.ini` 中的 `disable_functions`）。更新仍会安装，但其数据库步骤会保持未完成状态（命令会输出 `pending`），库包也是如此。下一次运行会完成它们。若要在当晚完成数据库步骤，请在 crontab 中添加第二行，时间晚一刻钟：`15 5 * * * php /path/to/nunext/nucron.php &gt; /dev/null 2&gt;&amp;1`。它还会执行每日清理。"
 }
