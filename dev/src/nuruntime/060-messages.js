@@ -35,7 +35,7 @@
 		lines.forEach(function (l) { body.append(put($('<div class="nuMessageLine"></div>'), String(l))); });
 		if (lines.length) box.append(body);
 		$('body').append(box);
-		box.trigger('focus');
+		if (!N.starting) box.trigger('focus');                                // while the page starts the first field keeps the focus (the box is announced)
 		if (timeout) setTimeout(function () { box.fadeOut('slow', function () { box.remove(); }); if (callback) callback(); }, timeout);
 		return box;
 	});
@@ -49,6 +49,7 @@
 		var box = nuMessage(errs.map(function (e) { return esc(e.message || e); }));
 		callHook('nuOnMessage', box, errs);                                  // nuBuilder: (messageDiv, errors)
 		errs.forEach(function (e) { if (e.field) $('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid'); });
+		allTabsReveal();
 		return true;
 	});
 

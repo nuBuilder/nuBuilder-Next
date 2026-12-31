@@ -393,6 +393,7 @@ core/nujquery.php    NuJquery (0.8.741): jQuery of the form pages (3.8.0 / 4.1.0
 core/nubs6.php       NuBs6 (0.8.740): what Bootstrap 6 changes – own files (dev/bs6_scan.php) and application code (Compatibility check BS6, developer mode)
 core/nusettingshub.php NuSettingsHub (0.8.702): the settings centre – sections, side bar + search frame around settings pages (nu_layout_start option 'settings'), search index; see "Where things stand"
 core/form/nusuggest.php NuSuggest (0.8.1212): suggestions while typing on text inputs (fixed list or query with #term#), formapi action suggest, assets/js/nu/nusuggest.js, nuNextAutocomplete(); see "Where things stand" 0.8.1212
+core/form/nualltabs.php NuAllTabs (0.8.1729): objects shown on all tabs (above the tabs / on top of each tab), see "Where things stand"
 core/form/nurules.php NuFormRules (0.8.812): validation rules of a form (sfo_json nunext.rules) – parse / text / holds / clean / run (NuRecord::save,
                      before Before Save) / test / client (nuNext.rules → assets/js/nu/nurules.js); hash variables both sides; see "Where things stand"
 core/nuformstatus.php NuFormStatus (0.8.808): form status Draft / Active / Maintenance / Archived, maintenance message + until; see "Where things stand"
@@ -781,14 +782,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1728)
+## Where things stand (December 2026, 0.8.1731)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1728 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1725 (tag, zip and signature checked 31 Dec 2026).
+Last gate 0.8.1731 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1728 (tag, zip and signature checked 31 Dec 2026).
 
 **Open with the owner** (27 Dec 2026):
 - nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1728 (fast releases, not pushed unless noted): nothing yet.
+Since the gate 0.8.1731 (fast releases, not pushed unless noted): nothing yet.

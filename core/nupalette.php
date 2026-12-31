@@ -13,6 +13,7 @@ final class NuPalette
 	/** @return list<array{id: string, label: string, group: string, icon: string, url?: string, post?: string, kw: string}> */
 	public static function items(): array
 	{
+		if (!NuAdmin::any()) return self::mine();
 		$items = self::build();
 		// English words of the same entries (searching in English works in every language)
 		$prev = [$_SESSION[NuSess::LANG] ?? null, $_SESSION[NuSess::LANG_VARIANT] ?? null];
@@ -28,6 +29,34 @@ final class NuPalette
 			unset($it);
 		}
 		return $items;
+	}
+
+	/** A user without an admin role: the tiles of the own tile page (forms, reports, links – also the ones hidden there) and the help pages. */
+	private static function mine(): array
+	{
+		$keep = NuHome::target();
+		if ($keep === null) NuHome::forLevel((string)(NuAuth::user()['access_id'] ?? ''), false);
+		$layout = NuHome::layout();
+		$out = [];
+		foreach (array_keys((array)$layout['custom']) as $k) {
+			if (!NuHome::visible((string)$k, $layout)) continue;
+			$r = NuHome::resolve((string)$k, $layout);
+			if (!$r || !$r['href'] || !empty($r['maint'])) continue;
+			$out[] = self::entry('t:' . $k, (string)$r['label'], t($r['kind'] === 'report' ? 'pal_group_reports' : ($r['kind'] === 'form' ? 'pal_group_forms' : 'pal_group_own')),
+				(string)$r['icon'], ['url' => (string)$r['href']], (string)$r['hint']);
+		}
+		return self::helpPages($out);
+	}
+
+	/** The user help pages this user may read. */
+	private static function helpPages(array $out): array
+	{
+		try {
+			$hb = NuUserHelp::bases();
+			foreach (NuUserHelp::readableCodes() as $hc => $_) $out[] = self::entry('h:' . $hc, NuUserHelp::titleOf((string)$hc), t('uh_title'), 'bi-question-circle',
+				['url' => nu_url('userhelp', ['c' => (string)$hc])], trim((string)($hb[$hc]['keywords'] ?? '')));
+		} catch (Throwable $ig) { nu_ignored($ig, 'no help table yet'); }
+		return $out;
 	}
 
 	private static function build(bool $labelsOnly = false): array
@@ -56,11 +85,7 @@ final class NuPalette
 			$r = NuHome::resolve((string)$k, $layout);
 			if ($r && $r['href']) $add('t:' . $k, (string)$r['label'], t('pal_group_own'), (string)$r['icon'], ['url' => (string)$r['href']], (string)$r['hint']);
 		}
-		try {                                                      // user help pages: those this user may read
-			$hb = NuUserHelp::bases();
-			foreach (NuUserHelp::readableCodes() as $hc => $_) $add('h:' . $hc, NuUserHelp::titleOf((string)$hc), t('uh_title'), 'bi-question-circle',
-				['url' => nu_url('userhelp', ['c' => (string)$hc])], trim((string)($hb[$hc]['keywords'] ?? '')));
-		} catch (Throwable $ig) { nu_ignored($ig, 'no help table yet'); }
+		$out = self::helpPages($out);
 		$db = nu_db();
 		foreach (nu_forms() as $id => $f) {
 			if ($f['type'] === 'subform' || $f['system']) continue;    // nuBuilder's own forms: reached through the pages above

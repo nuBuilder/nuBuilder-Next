@@ -194,7 +194,7 @@ final class NuRecord
 		self::$accessHash = NuHash::forForm($meta, $isNew ? '-1' : $recordId, [], $props);   // access conditions: as when the form was drawn
 
 		// --------------------------------------------------- validation (sob_all_validate)
-		$errors = self::validate($meta, $values, $posted, $isNew ? null : $recordId);
+		$errors = array_merge(self::validate($meta, $values, $posted, $isNew ? null : $recordId), self::badEmails($meta, $values, $edited, $posted));
 		if ($errors) return ['ok' => false, 'errors' => $errors];
 
 		// --------------------------------------------------- validation rules of the form (NuFormRules) – before Before Save
@@ -223,6 +223,8 @@ final class NuRecord
 		if ($ghost && ($made = self::load($meta, $recordId)) !== null) { $ghost = false; $oldRow = $made; }
 		// the form was opened with a stored record that is gone now (somebody deleted it): nothing could be written, so the save must not look successful
 		if ($ghost && !empty($p['stored'])) return self::fail(t('form_deleted_meanwhile'));
+		// opened under an id without a record, on a form that saves nothing but this record: the page says so above the form
+		if ($ghost && $edited && NuFormPage::savesOnlyRecord($meta)) return self::fail(t('form_no_such_record'));
 		$jsBefore = NuPhp::$js;
 		$cbBefore = NuPhp::$callbackAt;
 		self::applyFormData($formData, $values, $edited, $posted);   // nuSetNuDataValue() in Before Save changes what is saved
@@ -534,6 +536,49 @@ final class NuRecord
 		return ['ok' => false, 'errors' => [['message' => $msg, 'field' => '']]];
 	}
 
+	/**
+	 * Fields of the input type E-mail that were edited and hold no address (one or several, separated by commas or semicolons; also
+	 * "Name <address>"). Only edited fields: an old value does not stop a save of something else. Off per form: sfo_json nunext.email_check false.
+	 */
+	private static function badEmails(NuFormMeta $meta, array $values, array $edited, array $posted): array
+	{
+		$fields = static fn(NuFormMeta $m) => array_filter($m->objects, static fn($o) => $o['sob_all_type'] === 'input' && ($o['sob_input_type'] ?? '') === 'email'
+			&& !self::hiddenFor($o));
+		$errors = [];
+		if (($meta->settings()['email_check'] ?? null) !== false) {
+			foreach ($fields($meta) as $o) {
+				$f = (string)$o['sob_all_id'];
+				if (isset($edited[$f]) && is_string($values[$f] ?? null) && !self::emailOk($values[$f])) {
+					$errors[] = ['message' => t('form_err_email', self::label($o)), 'field' => $f];
+				}
+			}
+		}
+		foreach ($posted as $sfId => $sf) {
+			$o = $meta->byId[(string)$sfId] ?? null;
+			$sub = $o ? NuFormMeta::load((string)$o['sob_subform_zzzzsys_form_id']) : null;
+			if (!$sub || !is_array($sf) || ($sub->settings()['email_check'] ?? null) === false) continue;
+			foreach ($fields($sub) as $so) {
+				$f = (string)$so['sob_all_id'];
+				foreach ($sf['rows'] ?? [] as $i => $r) {
+					if (!empty($r['deleted']) || !in_array($f, (array)($r['edited'] ?? []), true) || !is_string($r['values'][$f] ?? null) || self::emailOk($r['values'][$f])) continue;
+					$errors[] = ['message' => t('form_err_email_row', self::label($so), $i + 1), 'field' => $sfId . sprintf('%03d', $i) . $f];
+				}
+			}
+		}
+		return $errors;
+	}
+
+	/** Empty, or one or several e-mail addresses. */
+	public static function emailOk(string $v): bool
+	{
+		foreach (preg_split('/[,;]/', $v) ?: [] as $a) {
+			$a = trim($a);
+			if ($a !== '' && preg_match('/<([^<>]*)>$/', $a, $m)) $a = trim($m[1]);
+			if ($a !== '' && !preg_match('/^[^\s@<>"]+@(?:localhost|[^\s@<>"._-][^\s@<>"]*\.[^\s@<>".]{2,})$/u', $a)) return false;
+		}
+		return true;
+	}
+
 	/** sob_all_validate: 1 = no blanks, 2 = no duplicates, 3 = both. */
 	private static function validate(NuFormMeta $meta, array $values, array $posted, ?string $recordId): array
 	{
@@ -655,16 +700,56 @@ final class NuRecord
 	}
 
 	/**
+	 * Before Edit (and the global hook nu_before_edit) lets the user open the stored record: false when it ends with nuDisplayError().
+	 * For pages that show a record outside its form; the globeadmin always may.
+	 */
+	public static function openable(NuFormMeta $meta, string $recordId): bool
+	{
+		if (NuAuth::user()['globeadmin'] && empty(NuAuth::user()['demo'])) return true;
+		$row = self::load($meta, $recordId);
+		if ($row === null) return true;
+		$hash = NuHash::forForm($meta, $recordId, $row, []);
+		return (bool)NuPhp::isolated(static fn() => NuProcedure::hook('nu_before_edit', $hash) && NuPhp::run($meta->php('BE'), $hash, 'Before Edit'))['result'];
+	}
+
+	/**
+	 * A database refused a value because of its size: a text for the user with the field's label, null for other errors.
+	 * @return array{message: string, field: string}|null
+	 */
+	public static function sizeError(Throwable $e, NuFormMeta $meta): ?array
+	{
+		$state = $e instanceof PDOException ? (string)($e->errorInfo[0] ?? $e->getCode()) : '';
+		if ($state !== '22001' && $state !== '22003') return null;
+		$range = $state === '22003';
+		if (!preg_match("/column '([^']+)'/i", $e->getMessage(), $m)) return ['message' => t('form_err_value_size'), 'field' => ''];
+		$column = $m[1];
+		$metas = [$meta];
+		foreach ($meta->objects as $o) {
+			if ($o['sob_all_type'] === 'subform' && ($s = NuFormMeta::load((string)$o['sob_subform_zzzzsys_form_id']))) $metas[] = $s;
+		}
+		foreach ($metas as $x) {
+			foreach ($x->objects as $o) {
+				if (strcasecmp((string)$o['sob_all_id'], $column) !== 0) continue;
+				$label = trim(strip_tags((string)($o['sob_all_label'] ?? ''))) ?: $column;
+				$length = (int)(nu_db()->columns($x->table())[strtolower($column)]['length'] ?? 0);
+				return ['message' => $range ? t('form_err_value_range', $label) : ($length > 0 ? t('form_err_value_long', $label, $length) : t('form_err_value_size')),
+					'field' => $x === $meta ? (string)$o['sob_all_id'] : ''];
+			}
+		}
+		return ['message' => t($range ? 'form_err_value_range' : 'form_err_value_size', $column), 'field' => ''];
+	}
+
+	/**
 	 * Admin tools → Security check, "Records only through the form's list": the record must be found through the form's browse SQL
 	 * (with the user's hash variables) – a user cannot open, save or delete a record his list does not show. Off by default
 	 * (nuBuilder has no such check). Forms without browse SQL, and browse SQL that fails here (e.g. it needs a temporary table of
-	 * Before Browse), are not checked.
+	 * Before Browse), are not checked. $always: checked without the setting – for what only a row of the list can ask for (row details).
 	 */
-	public static function visible(NuFormMeta $meta, string $recordId): bool
+	public static function visible(NuFormMeta $meta, string $recordId, bool $always = false): bool
 	{
-		if (!NuSecurity::get('record_check') || $recordId === '' || $recordId === '-1') return true;
+		if ($recordId === '' || $recordId === '-1' || (!$always && !NuSecurity::get('record_check'))) return true;
 		if (NuAuth::user()['globeadmin'] && empty(NuAuth::user()['demo'])) return true;
-		if (NuFormMeta::recordCheckOff((string)($meta->form['sfo_json'] ?? ''))) return true;   // the form's own setting
+		if (!$always && NuFormMeta::recordCheckOff((string)($meta->form['sfo_json'] ?? ''))) return true;   // the form's own setting
 		if (self::recordAllowed($meta->id, $recordId)) return true;                              // nuNextRecordCheck(false) in Before Edit
 		if (trim((string)$meta->form['sfo_browse_sql']) === '' || $meta->primaryKey() === '') return true;
 		$hash = NuHash::forForm($meta, $recordId, [], []);                                       // carries #TABLE_ID# for a Before Browse temp table

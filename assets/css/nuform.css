@@ -19,6 +19,28 @@ html.nuWideForm #nuRECORD > .tab-pane { padding-left: 0; padding-right: 0; }
 .nuEditForm { background: var(--nu-surface, var(--bs-body-bg)); border: 1px solid var(--bs-border-color-translucent); border-radius: .75rem; }
 .nuTabHolder { padding: .5rem .75rem 0; }
 #nuRECORD > .tab-pane { padding: 1rem; overflow-x: auto; }
+/* objects shown on all tabs (core/form/nualltabs.php): an area above the tabs, or below them on top of each tab. The canvas of the absolute
+   layout starts above the area (negative margin, so the objects keep the coordinates of their tab) – that part lets clicks through */
+.nuAllTabs { background: var(--bs-tertiary-bg); border-bottom: 1px solid var(--bs-border-color); }
+.nuAllTabs-above { border-radius: .75rem .75rem 0 0; }
+.nuAllTabs-top { background: var(--nu-surface, var(--bs-body-bg)); }
+.nuAllTabsBody { padding: .6rem 1rem .85rem; display: flow-root; }
+.nuAllTabsBody.nuAllTabsWide { overflow-x: auto; }
+.nuAllTabs .nuAbsoluteCanvas { pointer-events: none; }
+.nuAllTabs .nuAbsoluteCanvas > .nuAbs:not(.nuWrap_contentbox) { pointer-events: auto; }
+.nuAllTabsBar { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 48px; padding: .45rem 1rem; border: 0; background: none; color: inherit; text-align: start; }
+.nuAllTabsBar:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; border-radius: .5rem; }
+.nuAllTabsTxt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.nuAllTabsTitle { font-weight: 600; font-size: .9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nuAllTabsMeta { font-size: .8125rem; color: var(--bs-secondary-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nuAllTabsMeta:empty { display: none; }
+.nuAllTabsAct { font-size: .75rem; color: var(--bs-secondary-color); }
+.nuAllTabsBar > .bi { color: var(--bs-secondary-color); transition: transform .15s; }
+.nuAllTabsBar[aria-expanded="true"] > .bi { transform: rotate(180deg); }
+.nuAllTabsBar[aria-expanded="true"] .nuAllTabsTxt { visibility: hidden; }
+.nuAllTabsFolded > .nuAllTabsBody { display: none; }
+@media screen { .nuAllTabsSticky:not(.nuAllTabsLoose) { position: sticky; top: calc(var(--nu-sticky-top, var(--nu-nav-h, 57px)) + var(--nu-sticky-h, 0px) + var(--nu-alltabs-off, 0px)); z-index: 20; } }
+@media print { .nuAllTabsBar { display: none; } .nuAllTabsFolded > .nuAllTabsBody { display: flow-root; } }
 /* column widths by dragging a title: the rules are in nuapp.css ("column widths", nuColResize) – the browse titles are th.nuBrowseTitle */
 
 /* printing (Ctrl+P, nuPrintEditForm): no scroll box – a form wider than the paper makes the page wider, and the browser shrinks it to the
@@ -165,6 +187,8 @@ html.tox-fullscreen .nuAbsoluteCanvas { isolation: auto; }
 .nuSubformTable textarea.form-control { height: auto; }
 .nuSubformTable .nuLookupGroup .btn { height: 28px; padding: 0 .4rem; }
 .nuSubformDeleteTitle, .nuSubformDeleteCell { width: 2.25rem; text-align: center; }
+/* the blank last row: its delete box is ticked as in nuBuilder Forte – shown only once the row holds something */
+.nuSubformRow.nuNewRow .nuSubformDelete, .nuSubformRow.nuNewRow .nuSubformDelete + label { visibility: hidden; }
 .nuSubformRow.nuNewRow td { background: color-mix(in srgb, var(--bs-success-bg-subtle) 35%, transparent); }
 .nuSubformRow.nuRowDeleted td:not(.nuSubformDeleteCell) { opacity: .45; text-decoration: line-through; }
 
@@ -193,6 +217,7 @@ html.tox-fullscreen .nuAbsoluteCanvas { isolation: auto; }
 .nuMessageBody { padding: .85rem 1rem 1rem; font-size: .875rem; line-height: 1.45; }
 .nuMessage:not(.nuMessageHasHead) .nuMessageBody { padding-right: 3rem; }
 .nuMessageLine + .nuMessageLine { margin-top: .35rem; }
+@media (max-width: 575.98px) { .nuMessage { top: auto; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); min-width: min(320px, 92vw); } }   /* phones: not over the record's buttons */
 .nuCalendarPicker { position: absolute; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
 
 /* ---------------------------------------------------------------- browse */
@@ -316,6 +341,9 @@ img.nuImage { max-width: 100%; height: auto; display: block; }
 .nuVerticalTabs > #nuRECORD { flex: 1 1 auto; min-width: 0; }
 @media (min-width: 768px) {
 	.nuVerticalTabs { display: flex; align-items: flex-start; }
+	.nuVerticalTabs:has(> .nuAllTabs-above) { flex-wrap: wrap; }
+	.nuVerticalTabs > .nuAllTabs-above { flex: 0 0 100%; }
+	.nuVerticalTabs > .nuAllTabs-above ~ #nuRECORD { flex-basis: 0; }
 	.nuVerticalTabs > .nuTabHolder { flex-direction: column; flex: 0 0 auto; gap: 0; border-bottom: 0; border-right: 1px solid var(--nu-tab-line); padding: .75rem 0 .75rem .5rem; min-width: 10rem; }
 	.nuVerticalTabs > .nuTabHolder .nav-link { display: flex; width: 100%; background: none; border: 0; border-right: 3px solid transparent; border-radius: 0; margin-right: -1px; text-align: left; justify-content: flex-start; }
 	.nuVerticalTabs > .nuTabHolder .nav-link:hover { background: var(--nu-tab-hover-bg); border-right-color: var(--nu-tab-hover-line); }
@@ -528,6 +556,8 @@ input.nuButtonSpinning:is(.btn-light, .btn-outline-secondary, .btn-outline-prima
 html.nuPortrait .nuLayout-absolute .nuAbsoluteCanvas { max-width: 720px; }
 @media all {
 	html.nuPhoneStack .nuLayout-absolute .nuAbsoluteCanvas { display: flex; flex-direction: column; gap: .75rem; height: auto !important; min-width: 0 !important; isolation: auto; }
+	html.nuPhoneStack .nuLayout-absolute .nuAbsoluteCanvas { margin-top: 0 !important; }   /* cut at the top for objects shown on all tabs */
+	html.nuPhoneStack .nuAllTabs .nuAbsoluteCanvas { pointer-events: auto; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs { position: relative; top: auto !important; left: auto !important; width: 100% !important; max-width: 100%; z-index: auto !important; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs[style*="display:none"], html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs[style*="display: none"] { display: none !important; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs > :is(.nuLabelLeft, .nuLabelTop) { position: static; display: block; margin: 0 0 .2rem; text-align: start; white-space: normal; font-size: .875rem; }
@@ -801,7 +831,7 @@ html:not(.nuPhoneCards) #nuBrowseTable > tbody > tr.nuBrowseRow > td:last-child 
 
 /* the same for the panes of a record page: hidden until nuNextStart ran the form's code (nuOnLoad) and the phone layout – what the code hides
    or moves (and the desktop positions of a phone's stacked layout) no longer shows for a moment while a slow phone loads */
-.tab-content.nuEditJsWait { visibility: hidden; animation: nuBrowseJsShow 0s 3s forwards; }
+.tab-content.nuEditJsWait, .nuAllTabs.nuEditJsWait { visibility: hidden; animation: nuBrowseJsShow 0s 3s forwards; }
 
 /* list side pane: code tabs SQL · PHP · JavaScript, more settings per column, row details */
 .nuBsqBody[hidden] { display: none; }
@@ -1134,6 +1164,7 @@ html.nuPhoneCards #nuBrowseTable > tbody > tr.nuBrowseRow > td.nuCellTd:has(> .n
 	.nuSubformTable.nuSfPhCards > tbody > tr.nuSubformRow > td.nuSubformDeleteCell { justify-content: flex-start; }
 	.nuSubformTable.nuSfPhCards > tbody > tr.nuSubformRow > td.nuSubformDeleteCell > * { flex: 0 0 auto; }
 	.nuSubformTable.nuSfPhCards > tbody > tr.nuSubformRow.nuNewRow { border-style: dashed; }
+	.nuSubformTable.nuSfPhCards > tbody > tr.nuSubformRow.nuNewRow > td.nuSubformDeleteCell { display: none; }
 	.nuSfPhCards .form-control, .nuSfPhCards .form-select { height: 2.25rem; }
 	html.nuPhoneStack .nuAbsoluteCanvas > .nuAbs.nuWrap_subform:has(.nuSfPhCards) { height: auto !important; }
 	.nuSubformScroll:has(> .nuSfPhCards) { max-height: none !important; overflow: visible; }

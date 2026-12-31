@@ -4663,3 +4663,113 @@ T.design_order_keys = async (s) => {
 		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 	} finally { execSync('mysql ' + DB + ' < ' + keep); }
 };
+
+// objects shown on all tabs: design mode (one object, several, place, sticky switch, publish), then the form – one copy of every object, saved from another
+// tab, a wrong value opens the folded area on phones, view mode, box with its objects, a tab hidden by access keeps its objects, auto / grid layout
+T.design_all_tabs = async (s) => {
+	const p = s.ga, F = 'samplecustomer', R = 'sample_cus_01';
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-design-alltabs.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_event zzzzsys_tab zzzzsys_form zzzzsys_php zzzzsys_nunext_form_history zzzzsys_nunext_form_draft zzzzsys_nunext_log sample_customer > ' + keep);
+	const url = 'index.php?p=form&f=' + F + '&r=' + R;
+	const set = (id, v) => sql(`UPDATE zzzzsys_object SET sob_all_json = '${v === null ? '' : JSON.stringify({ nunext: v })}' WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = '${id}'`);
+	const areas = (q = p) => q.evaluate(() => [...document.querySelectorAll('.nuAllTabs')].map(a => a.getAttribute('data-nu-alltabs') + ':' + [...a.querySelectorAll('.nuWrap')].map(w => w.id.slice(4)).join(',')).join(' '));
+	const once = (q = p) => q.evaluate(() => { const c = {}; document.querySelectorAll('#nuEditForm [id]').forEach(e => { c[e.id] = (c[e.id] || 0) + 1; }); return Object.keys(c).filter(k => c[k] > 1).join(); });
+	const waitFor = async (fn, what) => { for (let i = 0; i < 40; i++) { if (fn()) return; await p.waitForTimeout(150); } throw new Error('timeout: ' + what); };
+	let ph = null;
+	try {
+		sql(`DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = '${F}'`);
+		// ---- design mode
+		await open(p, url + '&design=1'); await p.waitForSelector('#nuDsRail'); await p.waitForTimeout(700);
+		await p.click('#nuw_cus_name .nuDesignOverlay', { position: { x: 5, y: 5 } }); await p.waitForSelector('#nuDsAllTabs');
+		expect(await p.isChecked('#nuDsAllTabsOff') && await p.locator('#nuDsAllTabsPlace').count() === 0, 'start: this tab');
+		await p.click('label[for="nuDsAllTabsOn"]'); await p.waitForSelector('.nuAllTabs-above #nuw_cus_name');
+		await p.waitForSelector('#nuDsAllTabsPlace');
+		expect(await p.inputValue('#nuDsAllTabsPlace') === 'above', 'place: above');
+		await p.selectOption('#nuDsAllTabsPlace', 'top'); await p.waitForSelector('#nuRECORD > .nuAllTabs-top #nuw_cus_name');
+		await p.waitForSelector('#nuDsAllTabsPlace'); await p.selectOption('#nuDsAllTabsPlace', 'above'); await p.waitForSelector('.nuAllTabs-above #nuw_cus_name');
+		// several objects at once
+		await p.waitForTimeout(500);
+		await p.click('#nuw_cus_email .nuDesignOverlay', { position: { x: 5, y: 5 } }); await p.keyboard.down('Control');
+		await p.click('#nuw_cus_phone .nuDesignOverlay', { position: { x: 5, y: 5 } }); await p.keyboard.up('Control');
+		await p.waitForTimeout(400); await p.click('label[for="nuDsAllTabsOn"]');
+		await p.waitForSelector('.nuAllTabs-above #nuw_cus_phone'); await p.waitForTimeout(600);
+		expect(await areas() === 'above:cus_name,cus_email,cus_phone', 'areas while designing: ' + await areas());
+		expect(await p.evaluate(() => document.getElementById('nuw_cus_email').style.top) === '92px', 'the objects keep their coordinates');
+		// switch of the form
+		await p.click('#nuDsRailForm'); await p.waitForTimeout(400);
+		await p.evaluate(() => { const c = document.querySelector('#nuDsPanel [data-key="alltabs_sticky"]'); c.click(); });
+		await p.waitForSelector('.nuAllTabsSticky');
+		await p.waitForTimeout(500); await p.click('#nuDsPublish'); await p.waitForTimeout(1200);
+		if (await p.locator('#nuDsPubOk').isVisible().catch(() => false)) await p.click('#nuDsPubOk');
+		await waitFor(() => sql(`SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_json LIKE '%"alltabs":"above"%'`) === '3', 'published');
+		expect(/"alltabs_sticky":true/.test(sql(`SELECT sfo_json FROM zzzzsys_form WHERE zzzzsys_form_id = '${F}'`)), 'form setting stored');
+		// ---- the form: visible on another tab, one copy, saved from there; the gap on the own tab is closed
+		await open(p, url); await p.click('#nuTab1'); await p.waitForTimeout(300);
+		expect(await p.isVisible('#cus_name') && await p.isVisible('#cus_notes') && await once() === '', 'on tab 2; double ids: ' + await once());
+		expect(await p.getAttribute('#cus_name', 'data-nu-tab') === '0', 'data-nu-tab stays the own tab');
+		await p.fill('#cus_phone', '+1 555 000'); await p.press('#cus_phone', 'Tab');
+		await Promise.all([p.waitForNavigation(), p.click('#nuSaveButton')]); await p.waitForLoadState('load');
+		expect(sql(`SELECT cus_phone FROM sample_customer WHERE sample_customer_id = '${R}'`) === '+1 555 000', 'saved');
+		// sticky, and clicks reach what lies above the area
+		await p.setViewportSize({ width: 1300, height: 420 }); await open(p, url); await p.click('#nuTab2'); await p.waitForTimeout(500);
+		await p.evaluate(() => window.scrollTo(0, 400)); await p.waitForTimeout(300);
+		const st = await p.evaluate(() => { const a = document.querySelector('.nuAllTabs'), r = a.getBoundingClientRect(); return [window.scrollY, r.top, r.height, a.className]; });
+		expect(st[0] > 100 && st[1] >= 0 && st[1] < 200, 'stays in view: ' + st.join(' '));
+		await p.setViewportSize({ width: 1300, height: 900 }); await open(p, url);
+		const hit = await p.evaluate(() => { const b = document.getElementById('nuSaveButton').getBoundingClientRect(); const e = document.elementFromPoint(b.x + 8, b.y + 8); return !!e.closest('#nuSaveButton'); });
+		expect(hit, 'the cut part of the canvas takes the clicks of the buttons above');
+		// form code
+		expect(await p.evaluate(() => { nuHide('cus_email'); const a = !document.getElementById('cus_email').offsetParent; nuShow('cus_email'); return a && !!document.getElementById('cus_email').offsetParent; }), 'nuHide / nuShow');
+		// view mode: named once
+		const mail = sql(`SELECT cus_email FROM sample_customer WHERE sample_customer_id = '${R}'`).trim();
+		await p.click('#nuViewButton'); await p.waitForSelector('#nuRecView');
+		const sheet = await p.textContent('#nuRecView .nuRvSheet');
+		expect(mail !== '' && sheet.split(mail).length === 2, 'view mode shows the fields of the area once: ' + mail + ' / ' + sheet.slice(0, 300));
+		await p.click('#nuRecView .nuRvEdit'); await p.waitForFunction(() => !document.getElementById('nuRecView'));
+		// vertical tabs: the area over the whole width, tabs and record below it
+		await open(p, url);
+		const vt = await p.evaluate(() => { nuSetVerticalTabs(); const r = q => document.querySelector(q).getBoundingClientRect(); const a = r('.nuAllTabs'), h = r('#nuTabHolder'), c = r('#nuRECORD'); return a.bottom <= h.top + 1 && Math.abs(h.top - c.top) < 2 && c.left >= h.right - 2; });
+		expect(vt, 'vertical tabs');
+		// ---- phone: folded; an empty required field opens it; opened by the user = remembered
+		ph = await login('globeadmin', 'nu', { viewport: { width: 390, height: 780 }, hasTouch: true });
+		await open(ph, url); await ph.waitForSelector('.nuAllTabsFolded');
+		expect(!await ph.isVisible('#cus_name') && /@example\.com/.test(await ph.textContent('.nuAllTabsBar')), 'folded: ' + await ph.textContent('.nuAllTabsBar'));
+		await ph.click('.nuAllTabsBar'); expect(await ph.isVisible('#cus_name'), 'opened');
+		await open(ph, url); await ph.waitForTimeout(400); expect(await ph.isVisible('#cus_name'), 'open state remembered');
+		await ph.click('.nuAllTabsBar'); await ph.waitForSelector('.nuAllTabsFolded');
+		await ph.evaluate(() => nuSetValue('cus_name', '')); await ph.click('#nuSaveButton'); await ph.waitForTimeout(1200);
+		expect(await ph.isVisible('#cus_name') && await ph.locator('#cus_name.is-invalid').count() === 1, 'a wrong field opens the area');
+		sql(`UPDATE sample_customer SET cus_name = '' WHERE sample_customer_id = '${R}'`);
+		await open(ph, url); await ph.waitForTimeout(400); expect(await ph.isVisible('#cus_name'), 'open because a required field is empty');
+		await open(ph, 'index.php?p=form&f=' + F + '&r=-1'); await ph.waitForTimeout(400);
+		expect(await ph.locator('.nuAllTabsFolded').count() === 0, 'new record: open');
+		// ---- a tab the user may not see keeps its objects; a sub-form is never moved; both places; auto and grid layout
+		sql(`UPDATE sample_customer SET cus_name = 'Bluepeak Systems' WHERE sample_customer_id = '${R}'`);
+		set('cus_since', { alltabs: 'top' }); await open(p, url);
+		expect(await areas() === 'above:cus_name,cus_email,cus_phone top:cus_since', 'both areas: ' + await areas());
+		await p.setViewportSize({ width: 1300, height: 700 }); await p.click('#nuTab2'); await p.waitForTimeout(400); await p.evaluate(() => window.scrollTo(0, 300)); await p.waitForTimeout(300);
+		const two = await p.evaluate(() => [...document.querySelectorAll('.nuAllTabs')].map(a => a.getBoundingClientRect()).map(r => [Math.round(r.top), Math.round(r.bottom)]));
+		expect(two.length === 2 && two[1][0] >= two[0][1] - 1 && two[0][0] >= 0 && two[0][0] < 200, 'both areas stick one below the other: ' + JSON.stringify(two));
+		await p.setViewportSize({ width: 1300, height: 900 });
+		sql(`UPDATE zzzzsys_tab SET syt_access = '2' WHERE zzzzsys_tab_id = 'sample_customer_t2'`);
+		await open(p, url); expect(await areas() === 'above:cus_name,cus_email,cus_phone' && !await p.isVisible('#cus_since'), 'hidden tab: ' + await areas());
+		sql(`UPDATE zzzzsys_tab SET syt_access = '0' WHERE zzzzsys_tab_id = 'sample_customer_t2'`);
+		for (const l of ['auto', 'grid']) {
+			await open(p, url + '&layout=' + l); await p.click('#nuTab2'); await p.waitForTimeout(200);
+			expect(await p.isVisible('#cus_name') && await p.isVisible('#cus_since') && await once() === '', l + ': ' + await areas());
+		}
+		// a container box goes with its objects
+		for (const i of ['cus_name', 'cus_phone', 'cus_since']) set(i, null);
+		sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_table, sob_all_type, sob_all_id, sob_all_label, sob_all_zzzzsys_tab_id, sob_all_order, sob_all_top, sob_all_left, sob_all_width, sob_all_height, sob_all_cloneable, sob_all_align, sob_all_validate, sob_all_access, sob_all_json)
+			VALUES ('e2eallbox', '${F}', 'sample_customer', 'contentbox', 'e2e_box', 'Contact', 'sample_customer_t1', 5, 80, 20, 600, 80, '0', 'left', '0', '0', '{"nunext":{"container":{},"alltabs":"above"}}')`);
+		set('cus_email', { box: 'e2e_box' }); set('cus_phone', { box: 'e2e_box' });
+		await open(p, url); expect(await areas() === 'above:e2e_box,cus_email,cus_phone', 'box: ' + await areas());
+		await p.click('#nuTab1'); expect(await p.isVisible('#cus_phone'), 'object of the box on tab 2');
+		await p.click('#cus_phone'); expect(await p.evaluate(() => document.activeElement.id) === 'cus_phone', 'an object in a box can be clicked');
+		expect(p.errors.length === 0 && ph.errors.length === 0, p.errors.concat(ph.errors).slice(0, 2).join(' | '));
+	} finally {
+		if (ph) await ph.context().close();
+		await p.setViewportSize({ width: 1300, height: 900 });
+		execSync('mysql ' + DB + ' < ' + keep);
+	}
+};

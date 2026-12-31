@@ -139,9 +139,11 @@
 		var holder = document.getElementById('nuTabHolder');
 		var oneTab = !holder || holder.classList.contains('d-none');
 		var sections = [];
-		Array.prototype.forEach.call(root.children, function (pane) {
-			if (!pane.classList.contains('tab-pane')) return;
-			var tab = holder ? holder.querySelector('[aria-controls="' + pane.id + '"]') : null;
+		// objects shown on all tabs come first (their areas may be folded on phones), then the tabs
+		var areas = Array.prototype.slice.call(document.querySelectorAll('#nuEditForm .nuAllTabsBody'));
+		areas.concat(Array.prototype.slice.call(root.children)).forEach(function (pane) {
+			if (!pane.classList.contains('tab-pane') && areas.indexOf(pane) < 0) return;
+			var tab = holder && pane.id ? holder.querySelector('[aria-controls="' + pane.id + '"]') : null;
 			if (tab && hiddenUpTo(tab, holder)) return;
 			var wraps = Array.prototype.filter.call(pane.querySelectorAll('.nuWrap'), function (w) { return !w.parentElement.closest('.nuSubform'); });
 			if (abs) {

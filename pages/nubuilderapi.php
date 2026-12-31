@@ -250,7 +250,8 @@ try {
 				?? null) ? $in['fields'] : []) + NuRowDetails::keysIn(is_array($in['fields']
 				?? null) ? $in['fields'] : []) + NuCalendar::keysIn(is_array($in['fields'] ?? null) ? $in['fields'] : []) + NuRecycle::keysIn(is_array($in['fields']
 				?? null) ? $in['fields'] : []) + NuRecordView::keysIn(is_array($in['fields'] ?? null) ? $in['fields'] : [])
-					+ NuFormMeta::auditIn(is_array($in['fields'] ?? null) ? $in['fields'] : [])) {      // department / team, help pages: sfo_json nunext
+					+ NuFormMeta::auditIn(is_array($in['fields'] ?? null) ? $in['fields'] : []) + NuFormMeta::mailRedirectIn($in['fields'] ?? null)
+					+ NuFormMeta::tileIn($in['fields'] ?? null) + NuFormMeta::selectStaleIn($in['fields'] ?? null) + NuFormMeta::emailCheckIn($in['fields'] ?? null) + NuAllTabs::keysIn($in['fields'] ?? null)) {      // department / team, help pages: sfo_json nunext
 				$fields['sfo_json'] = NuFormMeta::mergeNunextJson($fields['sfo_json'] ?? ($meta->form['sfo_json'] ?? null), $tags);
 			}
 			if ($fields) $db->update('zzzzsys_form', $fields, 'zzzzsys_form_id', $formId);
@@ -510,6 +511,8 @@ try {
 				if (array_key_exists('action', $c)) $data['sbr_json'] = NuFormMeta::mergeNunextJson($data['sbr_json'], ['action' => NuFormMeta::cleanAction($c['action'])]);   // On click
 					if (array_key_exists('total', $c)) $data['sbr_json'] = NuFormMeta::mergeNunextJson($data['sbr_json'], ['total' => NuFormMeta::cleanTotal($c['total'])]);   // column total
 					if (array_key_exists('group', $c)) $data['sbr_json'] = NuFormMeta::mergeNunextJson($data['sbr_json'], ['group' => !empty($c['group']) ? true : null]);   // group the list by this column
+					$data = NuFormMeta::columnHtmlIn($data, $c, ($c['id'] ?? '') !== '' && isset($db->columns('zzzzsys_browse')['sbr_html'])
+						? (string)$db->value('SELECT sbr_html FROM zzzzsys_browse WHERE zzzzsys_browse_id = ?', [(string)$c['id']]) : null);   // as plain text
 					if (trim($data['sbr_display']) === '') continue;
 					$id = (string)($c['id'] ?? '');
 					if ($id !== '' && (int)$db->value('SELECT COUNT(*) FROM zzzzsys_browse WHERE zzzzsys_browse_id = ? AND sbr_zzzzsys_form_id = ?', [$id, $formId])) {

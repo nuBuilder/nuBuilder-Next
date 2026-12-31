@@ -1,6 +1,6 @@
 /* global nuBs */
-/* nuBuilder Next – search, globeadmin only: Ctrl+K (or the magnifier in the top bar) opens a box that finds pages, actions,
-   own tiles, forms, procedures and reports (list from ?p=palette, core/nupalette.php). ↑ ↓ choose, Enter opens, Ctrl+Enter in a new tab,
+/* nuBuilder Next – search: Ctrl+K (or the magnifier in the top bar) opens a box that finds – for administrators – pages, actions,
+   own tiles, forms, procedures and reports (list from ?p=palette, core/nupalette.php), for users their own tiles and help pages. ↑ ↓ choose, Enter opens, Ctrl+Enter in a new tab,
    Esc closes. The last opened entries come first (kept in this browser). window.nuPalette.load() / .match() are used by the start page
    search too (assets/js/nuhome.js). */
 (function () {

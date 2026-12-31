@@ -177,13 +177,14 @@
 			var any = Array.prototype.some.call(this.querySelectorAll('#nuActionHolder > *'), function (el) { return el.offsetWidth > 0 || el.offsetHeight > 0; });
 			this.classList.toggle('nuLaunchEmpty', !any);
 		});
-		$('#nuRECORD.nuEditJsWait').removeClass('nuEditJsWait');   // the record shown once the form's code and the layout ran (pages/nuform.php)
+		$('.nuEditJsWait').removeClass('nuEditJsWait');   // the record shown once the form's code and the layout ran (pages/nuform.php)
 		if (typeof window.nuHScrollScan === 'function') window.nuHScrollScan();   // usability review G5: tabs of three rows or more on phones
 		// first field gets the focus (mouse / trackpad only, see nuFocusFirst in assets/js/nuapp.js) – after nuOnLoad, which may set its own
 		// (in a popup yes, in an iframe object embedded in another form no – it would take the focus away from that form)
 		var embedded = false;
 		if (N.iframe) { try { embedded = !window.frameElement || !window.frameElement.closest('.modal'); } catch (x) { embedded = true; } }
 		if (N.mode === 'edit' && !embedded && window.nuFocusFirst) setTimeout(function () { window.nuFocusFirst(g('nuEditForm')); }, 0);
+		setTimeout(function () { N.starting = false; }, 0);                 // from now on a message box takes the focus (060-messages.js)
 		$(document).on('change', '.nuColumnFilter', function () { if (this.form.requestSubmit) this.form.requestSubmit(); else this.form.submit(); });
 		colFilterSelects(document);
 

@@ -107,10 +107,12 @@ def unit_tests():
 
 
 def checks(files):
+    run(['python3', '-I', 'dev/minify.py'])  # before the tests: they check the minified copies of files changed since the last release too
     bad = lint_php(files)
     code, out = run(['php', 'dev/doclang.php', 'status'])
     print('  translations of the documentation:\n    ' + out.strip().replace('\n', '\n    '))
     code, out = run(['php', 'dev/check_lang.php'])
+    print('\n'.join('  ' + x for x in out.splitlines() if x.startswith('note: English changed')) or '  interface texts: no English text changed since its translations')
     if code != 0:
         bad.append(out)
     bad += library_problems() + phpstan() + eslint() + unit_tests()

@@ -139,6 +139,7 @@
 		var pa = document.querySelector('.nuPhAdd'), ab = g('nuAddButton');   // phones: Add next to the search only while Add exists (form code may hide it)
 		if (pa) pa.hidden = !ab || ab.hidden || ab.style.display === 'none';
 		var on = (phone || forced) && !!document.querySelector('.nuLayout-absolute .nuAbsoluteCanvas');
+		allTabsPhone(phone);
 		html.classList.toggle('nuPhoneStack', on);
 		html.classList.toggle('nuPortrait', on && forced);
 		growHtml(on);

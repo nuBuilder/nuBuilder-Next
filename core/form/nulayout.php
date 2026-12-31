@@ -19,18 +19,20 @@ final class NuLayout
 
 	public static function build(array $objects, string $mode): array
 	{
-		$boxes = array_values(array_filter($objects, static fn($o) => $o['sob_all_type'] === 'contentbox'));
-		$items = array_values(array_filter($objects, static fn($o) => $o['sob_all_type'] !== 'contentbox'));
-
-		// container of every object / box: the smallest box containing its centre (or the box named in nunext.box)
-		$parent = [];
-		foreach (array_merge($items, $boxes) as $o) {
-			$parent[$o['zzzzsys_object_id']] = self::containerOf($o, $boxes, $mode);
-		}
+		$parent = self::parents($objects, $mode);
 
 		$width = 0;
 		foreach ($objects as $o) $width = max($width, (int)($o['sob_all_left'] ?? 0) + self::effectiveWidth($o));
 		return self::tree('', $objects, $parent, max($width, 600), $mode, 0);
+	}
+
+	/** Container of every object / box: the smallest box containing its centre (or the box named in nunext.box); '' = none. */
+	public static function parents(array $objects, string $mode): array
+	{
+		$boxes = array_values(array_filter($objects, static fn($o) => $o['sob_all_type'] === 'contentbox'));
+		$out = [];
+		foreach ($objects as $o) $out[$o['zzzzsys_object_id']] = self::containerOf($o, $boxes, $mode);
+		return $out;
 	}
 
 	private static function containerOf(array $o, array $boxes, string $mode): string

@@ -18,6 +18,8 @@ NuAcl::require($meta->id);
 $db = nu_db();
 $exists = NuRecord::load($meta, $rid) !== null;
 if ($exists && !NuRecord::visible($meta, $rid)) NuAcl::require('-');
+// what the form refuses in Before Edit ("not your record") is refused here too – its old and new values would show the record
+if ($exists ? !NuRecord::openable($meta, $rid) : !NuAudit::deletedAllowed($meta, $rid)) NuAcl::require('-');
 $canRestore = NuAcl::can($meta->id, 'save') && !NuDemo::active();
 $self = nu_url('audithistory', ['f' => $meta->id, 'r' => $rid]);
 

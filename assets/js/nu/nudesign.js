@@ -1120,6 +1120,7 @@
 					plain(o.sob_all_label).trim() !== '' ? el('span', {'class': 'nuDsTreeName'}, [el('span', {'class': 'nuDsTreeLbl', text: plain(o.sob_all_label).trim()}),
 						el('span', {'class': 'nuDsTreeId', text: o.sob_all_id})]) : el('span', {'class': 'nuDsTreeId', text: o.sob_all_id}),
 					acc === '2' || acc === '3' ? el('span', {title: t('bf_access_' + acc)}, [icon('bi-eye-slash')]) : null,
+					allTabsOf(o) && allTabs.length > 1 ? el('span', {'class': 'nuDsTreeAll', title: t('ds_alltabs_all')}, [icon('bi-pin-angle')]) : null,
 					el('span', {'class': 'nuDsTreeType', text: t('bf_type_' + o.sob_all_type)})
 				]);
 				row.addEventListener('dragstart',
@@ -2013,6 +2014,10 @@
 				field(t('ds_sel_stale'), 'select', formJson(f).select_stale === 'empty' ? 'empty' : '',
 					function (v) { change('form.save', {fields: {select_stale: v}}, false).catch(function () { /* said */ }); },
 					{key: 'select_stale', tip: t('ds_sel_stale_tip'), options: [['', t('ds_sel_stale_show')], ['empty', t('ds_sel_stale_empty')]]}),
+				// fields of the input type E-mail must hold an address (NuRecord::badEmails): sfo_json nunext.email_check false = off
+				field(t('ds_email_check'), 'check', formJson(f).email_check === false ? '0' : '1',
+					function (v) { change('form.save', {fields: {email_check: v === '1' ? '1' : '0'}}, false).catch(function () { /* said */ }); },
+					{key: 'email_check', tip: t('ds_email_check_tip')}),
 				// audit columns: created_at / created_by / updated_at / updated_by filled on save (sfo_json nunext.audit)
 				auditSwitch(f),
 				// recycle bin: days the form keeps its deleted records – 0 / empty = off (sfo_json nunext.recycle)
@@ -2037,6 +2042,10 @@
 				if (v === 'grid') confirmAsk(t('ds_convert_ask'), function () { change('layout.convert', {}, true).catch(function () { /* said */ }); }, t('ds_convert_ok'), 'btn btn-primary');
 				else change('form.save', {fields: {layout: v}}, true).catch(function () { /* said */ });
 			}, {key: 'layout', options: [['absolute', t('form_layout_absolute')], ['auto', t('form_layout_auto')], ['grid', t('form_layout_grid')]]}),
+			// the areas of objects shown on all tabs stay in view while the page scrolls (sfo_json nunext.alltabs_sticky)
+			(S.tabs || []).length > 1 ? field(t('ds_alltabs_sticky'), 'check', formJson(f).alltabs_sticky === true ? '1' : '0',
+				function (v) { change('form.save', {fields: {alltabs_sticky: v === '1' ? '1' : '0'}}, true).catch(function () { /* said */ }); },
+				{key: 'alltabs_sticky', tip: t('ds_alltabs_sticky_tip')}) : null,
 			el('div', {'class': 'form-check form-switch nuDsField'}, [el('input', {type: 'checkbox', 'class': 'form-check-input', role: 'switch', id: 'nuDsTabOrder', checked: tabOrderOn ? true : null,
 				onchange: function (e) { tabOrderOn = e.target.checked; post({nuBuilderTabOrder: tabOrderOn}); orderFloat(); }}),
 					el('label', {'class': 'form-check-label', 'for': 'nuDsTabOrder', text: t('builder_taborder')})]),
@@ -2825,6 +2834,8 @@
 		layRows.push(hideField(o));
 		if (tabs.length > 1) layRows.push(field(t('builder_obj_tab'), 'select', o.sob_all_zzzzsys_tab_id,
 			function (v) { keepTab = v; save('sob_all_zzzzsys_tab_id')(v); }, {key: 'sob_all_zzzzsys_tab_id', options: tabs}));
+		var allT = allTabsField([o]);
+		if (allT) layRows.push(allT);
 		section('layout', t('ds_sec_layout'), layRows);
 
 		section('style', t('builder_sec_style'), [
@@ -3089,6 +3100,37 @@
 				[icon('bi-info-circle')])]),
 			el('div', {}, boxes)]);
 	}
+	// shown on all tabs (core/form/nualltabs.php): nunext.alltabs above | top; '' = only the object's own tab. For one or several objects
+	function allTabsOf(o) { var v = nunext(o).alltabs; return v === 'above' || v === 'top' ? v : ''; }
+	function allTabsField(objs) {
+		if ((S.tabs || []).length < 2) return null;
+		var can = objs.filter(function (o) { return o.sob_all_type !== 'subform'; });
+		if (!can.length) return null;
+		var vals = can.map(allTabsOf), one = vals.every(function (v) { return v === vals[0]; }) ? vals[0] : null, on = one === null ? null : one !== '';
+		var set = function (v) {
+			chain(can.map(function (o) { return ['object.save', {object_id: (objByFid(o.sob_all_id) || o).zzzzsys_object_id, grid: {alltabs: v || null}, fields: {}}]; }));
+		};
+		var btn = function (id, label, checked, v) {
+			var inp = el('input', {type: 'radio', 'class': 'btn-check', name: 'nuDsAllTabs', id: id, autocomplete: 'off', checked: checked ? true : null});
+			inp.addEventListener('change', function () { if (inp.checked) set(v); });
+			return [inp, el('label', {'class': 'btn btn-sm btn-outline-secondary', 'for': id, text: label})];
+		};
+		var place = null;
+		if (on || (one === null && vals.every(function (v) { return v !== ''; }))) {
+			place = el('select', {'class': 'form-select form-select-sm mt-2', id: 'nuDsAllTabsPlace', 'aria-label': t('ds_alltabs_place')},
+				(one === null ? [['', '–']] : []).concat([['above', t('ds_alltabs_above')], ['top', t('ds_alltabs_top')]]).map(function (x) {
+					return el('option', {value: x[0], text: x[1], selected: x[0] === (one || '') ? true : null});
+				}));
+			place.addEventListener('change', function () { if (place.value) set(place.value); });
+		}
+		return el('div', {'class': 'nuDsField', id: 'nuDsAllTabs'}, [
+			el('div', {'class': 'nuDsLabelRow'}, [el('span', {'class': 'form-label nuDsLabel', text: t('ds_alltabs')}),
+				el('span', {'class': 'nuInfoTip ms-1', tabindex: '0', role: 'img', 'data-bs-toggle': 'tooltip', 'data-bs-custom-class': 'nuTipWide', 'aria-label': t('ds_alltabs_tip'),
+					title: t('ds_alltabs_tip')}, [icon('bi-info-circle')])]),
+			el('div', {'class': 'btn-group w-100', role: 'group', 'aria-label': t('ds_alltabs')},
+				btn('nuDsAllTabsOff', t('ds_alltabs_this'), on === false, '').concat(btn('nuDsAllTabsOn', t('ds_alltabs_all'), !!place, 'above'))),
+			place]);
+	}
 	function ensureGrid() {
 		if (layout() === 'grid') return Promise.resolve();
 		return new Promise(function (resolve, reject) {
@@ -3157,7 +3199,7 @@
 		]);
 		var tabs = (S.tabs || []).map(function (x) { return [x.zzzzsys_tab_id, plain(x.syt_title)]; });
 		if (tabs.length > 1) section('layout', t('ds_sec_layout'),
-			[field(t('builder_obj_tab'), 'select', same('sob_all_zzzzsys_tab_id', ''), function (v) { keepTab = v; all('sob_all_zzzzsys_tab_id')(v); }, {key: 'sob_all_zzzzsys_tab_id', options: tabs})]);
+			[field(t('builder_obj_tab'), 'select', same('sob_all_zzzzsys_tab_id', ''), function (v) { keepTab = v; all('sob_all_zzzzsys_tab_id')(v); }, {key: 'sob_all_zzzzsys_tab_id', options: tabs}), allTabsField(objs)]);
 	}
 
 	// ------------------------------------------------------------------ messages of nudesigner.js
@@ -3349,7 +3391,8 @@
 			} else if (m.side === 'below') place = {row: (+tg.row || 0) + 5, col: 10, box: tg.box || ''};
 			else place = {row: +tg.row || 10, col: (+tg.col || 10) + (m.side === 'before' ? -5 : 5), box: tg.box || ''};
 			return change('object.save', {object_id: o2.zzzzsys_object_id, fields: {sob_all_zzzzsys_tab_id: tgt.sob_all_zzzzsys_tab_id},
-				grid: {row: place.row, col: place.col, span: nunext(o2).span || '', box: place.box}}, true);
+				// dropped next to an object shown on all tabs: joins its area; dropped on a tab: leaves the area
+				grid: {row: place.row, col: place.col, span: nunext(o2).span || '', box: place.box, alltabs: m.side === 'into' ? null : allTabsOf(tgt) || null}}, true);
 		}).catch(function () { /* said */ });
 	}
 
@@ -3679,6 +3722,7 @@
 	function colAction(c) { try { var a = (JSON.parse(c.sbr_json || '{}').nunext || {}).action; return a && a.t ? a : null; } catch (e) { return null; } }
 	// total of a column: sum | avg | min | max | count (sbr_json nunext.total) – the row below the list
 	function colTotal(c) { try { return (JSON.parse(c.sbr_json || '{}').nunext || {}).total || ''; } catch (e) { return ''; } }
+	function colPlain(c) { try { return String(c.sbr_html || '').toLowerCase() === 'text' || (JSON.parse(c.sbr_json || '{}').nunext || {}).html === 'text'; } catch (e) { return false; } }
 	function colGroup(c) { try { return !!(JSON.parse(c.sbr_json || '{}').nunext || {}).group; } catch (e) { return false; } }
 	function colRows(edit) {
 		return (S.browse || []).map(function (c) {
@@ -3831,7 +3875,8 @@
 				{key: 'sbr_title', live: function (v) { if (th) { var lbl = th.querySelector('a, span') || th; lbl.textContent = v; } }}),
 			field(t('builder_col_display'), 'text', c.sbr_display, function (v) { colSave(c, {display: v}); }, {key: 'sbr_display', mono: true, list: 'nuDsColNames', tip: t('ds_col_display_tip')}),
 			columnsList(),
-			field(t('builder_col_format'), 'format', c.sbr_format || '', function (v) { colSave(c, {format: v}); }, {key: 'sbr_format', letters: 'DNT', empty: '—'})
+			field(t('builder_col_format'), 'format', c.sbr_format || '', function (v) { colSave(c, {format: v}); }, {key: 'sbr_format', letters: 'DNT', empty: '—'}),
+			field(t('ds_col_plain'), 'check', colPlain(c) ? '1' : '0', function (v) { colSave(c, {plain: v === '1'}); }, {key: 'sbr_html', tip: t('ds_col_plain_tip')})
 		]);
 		section('layout', t('ds_sec_layout'), [
 			el('div', {'class': 'nuDsGrid2'}, [

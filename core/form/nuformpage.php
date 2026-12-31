@@ -108,7 +108,10 @@ final class NuFormPage
 		$body  = $errors ? '' : $render->tabs();
 		// the record's tabs stay hidden until nuruntime.js has run the form's code and laid the page out (nuNextStart removes the class) – objects
 		// the code hides or moves, and the phone layout, no longer flash up in the first paint; after 3 s they show in any case (nuform.css)
-		if ($mode === 'edit' && !$design && $body !== '') $body = preg_replace('/class="tab-content /', 'class="tab-content nuEditJsWait ', $body, 1) ?? $body;
+		if ($mode === 'edit' && !$design && $body !== '') {
+			$body = preg_replace('/class="tab-content /', 'class="tab-content nuEditJsWait ', $body, 1) ?? $body;
+			if (str_starts_with($body, '<div class="nuAllTabs ')) $body = '<div class="nuEditJsWait nuAllTabs ' . substr($body, strlen('<div class="nuAllTabs '));
+		}
 		// no withheld / masked values in the title; a record Before Edit refused shows only the form's name
 		$title = $errors ? $meta->description() : $meta->breadcrumb($isNew, NuFieldAccess::scrubHash($meta, $hash));
 		// 'own' = the form's own list, added although the record was not opened from it: nuBuilder Forte has no such breadcrumb, so

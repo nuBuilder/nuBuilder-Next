@@ -226,6 +226,16 @@ final class NuAudit
 		return $out;
 	}
 
+	/**
+	 * A deleted record: its old values are for users who may delete records of the form, or see the audit trail – a record that is gone
+	 * can no longer be checked against the user's list or Before Edit. true = not deleted, or allowed.
+	 */
+	public static function deletedAllowed(NuFormMeta $meta, string $recordId): bool
+	{
+		if (NuAcl::can($meta->id, 'delete') || NuAcl::can(NuAcl::FORM_AUDIT) || !nu_db()->tableExists(self::TABLE)) return true;
+		return !nu_db()->value('SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE table_name = ? AND record_id = ? AND action = ?', [$meta->table(), $recordId, 'delete']);
+	}
+
 	// ================================================================= restore
 
 	/**
@@ -277,7 +287,9 @@ final class NuAudit
 		$rid = (string)$a['record_id'];
 		// the user must see the record and – for one value – see and change that field on the form (security review)
 		$main = strcasecmp($table, $meta->table()) === 0 ? $rid : (string)$a['parent_id'];
-		if ($main !== '' && NuRecord::load($meta, $main) !== null && !NuRecord::visible($meta, $main)) throw new RuntimeException(t('err_forbidden'));
+		$there = $main === '' || NuRecord::load($meta, $main) !== null;
+		if (!$there && !self::deletedAllowed($meta, $main)) throw new RuntimeException(t('err_forbidden'));
+		if ($main !== '' && $there && (!NuRecord::visible($meta, $main) || !NuRecord::openable($meta, $main))) throw new RuntimeException(t('err_forbidden'));
 		$cols = self::formColumns($meta);
 		if ($cols !== null && $a['action'] !== 'delete') {
 			$o = $cols[strtolower($table)][strtolower((string)$a['column_name'])] ?? null;

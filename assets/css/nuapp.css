@@ -805,6 +805,7 @@ button.nuPagerCur:focus-visible { outline: 2px solid var(--bs-focus-ring-color);
 	.nuPagerFirst, .nuPagerLast { padding-inline-start: .5rem; padding-inline-end: .5rem; }
 	.nuPagerCur { padding: .3rem .6rem; }
 }
+@media (max-width: 359.98px) { .nuPagerFirst, .nuPagerLast { display: none; } }
 @media print { .nuListFooter { position: static; box-shadow: none; } .nuPager { display: none; } }
 
 /* list tables (nuBuilder Next lists, form browse): flat body with zebra stripes, accent tint on clickable rows (Table Style Specification) */

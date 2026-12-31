@@ -262,8 +262,8 @@ function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $side
 				<?php if (!empty($u['demo'])): // demo mode (core/nudemo.php) ?>
 					<span class="badge nuDemoBadge" title="<?= h(t('demo_badge_hint')) ?>"><i class="bi bi-eye me-1"></i><?= h(t('demo_badge')) ?></span>
 				<?php endif; ?>
-				<?php if (NuAdmin::any()): // search, also Ctrl+K (assets/js/nupalette.js) – also for admin roles
-					$palT = []; foreach (['pal_title', 'pal_placeholder', 'pal_none', 'pal_hint', 'pal_recent', 'pal_keys', 'pal_loading', 'pal_failed'] as $pk) $palT[$pk] = t($pk); ?>
+				<?php if ($u): // search, also Ctrl+K (assets/js/nupalette.js): users find their own tiles
+					$palT = []; foreach (['pal_title', 'pal_placeholder', 'pal_none', 'pal_hint', 'pal_recent', 'pal_keys', 'pal_loading', 'pal_failed'] as $pk) $palT[$pk] = t($pk . (!NuAdmin::any() && in_array($pk, ['pal_placeholder', 'pal_hint'], true) ? '_user' : '')); ?>
 					<button type="button" class="btn btn-sm btn-outline-secondary" id="nuPaletteBtn" title="<?= h(t('pal_title')) ?> (Ctrl+K)" aria-label="<?= h(t('pal_title')) ?>"
 						data-url="<?= h(nu_url('palette')) ?>" data-vendor="<?= h(nu_url('vendor')) ?>" data-csrf="<?= h(nu_csrf_token()) ?>"
 							data-t="<?= h(json_encode($palT, JSON_UNESCAPED_UNICODE)) ?>"><i class="bi bi-search"></i></button>
@@ -565,7 +565,7 @@ function nu_layout_end(string $extraBody = '', bool $bare = false): void
 <script src="<?= nu_asset('assets/js/nuutil.js') ?>"></script>
 <script src="<?= nu_asset('assets/js/nuapp.js') ?>"></script>
 <?= NuCustomCode::page() !== 'form' ? nu_plugin_tags('js') . NuCustomCode::jsTag() : '' /* plugins + Global JS – form pages load them in pages/nuform.php before Setup → Header */ ?>
-<?php if (!$bare && NuAdmin::any()): ?><script src="<?= nu_asset('assets/js/nupalette.js') ?>"></script><?php endif; ?>
+<?php if (!$bare && NuAuth::user()): ?><script src="<?= nu_asset('assets/js/nupalette.js') ?>"></script><?php endif; ?>
 <?php if (!$bare && !empty($GLOBALS['nu_bell_on'])): ?><script src="<?= nu_asset('assets/js/nunotify.js') ?>"></script><?php endif; ?>
 <?php if (!$bare && !empty($GLOBALS['nu_dbg_on'])): ?><script src="<?= nu_asset('assets/js/nudebugbell.js') ?>"></script><?php endif; ?>
 <?php if (NuSidebar::$drawn): ?><script src="<?= nu_asset('assets/js/nusidebar.js') ?>"></script><?php endif; ?>

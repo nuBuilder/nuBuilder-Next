@@ -185,6 +185,7 @@
 		var el = g(id);
 		if (el && el.getAttribute('data-nu-type') === 'lookup') el = g(id + 'code') || el;
 		if (!el) return false;
+		allTabsReveal(el);
 		var pane = el.closest('.nuTabPane');
 		if (pane && !pane.classList.contains('active')) nuSelectTab(g(pane.getAttribute('aria-labelledby')));
 		setTimeout(function () { if (el.tomselect) el.tomselect.focus(); else el.focus(); }, pane ? 160 : 0);

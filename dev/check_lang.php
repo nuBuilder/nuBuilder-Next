@@ -57,5 +57,14 @@ foreach (array_keys($en) as $k) {
 	$unref[] = $k;
 }
 if ($unref) echo 'note: ' . count($unref) . ' key(s) without a reference (remove them, or name them where they are built): ' . implode(', ', $unref) . "\n";
+// English texts changed after they were translated: the other languages may still carry the old meaning. dev/lang-seen.json holds a short hash
+// of the English text per key; look at the ten translations, then  php dev/check_lang.php --seen  records the English as it is now.
+$seenFile = __DIR__ . '/lang-seen.json';
+$now = array_map(static fn($v) => substr(md5((string)$v), 0, 8), $en);
+if (in_array('--seen', $argv, true)) file_put_contents($seenFile, json_encode($now, JSON_PRETTY_PRINT) . "\n");
+$seen = is_file($seenFile) ? (array)json_decode((string)file_get_contents($seenFile), true) : [];
+if (array_diff_key($now, $seen) || array_diff_key($seen, $now)) @file_put_contents($seenFile, json_encode(array_intersect_key($seen, $now) + $now, JSON_PRETTY_PRINT) . "\n");   // new and removed keys
+$changed = array_keys(array_filter($now, static fn($h, $k) => isset($seen[$k]) && $seen[$k] !== $h, ARRAY_FILTER_USE_BOTH));
+if ($changed) echo 'note: English changed since the translations were checked (then: php dev/check_lang.php --seen): ' . implode(', ', $changed) . "\n";
 echo $bad ? "$bad language file(s) need work\n" : count($en) . " keys – all languages complete (language variants ok)\n";
 exit($bad ? 1 : 0);

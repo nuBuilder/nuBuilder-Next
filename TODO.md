@@ -4,6 +4,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Decisions for the owner
 
+- [ ] **Findings of the end-user test** (0.8.1730 / 0.8.1731) – all points are built; on existing installations please switch on *Records only through
+  the form's list* (Security check) and try the forms. Please verify: e-mail fields are now checked (off per form: design mode → Data).
 - [ ] **TCPDF ends on 31 December 2027** (0.8.1726) – announced by its author with 7.1.4: until then only security and critical fixes, afterwards
   nothing; its successor is `tecnickcom/tc-lib-pdf`, which TCPDF 7 already uses inside (and which is in our pack). Options: 1 move the report
   engine to tc-lib-pdf during 2027 and keep the `$pdf` calls of TCPDF for code of the applications (recommended) · 2 keep the last TCPDF 7 pack
@@ -196,6 +198,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Forms and design mode
 
+- [ ] **Objects on all tabs** (0.8.1729) – please verify on real forms: *Layout → Show on → All tabs* above and below the tabs, with fixed positions and
+  with form code that moves objects; the folded area on a phone; the switch for scrolling. Open idea: a read-only line with the key facts of the view mode above the tabs.
 - [ ] **Content box with tabs** (0.8.1728, a wish from the forum) – a container content box whose objects are spread over tabs of its own, so that only this
   area of the form switches. Today: container boxes that fold, form tabs, `nuShow` / `nuHide`. Open: how many tabs, sub-forms inside, what nuBuilder Forte shows (it
   ignores the box's tabs, so objects of different tabs in the same place would overlap there).

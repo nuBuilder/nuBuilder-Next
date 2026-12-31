@@ -216,6 +216,10 @@ html.nuDsDockDrag .nuDsPanel { opacity: .85; box-shadow: 0 .75rem 2rem rgba(0, 0
 .nuDsTabHidden .nuTab { font-style: italic; color: var(--bs-secondary-color) !important; }   /* usability review G10: was opacity .55 (contrast) */
 .nuDsTabsWrap { display: flex; align-items: flex-end; gap: .25rem; border-bottom: var(--bs-nav-tabs-border-width, 1px) solid var(--bs-border-color); }
 .nuDsTabsWrap > .nuTabHolder { flex: 0 1 auto; min-width: 0; border-bottom: 0; }
+/* objects shown on all tabs: the area is named while designing; the tab's own canvas is not cut, so its free room stays reachable */
+html.nuDesigning .nuAllTabs::before { content: attr(aria-label); display: block; padding: .35rem 1rem 0; font-size: .75rem; color: var(--bs-secondary-color); }
+html.nuDesigning .nuTabPane > .nuAbsoluteCanvas { margin-top: 0 !important; }
+.nuDsTreeAll { color: var(--bs-primary); }
 .nuDsTabAdd { margin-bottom: .25rem; color: var(--bs-secondary-color); }
 .nuDsTabInput { width: 11rem; height: 1.8rem; }
 .nuDsMenu { position: fixed; z-index: 2600; min-width: 13rem; }

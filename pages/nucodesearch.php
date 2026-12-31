@@ -8,7 +8,8 @@ defined('NU_ROOT') || exit;
  * list_key codesearch, per user). Read only – nothing typed here runs. The globeadmin or the admin right Code search.
  */
 if (!NuCodeSearch::allowed()) {
-	if (nu_is_post()) { http_response_code(403); exit; }
+	http_response_code(403);
+	if (nu_is_post()) exit;
 	nu_fatal(t('err_forbidden'), '', true);
 }
 nu_time_limit(120);

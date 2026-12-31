@@ -1229,3 +1229,168 @@ T.review_side_panes = async (s) => {
 		expect(r.main <= r.pane + 1, 'AI pane: ' + JSON.stringify(r));
 	} finally { await p.setViewportSize(size); }
 };
+
+// a record the form refuses in Before Edit is refused by its history page too, nothing of it is restored from another record's history,
+// and row details answer only for rows of the user's list – also without the setting "Records only through the form's list"
+T.review_foreign_record = async (s) => {
+	const keep = sql("SELECT zzzzsys_php_id, sph_php FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_BE'"), had = keep !== '';
+	const old = sql("SELECT HEX(sph_php) FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_BE'"), name = sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = 'sample_cus_02'");
+	const browse = sql("SELECT HEX(sfo_browse_sql) FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'"), json = sql("SELECT HEX(sfo_json) FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+	const set = sql("SELECT HEX(setting_value) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'security'");
+	const code = "if ('#USER_ID#' !== 'globeadmin' && '#RECORD_ID#' === 'sample_cus_02') { nuDisplayError('Not your customer'); }";
+	let u;
+	try {
+		await open(s.ga, 'index.php?p=form&f=samplecustomer&r=sample_cus_02');
+		await s.ga.fill('#cus_name', 'E2E SECRET NAME'); await s.ga.click('#nuSaveButton'); await s.ga.waitForLoadState('networkidle'); await s.ga.waitForTimeout(700);
+		// a deleted record: its history is not for users without the right to delete
+		sql("INSERT INTO sample_customer (sample_customer_id, cus_code, cus_name, cus_notes) VALUES ('e2e_del', 'E2EDEL', 'gone', 'E2E CONFIDENTIAL')");
+		await open(s.ga, 'index.php?p=form&f=samplecustomer&r=e2e_del');
+		await s.ga.evaluate(() => NuUtil.post('index.php?p=formapi', {action: 'delete', form_id: 'samplecustomer', record_id: 'e2e_del'}));
+		const an = await login('sample_anna', 'Test1234!'), dh = await an.goto(BASE + 'index.php?p=audithistory&f=samplecustomer&r=e2e_del');
+		expect(dh.status() === 403, 'a viewer reads the history of a deleted record: ' + dh.status()); await an.context().close();
+		await open(s.ga, 'index.php?p=audithistory&f=samplecustomer&r=e2e_del');
+		expect(/E2E CONFIDENTIAL/.test(await s.ga.innerText('body')), 'the globeadmin does not see the history of a deleted record');
+		const audit = sql("SELECT zzzzsys_nunext_audit_id FROM zzzzsys_nunext_audit WHERE record_id = 'sample_cus_02' AND new_value = 'E2E SECRET NAME' LIMIT 1");
+		expect(audit !== '', 'the change is not in the audit trail');
+		if (had) sql("UPDATE zzzzsys_php SET sph_php = '" + code.replace(/'/g, "''") + "' WHERE zzzzsys_php_id = 'samplecustomer_BE'");
+		else sql("INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_php, sph_zzzzsys_form_id, sph_system) VALUES ('samplecustomer_BE', 'samplecustomer_BE', '" + code.replace(/'/g, "''") + "', 'samplecustomer', '1')");
+		sql("UPDATE zzzzsys_nunext_setting SET setting_value = REPLACE(setting_value, '\"record_check\":true', '\"record_check\":false') WHERE zzzzsys_nunext_setting_id = 'security'");
+		u = await login('sample_carla', 'Test1234!');
+		await open(u, 'index.php?p=form&f=samplecustomer&r=sample_cus_02');
+		expect(/Not your customer/.test(await u.innerText('body')), 'Before Edit did not refuse the record');
+		const h = await u.goto(BASE + 'index.php?p=audithistory&f=samplecustomer&r=sample_cus_02'), txt = await u.innerText('body');
+		expect(h.status() === 403 && !/SECRET/.test(txt), 'the history shows a refused record: ' + h.status());
+		await open(u, 'index.php?p=audithistory&f=samplecustomer&r=sample_cus_01');
+		await u.evaluate(async (id) => {
+			const b = new URLSearchParams({action: 'restore', id: id, _csrf: NuUtil.csrf()});
+			await fetch(location.href, {method: 'POST', body: b, credentials: 'same-origin'});
+		}, audit);
+		expect(sql("SELECT cus_name FROM sample_customer WHERE sample_customer_id = 'sample_cus_02'") === 'E2E SECRET NAME', 'a value of a refused record was restored');
+		// row details: a list without this customer
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = \"SELECT * FROM sample_customer WHERE sample_customer_id <> 'sample_cus_02' ORDER BY cus_code\", sfo_json = '{\"nunext\":{\"details\":{\"subs\":[\"t:sample_order:ord_sample_customer_id\"]}}}' WHERE zzzzsys_form_id = 'samplecustomer'");
+		await open(u, 'index.php?p=form&f=samplecustomer');
+		const d = await u.evaluate(async () => {
+			const one = (r) => NuUtil.post('index.php?p=formapi', {action: 'details', form_id: 'samplecustomer', record_id: r, list: ''});
+			return [await one('sample_cus_02'), await one('sample_cus_01')];
+		});
+		expect(d[0].ok && d[0].total === 0, 'row details of a record outside the list: ' + JSON.stringify(d[0]).slice(0, 160));
+	} finally {
+		if (u) await u.context().close();
+		sql("DELETE FROM sample_customer WHERE sample_customer_id = 'e2e_del'");
+		if (had) sql("UPDATE zzzzsys_php SET sph_php = CONVERT(UNHEX('" + old + "') USING utf8mb4) WHERE zzzzsys_php_id = 'samplecustomer_BE'"); else sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'samplecustomer_BE'");
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = CONVERT(UNHEX('" + browse + "') USING utf8mb4), sfo_json = " + (json === 'NULL' || json === '' ? 'NULL' : "CONVERT(UNHEX('" + json + "') USING utf8mb4)") + " WHERE zzzzsys_form_id = 'samplecustomer'");
+		sql("UPDATE sample_customer SET cus_name = '" + name.replace(/'/g, "''") + "' WHERE sample_customer_id = 'sample_cus_02'");
+		if (set !== '') sql("UPDATE zzzzsys_nunext_setting SET setting_value = CONVERT(UNHEX('" + set + "') USING utf8mb4) WHERE zzzzsys_nunext_setting_id = 'security'");
+	}
+};
+
+// messages a user can act on: a text too long / a number too large for its column names the field; the session is gone → 401 with a hint,
+// after a sign-in in another tab the open form saves; the code search refuses a normal user with 403
+T.review_save_messages = async (s) => {
+	const u = await login('sample_carla', 'Test1234!'), ctx = u.context();
+	try {
+		sql("INSERT INTO sample_product (sample_product_id, pro_code, pro_name) VALUES ('e2e_msg', 'E2EMSG', 'message test')");
+		await open(u, 'index.php?p=form&f=sampleproduct&r=e2e_msg');
+		const text = () => u.evaluate(() => document.body.innerText), shut = async () => { await u.evaluate(() => { document.querySelectorAll('.jconfirm-buttons button').forEach(b => b.click()); if (window.nuMessageRemove) nuMessageRemove(true); }); await u.waitForTimeout(400); };
+		if (!process.env.SQLITE) {                                // SQLite keeps any length and size
+			await u.fill('#pro_code', 'X'.repeat(60)); await u.click('#nuSaveButton'); await u.waitForTimeout(900);
+			expect(/the text is too long \(at most 20 characters\)/.test(await text()), 'too long: ' + (await text()).slice(-300));
+			await shut(); await u.fill('#pro_code', 'E2EMSG'); await u.fill('#pro_price', '99999999999999999999'); await u.click('#nuSaveButton'); await u.waitForTimeout(900);
+			expect(/the number is too large or too small/.test(await text()), 'too large: ' + (await text()).slice(-300));
+		}
+		await shut(); await u.fill('#pro_price', '5'); await u.fill('#pro_name', 'typed before the session ended');
+		await ctx.clearCookies(); await u.click('#nuSaveButton'); await u.waitForTimeout(1200);
+		expect(/session has expired[\s\S]*new tab/.test(await text()) && await u.inputValue('#pro_name') === 'typed before the session ended', 'ended session: ' + (await text()).slice(-300));
+		await shut();
+		const t = await ctx.newPage(); await t.goto(BASE + 'index.php?p=login'); await t.fill('#username', 'sample_carla'); await t.fill('#password', 'Test1234!');
+		await Promise.all([t.waitForLoadState('networkidle'), t.click('form button[type=submit]:not([name=demo_user])')]); await t.close();
+		await u.click('#nuSaveButton'); await u.waitForLoadState('networkidle'); await u.waitForTimeout(1200);
+		expect(sql("SELECT pro_name FROM sample_product WHERE sample_product_id = 'e2e_msg'") === 'typed before the session ended', 'not saved after signing in again');
+		await open(u, 'index.php?p=form&f=sampleproduct&r=e2e_nothere');
+		await u.fill('#pro_code', 'E2ENONE'); await u.fill('#pro_name', 'nowhere'); await u.click('#nuSaveButton'); await u.waitForTimeout(900);
+		expect(!/Changes saved/.test(await text()) && (await text()).split('There is no record with this ID').length === 3, 'a save without a record looks successful: ' + (await text()).replace(/\s+/g, ' ').slice(0, 700));
+		const r = await ctx.request.get(BASE + 'index.php?p=codesearch');
+		expect(r.status() === 403, 'code search for a normal user: ' + r.status());
+	} finally {
+		sql("DELETE FROM sample_product WHERE sample_product_id = 'e2e_msg'");
+		await ctx.close();
+	}
+};
+
+// small points of the end-user test: an impossible date is said, e-mail fields are checked (off per form), the delete box of the blank
+// sub-form row stays hidden until the row holds something, a list column as plain text, a message on load leaves the focus in the first
+// field, messages at the bottom on phones
+T.review_small_points = async (s) => {
+	const html = '<b>bold</b> <img src="https://example.com/x.png">';
+	const col = sql("SELECT zzzzsys_browse_id FROM zzzzsys_browse WHERE sbr_zzzzsys_form_id = 'samplecustomer' AND sbr_title = 'Name'");
+	// nuBuilder Forte's column; without it the setting is kept in sbr_json
+	const own = sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'zzzzsys_browse' AND column_name = 'sbr_html'") !== '0';
+	const json = sql("SELECT HEX(COALESCE(sfo_json, '')) FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+	sql("INSERT INTO sample_customer (sample_customer_id, cus_code, cus_name, cus_email) VALUES ('e2e_small', 'E2ESMALL', '" + html + "', 'old value')");
+	const u = await login('sample_carla', 'Test1234!');
+	const text = () => u.evaluate(() => document.body.innerText);
+	try {
+		await open(u, 'index.php?p=form&f=samplecustomer&r=e2e_small');
+		await u.fill('#cus_phone', '+1 555 000 1111'); await u.click('#nuSaveButton'); await u.waitForLoadState('networkidle'); await u.waitForTimeout(700);
+		expect(/000 1111/.test(sql("SELECT cus_phone FROM sample_customer WHERE sample_customer_id = 'e2e_small'")), 'an old e-mail value stops the save of another field');
+		await u.fill('#cus_email', 'not-an-email'); await u.click('#nuSaveButton'); await u.waitForTimeout(900);
+		expect(/not a valid e-mail address/.test(await text()), 'e-mail not checked');
+		await u.evaluate(() => nuMessageRemove(true));
+		await u.fill('#cus_email', 'a@example.com; Bob <bob@müller.example>'); await u.click('#nuSaveButton'); await u.waitForLoadState('networkidle'); await u.waitForTimeout(700);
+		expect(/^a@example.com; Bob/.test(sql("SELECT cus_email FROM sample_customer WHERE sample_customer_id = 'e2e_small'")), 'several addresses refused');
+		sql("UPDATE zzzzsys_form SET sfo_json = '{\"nunext\":{\"email_check\":false}}' WHERE zzzzsys_form_id = 'samplecustomer'");
+		await open(u, 'index.php?p=form&f=samplecustomer&r=e2e_small');
+		await u.fill('#cus_email', 'free text'); await u.click('#nuSaveButton'); await u.waitForLoadState('networkidle'); await u.waitForTimeout(700);
+		expect(sql("SELECT cus_email FROM sample_customer WHERE sample_customer_id = 'e2e_small'") === 'free text', 'the switch per form does not work');
+		// list column: HTML drawn, then as plain text (set in design mode)
+		await open(u, 'index.php?p=form&f=samplecustomer&q=E2ESMALL');
+		expect(await u.locator('#nuBrowseTable tbody b').count() === 1, 'HTML of a list value not drawn');
+		await open(s.ga, 'index.php?p=form&f=samplecustomer&design=1');
+		const r = await s.ga.evaluate(async (id) => {
+			const cols = nuNext.design.browse || [];
+			return {n: cols.length, id: id};
+		}, col);
+		expect(r.id !== '', 'no column Name');
+		await s.ga.click('#nuBrowseTable thead th:nth-child(2)'); await s.ga.waitForTimeout(500);
+		const box = s.ga.locator('[data-key="sbr_html"] input, input[data-key="sbr_html"], #nuDsF_sbr_html').first();
+		expect(await box.count() === 1, 'no switch "Show as plain text" in the column panel');
+		await box.click(); await s.ga.waitForLoadState('networkidle'); await s.ga.waitForTimeout(1500);
+		const p = s.ga.locator('#nuDsPublish'); await p.click(); await s.ga.waitForTimeout(1500);
+		if (await s.ga.locator('#nuDsPubOk').isVisible()) { await s.ga.click('#nuDsPubOk'); await s.ga.waitForTimeout(2500); }
+		expect((own ? sql("SELECT sbr_html FROM zzzzsys_browse WHERE zzzzsys_browse_id = '" + col + "'") : (/"html":"text"/.test(sql("SELECT sbr_json FROM zzzzsys_browse WHERE zzzzsys_browse_id = '" + col + "'")) ? 'text' : '')) === 'text', 'plain text not stored');
+		await open(u, 'index.php?p=form&f=samplecustomer&q=E2ESMALL');
+		expect(await u.locator('#nuBrowseTable tbody b').count() === 0 && /<b>bold<\/b>/.test(await text()), 'value not shown as plain text');
+		// a new order: focus, blank row, date
+		await open(u, 'index.php?p=form&f=sampleorder&r=-1'); await u.waitForTimeout(500);
+		expect(await u.locator('#nuMessageDiv').count() === 1 && await u.evaluate(() => document.activeElement.id) === 'ord_number', 'focus: ' + await u.evaluate(() => document.activeElement.id));
+		expect(!await u.locator('#sample_items000nuDelete').isVisible(), 'delete box of the blank row shown');
+		await u.fill('#sample_items000ori_qty', '2'); await u.press('#sample_items000ori_qty', 'Tab'); await u.waitForTimeout(300);
+		expect(await u.locator('#sample_items000nuDelete').isVisible() && !await u.isChecked('#sample_items000nuDelete') && !await u.locator('#sample_items001nuDelete').isVisible(), 'delete box after typing');
+		await u.fill('#ord_date', '31.02.2026'); await u.press('#ord_date', 'Tab'); await u.waitForTimeout(400);
+		expect(/31\.02\.2026.{2,4}is not a valid date/.test(await text()) && await u.inputValue('#ord_date') === '', 'impossible date not said');
+		await u.setViewportSize({width: 390, height: 800});
+		await u.evaluate(() => { nuMessage('below'); });
+		expect(await u.evaluate(() => document.getElementById('nuMessageDiv').getBoundingClientRect().top) > 500, 'message not at the bottom on a phone');
+	} finally {
+		sql("DELETE FROM sample_customer WHERE sample_customer_id = 'e2e_small'");
+		sql('UPDATE zzzzsys_browse SET ' + (own ? 'sbr_html = NULL' : 'sbr_json = NULL') + " WHERE zzzzsys_browse_id = '" + col + "'");
+		sql("UPDATE zzzzsys_form SET sfo_json = " + (json === '' ? 'NULL' : "CONVERT(UNHEX('" + json + "') USING utf8mb4)") + " WHERE zzzzsys_form_id = 'samplecustomer'");
+		await u.context().close();
+	}
+};
+
+// Ctrl+K for users without an admin role: their own tiles, nothing of the administration
+T.review_user_palette = async () => {
+	const u = await login('sample_carla', 'Test1234!');
+	try {
+		await open(u, 'index.php?p=form&f=samplecustomer');
+		const j = await u.evaluate(() => NuUtil.get('index.php?p=palette'));
+		expect(j.ok && j.items.length > 0 && !j.items.some(i => /p=(users|procedures|forms|settings|update|access|builder)\b/.test(i.url)), 'entries: ' + j.items.map(i => i.url).join(' '));
+		await u.keyboard.press('Control+k'); await u.waitForSelector('#nuPalette.show'); await u.waitForTimeout(400);
+		await u.keyboard.type('products'); await u.waitForTimeout(400); await u.keyboard.press('Enter'); await u.waitForURL(/f=sampleproduct/);
+		const a = await login('sample_anna', 'Test1234!');
+		const k = await a.evaluate(() => NuUtil.get('index.php?p=palette'));
+		expect(!JSON.stringify(k.items).includes('p=users') && !JSON.stringify(k.items).includes('p=procedures'), 'administration in the search of a user');
+		await a.context().close();
+	} finally { await u.context().close(); }
+};

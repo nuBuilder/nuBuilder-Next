@@ -1,4 +1,4 @@
-# nuBuilder Next 0.8.1728 – a modern front end for nuBuilder Forte 4
+# nuBuilder Next 0.8.1731 – a modern front end for nuBuilder Forte 4
 
 **An open-source, low-code platform for building and running web-based database applications – built on nuBuilder Forte 4.**
 
@@ -34,7 +34,7 @@ The full list: [FEATURES.md](FEATURES.md).
 ## Requirements
 
 - PHP 8.1 or newer (8.3 or newer recommended, tested up to 8.6) with `pdo_mysql`, `pdo_sqlsrv` or `pdo_sqlite`, `mbstring`, `openssl`, `zip` and `sodium`
-- MySQL / MariaDB, SQL Server or SQLite – a new, empty database or an existing nuBuilder Forte 4.9 database
+- MySQL / MariaDB, SQL Server or SQLite – a new, empty database or an existing nuBuilder Forte 4 database (versions before 4.9 are brought to 4.9)
 - Apache with `AllowOverride All`, or nginx with the rules from the documentation
 
 ## Install

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1728');
+define('NU_VERSION', '0.8.1731');
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -116,7 +116,7 @@ const NU_AUTOLOAD = [
 		'NuJquery' => 'core/nujquery.php', 'NuPwPolicy' => 'core/nupwpolicy.php', 'NuHtmlClean' => 'core/nuhtmlclean.php',
 		'NuConflict' => 'core/form/nuconflict.php', 'NuFormSpec' => 'core/form/nuformspec.php', 'NuAiContext' => 'core/form/nuaicontext.php',
 		'NuFormRules' => 'core/form/nurules.php', 'NuSelectSource' => 'core/form/nuselectsource.php', 'NuSqlCheck' => 'core/nusqlcheck.php',
-		'NuOnProcess' => 'core/form/nuonprocess.php', 'NuPrintView' => 'core/form/nuprintview.php', 'NuResponsive' => 'core/form/nuresponsive.php', 'NuContainer' => 'core/form/nucontainer.php',
+		'NuOnProcess' => 'core/form/nuonprocess.php', 'NuPrintView' => 'core/form/nuprintview.php', 'NuResponsive' => 'core/form/nuresponsive.php', 'NuContainer' => 'core/form/nucontainer.php', 'NuAllTabs' => 'core/form/nualltabs.php',
 		'NuXlsx' => 'core/nuxlsx.php', 'NuXlsxStream' => 'core/nuxlsxstream.php', 'NuDataExport' => 'core/nudataexport.php',
 		'NuPermType' => 'core/nupermtype.php', 'NuFormEveryone' => 'core/nuformeveryone.php', 'NuFormStatus' => 'core/nuformstatus.php',
 		'NuSpreadsheet' => 'core/nuspreadsheet.php', 'NuXlsxSheet' => 'core/nuxlsx.php', 'NuXlsxCell' => 'core/nuxlsx.php',
@@ -843,7 +843,7 @@ function nu_csrf_field(): string
 	return '<input type="hidden" name="_csrf" value="' . h(nu_csrf_token()) . '">';
 }
 
-function nu_csrf_verify(): void
+function nu_csrf_verify(bool $json = false): void
 {
 	$sent = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
 	if (!nu_csrf_valid($sent)) {
@@ -851,6 +851,12 @@ function nu_csrf_verify(): void
 		if (($_GET['p'] ?? '') === 'login') {
 			nu_flash('warning', t('login_form_expired'));
 			nu_redirect(NuAuth::loginUrl(is_string($_POST['next'] ?? null) ? $_POST['next'] : (is_string($_GET['next'] ?? null) ? $_GET['next'] : null)));
+		}
+		if ($json) {
+			// a form that stayed open over a new sign-in: with the new token the same user saves without typing again (nuruntime.js)
+			$u = ($_GET['p'] ?? '') === 'formapi' ? NuAuth::user() : null;
+			nu_json(['ok' => false, 'errors' => [['message' => t('err_csrf') . '. ' . t('err_csrf_hint'), 'field' => '']], 'error' => t('err_csrf')]
+				+ ($u ? ['csrf' => nu_csrf_token(), 'user' => (string)$u['id']] : []), 400);
 		}
 		http_response_code(400);
 		nu_fatal(t('err_csrf'), t('err_csrf_hint'), true);

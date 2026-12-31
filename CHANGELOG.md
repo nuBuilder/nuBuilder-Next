@@ -3,6 +3,43 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1731 – End-user test: small points, release gate
+- **Dates**: a date that does not exist (31.02.) still empties the field, as in nuBuilder Forte, but a message now names what was typed; *Save* waits
+  until it has been seen.
+- **E-mail fields** (input type E-mail) must hold an address when they are changed – one, or several separated by commas or semicolons. Design
+  mode → *Data* → *Check e-mail fields* switches it off for a form.
+- **Lists**: design mode → column → *Show as plain text* shows a value as it was typed instead of drawing HTML in it; recommended for columns that
+  users fill in freely (nuBuilder Forte's own column setting).
+- **Search for everyone**: Ctrl+K and the magnifier in the top bar now also work for users without an admin role; they find the tiles of their own
+  tile page and their help pages.
+- Sub-forms: the *Delete* box of the empty last row appears once the row holds something.
+- A message shown by a form's code while it opens no longer takes the focus from the first field; on phones messages appear at the bottom, not over
+  the record's buttons.
+- Searchable drop-down lists open upwards when there is no room below them, e.g. at the lower edge of the design panel.
+- Everything since 0.8.1728: objects on all tabs (0.8.1729), the record history, saving and translations (0.8.1730).
+
+## 0.8.1730 – Record history, saving and translations
+- **Security**: the history of a record (audit trail) and *Restore* now ask the form first. A record that the form's *Before Edit* refuses is
+  refused there too, and the history of a deleted record is only for users who may delete records of the form or see the audit trail. Row details
+  of a list answer only for rows of the user's list.
+- **Signed out while editing**: *Save* now says that the session has ended and that the entries stay in the form. After signing in again in another
+  tab, *Save* works in the open form (before: "HTTP 400").
+- Saving a text that is too long or a number that is too large names the field and the limit (before: "An unexpected error occurred").
+- A form opened under an ID without a record no longer says "Changes saved" when nothing could be saved.
+- Code search: a user without the right gets "Access denied" instead of an error 500. Lists fit on screens of 320 px.
+- **Translations**: all texts whose English had changed later are up to date in every language, about 600 corrections in total – Spanish addresses
+  the reader the same way everywhere, Arabic and Chinese use one word for tile and account. The help is complete in ten languages.
+- Documentation, tutorial, README and feature list checked against the program and corrected.
+
+## 0.8.1729 – Objects on all tabs
+- **Objects on all tabs**: a field, button, HTML object or a whole content box can stay in view whichever tab is open. Design mode → *Layout* →
+  *Show on: All tabs*, for one or several selected objects, then the place: above the tabs, or below them on top of each tab. The object exists
+  only once, so saving, checks, events and form code work as before. nuBuilder Forte shows it on its own tab only.
+- On phones the area is one row with the values of its fields; a tap opens it. It is open by itself on a new record and when a required
+  field in it is empty or wrong.
+- New switch per form (*Form → Layout*): keep objects on all tabs in view while scrolling. Off by default.
+- Design mode: *Test e-mails*, the tile's icon and colour and *Outdated values in drop-downs* are now also stored when a form is saved without a draft.
+
 ## 0.8.1728 – Updating: folders are checked first, open steps are finished
 - Updating: **every folder the update writes into is checked first**, before the backup is made and before anything is changed. Folders that
   belong to another user (usually because an earlier update was started as root) are named, with the command that fixes it. Before, only the main folders

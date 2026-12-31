@@ -14,6 +14,7 @@
 	'use strict';
 
 	var N = window.nuNext || {};
+	N.starting = true;                                                // until nuNextStart is done: the first field gets the focus, not a message box
 	var $ = window.jQuery;
 	// nuBuilder Forte's id of the loaded page (index.php: Date.now()); form code compares it with parent.nuDocumentID to know
 	// whether it runs inside a popup / framed list
@@ -331,7 +332,10 @@
 					if (typeof window[fn] === 'function') { try { window[fn]($(el), before); } catch (x) { reportError(x.message, fn); } }
 				});
 				el.classList.remove('nuNegative');
-				return;
+				// said, unless the application's own hook deals with it: what was typed is gone
+				if (typeof window.nuFormatValueCleared !== 'function' && typeof window.nuFormatValueClearedGlobal !== 'function')
+					nuToast(String(M.date_cleared || '').replace('%s', before), 'warning', 8000, {cls: 'nuDateCleared'});
+				return true;
 			}
 			var formatted = addFormatting(raw, f);
 			if (formatted !== el.value) el.value = formatted;
@@ -803,6 +807,7 @@
 		var el = g(id);
 		if (el && el.getAttribute('data-nu-type') === 'lookup') el = g(id + 'code') || el;
 		if (!el) return false;
+		allTabsReveal(el);
 		var pane = el.closest('.nuTabPane');
 		if (pane && !pane.classList.contains('active')) nuSelectTab(g(pane.getAttribute('aria-labelledby')));
 		setTimeout(function () { if (el.tomselect) el.tomselect.focus(); else el.focus(); }, pane ? 160 : 0);
@@ -858,7 +863,7 @@
 		lines.forEach(function (l) { body.append(put($('<div class="nuMessageLine"></div>'), String(l))); });
 		if (lines.length) box.append(body);
 		$('body').append(box);
-		box.trigger('focus');
+		if (!N.starting) box.trigger('focus');                                // while the page starts the first field keeps the focus (the box is announced)
 		if (timeout) setTimeout(function () { box.fadeOut('slow', function () { box.remove(); }); if (callback) callback(); }, timeout);
 		return box;
 	});
@@ -872,6 +877,7 @@
 		var box = nuMessage(errs.map(function (e) { return esc(e.message || e); }));
 		callHook('nuOnMessage', box, errs);                                  // nuBuilder: (messageDiv, errors)
 		errs.forEach(function (e) { if (e.field) $('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid'); });
+		allTabsReveal();
 		return true;
 	});
 
@@ -981,6 +987,11 @@
 			});
 		})
 			.then(function (res) {
+				// signed in again meanwhile (another tab): the form token is a new one – the same user's request is sent once more with it
+				if (res && res.csrf && !data.csrf_again && String(res.user) === String(N.user.id)) {
+					N.csrf = res.csrf;
+					return call(action, $.extend({}, data, {csrf_again: true}));
+				}
 				// draft preview: Save / Delete write live data – asked once per session, then sent again
 				if (res && res.code === 'preview_confirm' && !data.preview_confirm) {
 					if (!window.confirm((res.errors && res.errors[0] && res.errors[0].message) || '')) return {ok: false, errors: []};
@@ -1917,6 +1928,9 @@
 			applyFormat(this, false);
 			return !NuFormatLib.maskComplete(this.value, this.getAttribute('data-nu-format'));
 		});
+		// Ctrl+S inside a date field: a date that does not exist empties it now – not saved like that before the user has seen it
+		var gone = $('#nuEditForm input[data-nu-format^="D|"].nuEdited, #nuEditForm input[data-nu-format^="D|"]:focus').filter(function () { return applyFormat(this, false) === true; });
+		if (gone.length) { gone[0].focus(); return; }
 		if (incomplete.length) {
 			var el0 = incomplete[0], o = (N.objects || {})[el0.id] || {};
 			nuMessage([esc(String(M.mask_incomplete || '').replace('%s', o.label || el0.getAttribute('data-nu-field') || el0.id))]);
@@ -4057,6 +4071,7 @@
 		var pa = document.querySelector('.nuPhAdd'), ab = g('nuAddButton');   // phones: Add next to the search only while Add exists (form code may hide it)
 		if (pa) pa.hidden = !ab || ab.hidden || ab.style.display === 'none';
 		var on = (phone || forced) && !!document.querySelector('.nuLayout-absolute .nuAbsoluteCanvas');
+		allTabsPhone(phone);
 		html.classList.toggle('nuPhoneStack', on);
 		html.classList.toggle('nuPortrait', on && forced);
 		growHtml(on);
@@ -4409,6 +4424,97 @@
 	var boxTimer = 0;
 	$(window).on('resize', function () { clearTimeout(boxTimer); boxTimer = setTimeout(boxFill, 120); });
 	$(document).on('shown.bs.tab', '.nuTab', function () { setTimeout(boxFill, 30); });
+
+	// =================================================================== objects shown on all tabs (core/form/nualltabs.php)
+	// .nuAllTabs = an area above the tabs or on top of each tab. Phones: folded to one row with the values of its fields; open when a required
+	// field in it is empty or wrong, on a new record, or when the user opened it (remembered per form on this device). Sticky (form setting):
+	// only while the areas together take at most 40 % of the window's height.
+	var ALLTABS_KEY = 'nunext-alltabs:' + ((N.form && N.form.id) || '');
+	function allTabsWraps(area) {
+		return Array.prototype.filter.call(area.querySelectorAll('.nuAllTabsBody .nuWrap'), function (w) { return !w.parentElement.closest('.nuSubform'); });
+	}
+	function allTabsNeeds(area) {
+		if (area.querySelector('.is-invalid')) return true;
+		return Array.prototype.some.call(area.querySelectorAll('[aria-required="true"]'), function (el) {
+			return !el.disabled && !el.closest('[style*="display:none"], [style*="display: none"], .nuHidden') && String(el.value || '').trim() === '';
+		});
+	}
+	function allTabsFold(area, folded) {
+		var bar = area.querySelector(':scope > .nuAllTabsBar');
+		if (!bar) return;
+		area.classList.toggle('nuAllTabsFolded', folded);
+		bar.setAttribute('aria-expanded', folded ? 'false' : 'true');
+		bar.querySelector('.nuAllTabsAct').textContent = folded ? (M.ph_fold_edit || 'Edit') : (M.ph_fold_hide || 'Hide');
+	}
+	function allTabsFill(area) {
+		var bar = area.querySelector(':scope > .nuAllTabsBar');
+		if (!bar) return false;
+		var vals = allTabsWraps(area).filter(function (w) { return !w.classList.contains('nuHidden'); }).map(foldText).filter(function (v) { return v !== ''; });
+		bar.querySelector('.nuAllTabsTitle').textContent = vals[0] || '';
+		bar.querySelector('.nuAllTabsMeta').textContent = vals.slice(1).join(' · ');
+		return vals.length > 0;
+	}
+	function allTabsPhone(phone) {
+		document.querySelectorAll('.nuAllTabs').forEach(function (area) {
+			var bar = area.querySelector(':scope > .nuAllTabsBar');
+			if (!phone) {
+				if (bar) bar.remove();
+				area.classList.remove('nuAllTabsFolded');
+				return;
+			}
+			if (!bar) {
+				bar = document.createElement('button');
+				bar.type = 'button';
+				bar.className = 'nuAllTabsBar';
+				bar.innerHTML = '<span class="nuAllTabsTxt"><span class="nuAllTabsTitle"></span><span class="nuAllTabsMeta"></span></span>'
+					+ '<span class="nuAllTabsAct"></span><i class="bi bi-chevron-down" aria-hidden="true"></i>';
+				area.insertBefore(bar, area.firstChild);
+				bar.addEventListener('click', function () {
+					var open = area.classList.contains('nuAllTabsFolded');
+					if (open) nuStore.set(ALLTABS_KEY, '1'); else nuStore.remove(ALLTABS_KEY);
+					allTabsFill(area);
+					allTabsFold(area, !open);
+				});
+				area.addEventListener('change', function () { allTabsFill(area); });
+				area.addEventListener('input', function () { allTabsFill(area); });
+				// only buttons, HTML or empty fields in it: nothing to show in one row, so it is not folded
+				if (!allTabsFill(area)) { bar.remove(); return; }
+				allTabsFold(area, !(N.is_new || nuStore.get(ALLTABS_KEY) === '1' || allTabsNeeds(area)));
+			}
+		});
+		allTabsStick();
+	}
+	/** Opens the folded area that holds an element – or every area with a field marked as wrong. */
+	function allTabsReveal(el) {
+		document.querySelectorAll('.nuAllTabsFolded').forEach(function (area) {
+			if (el ? area.contains(el) : area.querySelector('.is-invalid')) allTabsFold(area, false);
+		});
+	}
+	function allTabsStick() {
+		var list = Array.prototype.slice.call(document.querySelectorAll('.nuAllTabsSticky')), sum = 0;
+		list.forEach(function (area) { sum += area.offsetHeight; });
+		var loose = document.documentElement.classList.contains('nuDesigning') || sum > window.innerHeight * 0.4, above = 0;
+		list.forEach(function (area) {
+			var v = above + 'px';                              // the area on top of the tabs sticks below the one above them
+			if (area.style.getPropertyValue('--nu-alltabs-off') !== v) area.style.setProperty('--nu-alltabs-off', v);
+			area.classList.toggle('nuAllTabsLoose', loose);
+			above += area.offsetHeight;
+		});
+	}
+	function allTabsWide() {
+		document.querySelectorAll('.nuAllTabsBody').forEach(function (b) {
+			b.classList.remove('nuAllTabsWide');
+			b.classList.toggle('nuAllTabsWide', b.scrollWidth > b.clientWidth + 1);   // a canvas wider than the window scrolls in its area
+		});
+	}
+	if (document.querySelector('.nuAllTabs')) {
+		$(window).on('resize', function () { allTabsWide(); allTabsStick(); });
+		$(function () { setTimeout(function () { allTabsWide(); allTabsStick(); }, 0); });
+		if (typeof window.ResizeObserver === 'function') {
+			var allTabsRO = new window.ResizeObserver(allTabsStick);
+			document.querySelectorAll('.nuAllTabsSticky').forEach(function (a) { allTabsRO.observe(a); });
+		}
+	}
 
 	// =================================================================== searchable / multiple selects (Tom Select)
 	/** nuBuilder Forte 4.9.2: a select whose validation allows no blank has no empty item – with nothing chosen no option is
@@ -7162,13 +7268,14 @@
 			var any = Array.prototype.some.call(this.querySelectorAll('#nuActionHolder > *'), function (el) { return el.offsetWidth > 0 || el.offsetHeight > 0; });
 			this.classList.toggle('nuLaunchEmpty', !any);
 		});
-		$('#nuRECORD.nuEditJsWait').removeClass('nuEditJsWait');   // the record shown once the form's code and the layout ran (pages/nuform.php)
+		$('.nuEditJsWait').removeClass('nuEditJsWait');   // the record shown once the form's code and the layout ran (pages/nuform.php)
 		if (typeof window.nuHScrollScan === 'function') window.nuHScrollScan();   // usability review G5: tabs of three rows or more on phones
 		// first field gets the focus (mouse / trackpad only, see nuFocusFirst in assets/js/nuapp.js) – after nuOnLoad, which may set its own
 		// (in a popup yes, in an iframe object embedded in another form no – it would take the focus away from that form)
 		var embedded = false;
 		if (N.iframe) { try { embedded = !window.frameElement || !window.frameElement.closest('.modal'); } catch (x) { embedded = true; } }
 		if (N.mode === 'edit' && !embedded && window.nuFocusFirst) setTimeout(function () { window.nuFocusFirst(g('nuEditForm')); }, 0);
+		setTimeout(function () { N.starting = false; }, 0);                 // from now on a message box takes the focus (060-messages.js)
 		$(document).on('change', '.nuColumnFilter', function () { if (this.form.requestSubmit) this.form.requestSubmit(); else this.form.submit(); });
 		colFilterSelects(document);
 

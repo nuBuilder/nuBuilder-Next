@@ -25,7 +25,10 @@
 					if (typeof window[fn] === 'function') { try { window[fn]($(el), before); } catch (x) { reportError(x.message, fn); } }
 				});
 				el.classList.remove('nuNegative');
-				return;
+				// said, unless the application's own hook deals with it: what was typed is gone
+				if (typeof window.nuFormatValueCleared !== 'function' && typeof window.nuFormatValueClearedGlobal !== 'function')
+					nuToast(String(M.date_cleared || '').replace('%s', before), 'warning', 8000, {cls: 'nuDateCleared'});
+				return true;
 			}
 			var formatted = addFormatting(raw, f);
 			if (formatted !== el.value) el.value = formatted;

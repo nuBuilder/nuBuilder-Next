@@ -91,6 +91,9 @@
 			applyFormat(this, false);
 			return !NuFormatLib.maskComplete(this.value, this.getAttribute('data-nu-format'));
 		});
+		// Ctrl+S inside a date field: a date that does not exist empties it now – not saved like that before the user has seen it
+		var gone = $('#nuEditForm input[data-nu-format^="D|"].nuEdited, #nuEditForm input[data-nu-format^="D|"]:focus').filter(function () { return applyFormat(this, false) === true; });
+		if (gone.length) { gone[0].focus(); return; }
 		if (incomplete.length) {
 			var el0 = incomplete[0], o = (N.objects || {})[el0.id] || {};
 			nuMessage([esc(String(M.mask_incomplete || '').replace('%s', o.label || el0.getAttribute('data-nu-field') || el0.id))]);

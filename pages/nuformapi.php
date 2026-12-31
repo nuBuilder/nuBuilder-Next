@@ -81,8 +81,8 @@ try {
 			NuFormApiPage::out(NuRecord::delete($meta, $record, $props, $in));
 
 		case 'details':                                    // row details of the list: the related list of one record – reading only
-			// "Records only through the form's list" (record_check): a record the list hides must not leak its sub-form rows here
-			if (!NuRecord::visible($meta, $record)) NuFormApiPage::out(['ok' => true, 'key' => is_string($in['list'] ?? null) ? $in['list'] : '', 'title' => '', 'cols' => [], 'align' => [], 'rows' => [], 'total' => 0, 'more' => false]);
+			// only a row of the list has row details: a record the list hides must not leak its sub-form rows here, whatever the setting says
+			if (!NuRecord::visible($meta, $record, true)) NuFormApiPage::out(['ok' => true, 'key' => is_string($in['list'] ?? null) ? $in['list'] : '', 'title' => '', 'cols' => [], 'align' => [], 'rows' => [], 'total' => 0, 'more' => false]);
 			NuFormApiPage::out(['ok' => true] + NuRowDetails::related($meta, $record, is_string($in['list'] ?? null) ? $in['list'] : ''));
 
 		case 'presence':                                   // concurrent edits: "also open by …" (passive – see index.php)
@@ -214,5 +214,7 @@ try {
 	NuFormApiPage::error('Unknown action');
 } catch (Throwable $e) {
 	error_log('nuBuilder Next api: ' . $e->getMessage());
+	$size = NuRecord::sizeError($e, $meta);              // a value too long or too large for its column
+	if ($size !== null) NuFormApiPage::out(['ok' => false, 'errors' => [$size]], 422);
 	NuFormApiPage::error(NuAuth::user()['globeadmin'] || nu_debug() ? $e->getMessage() : t('err_unexpected'), 500);
 }

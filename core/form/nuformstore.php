@@ -240,6 +240,7 @@ final class NuDraftStore
 			if (array_key_exists('action', $c)) $data['sbr_json'] = NuFormMeta::mergeNunextJson($data['sbr_json'], ['action' => NuFormMeta::cleanAction($c['action'])]);   // On click
 					if (array_key_exists('total', $c)) $data['sbr_json'] = NuFormMeta::mergeNunextJson($data['sbr_json'], ['total' => NuFormMeta::cleanTotal($c['total'])]);   // column total
 					if (array_key_exists('group', $c)) $data['sbr_json'] = NuFormMeta::mergeNunextJson($data['sbr_json'], ['group' => !empty($c['group']) ? true : null]);   // group the list by this column
+			$data = NuFormMeta::columnHtmlIn($data, $c, $i !== null ? ($this->snap['browse'][$i]['sbr_html'] ?? null) : null);   // as plain text
 			if (trim($data['sbr_display']) === '') continue;
 			$out[] = $i !== null ? self::set($this->snap['browse'][$i], $data) : self::row('zzzzsys_browse', ['zzzzsys_browse_id' => nu_id(), 'sbr_zzzzsys_form_id' => $this->formId] + $data);
 		}

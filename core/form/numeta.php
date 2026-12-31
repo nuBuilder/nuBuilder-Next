@@ -381,6 +381,34 @@ final class NuFormMeta
 		return ['browse_sql_client' => in_array((string)$fields['browse_sql_client'], ['1', 'true', 'on'], true) ? true : null];
 	}
 
+	/**
+	 * How a list column shows its value: 'text' = as typed, '' = HTML (cleaned). nuBuilder Forte's sbr_html; a database without that column
+	 * keeps it in sbr_json nunext.html.
+	 */
+	public static function columnHtml(array $b): string
+	{
+		$v = strtolower(trim((string)($b['sbr_html'] ?? '')));
+		return $v !== '' ? $v : ((self::nunextJson($b['sbr_json'] ?? null)['html'] ?? '') === 'text' ? 'text' : '');
+	}
+
+	/** Design API browse.save, column key plain: the values to store beside sbr_json – and sbr_json itself. */
+	public static function columnHtmlIn(array $data, array $c, ?string $now): array
+	{
+		if (!array_key_exists('plain', $c)) return $data;
+		$plain = !empty($c['plain']);
+		$own = isset(array_change_key_case(nu_db()->columns('zzzzsys_browse'), CASE_LOWER)['sbr_html']);
+		if ($own && ($plain || strtolower(trim((string)$now)) === 'text')) $data['sbr_html'] = $plain ? 'text' : null;   // another value of Forte's stays
+		$data['sbr_json'] = self::mergeNunextJson($data['sbr_json'] ?? null, ['html' => $plain && !$own ? 'text' : null]);
+		return $data;
+	}
+
+	/** Design API field email_check: '0' = e-mail fields of the form are not checked (sfo_json nunext.email_check false), else the default (key removed). */
+	public static function emailCheckIn(mixed $fields): array
+	{
+		if (!is_array($fields) || !array_key_exists('email_check', $fields)) return [];
+		return ['email_check' => in_array((string)$fields['email_check'], ['0', 'false', 'off'], true) ? false : null];
+	}
+
 	/** Design API field select_stale: 'empty' (as nuBuilder Forte) or '' / anything else = the default greyed entry (key removed). */
 	public static function selectStaleIn(mixed $fields): array
 	{

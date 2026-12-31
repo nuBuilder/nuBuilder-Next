@@ -120,6 +120,7 @@ final class NuResponsive
 		// absolute layout: a content box as a container, and how an object follows its box (core/form/nucontainer.php)
 		if (array_key_exists('container', $g)) $set['container'] = $type === 'contentbox' ? NuContainer::cleanBox($g['container']) : null;
 		if (array_key_exists('anchor', $g)) $set['anchor'] = NuContainer::cleanAnchor($g['anchor']);
+		if (array_key_exists('alltabs', $g)) $set['alltabs'] = NuAllTabs::clean($g['alltabs'], $type);   // shown on all tabs
 		return $set;
 	}
 }

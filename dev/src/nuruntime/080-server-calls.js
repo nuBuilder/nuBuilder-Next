@@ -19,6 +19,11 @@
 			});
 		})
 			.then(function (res) {
+				// signed in again meanwhile (another tab): the form token is a new one – the same user's request is sent once more with it
+				if (res && res.csrf && !data.csrf_again && String(res.user) === String(N.user.id)) {
+					N.csrf = res.csrf;
+					return call(action, $.extend({}, data, {csrf_again: true}));
+				}
 				// draft preview: Save / Delete write live data – asked once per session, then sent again
 				if (res && res.code === 'preview_confirm' && !data.preview_confirm) {
 					if (!window.confirm((res.errors && res.errors[0] && res.errors[0].message) || '')) return {ok: false, errors: []};

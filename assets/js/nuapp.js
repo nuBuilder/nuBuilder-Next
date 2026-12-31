@@ -3010,3 +3010,30 @@ window.nuPageNoGo = function (value) {
 	};
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
 })();
+
+// Searchable lists drawn in <body> (Tom Select, dropdownParent 'body'): without room below the field they open above it – near the lower
+// edge of the window, e.g. in the design panel, the list was cut off. Anchored with a transform, so it stays put while typing shortens it.
+(function () {
+	'use strict';
+	function patch() {
+		var TS = window.TomSelect;
+		if (!TS || !TS.prototype || TS.prototype.nuPlaced) return;
+		var orig = TS.prototype.positionDropdown;
+		TS.prototype.nuPlaced = true;
+		TS.prototype.positionDropdown = function () {
+			var d = this.dropdown, r;
+			orig.apply(this, arguments);
+			if (this.settings.dropdownParent !== 'body') return;
+			d.style.transform = '';
+			r = this.control.getBoundingClientRect();
+			var h = d.offsetHeight, below = window.innerHeight - r.bottom;
+			if (h && h + 4 > below && r.top > below) {
+				d.style.top = (r.top + window.scrollY - 4) + 'px';
+				d.style.transform = 'translateY(-100%)';
+			}
+		};
+	}
+	patch();
+	document.addEventListener('DOMContentLoaded', patch);
+	window.addEventListener('load', patch);
+})();

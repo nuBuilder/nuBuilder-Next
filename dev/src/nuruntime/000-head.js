@@ -13,6 +13,7 @@
 	'use strict';
 
 	var N = window.nuNext || {};
+	N.starting = true;                                                // until nuNextStart is done: the first field gets the focus, not a message box
 	var $ = window.jQuery;
 	// nuBuilder Forte's id of the loaded page (index.php: Date.now()); form code compares it with parent.nuDocumentID to know
 	// whether it runs inside a popup / framed list

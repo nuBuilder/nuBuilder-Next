@@ -247,7 +247,9 @@ if ($p === 'upload' && nu_is_post() && !nu_csrf_valid($_POST['_csrf'] ?? ($_SERV
 	header('Content-Type: application/json; charset=utf-8');
 	exit(json_encode(['error' => t('err_csrf'), 'message' => t('err_csrf') . ' ' . t('err_csrf_hint')], JSON_UNESCAPED_UNICODE));
 }
-if (nu_is_post()) nu_csrf_verify();
+// a background request without a session (it ended meanwhile) carries an old form token: the answer below says "sign in again" (401)
+$gone = !empty($routes[$p]['json']) && empty($routes[$p]['public']) && nu_is_post() && !NuAuth::user();
+if (nu_is_post() && !$gone) nu_csrf_verify(!empty($routes[$p]['json']));
 // Browsers post the lines of a <textarea> with CRLF; nuBuilder saves what its JavaScript reads (LF). Same line ends as nuBuilder,
 // so code, SQL and texts saved here are not changed by a save without a change (dev/tests/compat.js meta:sqlbuilder)
 if (nu_is_post()) array_walk_recursive($_POST, static function (&$v): void { if (is_string($v) && str_contains($v, "\r")) $v = str_replace(["\r\n", "\r"], "\n", $v); });
@@ -269,7 +271,7 @@ if (empty($routes[$p]['public'])) {
 		if (!empty($routes[$p]['json'])) {
 			http_response_code(401);
 			header('Content-Type: application/json');
-			exit(json_encode(['ok' => false, 'login' => NuAuth::loginUrl($next), 'errors' => [['message' => t('login_session_timeout'), 'field' => '']]]));
+			exit(json_encode(['ok' => false, 'login' => NuAuth::loginUrl($next), 'errors' => [['message' => t('login_session_timeout') . ($p === 'formapi' ? ' ' . t('login_session_keep') : ''), 'field' => '']]]));
 		}
 		nu_redirect(NuAuth::loginUrl($next));
 	}

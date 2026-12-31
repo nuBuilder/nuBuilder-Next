@@ -296,6 +296,7 @@
 			tb = x.closest ? x.closest('#nuTabHolder .nuTab[data-nu-tab-id]') : null;
 			return !!tb;
 		});
+		if (w.closest('.nuAllTabs')) { markTab(null); return null; }        // shown on all tabs: no tab to move it to
 		var pane = w.closest('.tab-pane');
 		var cur = pane ? pane.getAttribute('data-nu-pane-tab') : '';
 		var id = tb ? tb.getAttribute('data-nu-tab-id') : '';

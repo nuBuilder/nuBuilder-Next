@@ -27,7 +27,7 @@ page) for how to use it.
   Clone opens an unsaved copy; fields you cannot change look quiet (soft fill, a small lock) but stay fully readable.
 - **Form rights on phones** – the rights of an access level as cards: by form, by right with one switch per row, or the full table
 - **Forms on phones** – fields that can fold away behind one line, HTML objects that grow to their content, a long text in full screen, TinyMCE with one scrolling toolbar row.
-- **Start page** – tiles, favourites, recently used and one search over everything (also Ctrl+K); dashboards with KPI tiles,
+- **Start page** – tiles, favourites, recently used and one search over everything (Ctrl+K on every page; users find their own tiles); dashboards with KPI tiles,
   charts and tables.
 - **Notification centre** – a bell with unread messages, optionally also by e-mail; on wide screens the editor shows everything at once
   with a live preview of the notification and a summary of who gets it.
@@ -75,8 +75,10 @@ page) for how to use it.
 - **Content boxes as containers** – in forms with fixed positions a content box can hold its objects: hidden and shown with it,
   folded by its title (remembered per user), stretched to the form's width with anchors per object, one card on phones; objects
   join or leave by dragging, the Structure list nests them; positions stay on the tab, so nuBuilder Forte shows the form as before.
-- **All objects as a table** – ⋮ → All objects as a table (Ctrl+Shift+G): every object of a form (and of each sub-form's form) in one editable table – filter, sort, edit cells, set one value for several rows; saved into a form draft with Publish / Discard, on every installation
-  filters by tab and type, nuBuilder Forte's Form Objects list.
+- **Objects on all tabs** – fields, buttons or a whole content box stay in view whichever tab is open, above the tabs or on top of each tab; one
+  row on phones, optionally kept in view while scrolling (design mode → Layout → Show on).
+- **All objects as a table** – ⋮ → All objects as a table (Ctrl+Shift+G): every object of a form (and of each sub-form's form) in one editable table – filter, sort, edit cells, set one value for several rows; filters by tab and type as in
+  nuBuilder Forte's Form Objects list; saved into a form draft with Publish / Discard.
 - **A list's design in a side pane** – browse SQL, PHP (Before Browse), JavaScript, columns with all their settings, row details and list settings next to the running list;
   *As run* shows the SQL the list really ran, hash variables filled in and unset ones marked; *▶ Run* (Ctrl+Enter) runs the SQL in the editor, also unsaved, and shows the rows with paging.
 - **A form's code beside the record** – every JavaScript, CSS and PHP event of a form in a side pane on the record (Ctrl+Shift+B), grouped in cards, saved in one go;
@@ -149,8 +151,8 @@ page) for how to use it.
   favourites as shortcuts, a faster start and a clear page when offline.
 - **Unattended updates** – `php nucron.php update --github --quiet` as a scheduled task installs a new release with backup and signature check, and is silent and successful while the newest one is installed; `--libs` also updates the library packs, with a self-test and automatic roll back; also through the REST API.
 - **Procedures by cron** – one command runs a procedure from the server's cron, as a chosen user, with a log entry and an
-- **Health check** – `?p=health` answers monitoring tools in JSON: database, free disk space, age of the newest backup and of the last cron run; details only with a key, limits in Settings → Data & logs, also `php nucron.php health`.
   e-mail when it fails.
+- **Health check** – `?p=health` answers monitoring tools in JSON: database, free disk space, age of the newest backup and of the last cron run; details only with a key, limits in Settings → Data & logs, also `php nucron.php health`.
 - **Procedures list searches the code** – tick *Code* in the search field to find procedures by their PHP or JavaScript.
 - **Suggestions while typing** – a text input offers a list (fixed, or the rows of a query with the typed text as a bound value) and a choice can fill other fields too; `nuNextAutocomplete()` in code, and a stand-in for jQuery UI's `autocomplete`.
 - **Where procedures are used** – a "Used in" column and filter on the procedures list (buttons, objects, reports, dashboard widgets,
@@ -175,13 +177,14 @@ page) for how to use it.
 - **Security** – login rate limit, password policy with a leaked-password check, sign-in only from allowed networks, field
   access per user group, records reachable only through a form's list (switchable per form), and a built-in Security check.
 - **Saving without a connection** – the entries stay in the open form, *Try again* sends them; a save whose answer got lost is not
-  carried out twice.
+  carried out twice; when the session ended meanwhile, sign in in another tab and save again.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).
 - **Registration** – people create their own account from the sign-in page (off by default): by e-mail domain, open or by invitation link; access level per rule, optional approval by notification, expiry date
 - **Encrypted secrets** – stored secrets (2FA, OAuth mail, single sign-on, webhooks, AI keys, SMTP password copy) encrypted with the key of nuconfig.php; the SMTP password can be kept only encrypted; key rotation on the command line.
 - **Recycle bin** – forms can keep deleted records (with their sub-form rows) for n days: Undo right after the delete, a page to look at and restore them.
-- **Tile pages per access level** – users get their own tiles and can personalise them; or, per access level, the Home form opens Users switch between the home form and the tile page (user menu, a button on the tile page); with "Users may choose" each user picks what opens after sign-in.
-  after sign-in as in nuBuilder Forte – set on the access level's tab *Start page*, with a preview of the tiles.
+- **Tile pages per access level** – users get their own tiles and can personalise them; or, per access level, the Home form opens
+  after sign-in as in nuBuilder Forte – set on the access level's tab *Start page*, with a preview of the tiles. Users switch between the home form
+  and the tile page (user menu, a button on the tile page); with "Users may choose" each user picks what opens after sign-in.
 - **Start pages at a glance** – the globeadmin lists every Home form and every tile page with their access levels from the button right of
   Customise on the start page (or a right-click / long press on Home): tabs Home forms / Tile pages, search, Open and Design on one line, User Home in the head; the access levels list shows each level's start page (tiles or Home form)
 - **Maintenance in the browser** – signed updates with backup, rollback, a preview of database changes and the database steps grouped by area; restore the

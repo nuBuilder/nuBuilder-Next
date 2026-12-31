@@ -448,7 +448,7 @@ final class NuBrowse
 			$cols[$i] = [
 				'mask' => str_starts_with($state, 'mask:') ? substr($state, 5) : null,
 				'index' => $i, 'title' => (string)$b['sbr_title'], 'expr' => $expr, 'align' => (string)($b['sbr_align'] ?: 'l'),
-				'format' => (string)$b['sbr_format'], 'width' => (int)$b['sbr_width'], 'html' => strtolower(trim((string)($b['sbr_html'] ?? ''))), 'id' => (string)$b['zzzzsys_browse_id'],
+				'format' => (string)$b['sbr_format'], 'width' => (int)$b['sbr_width'], 'html' => NuFormMeta::columnHtml($b), 'id' => (string)$b['zzzzsys_browse_id'],
 				'filter' => !empty(NuFormMeta::nunextJson($b['sbr_json'] ?? null)['filter']) && $expr !== 'NULL' && !str_starts_with($state, 'mask:'),
 				'badge' => str_starts_with($state, 'mask:') ? null : NuFormMeta::badgeOf($b['sbr_json'] ?? null),   // design mode's Badge
 				'action' => str_starts_with($state, 'mask:') ? null : NuFormMeta::actionOf($b['sbr_json'] ?? null),   // On click

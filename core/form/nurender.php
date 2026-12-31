@@ -57,6 +57,7 @@ final class NuRender
 		$isAdmin = (bool)NuAuth::user()['globeadmin'];
 		$nav = '';
 		$panes = '';
+		$areas = ['above' => '', 'top' => ''];                // objects shown on all tabs (core/form/nualltabs.php)
 		foreach ($tabs as $i => $t) {
 			$access = (string)$t['syt_access'];
 			$hidden = $access === '2' || ($access === '3' && !$isAdmin);
@@ -68,14 +69,32 @@ final class NuRender
 			$this->tabNo = (string)$i;
 			// the pane carries data-nu-pane-tab, not data-nu-tab-id: in nuBuilder Forte only the tab has that attribute, and form code
 			// such as $('div[data-nu-tab-id=…]').html(title) (Forte's Procedures form) would otherwise empty the pane
+			$cut = 0;
+			if (count($tabs) > 1 && !$hidden) {
+				[$rest, $shared] = NuAllTabs::split($objects, $this->layout);
+				foreach ($shared as $place => $list) {
+					if ($list) $areas[$place] .= $this->layout === 'absolute' ? $this->absolute($list, NuAllTabs::shift($list)) : $this->flow($list);
+				}
+				if (count($rest) < count($objects)) $cut = max(0, NuAllTabs::shift($rest) - NuAllTabs::shift($objects));   // the room they had at the top
+				$objects = $rest;
+			}
 			$panes .= '<div class="tab-pane nuTabPane' . ($i === 0 ? ' show active' : '') . '" id="nuPane' . $i . '" role="tabpanel" aria-labelledby="nuTab' . $i
 				. '" data-nu-pane-tab="' . h($t['zzzzsys_tab_id']) . '">'
-				. ($this->layout === 'absolute' ? $this->absolute($objects) : $this->flow($objects))
+				. ($this->layout === 'absolute' ? $this->absolute($objects, $cut) : $this->flow($objects))
 				. (!$objects && $this->meta->isUserHome() && NuDesign::allowed($this->meta) ? self::userHomeEmpty() : '') . '</div>';
 		}
 		$navHtml = count($tabs) > 1 || $this->meta->tabs === [] ? '<ul class="nav nav-tabs nuTabHolder" id="nuTabHolder" role="tablist">' . $nav
 			. '</ul>' : '<ul class="nav nav-tabs nuTabHolder d-none" id="nuTabHolder" role="tablist">' . $nav . '</ul>';
-		return $navHtml . '<div class="tab-content nuLayout-' . $this->layout . '" id="nuRECORD">' . $panes . '</div>';   // no legend below the form any more
+		return $this->allTabsArea('above', $areas['above']) . $navHtml . '<div class="tab-content nuLayout-' . $this->layout . '" id="nuRECORD">'
+			. $this->allTabsArea('top', $areas['top']) . $panes . '</div>';
+	}
+
+	/** An area of objects shown on all tabs: above the tabs, or in #nuRECORD before the panes. */
+	private function allTabsArea(string $place, string $html): string
+	{
+		if ($html === '') return '';
+		return '<div class="nuAllTabs nuAllTabs-' . $place . ' nuLayout-' . $this->layout . (NuAllTabs::sticky($this->meta->settings()) ? ' nuAllTabsSticky' : '')
+			. '" data-nu-alltabs="' . $place . '" role="group" aria-label="' . h(t('form_alltabs')) . '"><div class="nuAllTabsBody">' . $html . '</div></div>';
 	}
 
 	/** An empty tab of User Home (no buttons yet) – a hint for whoever may design it instead of an empty white card (usability review). */
@@ -86,7 +105,8 @@ final class NuRender
 
 	// ================================================================= layouts
 
-	private function absolute(array $objects): string
+	/** $cut: pixels taken off at the top of the canvas; the objects keep their coordinates (form code and design mode read them). */
+	private function absolute(array $objects, int $cut = 0): string
 	{
 		$height = 40;
 		$width  = 0;
@@ -114,7 +134,7 @@ final class NuRender
 			$html .= $this->wrapper($o, ($narrow ? 'nuAbs nuAbsNarrow' : 'nuAbs') . (isset($boxes[(string)$o['sob_all_id']]) ? ' nuBoxC' : ''), $style,
 				$this->object($o, 'absolute'), NuContainer::attrs($o, $boxes));
 		}
-		return '<div class="nuAbsoluteCanvas" style="height:' . $height . 'px;min-width:' . $width . 'px">' . $html . '</div>';
+		return '<div class="nuAbsoluteCanvas" style="height:' . $height . 'px;min-width:' . $width . 'px' . ($cut > 0 ? ';margin-top:-' . $cut . 'px' : '') . '">' . $html . '</div>';
 	}
 
 	private function flow(array $objects): string

@@ -2,6 +2,21 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1731, newest first:
+- 0.8.1731 the small points of the end-user test (the owner), release gate: NuRecord::badEmails / emailOk (input type email, edited fields only, several
+  addresses; off per form sfo_json nunext.email_check false, NuFormMeta::emailCheckIn); applyFormat answers true when it cleared a date (toast
+  form_date_cleared unless the application has nuFormatValueCleared…, nuSaveAction stops); NuFormMeta::columnHtml / columnHtmlIn = list column
+  as plain text (Forte's sbr_html, else sbr_json nunext.html; design mode sbr_html switch, API column key plain); N.starting (000-head … end of
+  nuNextStart): message boxes leave the focus alone; .nuNewRow hides .nuSubformDelete; .nuMessage at the bottom < 576 px; NuPalette::mine() =
+  Ctrl+K for users without an admin role; e2e review_small_points, review_user_palette
+- 0.8.1730 end-user test + check of docs and translations (the owner): NuRecord::openable() = nu_before_edit + Before Edit in isolation, used by
+  pages/nuaudithistory.php and NuAudit::restore; NuAudit::deletedAllowed() (history / restore of a deleted record: Delete right on the form or
+  nunextaudit); NuRecord::visible(…, $always = true) for formapi details; NuRecord::sizeError() (SQLSTATE 22001 / 22003 → form_err_value_*, 422);
+  a save under an id without a record is refused where savesOnlyRecord(); JSON routes without a session answer 401 before the token check,
+  nu_csrf_verify($json) gives formapi {csrf, user} and call() in 080-server-calls.js sends the same user's request once more; dev/lang-seen.json +
+  check_lang.php --seen = English texts changed since their translation (note in release.py); e2e review_foreign_record, review_save_messages
+- 0.8.1729 objects on all tabs: core/form/nualltabs.php NuAllTabs (sob_all_json nunext.alltabs above | top; split() per tab, a box decides for its objects, objects of a hidden tab stay; sfo_json nunext.alltabs_sticky); NuRender::tabs draws each object ONCE in .nuAllTabs (above #nuTabHolder, or first in #nuRECORD), absolute canvases cut at the top with a negative margin so objects keep their tab's coordinates; NuLayout::parents(); dev/src/nuruntime/297-all-tabs.js (phone row, sticky ≤ 40 %, reveal); nudesign.js allTabsField, gridMove; nuview.js; live form.save now also takes mail_redirect / tile / select_stale; e2e design_all_tabs
+
 Up to the gate 0.8.1728, newest first:
 - 0.8.1728 updating: NuUpdate::targetDirs / notWritable / requireWritable (every folder of the package's files instead of 11 fixed ones; before backup, database structure and copying; requirements($manifest)); restoreFiles leaves files alone that are as in the backup (putting back stopped at the same folder, maintenance mode stayed on up to 15 min; it stays on only when putting back really fails); nucron.php update finishes open jobs first (servers without proc_open), pending text names disable_functions; e2e update_folders_writable (a copy of the site, run as uid 33); nudesign.js askAi: focus on shown.bs.modal instead of a 300 ms timer (e2e form_ai_design lost a click once in the gate, cause not proven)
 
