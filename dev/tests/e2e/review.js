@@ -1362,7 +1362,8 @@ T.review_small_points = async (s) => {
 		expect(await u.locator('#nuBrowseTable tbody b').count() === 0 && /<b>bold<\/b>/.test(await text()), 'value not shown as plain text');
 		// a new order: focus, blank row, date
 		await open(u, 'index.php?p=form&f=sampleorder&r=-1'); await u.waitForTimeout(500);
-		expect(await u.locator('#nuMessageDiv').count() === 1 && await u.evaluate(() => document.activeElement.id) === 'ord_number', 'focus: ' + await u.evaluate(() => document.activeElement.id));
+		// (a browser that reports no mouse – GitHub's runner – gives no field the focus)
+		expect(await u.locator('#nuMessageDiv').count() === 1 && await u.evaluate(() => document.activeElement.id === (nuHasKeyboard() ? 'ord_number' : 'nubody')), 'focus: ' + await u.evaluate(() => document.activeElement.id));
 		expect(!await u.locator('#sample_items000nuDelete').isVisible(), 'delete box of the blank row shown');
 		await u.fill('#sample_items000ori_qty', '2'); await u.press('#sample_items000ori_qty', 'Tab'); await u.waitForTimeout(300);
 		expect(await u.locator('#sample_items000nuDelete').isVisible() && !await u.isChecked('#sample_items000nuDelete') && !await u.locator('#sample_items001nuDelete').isVisible(), 'delete box after typing');
