@@ -4,6 +4,11 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Decisions for the owner
 
+- [ ] **TCPDF ends on 31 December 2027** (0.8.1726) – announced by its author with 7.1.4: until then only security and critical fixes, afterwards
+  nothing; its successor is `tecnickcom/tc-lib-pdf`, which TCPDF 7 already uses inside (and which is in our pack). Options: 1 move the report
+  engine to tc-lib-pdf during 2027 and keep the `$pdf` calls of TCPDF for code of the applications (recommended) · 2 keep the last TCPDF 7 pack
+  after that date · 3 another PDF library. Nothing to do now.
+
 - [ ] **Offline entry forms** (0.8.1707, asked for by a user whose people are offline before they open the form) – built so far: a clear message with *Try again* in an open form.
   Next step only after the user's answers (open the app from the Home Screen instead of an e-mail link? new entries only? which fields, lookups, PHP events?): forms marked
   "available offline", a simple entry page stored on the phone, entries and photos wait there and are saved normally later; off by default, a main switch and one per form.
@@ -121,7 +126,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       integrity check reports, Install with the backup tick, sign in to Next, then two or three forms in nuBuilder Forte on the same copy;
       a hand-written nuconfig.php on a second copy shows the backup note. (Forte's demo database: covered by dev/tests/install.js, which
       now also signs in to nuBuilder Forte afterwards and saves an access level without a change, and e2e.)
-- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.5.2 (0.8.1720) with that server.
+- [ ] **E-mail → Test → Check connection** with the real SMTP server (also OAuth 2); PHPMailer 7.5.3 (0.8.1726) with that server.
 - [ ] **Cron and unattended updates**: `php nucron.php update` as the web server's user (--url over https, proxy), unattended update from
       GitHub; after the entry file rename (0.8.825 / 0.8.826) the crontab line (`nucron.php`) and Adminer bookmarks – `api.php` and
       `oauth.php` unchanged, a REST client and the OAuth 2 mail login still work.
@@ -411,7 +416,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Reports with AI** (0.8.1097) – please verify with a real AI chat: a new report from a table (grouping, totals, page numbers), a
       change to an existing report (ids kept – untouched objects stay as they were), the variant with a query written by the AI, the preview
       of a report with a launch form (criteria are empty), Restore on the History tab; on SQL Server the query check is untested.
-- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.1.3 pack (0.8.1701); Roll back to 6 if anything is left out
+- [ ] **TCPDF 7 pack** (0.8.1062) – please verify a report with pictures (photos per row, a logo by web path) on the live server after installing the 7.1.5 pack (0.8.1726); Roll back to 6 if anything is left out
 - [ ] **Report pictures with TCPDF 7** (0.8.1062): a report with photos (`<img src="/folder/x.jpg">` in an HTML field, an image object with an
       address of the own server) on a server with the TCPDF 7 pack – they were left out before. Pictures from another host stay blocked
       with TCPDF 7 (decision: a setting for further hosts?).

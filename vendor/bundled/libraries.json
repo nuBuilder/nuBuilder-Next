@@ -81,8 +81,8 @@
  },
  {
   "name": "CodeMirror",
-  "version": "6.44.2",
-  "dir": "codemirror-6.44.2",
+  "version": "6.44.5",
+  "dir": "codemirror-6.44.5",
   "file": "codemirror-bundle.js",
   "detect": "CodeMirror ([0-9.]+) \\(MIT",
   "license": "MIT",
@@ -101,7 +101,7 @@
  },
  {
   "name": "js-beautify",
-  "version": "2.0.3",
+  "version": "2.1.0",
   "dir": "formatter",
   "file": "beautify.min.js",
   "detect": "",

@@ -3,6 +3,19 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1727 – Release gate
+- Release gate: the full test suite passed with everything since 0.8.1725 (TCPDF 7.1.5, PHPMailer 7.5.3, js-beautify 2.1.0, CodeMirror 6.44.5).
+
+## 0.8.1726 – TCPDF 7.1.5, PHPMailer 7.5.3, js-beautify 2.1.0, CodeMirror 6.44.5
+- **Library packs TCPDF 7.1.5 and PHPMailer 7.5.3.** TCPDF: fixes for cells with stretched text, borders and margins; the sample
+  reports look exactly as before. PHPMailer: messages in a character set the server does not know (for example windows-1250) no longer stop
+  with an error, and pictures in folders with a name of one character are attached correctly. The install package brings PHPMailer 7.5.3.
+- TCPDF has announced its end for 31 December 2027. Until then it gets security and critical fixes; nothing changes for reports now.
+- Code formatter js-beautify 2.1.0 (JavaScript, HTML, CSS): template strings, nested CSS and grid rows are kept correctly, and a link
+  address without quotes that ends with "/" stays as it is.
+- Code editor CodeMirror 6.44.5: fixes for the browser hanging while typing in rare cases, for scrolling with long wrapped lines, and for
+  selecting text on Android and iPhone.
+
 ## 0.8.1725 – Release gate
 - Release gate: the full test suite passed with everything since 0.8.1723.
 - The help is translated completely again in all languages.

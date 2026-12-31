@@ -2,6 +2,10 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1727, newest first:
+- 0.8.1727 release gate
+- 0.8.1726 libraries: packs TCPDF 7.1.5 (tc-lib-* as in 7.1.3; Cell() fixes, end of life 31 Dec 2027 announced → TODO.md) and PHPMailer 7.5.3 (dev/libsrc/phpmailer) + libraries.json in ../libpacks-1726, uploaded and checked 31 Dec 2026; bundled js-beautify 2.1.0 (npm js/lib, terser -c -m; checked: meaning of 206 real JS / CSS files unchanged), CodeMirror 6.44.5 (only @codemirror/view changed, dev/cm6). Sample reports 7.1.3 ↔ 7.1.5 identical pixel by pixel (plain, borders + colours, HTML)
+
 Up to the gate 0.8.1725, newest first:
 - 0.8.1725 release gate: translations of the help up to date
 - 0.8.1724 Compatibility with nuBuilder Forte, part 2 (another Forte database): NuRender::tabAttr (data-nu-tab on fields, labels, lookup parts, sub-forms; nuToggleRemoved keeps the tab order in data-nu-taborder), NuAcl::newOffered (new record with Save but without Add only where the application offers it; Forte asks for Save only), data-nu-access-hidden + nuShow(), NuLookup::tableRow, NuPhp::pageStopped (exit / die in application code: $pageGuard, $guardJson, $stoppedAnswer), NaN → '' in nuformat.js, image size 0, box-sizing of form controls in HTML objects, nuSESSION. Forte 4.9.2 wraps complex list queries in a sub-query: ORDER BY is lost on MariaDB and lists without the key / with double column names fail – Next shows them right. e2e forte_app_details
