@@ -1,6 +1,11 @@
-# Part of rental.py: procedures, e-mail template, rights, users, start pages, dashboards, reports, help pages, project.
+"""Part of rental.py: procedures, e-mail template, rights, users, start pages, dashboards, reports, help pages, project."""
+import re
+
+from rental_base import DT, PRIO, ST_CON, ST_EQ, TABLES, TYPE_WOR, add, case, d, fid, js, php_row, rows
+from rental_forms import OID              # the forms come first: their rows and ids are used here
 
 # ------------------------------------------------------------------ procedures
+
 def proc(pid, code, desc, f, text, **more):
     php_row('rnt_proc_' + pid, 'rnt_' + code, desc, text, system=False, **{'sph_zzzzsys_form_id': f, **more})
 
@@ -161,13 +166,18 @@ RIGHTS = {
 ALL = sorted({r['sfo_code'] for t, r in rows if t == 'zzzzsys_form'})
 RIGHTS['rnt_api'] = {'rnt_category': V, 'rnt_equipment': V, 'rnt_customer': V, 'rnt_contract': A, 'rnt_contract_item': A}   # no handovers, no invoices, no delete
 RIGHTS['rnt_manager'] = {c: F for c in ALL}
+
+
+def yes(level, *on):
+    return '1' if level in on else '0'
+
+
 i = 0
 for lv, m in RIGHTS.items():
     for c, x in m.items():
         i += 1
-        b = lambda *on: '1' if x in on else '0'
-        add('zzzzsys_access_form', {'zzzzsys_access_form_id': f'rnt_af_{i:03d}', 'slf_zzzzsys_access_id': lv, 'slf_zzzzsys_form_id': fid(c), 'slf_add_button': b(A, F), 'slf_new_button': b(A, F),
-            'slf_save_button': b(W, A, F), 'slf_delete_button': b(F), 'slf_clone_button': b(A, F), 'slf_print_button': '1'})
+        add('zzzzsys_access_form', {'zzzzsys_access_form_id': f'rnt_af_{i:03d}', 'slf_zzzzsys_access_id': lv, 'slf_zzzzsys_form_id': fid(c), 'slf_add_button': yes(x, A, F), 'slf_new_button': yes(x, A, F),
+            'slf_save_button': yes(x, W, A, F), 'slf_delete_button': yes(x, F), 'slf_clone_button': yes(x, A, F), 'slf_print_button': '1'})
 i = 0
 for p, lvs in {'approve': ['rnt_manager'], 'refuse': ['rnt_manager'], 'cancel': ['rnt_manager', 'rnt_counter'], 'invoice': ['rnt_manager', 'rnt_counter'], 'mail': ['rnt_manager', 'rnt_counter'], 'nightly': ['rnt_manager']}.items():
     for lv in lvs:
@@ -213,20 +223,21 @@ for i, (c, o, st, sj, m, note) in enumerate(RULES, 1):
     add('zzzzsys_nunext_object_access', {'zzzzsys_nunext_object_access_id': f'rnt_fa_{i:03d}', 'noa_object_id': OID[c, o], 'noa_form_id': fid(c), 'noa_subject_type': st, 'noa_subject': sj, 'noa_mode': m, 'noa_note': note, 'updated_by': 'sample'})
 
 # ------------------------------------------------------------------ start pages
+
 def tile(label, hint, icon, kind, target, record='', color='', newtab=False):
     return {'label': label, 'hint': hint, 'icon': icon, 'color': color, 'kind': kind, 'target': target, 'record': record, 'run': 'window', 'newtab': newtab}
 
 
-def homepage(lv, name, groups, tabs=(), style='cards', fav=(), size='large'):
+def homepage(level, name, groups, tabs=(), style='cards', fav=(), size='large'):
     custom, gs = {}, []
     for g in groups:
         keys = []
-        for t in g[1]:
-            k = 'c_' + re.sub(r'[^a-z]', '', t['label'].lower())[:20]
-            custom[k] = t
-            keys.append(k)
+        for one in g[1]:
+            key = 'c_' + re.sub(r'[^a-z]', '', one['label'].lower())[:20]
+            custom[key] = one
+            keys.append(key)
         gs.append({'id': 'g_' + re.sub(r'[^a-z]', '', g[0].lower()), 'title': g[0], 'tab': g[2] if len(g) > 2 else '', 'tiles': keys})
-    add('zzzzsys_nunext_list_view', {'zzzzsys_nunext_list_view_id': 'rnt_uh_' + lv[4:], 'list_key': 'home_user', 'scope': 'shared', 'owner': '', 'name': name, 'access_ids': js([lv]), 'sort_order': 60, 'updated_by': 'sample',
+    add('zzzzsys_nunext_list_view', {'zzzzsys_nunext_list_view_id': 'rnt_uh_' + level[4:], 'list_key': 'home_user', 'scope': 'shared', 'owner': '', 'name': name, 'access_ids': js([level]), 'sort_order': 60, 'updated_by': 'sample',
         'definition': js({'v': 2, 'display': 'tabs' if tabs else 'groups', 'size': size, 'tabs': [{'id': a, 'title': b} for a, b in tabs], 'groups': gs, 'hidden': [], 'custom': custom, 'fav': list(fav),
             'view': {'style': style, 'listCols': '2', 'listWidth': 'readable', 'desc': 'inline', 'lines': 2, 'delay': 300, 'nav': 'tabs' if tabs else 'groups', 'density': 'comfortable', 'icon': 'soft', 'groupColors': False,
                 'favStrip': bool(fav), 'recentStrip': False, 'badges': True, 'actions': True, 'tabStyle': {}, 'sizes': {}}})})
@@ -252,21 +263,32 @@ homepage('rnt_manager', 'Rental: manager', [
 homepage('rnt_customer', 'Rental: customer pages', [('My rentals', [tile('My contracts', 'What you rented and until when', 'bi-calendar-check', 'form', 'rntcontract', '', C), tile('My invoices', 'With the PDF', 'bi-receipt', 'form', 'rntinvoice'), TOUR])])
 
 # ------------------------------------------------------------------ dashboards: one per role, named like its access level
+
 def dash(code, title, desc, rng, widgets, sort):
     did = 'rnt_dash_' + code[4:]
     add('zzzzsys_nunext_dashboard', {'zzzzsys_nunext_dashboard_id': did, 'code': code, 'title': title, 'description': desc, 'on_home': '1', 'access': js([code]), 'date_range': rng, 'sort_order': sort, 'updated_by': 'sample'})
-    for i, (typ, t, q, o) in enumerate(widgets, 1):
-        add('zzzzsys_nunext_widget', {'zzzzsys_nunext_widget_id': f'{did}_w{i}', 'dashboard_id': did, 'sort_order': i * 10, 'type': typ, 'title': t, 'source': 'sql', 'query': q, 'options': js(o)})
+    for no, (typ, heading, query, options) in enumerate(widgets, 1):
+        add('zzzzsys_nunext_widget', {'zzzzsys_nunext_widget_id': f'{did}_w{no}', 'dashboard_id': did, 'sort_order': no * 10, 'type': typ, 'title': heading, 'source': 'sql', 'query': query, 'options': js(options)})
 
 
 TOD = 'CURRENT_DATE'
-LK = lambda f, **k: {'link_type': 'form', 'link': f, **k}
+
+
+def LK(f, **more):
+    return {'link_type': 'form', 'link': f, **more}
+
+
 BR = "('#ACCESS_LEVEL_CODE#' <> 'rnt_warehouse' OR '#USER_RNT_BRANCH#' NOT IN ('North', 'South') OR c.con_branch = '#USER_RNT_BRANCH#')"
 CONROW = ("SELECT c.rnt_contract_id AS nu_record_id, c.con_number AS Contract, k.cus_name AS Customer, c.con_start AS Starts, c.con_end AS Ends, (SELECT COUNT(*) FROM rnt_contract_item WHERE cit_rnt_contract_id = c.rnt_contract_id) AS Machines"
           ' FROM rnt_contract c JOIN rnt_customer k ON k.rnt_customer_id = c.con_rnt_customer_id WHERE ')
 OUT = ('table', 'Going out', CONROW + f"c.con_status = 'reserved' AND c.con_start <= {TOD} AND {BR} ORDER BY c.con_start, c.con_number", LK('rntcontract', width=6, rows=8))
 BACK = ('table', 'Coming back', CONROW + f"c.con_status = 'out' AND c.con_end <= {TOD} AND {BR} ORDER BY c.con_end, c.con_number", LK('rntcontract', width=6, rows=8))
-COUNT = lambda w, note: f"SELECT COUNT(*), NULL, '{note}' FROM rnt_contract c WHERE {w} AND {BR}"
+
+
+def COUNT(w, what):
+    return f"SELECT COUNT(*), NULL, '{what}' FROM rnt_contract c WHERE {w} AND {BR}"
+
+
 CAL = ('calendar', 'Contracts', "SELECT c.rnt_contract_id AS nu_record_id, c.con_start AS start, c.con_end AS " + '"end"' + ", CONCAT(c.con_number, ' ', k.cus_name) AS title, " + case('c.con_status', ST_CON) + ' AS "group", '
        "CASE c.con_status WHEN 'out' THEN '#c2410c' WHEN 'reserved' THEN '#2563eb' ELSE '#a16207' END AS color, 1 AS allday"
        " FROM rnt_contract c JOIN rnt_customer k ON k.rnt_customer_id = c.con_rnt_customer_id WHERE c.con_status IN ('approval', 'reserved', 'out')", LK('rntcontract', width=12, height=0, cache=60))
@@ -329,14 +351,16 @@ ORDER BY g.cat_name, e.eqp_number"""})
 ron = [0]
 
 
-def ro(typ, field, left, top, w, **k):
+def ro(typ, field, left, top, w, **more):
     ron[0] += 1
     return {'id': f'rnt_o{ron[0]}', 'name': f'rnt_o{ron[0]}', 'objectType': typ, 'fieldName': field, 'left': left, 'top': top, 'width': w, 'height': 20, 'backgroundColor': '#FFFFFF', 'borderColor': '#000000', 'borderWidth': '0',
-        'fontColor': '#000000', 'fontFamily': 'Helvetica', 'fontSize': '10', 'fontWeight': '', 'format': '', 'textAlign': 'left', 'minRows': 0, 'maxRows': 0, 'zIndex': 1, **k}
+        'fontColor': '#000000', 'fontFamily': 'Helvetica', 'fontSize': '10', 'fontWeight': '', 'format': '', 'textAlign': 'left', 'minRows': 0, 'maxRows': 0, 'zIndex': 1, **more}
 
 
 def layout(detail, rh, rf, ph, groups=(), rhh=80, rfh=40):
-    s = lambda l, h, o=(): {'id': '', 'top': 0, 'height': h, 'label': l, 'page_break': 0, 'margins': 0, 'color': '#FFFFFF', 'objects': list(o)}
+    def s(label, h, objects=()):
+        return {'id': '', 'top': 0, 'height': h, 'label': label, 'page_break': 0, 'margins': 0, 'color': '#FFFFFF', 'objects': list(objects)}
+
     g = [('Detail', [s('Detail', 22, detail)]), ('Report', [s('Report Header', rhh, rh), s('Report Footer', rfh, rf)]),
          ('Page', [s('Page Header', 40, ph), s('Page Footer', 40, [ro('label', 'Page #page# of #pages#', 60, 10, 720, textAlign='right', fontSize='8', fontColor='#666666')])])]
     g += [(f, [s(f + ' Header', 28, a), s(f + ' Footer', 30, b)]) for f, a, b in groups]
@@ -347,7 +371,12 @@ def layout(detail, rh, rf, ph, groups=(), rhh=80, rfh=40):
 
 RT, B, G = {'textAlign': 'right'}, {'fontWeight': 'b'}, {'fontColor': '#666666'}
 M = {'format': "N|1,000.00", **RT}
-line = lambda top: ro('label', 'KEEP EXACT HEIGHT', 60, top, 720, height=2, backgroundColor='#b45309')
+
+
+def line(top):
+    return ro('label', 'KEEP EXACT HEIGHT', 60, top, 720, height=2, backgroundColor='#b45309')
+
+
 add('zzzzsys_report', {'zzzzsys_report_id': 'rnt_rpt_invoice', 'sre_code': 'rnt_invoice', 'sre_description': 'Rental: invoice', 'sre_group': 'rnt', 'sre_zzzzsys_php_id': 'SQL:rnt_sql_invoice', 'sre_layout': layout(
     [ro('field', 'iit_text', 60, 2, 380), ro('field', 'iit_days', 450, 2, 70, **RT), ro('field', 'iit_rate', 530, 2, 110, **M), ro('field', 'iit_amount', 650, 2, 130, **M)],
     [ro('label', 'Equipment rental', 60, 10, 400, height=30, fontSize='16', fontColor='#b45309', **B), ro('label', 'Yard Road 1 · Northfield', 60, 38, 400, **G),
@@ -373,6 +402,7 @@ add('zzzzsys_nunext_export', {'zzzzsys_nunext_export_id': 'rnt_exp_month', 'code
         'where': {'m': 'all', 'c': [['cus_active', 'true', '', '']]}, 'sort': [['cus_name', 'asc']], 'sql': '', 'select': '', 'reimport': False}]), 'created_by': 'sample', 'created_at': d(-60) + ' 09:00:00', 'updated_by': 'sample', 'updated_at': d(-60) + ' 09:00:00'})
 
 # ------------------------------------------------------------------ help pages for users
+
 def page(n, code, title, kw, body, sort):
     add('zzzzsys_nunext_help', {'zzzzsys_nunext_help_id': f'rnt_help_{n:03d}', 'code': code, 'lang': '', 'title': title, 'body': body, 'format': 'html', 'sort_order': sort, 'keywords': kw, 'active': '1', 'created_at': d(-60) + ' 10:00:00',
         'updated_at': d(-60) + ' 10:00:00', 'updated_by': 'sample'})

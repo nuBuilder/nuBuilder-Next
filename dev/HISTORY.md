@@ -27,7 +27,7 @@ Up to the gate 0.8.1744, newest first:
   NuSampleSet::addConnections() installs them switched off with secrets made on the server, dropConnections() removes them; service user rnt_shop / level rnt_api (userIds()). Guided tours: `assets/js/nutour.js`
   (sessionStorage nunext-tour, loaded by nuapp.js through the script attribute data-nu-tour only while a tour runs), `nuTourStart()` on any page, `nuNextTour()` in form code, texts tour_*. e2e sample_rental_board.
 - 0.8.1732 rental sample (key rental, prefix rnt_): described in `dev/samples/rental.py` + rental_forms.py + rental_rest.py (data, forms, code, rights, dashboards, help, project; pictures rental_img.js) →
-  `python3 -I dev/samples/rental.py` writes install/samples/rental.json – never edit the JSON; raise VERSION + CHANGES there. NuSampleSet: `user_fields` + user `_fields`, tables export / notification, deleteTraces()
+  `python3 -B dev/samples/rental.py` writes install/samples/rental.json – never edit the JSON; raise VERSION + CHANGES there. NuSampleSet: `user_fields` + user `_fields`, tables export / notification, deleteTraces()
   (notifications, recycle bin) on Remove. All-tabs phone row: a content box no longer repeats its first value. e2e sample_rental (also SQLite); compat covers the rnt forms when the sample is installed.
 
 Up to the gate 0.8.1731, newest first:

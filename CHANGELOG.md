@@ -3,6 +3,9 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1745 – Tidier build script for the rental sample
+- Development: the script that builds the equipment rental sample consists of proper Python modules now, so code analysis tools can check it. The sample itself is unchanged.
+
 ## 0.8.1744 – Release gate
 - Full test run of everything since 0.8.1731: the equipment rental sample with guided tour, sign-in button on localhost, PHP 8.3 as the minimum, the improvements on phones and the accessibility audit.
 - Help: the changed pages are up to date in all languages.

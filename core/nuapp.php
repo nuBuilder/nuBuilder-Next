@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1744');
+define('NU_VERSION', '0.8.1745');
 const NU_PHP_MIN = '8.3';                                            // oldest PHP this version runs on (installer, update page, Security check; the package: nunext-manifest.json "requires")
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.

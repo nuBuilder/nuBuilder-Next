@@ -1,4 +1,8 @@
-# Part of rental.py: the forms with their list columns, rules and code (run with rental.py's names).
+"""Part of rental.py: the forms with their list columns, rules and code."""
+from rental_base import (
+    B_CON, B_EQ, B_INV, B_PRIO, B_WOR, BID, BRANCH, DT, DTT, HAN, N0, N2, NAME, OID, PRIO, ST_CON, ST_EQ, ST_INV, ST_WOR, TYPE_WOR,
+    add, area, badge, box, btn, case, date, form, html, js, look, num, rows, rule, run, sel, sub, txt)
+from rental_data import numbers
 
 # ------------------------------------------------------------------ start form
 LEVELS = ['rnt_counter', 'rnt_warehouse', 'rnt_technician', 'rnt_customer']
@@ -8,7 +12,12 @@ HOME_CSS = """/* the globeadmin has no first name and no access level: the greet
 .rntLook { border: 1px solid var(--bs-border-color); border-radius: .6rem; padding: 1rem 1.25rem; }
 .rntLook h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .rntLook li { margin-bottom: .35rem; }"""
-L = lambda f, t: f"""<a href="#" onclick="nuForm('{f}', ''); return false;">{t}</a>"""
+
+
+def L(f, label):
+    return f"""<a href="#" onclick="nuForm('{f}', ''); return false;">{label}</a>"""
+
+
 HOME_LOOK = ('<div class="rntLook"><h3>What to look at</h3><ul>'
     f'<li>{L("rntcontract", "Contracts")}: the list as a <b>calendar</b> (button <i>Calendar</i>; drag a reservation to other days), row details ▸, filters, badges and a row of totals. In the record, '
     'customer, period and total stay above the tabs – <b>objects on all tabs</b>.</li>'
@@ -69,7 +78,12 @@ else if ((window.RNT || {}).tour) {                                // the tile "
 \thistory.replaceState(null, '', location.href.replace(/([?&])tour=1&?/, '$1').replace(/[?&]$/, ''));
 \trntTour();
 }"""
-cond = lambda lv: "SELECT CASE WHEN '#ACCESS_LEVEL_CODE#' = '" + lv + "' THEN 0 ELSE 2 END"
+
+
+def cond(lv):
+    return "SELECT CASE WHEN '#ACCESS_LEVEL_CODE#' = '" + lv + "' THEN 0 ELSE 2 END"
+
+
 other = "SELECT CASE WHEN '#ACCESS_LEVEL_CODE#' IN ('" + "', '".join(LEVELS) + "') THEN 2 ELSE 0 END"
 form('rnt_home', 'Rental: start', 'launch', nunext={'help': 'rnt_help'}, css=HOME_CSS, edit_js=TOUR_JS, hooks={'BE': HOME_BE}, tabs=[('Main', [
     html('home_intro', 1, '<div class="rntIntro"><h1>Equipment rental</h1><p>Hello<span class="rntWho"> <b>#USER_FIRST_NAME#</b></span><span class="rntAs"> – signed in as <code>#ACCESS_LEVEL_CODE#</code></span>.</p></div>', span=9),
@@ -99,7 +113,12 @@ if ($n > 0) {
 
 # ------------------------------------------------------------------ equipment: fixed positions, content boxes that fold
 EQ_BOX = {'fold': True, 'phone': True}
-at = lambda o, left, top, **k: {**{a: b for a, b in o.items() if a not in ('row', 'span')}, 'left': left, 'top': top, **k}
+
+
+def at(o, left, top, **k):
+    return {**{a: b for a, b in o.items() if a not in ('row', 'span')}, 'left': left, 'top': top, **k}
+
+
 form('rnt_document', 'Rental: documents', 'subform', table='rnt_document', sql='SELECT * FROM rnt_document ORDER BY doc_valid_until', tabs=[('Main', [
     at(txt('doc_title', 'Document', 1, 5, w=220), 10, 10), at(date('doc_valid_until', 'Valid until', 1, 3), 240, 10), at(txt('doc_file', 'File', 1, 4, kind='file', w=260, h=60), 380, 10)])])
 form('rnt_eq_rental', 'Rental: contracts of a machine', 'subform', table='rnt_contract_item', nunext={'layout': 'absolute'},
@@ -616,7 +635,7 @@ nuSetProperty('RNT_INVOICE', '#RECORD_ID#');"""})
 # counters and the object ids the code names
 for t, r in rows:
     if t == 'zzzzsys_object':
-        r['sob_input_count'] = {'CON_COUNT': str(con_no), 'WOR_COUNT': str(wor_no), 'INV_COUNT': str(inv_no)}.get(r.get('sob_input_count'), r.get('sob_input_count'))
+        r['sob_input_count'] = {'CON_COUNT': str(numbers['con']), 'WOR_COUNT': str(numbers['wor']), 'INV_COUNT': str(numbers['inv'])}.get(r.get('sob_input_count'), r.get('sob_input_count'))
     if t == 'zzzzsys_php':
         r['sph_php'] = r['sph_php'].replace('WOR_OBJECT', OID['rnt_workorder', 'wor_number'])
     if t == 'zzzzsys_event' and 'nuConfirmSave' in r['sev_javascript']:
