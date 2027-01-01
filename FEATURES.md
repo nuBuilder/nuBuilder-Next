@@ -6,7 +6,7 @@ page) for how to use it.
 
 ## For everyone
 
-- **Works on every screen** – phones, tablets and desktops; light, dark or automatic mode; checked against WCAG 2.1 A/AA and the target size of WCAG 2.2 (24 px on touch screens, 16 px text in fields so phones do not zoom, nothing below 12 px).
+- **Works on every screen** – phones, tablets and desktops; light, dark or automatic mode; checked against WCAG 2.2 A/AA (24 px targets on touch screens, 16 px text in fields so phones do not zoom, nothing below 12 px).
 - **One header on phones** – every page starts with ‹ previous page and its title; a record's title on its own row with the buttons below; tabs that scroll in one row; icon buttons on tablets; start page notices in one strip that folds.
 - **Fast pages** – own statements sent in one step, compressed pages, minified scripts and styles, form definitions of sub-forms and lookups read together, the help kept ready built.
 - **FAQ** – about 90 questions and answers by topic in the documentation (user menu → *FAQ*), with a filter and a link per question; users see only what concerns them.
@@ -19,7 +19,8 @@ page) for how to use it.
 - **Row details** – a ▸ on each row of a list shows hidden columns, cut text, a read-only detail form and related lists as tabs (sub-forms and child tables, e.g. the items and invoices of an order) below the row; one or several open, Expand all, kept while paging, hooks for own content.
 - **Sort by any column** – the Sort ▾ button of the system lists also offers columns the view does not show (users: Created, Last changed, Last login), on phones too; users view "Newest first"
 - **Lists by keyboard** – search, ↓ into the rows, ↑ / ↓ / Page Down to move, Enter to open, Esc back to the search; the row is kept when you come back,
-  shown with a soft rounded highlight and always scrolled into view.
+  shown with a soft rounded highlight and always scrolled into view. Shift+Space ticks it.
+- **Screen readers** – wrong fields are read out with their message, lists tell the number of records found, lookup buttons name their field; `nuAnnounce()` for your own scripts.
 - **Export** – every list as print page, CSV or Excel; copy rows straight into Excel or Word.
 - **Print views to suit** – hide columns of a print view and move them by dragging their title; the PDF / Excel export follows the shown columns and their order.
 - **Everything by keyboard** – Tab goes from field to field and skips the icons, Alt+F1 shows a field's hint, F1 its help page, Ctrl+Shift+← / → change tabs, underlined letters answer the questions; new records start in their first field
@@ -44,6 +45,7 @@ page) for how to use it.
 - **Outdated drop-down values** – a stored value whose option was removed later shows as a greyed "(no longer in the list)" entry instead of an empty box; per form switchable back to nuBuilder Forte's empty box.
 - **Form tile icons** – a form brings its own tile icon and colour (design mode), used on every tile page; single tiles can still have their own.
 - **Recently used** – the start page row and the side bar, optionally without the pages that are already favourites.
+- **Sign-in button for developers** – the globeadmin signs in without a password on their own computer (localhost), with a variable in nuconfig.php.
 - **Secure sign-in** – two-step login (authenticator app or e-mail code), passkeys (phones offer the fingerprint after the first sign-in), single sign-on (OpenID Connect: Microsoft
   Entra ID, Google Workspace, Keycloak …) and *Forgot password* by e-mail.
 - **Documentation, FAQ and tutorial in the reader's language** – translated passage by passage; what is missing or changed is shown in English, the English original is one click away
@@ -154,6 +156,7 @@ page) for how to use it.
   e-mail when it fails.
 - **Health check** – `?p=health` answers monitoring tools in JSON: database, free disk space, age of the newest backup and of the last cron run; details only with a key, limits in Settings → Data & logs, also `php nucron.php health`.
 - **Procedures list searches the code** – tick *Code* in the search field to find procedures by their PHP or JavaScript.
+- **Guided tours** – `nuNextTour()` explains an application step by step: a card frames one element after the other and goes on over several pages.
 - **Suggestions while typing** – a text input offers a list (fixed, or the rows of a query with the typed text as a bound value) and a choice can fill other fields too; `nuNextAutocomplete()` in code, and a stand-in for jQuery UI's `autocomplete`.
 - **Where procedures are used** – a "Used in" column and filter on the procedures list (buttons, objects, reports, dashboard widgets,
   start page tiles, calls in code; hooks marked) with a menu of every place, the same list on the procedure page.
@@ -166,8 +169,8 @@ page) for how to use it.
   the installations apart.
 - **Cloners** – copy a single form or the whole application; the Form cloner finds the tables, procedures, lookup forms, reports and e-mail
   templates a form uses and takes them along (each table with or without data), or gives the copy a table of its own.
-- **Sample applications** – a sales application and a ticket system for a support desk (with its project and help pages
-  for its users per role), both built to learn from; the Sample data page shows what changed in each sample version.
+- **Sample applications** – a sales application, a ticket system for a support desk, and an equipment rental with five roles, calendar,
+  approvals, availability board, handover by phone, invoices and a guided tour per role (each of the last two with its project and help pages per role), all built to learn from; the Sample data page shows what changed in each sample version.
 
 ## For administrators
 

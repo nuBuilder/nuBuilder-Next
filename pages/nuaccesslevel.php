@@ -212,7 +212,7 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 			aria-hidden="true"></i><?= h(t('acc_start_page')) ?></button></li>
 	</ul>
 	<div class="tab-content">
-	<div class="tab-pane fade<?= $accTab === '' ? ' show active' : '' ?>" id="accessTabGeneral" role="tabpanel" aria-labelledby="accessTabGeneralBtn" tabindex="0">
+	<div class="tab-pane fade<?= $accTab === '' ? ' show active' : '' ?>" id="accessTabGeneral" role="tabpanel" aria-labelledby="accessTabGeneralBtn">
 	<div class="row g-3">
 		<div class="col-lg-6">
 			<div class="card shadow-sm mb-3">
@@ -303,7 +303,7 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 	</div>
 	</div>
 
-	<div class="tab-pane fade<?= $accTab === 'start' ? ' show active' : '' ?>" id="accessTabStart" role="tabpanel" aria-labelledby="accessTabStartBtn" tabindex="0">
+	<div class="tab-pane fade<?= $accTab === 'start' ? ' show active' : '' ?>" id="accessTabStart" role="tabpanel" aria-labelledby="accessTabStartBtn">
 	<?php $v = $accV; ?>
 	<div class="row g-3">
 		<div class="col-lg-4">
@@ -390,7 +390,7 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 		</div>
 	</div>
 	</div>
-	<div class="tab-pane fade<?= $accTab === 'rights' ? ' show active' : '' ?>" id="accessTabRights" role="tabpanel" aria-labelledby="accessTabRightsBtn" tabindex="0">
+	<div class="tab-pane fade<?= $accTab === 'rights' ? ' show active' : '' ?>" id="accessTabRights" role="tabpanel" aria-labelledby="accessTabRightsBtn">
 			<div class="card shadow-sm">
 				<div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
 					<span class="fw-semibold accHeadTxt"><span class="d-none d-sm-inline"><i class="bi bi-ui-checks-grid me-2"></i><?= h(t('access_forms')) ?> <span class="badge text-bg-secondary js-rights-count"><?= $rightsCount ?></span></span>

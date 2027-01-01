@@ -250,7 +250,7 @@ echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t(
 	data-t-none="<?= h(t('prj_none_found')) ?>" data-t-member="<?= h(t('prj_already_member')) ?>" data-t-why="<?= h(t('prj_used_by')) ?>" data-t-loading="<?= h(t('loading')) ?>">
 
 <?php // ------------------------------------------------------------ overview ?>
-<div class="tab-pane fade<?= $tab === 'overview' ? ' show active' : '' ?>" id="prjPane-overview" role="tabpanel" aria-labelledby="prjTab-overview" tabindex="0">
+<div class="tab-pane fade<?= $tab === 'overview' ? ' show active' : '' ?>" id="prjPane-overview" role="tabpanel" aria-labelledby="prjTab-overview">
 	<div class="row g-3">
 		<div class="col-lg-7">
 			<?php if ((string)$p['description'] !== ''): ?><div class="card shadow-sm mb-3"><div class="card-body" id="prjDescription"><?= nl2br(h((string)$p['description'])) ?></div></div><?php endif; ?>
@@ -291,7 +291,7 @@ echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t(
 </div>
 
 <?php // ------------------------------------------------------------ members ?>
-<div class="tab-pane fade<?= $tab === 'items' ? ' show active' : '' ?>" id="prjPane-items" role="tabpanel" aria-labelledby="prjTab-items" tabindex="0">
+<div class="tab-pane fade<?= $tab === 'items' ? ' show active' : '' ?>" id="prjPane-items" role="tabpanel" aria-labelledby="prjTab-items">
 	<?php if ($canChange): ?><div class="d-flex flex-wrap gap-2 mb-3">
 		<button class="btn nuAddBtn" type="button" data-bs-toggle="modal" data-bs-target="#prjAddDlg" id="prjAddBtn"><i class="bi bi-plus-lg me-1"></i><?= h(t('prj_add_items')) ?></button>
 		<button class="btn nuBtnAct" type="button" data-bs-toggle="modal" data-bs-target="#prjSuggestDlg" id="prjSuggestBtn"><i class="bi bi-magic me-1"></i><?= h(t('prj_suggest')) ?></button>
@@ -320,7 +320,7 @@ echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t(
 </div>
 
 <?php // ------------------------------------------------------------ notes ?>
-<div class="tab-pane fade<?= $tab === 'notes' ? ' show active' : '' ?>" id="prjPane-notes" role="tabpanel" aria-labelledby="prjTab-notes" tabindex="0">
+<div class="tab-pane fade<?= $tab === 'notes' ? ' show active' : '' ?>" id="prjPane-notes" role="tabpanel" aria-labelledby="prjTab-notes">
 	<?php $noteForm = static function (?array $n) use ($pid): string {
 		$nid = $n ? (string)$n['zzzzsys_nunext_project_note_id'] : '';
 		return '<form method="post" action="' . h(nu_url('projects')) . '" class="prjNoteForm" data-nu-guard>' . nu_csrf_field()
@@ -357,7 +357,7 @@ echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t(
 </div>
 
 <?php // ------------------------------------------------------------ to-dos ?>
-<div class="tab-pane fade<?= $tab === 'tasks' ? ' show active' : '' ?>" id="prjPane-tasks" role="tabpanel" aria-labelledby="prjTab-tasks" tabindex="0">
+<div class="tab-pane fade<?= $tab === 'tasks' ? ' show active' : '' ?>" id="prjPane-tasks" role="tabpanel" aria-labelledby="prjTab-tasks">
 	<?php $editTask = null; foreach ($tasks as $k) if ((string)$k['zzzzsys_nunext_project_task_id'] === (string)($_GET['task'] ?? '')) $editTask = $k; ?>
 	<?php if ($canChange): ?>
 	<details class="card shadow-sm mb-3"
@@ -418,7 +418,7 @@ echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t(
 </div>
 
 <?php // ------------------------------------------------------------ settings ?>
-<div class="tab-pane fade<?= $tab === 'settings' ? ' show active' : '' ?>" id="prjPane-settings" role="tabpanel" aria-labelledby="prjTab-settings" tabindex="0">
+<div class="tab-pane fade<?= $tab === 'settings' ? ' show active' : '' ?>" id="prjPane-settings" role="tabpanel" aria-labelledby="prjTab-settings">
 	<?= $settingsForm() ?>
 	<?php if ($canChange): ?>
 	<form method="post" action="<?= h(nu_url('projects')) ?>" class="mt-3" data-confirm="<?= h(t('prj_delete_confirm', (string)$p['name'])) ?>"

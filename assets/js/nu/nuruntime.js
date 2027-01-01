@@ -858,7 +858,8 @@
 			head.append(put($('<div class="nuMessageTitle"></div>').attr('id', tid), title)).append(close);
 			box.attr('aria-labelledby', tid).addClass('nuMessageHasHead').append(head);
 		} else {
-			box.append(close);
+			body.attr('id', 'nuMessageText');                                  // no title: the text is the name of the box
+			box.attr('aria-labelledby', 'nuMessageText').append(close);
 		}
 		lines.forEach(function (l) { body.append(put($('<div class="nuMessageLine"></div>'), String(l))); });
 		if (lines.length) box.append(body);
@@ -870,13 +871,32 @@
 	api('nuMessageRemove', function () { $('#nuMessageDiv').remove(); });
 	$(document).on('keydown', function (e) { if (e.key === 'Escape') $('#nuMessageDiv').remove(); });
 
+	// a wrong field for screen readers: aria-invalid and the message as its description; text '' = the field is fine again
+	function fieldError(el, text) {
+		var id = 'nuErr_' + el.id, tip = document.getElementById(id), desc = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== id; });
+		if (text === '') {
+			if (!tip && !el.hasAttribute('aria-invalid')) return;
+			if (tip) tip.remove();
+			el.removeAttribute('aria-invalid');
+		} else {
+			if (!tip) tip = $('<span class="visually-hidden"></span>').attr('id', id).insertAfter(el)[0];
+			tip.textContent = window.NuUtil ? window.NuUtil.text(text) : text;
+			el.setAttribute('aria-invalid', 'true');
+			desc.push(id);
+		}
+		if (desc.length) el.setAttribute('aria-describedby', desc.join(' ')); else el.removeAttribute('aria-describedby');
+	}
+
 	api('nuDisplayError', function (data) {
 		var errs = (data && data.errors) || [];
 		if (!errs.length) return false;
 		if (g('nuProgressUpdate')) window.nuAbortSave();                     // the buttons nuSavingProgressMessage() has hidden
 		var box = nuMessage(errs.map(function (e) { return esc(e.message || e); }));
 		callHook('nuOnMessage', box, errs);                                  // nuBuilder: (messageDiv, errors)
-		errs.forEach(function (e) { if (e.field) $('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid'); });
+		errs.forEach(function (e) {
+			if (!e.field) return;
+			$('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid').each(function () { fieldError(this, String(e.message || '').replace(/<[^>]*>/g, ' ')); });
+		});
 		allTabsReveal();
 		return true;
 	});
@@ -1338,6 +1358,7 @@
 		if (!el || !el.getAttribute) return;
 		el.classList.add('nuEdited');
 		el.classList.remove('is-invalid');
+		if (el.id) fieldError(el, '');
 		if (!N.edited) callHook('nuOnSetSaved', false);                     // nuBuilder: nuSetSaved(false) when the record gets edited
 		N.edited = true;
 		$('#nuSaveButton').addClass('nuSaveEdited').prop('disabled', false);   // a change makes the record saveable again
@@ -2506,6 +2527,11 @@
 	$(document).on('click', 'tr.nuBrowseRow', function (e) {
 		// the form takes over row clicks – with the clicked cell as element, as nuBuilder (not an element inside it)
 		if (window.nuSelectBrowse) { window.nuSelectBrowse(e, (e.target.closest && e.target.closest('div.nuCell')) || this); return; }
+		if (phoneSelOn()) {                                                    // phones, "Select rows": a tap anywhere ticks the row
+			var tick = this.querySelector('.nuRowSel');
+			if (tick && e.target !== tick && !(e.target.closest && e.target.closest('a, button'))) { tick.checked = !tick.checked; $(tick).trigger('change'); }
+			return;
+		}
 		if (e.target.closest && e.target.closest('.nuSelCol')) return;        // the row's checkbox (totals of selected rows)
 		if (window.getSelection && String(window.getSelection()).length) return;
 		openRow(this, e.ctrlKey || e.metaKey);
@@ -2547,13 +2573,49 @@
 				}
 				cell.textContent = out;
 			});
+			phoneSelBar(sel.length);
 		}
-		$(document).on('change', '#nuRECORD .nuRowSel', selTotals);
+		$(document).on('change', '#nuRECORD .nuRowSel', function () {
+			selTotals();
+			if (window.nuAnnounce) window.nuAnnounce(String(M.ph_sel_n || '%d').replace('%d', String(document.querySelectorAll('#nuRECORD .nuRowSel:checked').length)));
+		});
 		$(document).on('change', '#nuRowSelAll',
 			function () { var on = this.checked; document.querySelectorAll('#nuRECORD tr.nuBrowseRow .nuRowSel').forEach(function (b) { b.checked = on; }); selTotals(); });
 		$(document).on('click', '#nuSelClear', function () { document.querySelectorAll('#nuRECORD .nuRowSel').forEach(function (b) { b.checked = false; }); selTotals(); });
 		N.selectedTotals = selTotals;
+		document.addEventListener('nu:listrefresh', function () { if (document.documentElement.classList.contains('nuPhoneSel')) selTotals(); });
 	})();
+	// phones: the cards show no ticks until ⋮ → Select rows (phoneSel); then the bar at the bottom (in the sticky list footer) tells how many
+	// rows are ticked and their totals. × clears the ticks, without ticks it ends the selection
+	function phoneSelOn() { var c = document.documentElement.classList; return c.contains('nuPhoneSel') && c.contains('nuPhoneCards'); }
+	function phoneSel(on) {
+		document.documentElement.classList.toggle('nuPhoneSel', on);
+		if (!on) document.querySelectorAll('#nuRECORD .nuRowSel').forEach(function (b) { b.checked = false; });
+		N.selectedTotals();
+		$('.nuOptSel span').text(on ? M.ph_sel_end : M.ph_sel);
+	}
+	function phoneSelBar(n) {
+		var bar = g('nuPhoneSelBar'), foot = g('nuBrowseTotals'), on = document.documentElement.classList.contains('nuPhoneSel'), lf = document.querySelector('.nuBrowseCard .nuListFooter');
+		if (!on || !foot || !lf) { if (bar) bar.remove(); return; }
+		if (!bar) {
+			bar = $('<div id="nuPhoneSelBar"><div role="status"></div><button type="button" class="btn-close"></button></div>')[0];
+			$(bar).find('button').on('click', function () {
+				if (!document.querySelector('#nuRECORD .nuRowSel:checked')) { phoneSel(false); return; }
+				document.querySelectorAll('#nuRECORD .nuRowSel').forEach(function (b) { b.checked = false; });
+				N.selectedTotals();
+			});
+		}
+		if (bar.parentNode !== lf) lf.prepend(bar);                            // a refreshed list has a new footer
+		var parts = [];
+		if (n) foot.querySelectorAll('td[data-nu-total]').forEach(function (td) {
+			if (td.style.display === 'none') return;
+			var fn = td.getAttribute('data-nu-total') === 'sum' ? '' : td.querySelector('.nuTotalFn').textContent.trim() + ' ';
+			parts.push($('<span></span>').text(td.getAttribute('data-nu-label') + ' ').append($('<b></b>').text(fn + td.querySelector('.nuTotalVal').textContent.trim()))[0]);
+		});
+		$(bar).children('div').empty().append($('<span></span>').text(n ? String(M.ph_sel_n || '%d').replace('%d', String(n)) : M.ph_sel_hint)).append(parts);
+		var t = n ? M.ph_sel_clear : M.ph_sel_end;
+		$(bar).children('button').attr({ 'aria-label': t, title: t });
+	}
 	$(document).on('keydown', 'tr.nuBrowseRow', function (e) { if (e.key === 'Enter' && !e.target.closest('.nuRowDel, .nuCellAct')) openRow(this, e.ctrlKey || e.metaKey); });
 	// row details (core/form/nurowdetails.php): the ▸ of a row folds a strip open below it – the row's hidden (width 0)
 	// columns and cut texts (read from the row itself), content of the form's code (nuNextRowDetails), and as tabs: a detail form shown
@@ -3964,10 +4026,9 @@
 			var w = parseFloat(like.style.left) + parseFloat(like.style.width) - parseFloat(own.style.left);
 			if (w > ta.offsetWidth || !ta.offsetWidth) { own.style.width = w + 'px'; ta.style.width = w + 'px'; }
 		}
-		fullButton(ta);
 		var fit = function () {
 			if (ta.offsetParent === null || document.documentElement.classList.contains('nuDesigning')) return;
-			if (ta.closest('.nuTaFullOn')) return;
+			if (document.documentElement.classList.contains('nuTextFull')) return;
 			var wrap = ta.closest('.nuWrap') || ta, pane = ta.closest('.nuTabPane') || document;
 			var rect = wrap.getBoundingClientRect(), below = false;
 			pane.querySelectorAll('.nuWrap').forEach(function (w) {
@@ -3987,6 +4048,7 @@
 		fit();
 		document.addEventListener('shown.bs.tab', function () { setTimeout(fit, 0); });
 		var tm; window.addEventListener('resize', function () { clearTimeout(tm); tm = setTimeout(fit, 120); });
+		return fit;
 	}
 	// auto / grid layouts: a text field is as high as its text, its designed height the minimum (nuapp.js, data-nu-grow) – also in the
 	// rows of a sub-form drawn as a form, not in the cells of a grid sub-form. Absolute layouts keep the designed size
@@ -4025,37 +4087,46 @@
 	var fitSfTimer;
 	window.addEventListener('resize', function () { clearTimeout(fitSfTimer); fitSfTimer = setTimeout(fitSubforms, 120); });
 	document.addEventListener('shown.bs.tab', function () { setTimeout(fitSubforms, 0); });
-	// a full-screen button at the top right of a long text field (Notes): the whole window to read and write; Esc or the button ends it.
-	// The cursor goes into the field only with a real keyboard – on phones / tablets no on-screen keyboard pops up
-	function fullButton(ta) {
-		var wrap = ta.closest('.nuWrap');
-		if (!wrap || wrap.querySelector('.nuTaFullBtn') || document.documentElement.classList.contains('nuDesigning')) return;
-		var b = document.createElement('button');
-		b.type = 'button';
-		b.className = 'btn btn-sm nuTaFullBtn';
-		b.innerHTML = '<i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>';
-		var label = function (on) {
-			var t = on ? (M.ta_full_exit || 'Exit full screen (Esc)') : (M.code_fullscreen || 'Full screen');
-			b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-			b.firstChild.className = 'bi ' + (on ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen');
-		};
-		var place = function () { b.style.top = (ta.offsetTop + 6) + 'px'; b.style.left = (ta.offsetLeft + ta.offsetWidth - b.offsetWidth - 6) + 'px'; };
+	// Notes: one pair of buttons in the tab row for the text of the open tab (editor / plain text) – copy and full screen. Full screen keeps the
+	// tab row at the top, so both texts are one tap apart (html.nuTextFull, nuform.css); Esc or the button ends it. The cursor goes into the
+	// plain text only with a real keyboard – on phones / tablets no on-screen keyboard pops up
+	function textTools(fields, refit) {
+		var html = document.documentElement, holder = g('nuTabHolder');
+		if (!holder || g('nuTextTools') || html.classList.contains('nuDesigning')) return;
+		var box = $('<div id="nuTextTools"><button type="button" class="btn" id="nuTextCopy"><i class="bi bi-clipboard" aria-hidden="true"></i></button>'
+			+ '<button type="button" class="btn" id="nuTextFull"><i class="bi" aria-hidden="true"></i></button></div>').insertAfter(holder);
+		var copy = g('nuTextCopy'), full = g('nuTextFull');
+		var open = function () { return fields.map(g).filter(function (f) { var w = f && f.closest('.nuWrap'); return w && w.offsetParent !== null || w && html.classList.contains('nuTextFull') && w.offsetWidth; })[0] || null; };
+		var editor = function (f) { return f && window.tinymce && window.tinymce.get ? window.tinymce.get(f.id + '_container') || null : null; };
+		var place = function () { box.css('height', Math.max(36, holder.offsetHeight) + 'px'); };
 		var set = function (on) {
-			wrap.classList.toggle('nuTaFullOn', on);
-			document.documentElement.classList.toggle('nuTaFullOpen', on);
-			label(on);
+			html.classList.toggle('nuTextFull', on);
+			var t = on ? M.ta_full_exit : M.code_fullscreen, f = open(), ed = editor(f);
+			$(full).attr({ title: t, 'aria-label': t, 'aria-pressed': on ? 'true' : 'false' }).children('i').attr('class', 'bi ' + (on ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'));
 			place();
-			var kb = window.nuHasKeyboard ? window.nuHasKeyboard() : matchMedia('(hover: hover) and (pointer: fine)').matches;
-			if (kb) ta.focus(); else if (document.activeElement === ta) ta.blur();
+			if (!on) refit();
+			if (f && !ed && document.activeElement !== f && window.nuHasKeyboard && window.nuHasKeyboard()) f.focus();
+			fields.map(g).map(editor).forEach(function (e) {                   // Esc inside the editor's own frame
+				if (e && !e.nuEsc) { e.nuEsc = true; e.on('keydown', function (k) { if (k.key === 'Escape' && html.classList.contains('nuTextFull')) set(false); }); }
+			});
 		};
-		label(false);
-		ta.classList.add('nuTaHasFull');                       // room on the right, so the button covers no text
-		wrap.appendChild(b);
-		place();
-		b.addEventListener('click', function (e) { e.preventDefault(); set(!wrap.classList.contains('nuTaFullOn')); });
-		document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wrap.classList.contains('nuTaFullOn')) { e.preventDefault(); set(false); } });
-		if (window.ResizeObserver) new ResizeObserver(place).observe(ta);
-		document.addEventListener('shown.bs.tab', function () { setTimeout(place, 0); });
+		holder.parentNode.classList.add('nuHasTextTools');
+		$(copy).attr({ title: M.text_copy, 'aria-label': M.text_copy }).on('click', function () {
+			var f = open(), ed = editor(f), i = $(copy).children('i');
+			if (!f) return;
+			window.NuUtil.copy(ed ? ed.getContent({ format: 'text' }) : f.value).then(function () {
+				nuToast(M.copied, 'success');
+				i.attr('class', 'bi bi-clipboard-check');
+				setTimeout(function () { i.attr('class', 'bi bi-clipboard'); }, 1500);
+			}, function () { nuToast(M.copy_failed, 'danger'); });
+		});
+		$(full).on('click', function () { set(!html.classList.contains('nuTextFull')); });
+		document.addEventListener('keydown', function (e) {
+			// an open menu / dialogue of the editor takes its Esc itself (seen here first: capture)
+			if (e.key === 'Escape' && html.classList.contains('nuTextFull') && !document.querySelector('.modal.show, .tox-menu, .tox-dialog')) { e.preventDefault(); set(false); }
+		}, true);
+		window.addEventListener('resize', place);
+		set(false);
 	}
 	function phoneStack() {
 		var html = document.documentElement;
@@ -4449,7 +4520,7 @@
 	function allTabsFill(area) {
 		var bar = area.querySelector(':scope > .nuAllTabsBar');
 		if (!bar) return false;
-		var vals = allTabsWraps(area).filter(function (w) { return !w.classList.contains('nuHidden'); }).map(foldText).filter(function (v) { return v !== ''; });
+		var vals = allTabsWraps(area).filter(function (w) { return !w.classList.contains('nuHidden') && !w.querySelector('.nuWrap'); }).map(foldText).filter(function (v) { return v !== ''; });
 		bar.querySelector('.nuAllTabsTitle').textContent = vals[0] || '';
 		bar.querySelector('.nuAllTabsMeta').textContent = vals.slice(1).join(' · ');
 		return vals.length > 0;
@@ -5777,21 +5848,26 @@
 				if (delta && area && area !== document.body && area.style.height) area.style.height = Math.max(0, area.offsetHeight + delta) + 'px';
 			}
 		}
+		// Notes: full screen is one button for both tabs, in the tab row (textTools) – not a second one in the editor's default toolbars
+		var bar = function (t) {
+			if (N.form.id !== 'nunotes') return t;
+			return t.split('|').map(function (x) { return x.replace(/\bfullscreen\b/, '').replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | ');
+		};
 		var cfg = {
 			target: box,
 			base_url: N.tinymceBase || 'assets/vendor/tinymce', suffix: '.min', license_key: 'gpl', promotion: false, branding: false,
 			plugins: plugins
 				|| 'code preview searchreplace autolink autosave directionality visualblocks visualchars fullscreen image link media codesample table charmap pagebreak nonbreaking anchor insertdatetime advlist lists help emoticons',
 			toolbar: toolbar === 'minimal'
-				? 'undo redo | bold italic underline strikethrough | link | bullist numlist | blocks | alignleft aligncenter alignright | forecolor backcolor | fullscreen'
+				? bar('undo redo | bold italic underline strikethrough | link | bullist numlist | blocks | alignleft aligncenter alignright | forecolor backcolor | fullscreen')
 				: (toolbar
-					|| 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image table charmap emoticons | fullscreen preview code'),
+					|| bar('undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image table charmap emoticons | fullscreen preview code')),
 			toolbar_groups: toolbarGroups || {}, menubar: menubar || 'file edit view insert format tools table help', contextmenu: contextmenu || 'link image table',
 			// phones (TinyMCE's own detection – tablets keep the desktop set): no menu bar, ONE toolbar row that scrolls sideways
 			// (a drawer of more rows took most of the editor's height), the most used buttons first.
 			// A toolbar or mobile set of the form's code is kept as given
 			mobile: mobile || $.extend({menubar: false, toolbar_mode: 'scrolling'}, !toolbar || toolbar === 'minimal'
-				? {toolbar: 'fullscreen | undo redo | bold italic underline | bullist numlist | blocks | link image | forecolor backcolor removeformat | alignleft aligncenter alignright'} : {}),
+				? {toolbar: bar('fullscreen | undo redo | bold italic underline | bullist numlist | blocks | link image | forecolor backcolor removeformat | alignleft aligncenter alignright')} : {}),
 			toolbar_mode: 'sliding', resize: true, elementpath: false, image_advtab: true,
 			height: edH, width: '100%',
 			skin: dark ? 'oxide-dark' : 'oxide', content_css: dark ? 'dark' : 'default', content_style: 'p { margin: 0; }',
@@ -6327,6 +6403,9 @@
 	});
 	api('nuSearchColumnsReset', function () { applyNoSearch([]); });
 	// advanced search: the panel lives in assets/js/nu/nuadvsearch.js (browse lists only)
+	var announce = window.nuAnnounce;                                 // nuapp.js (loaded before)
+	api('nuAnnounce', function (text) { if (announce) announce(text); });
+	api('nuNextTour', function (steps, options) { return typeof window.nuTourStart === 'function' ? window.nuTourStart(steps, options) : false; });
 	api('nuNextAdvancedSearch', function (conditions, mode) { return typeof window.nuNextAdvSearch === 'function' ? window.nuNextAdvSearch(conditions, mode) : null; });
 	api('nuSearchAction', function (search, filter) {
 		var field = g('nuSearchField'), u = browseUrl();
@@ -6394,7 +6473,7 @@
 		if (!old) return false;
 		if (SM.ctrl) SM.ctrl.abort();
 		SM.ctrl = window.AbortController ? new AbortController() : null;
-		var act = document.activeElement, focusId = act && act.id && old.contains(act) ? act.id : '', caret = null;
+		var act = document.activeElement, focusId = act && act.id && old.contains(act) ? act.id : '', caret = null, back = act && old.contains(act) && window.nuListFocus ? window.nuListFocus(act) : null;
 		try { if (act && typeof act.selectionStart === 'number') caret = act.selectionStart; } catch (e) { /* not a text field */ }
 		var slow = setTimeout(function () { old.classList.add('nuLvLoading'); old.setAttribute('aria-busy', 'true'); }, 150);
 		fetch(url, {credentials: 'same-origin', signal: SM.ctrl ? SM.ctrl.signal : undefined}).then(function (r) {
@@ -6426,7 +6505,7 @@
 			if (focusId) {
 				var f = document.getElementById(focusId);
 				if (f) { f.focus({preventScroll: true}); try { if (caret !== null) f.setSelectionRange(caret, caret); } catch (e) { /* select */ } }
-			}
+			} else if (back) window.nuListFocusBack(back);
 			if (node.getBoundingClientRect().top < 0) node.scrollIntoView({block: 'start'});
 			document.documentElement.setAttribute('data-nu-lv-swaps', String((+document.documentElement.getAttribute('data-nu-lv-swaps') || 0) + 1));   // for the tests
 		}).catch(function (e) {
@@ -6910,14 +6989,25 @@
 			.attr({title: S.options || 'Options', 'aria-label': S.options || 'Options'});
 		var ul = $('<ul class="dropdown-menu nuOptionsList"></ul>');
 		phoneDesignItems(ul);
+		var design = ul.children().length > 0, select = N.mode === 'browse' && !!g('nuRowSelAll') && !!g('nuBrowseTotals');
 		// nothing but entries the user menu of the top bar has too (Documentation, Change password): no ⋮ at all – the keys
 		// stay; form code that fills the list itself (nuOnOptionsListLoadedGlobal) keeps it
 		var inUserMenu = function (a) {
 			return (a[1] === 'help' && g('nuMenuDocs')) || (a[1] === 'password' && document.querySelector('.nu-navbar .dropdown-menu a[href*="p=password"]'));
 		};
-		if (!N.iframe && !N.audit && !N.nulog && !ul.children().length && typeof window.nuOnOptionsListLoadedGlobal !== 'function'
-			&& acts.every(inUserMenu)) return;
-		ul.append($('<li><h6 class="dropdown-header"></h6></li>').find('h6').text(S.options || 'Options').end());
+		if (!N.iframe && !N.audit && !N.nulog && !design && typeof window.nuOnOptionsListLoadedGlobal !== 'function'
+			&& acts.every(inUserMenu)) {
+			if (!select) return;
+			wrap.addClass('d-sm-none');                                   // only for "Select rows" on phones
+			acts = [];
+		}
+		if (select) {                                                       // phones: ticks for the totals of selected rows
+			ul.prepend('<li class="nuOptPhone nuOptSel"><hr class="dropdown-divider"></li>').prepend($('<li class="nuOptPhone nuOptSel"></li>')
+				.append($('<button type="button" class="dropdown-item d-flex align-items-center gap-2" data-nu-opt="select_rows"><i class="bi bi-check2-square" aria-hidden="true"></i></button>')
+					.append($('<span class="me-auto"></span>').text(M.ph_sel)).on('click', function () { phoneSel(!phoneSelOn()); })));
+			if (!acts.length) ul.children('.nuOptSel').last().remove();
+		}
+		if (acts.length) ul.append($('<li><h6 class="dropdown-header"></h6></li>').find('h6').text(S.options || 'Options').end());
 		var last = null;
 		acts.forEach(function (a) {
 			if (last !== null && a[3] !== last) ul.append('<li><hr class="dropdown-divider"></li>');
@@ -7157,7 +7247,10 @@
 				if (tb && !tb.classList.contains('active') && empty(nuGetValue(only[0])) && !empty(nuGetValue(only[1]))) { N.autoTab = true; nuSelectTab(tb); }
 			}
 			// the Notes form's text on the tab Additional takes the free height of the window like the editor on Notes
-			if (N.form.id === 'nunotes') fitTextToWindow(g('not_text'), g('nuw_not_content'));
+			if (N.form.id === 'nunotes') {
+				var refit = fitTextToWindow(g('not_text'), g('nuw_not_content'));
+				textTools(['not_content', 'not_text'], refit || function () { /* no plain text */ });
+			}
 			try {
 				var pending = JSON.parse(sessionStorage.getItem('nuNextPendingJs') || '[]');
 				sessionStorage.removeItem('nuNextPendingJs');

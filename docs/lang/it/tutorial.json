@@ -26,7 +26,6 @@
     "3c04c88d82aa": "Passa al tema scuro e poi torna indietro.",
     "65de811bf6da": "<a1>Navigazione, lingua e tema</a1> · <a2>Pagina iniziale del globeadmin</a2> · <a3>Checklist Pronti a partire</a3>",
     "626aeef19c2c": "Dati di esempio per esercitarsi",
-    "f1f2cc2fc65b": "Il modo migliore per imparare è avere una piccola applicazione con cui fare prove. <a1>Dati di esempio</a1> ne installa due – nel formato di nuBuilder Forte, quindi si aprono anche in nuBuilder Forte. L’<strong>esempio vendite</strong>:",
     "56d3d582ee26": "<strong>Moduli</strong>: clienti, prodotti, ordini con righe d’ordine, un modulo di avvio e <em>All objects</em> (`sample_all`) – un modulo che mostra tutti i tipi di oggetto noti a nuBuilder Forte.",
     "9d002316ef0c": "<strong>Utenti</strong> `sample_anna` … `sample_eva` con <strong>livelli di accesso</strong> diversi: solo visualizzazione, aggiunta e modifica, tutto, solo ordini, con accesso a due fattori.",
     "873cbcd04079": "Formati, procedure, un modello e-mail, due report e dashboard.",
@@ -39,7 +38,6 @@
     "3593aa7eaa7e": "Tutti i moduli del sistema di ticket sono stati creati nella <a1>modalità progettazione</a1>: aprine uno con <em>Progetta</em> per vedere come sono costruiti elenchi, regole e accesso.",
     "a4b73561d9ca": "Le password degli utenti di esempio sono casuali e vengono mostrate <strong>una sola volta</strong> dopo l’installazione – copiale. <em>Nuove password</em> nella stessa pagina ne crea di nuove in qualsiasi momento. <em>Rimuovi</em> elimina tutto ciò che i dati di esempio hanno installato.",
     "097cfcd9d2cb": "Apri <a1>Dati di esempio</a1> e installa l’esempio vendite (o controlla che sia installato). Annota un utente di esempio e la sua password – ti serviranno nella lezione su come agire come un altro utente. Installa anche il sistema di ticket, accedi come `tkt_clara` in una finestra privata, segnala un ticket, poi aprilo come `tkt_alex` e rispondi.",
-    "cbd55a2f6437": "<a1>I dati di esempio nella documentazione</a1> · <a2>Il sistema di ticket</a2>",
     "23d261a96520": "Lavorare con moduli ed elenchi",
     "e9b16722c7f7": "Tutto ciò che fanno i tuoi utenti avviene nei <strong>moduli</strong>: un <em>elenco</em> (nuBuilder Forte lo chiama <em>browse</em>) e un <em>modulo di modifica</em> per un singolo record. Le pagine proprie di nuBuilder Next (utenti, livelli di accesso …) funzionano allo stesso modo.",
     "308d5a0903f2": "Elenchi",
@@ -613,5 +611,8 @@
     "a1c5b7f68167": "<strong>Oggetti su tutte le schede</strong>: un campo, un pulsante o un intero riquadro di contenuto può restare visibile qualunque scheda sia aperta – selezionalo, poi <em>Layout → Mostra su → Tutte le schede</em>. Vedi <a1>Oggetti su tutte le schede</a1>.",
     "d4a63407ff39": "nuBuilder Next usa le <strong>stesse tabelle</strong> di nuBuilder Forte (4.x): gli stessi moduli, oggetti, utenti, livelli di accesso, procedure, report e query del generatore SQL – salvati nelle stesse tabelle `zzzzsys_` e negli stessi formati. I due possono funzionare fianco a fianco: ciò che crei o modifichi in uno si apre nell’altro.",
     "743ac1164a50": "Una <a1>API REST</a1> con client, scope e token: i record dei tuoi moduli, utenti, livelli di accesso, elementi di autorizzazione, report in PDF, notifiche, esportazioni di dati e aggiornamenti – e l’<a2>API playground</a2> per provarla nel browser.",
-    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (o la lente nella barra in alto) apre la stessa ricerca in <em>ogni</em> pagina: con essa gli utenti trovano i propri riquadri."
+    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (o la lente nella barra in alto) apre la stessa ricerca in <em>ogni</em> pagina: con essa gli utenti trovano i propri riquadri.",
+    "ec0c6aa74fa3": "Il modo migliore per imparare è avere una piccola applicazione con cui fare prove. <a1>Dati di esempio</a1> ne installa tre – nel formato di nuBuilder Forte, quindi si aprono anche in nuBuilder Forte. L’<strong>esempio vendite</strong>:",
+    "fb1549c9d446": "Il <strong>noleggio di attrezzature</strong> (tutto inizia con `rnt_`) mostra come le funzioni lavorano insieme: contratti con un calendario, un’approvazione nella campanella, la consegna con lo smartphone, un’officina, fatture in PDF. I suoi ruoli sono banco (`rnt_carl`), magazzino (`rnt_wanda`), officina (`rnt_theo`), direzione (`rnt_mona`) e clienti (`rnt_bella`, `rnt_oscar`).",
+    "bb34386f3df5": "<a1>I dati di esempio nella documentazione</a1> · <a2>Il sistema di ticket</a2> · <a3>Il noleggio di attrezzature</a3>"
 }

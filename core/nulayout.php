@@ -216,7 +216,7 @@ function nu_layout_start(string $title, string $active = '', array $opt = []): v
 function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $sidebar, string $active): void
 {
 	?>
-<nav class="navbar navbar-expand-md nu-navbar border-bottom sticky-top<?= NuImpersonate::active() ? ' flex-wrap' : '' ?><?= $compact ? ' nuNavCompact' : '' ?>">
+<nav class="navbar navbar-expand-md nu-navbar border-bottom sticky-top<?= NuImpersonate::active() ? ' flex-wrap' : '' ?><?= $compact ? ' nuNavCompact' : '' ?>" aria-label="<?= h(t('a11y_menu')) ?>" data-nu-crumb-name="<?= h(t('a11y_crumbs')) ?>">
 	<?= NuImpersonate::banner() ?>
 	<div class="container-fluid nuNavInner"><?php // full width: the logo stays at the left edge on every page, the menus at the right ?>
 		<?php if ($compact): // no logo in the bar: a Home button at the very left ?>
@@ -243,7 +243,7 @@ function nu_layout_nav(array $u, array $nav, bool $compact, bool $hf, bool $side
 			<nav class="nuNavCrumbs" id="nuNavCrumbs" aria-label="breadcrumb" hidden></nav>
 		<?php endif; ?>
 		<?php if (!$compact): ?>
-		<button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nuNav" aria-controls="nuNav" aria-expanded="false" aria-label="Menu">
+		<button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nuNav" aria-controls="nuNav" aria-expanded="false" aria-label="<?= h(t('a11y_menu')) ?>">
 			<span class="navbar-toggler-icon"></span>
 		</button>
 		<?php endif; ?>
@@ -563,7 +563,8 @@ function nu_layout_end(string $extraBody = '', bool $bare = false): void
 <script src="<?= nu_asset(NU_BS . '/js/bootstrap.bundle.min.js') ?>"></script>
 <script src="<?= nu_asset('assets/js/nubs.js') ?>"></script>
 <script src="<?= nu_asset('assets/js/nuutil.js') ?>"></script>
-<script src="<?= nu_asset('assets/js/nuapp.js') ?>"></script>
+<script src="<?= nu_asset('assets/js/nuapp.js') ?>"<?= !$bare && NuAuth::user() ? ' data-nu-tour="' . h(nu_asset('assets/js/nutour.js')) . '" data-nu-tour-t="' . h((string)json_encode(['step' => t('tour_step'), 'next' => t('tour_next'),
+	'back' => t('tour_back'), 'finish' => t('tour_finish'), 'end' => t('tour_end'), 'paused' => t('tour_paused'), 'continue' => t('tour_continue')], JSON_UNESCAPED_UNICODE)) . '"' : '' /* guided tours: nutour.js is loaded when one runs */ ?>></script>
 <?= NuCustomCode::page() !== 'form' ? nu_plugin_tags('js') . NuCustomCode::jsTag() : '' /* plugins + Global JS – form pages load them in pages/nuform.php before Setup → Header */ ?>
 <?php if (!$bare && NuAuth::user()): ?><script src="<?= nu_asset('assets/js/nupalette.js') ?>"></script><?php endif; ?>
 <?php if (!$bare && !empty($GLOBALS['nu_bell_on'])): ?><script src="<?= nu_asset('assets/js/nunotify.js') ?>"></script><?php endif; ?>

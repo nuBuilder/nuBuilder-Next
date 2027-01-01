@@ -64,7 +64,7 @@ final class NuSysInfo
 	private static function server(): array
 	{
 		$ini = static fn(string $k): string => (string)nu_ini_get($k);
-		$rows = [['PHP', PHP_VERSION . ' (' . PHP_SAPI . ')', version_compare(PHP_VERSION, '8.2', '<') ? 'warn' : ''],
+		$rows = [['PHP', PHP_VERSION . ' (' . PHP_SAPI . ')', version_compare(PHP_VERSION, NU_PHP_MIN, '<') ? 'warn' : ''],
 			[t('si_limits'), t('si_limits_v', $ini('memory_limit'), $ini('upload_max_filesize'), $ini('post_max_size'), $ini('max_execution_time')), '']];
 		$sw = trim((string)($_SERVER['SERVER_SOFTWARE'] ?? ''));
 		if ($sw !== '') $rows[] = [t('si_webserver'), mb_substr($sw, 0, 80), ''];

@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1731');
+define('NU_VERSION', '0.8.1744');
+const NU_PHP_MIN = '8.3';                                            // oldest PHP this version runs on (installer, update page, Security check; the package: nunext-manifest.json "requires")
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
 define('NU_VENDOR', 'vendor/bundled');
@@ -39,7 +40,7 @@ const NU_AUTOLOAD = [
 	'NuApiPlayground' => 'core/nuapiplayground.php', 'NuInstall' => 'core/nuinstall.php', 'NuConfigFile' => 'core/nuconfigfile.php',
 		'NuSetupWizard' => 'core/nusetupwizard.php', 'NuPalette' => 'core/nupalette.php', 'NuAdmin' => 'core/nuadmin.php',
 		'NuTutorial' => 'core/nututorial.php', 'NuDocLang' => 'core/nudoclang.php', 'NuListView' => 'core/nulistview.php', 'NuListDefs' => 'core/nulistdefs.php',
-		'NuLoginToken' => 'core/nulogintoken.php', 'NuReportApi' => 'core/nureportapi.php', 'NuDemoData' => 'core/nudemodata.php',
+		'NuLoginToken' => 'core/nulogintoken.php', 'NuLocalLogin' => 'core/nulocallogin.php', 'NuReportApi' => 'core/nureportapi.php', 'NuDemoData' => 'core/nudemodata.php',
 		'NuDbChanges' => 'core/nudbchanges.php', 'NuAudit' => 'core/nuaudit.php', 'NuIncludes' => 'core/nuincludes.php',
 		'NuMailOAuth' => 'core/numailoauth.php', 'NuUserFields' => 'core/nuuserfields.php', 'NuUserDefault' => 'core/nuuserdefault.php',
 		'NuUserAccess' => 'core/nuuseraccess.php', 'NuUpload' => 'core/nuupload.php', 'NuCustomCode' => 'core/nucustomcode.php',
@@ -207,6 +208,7 @@ function nu_config(): array
 		'nuConfigDebug'                    => false,
 		'nuConfigIncludePHP'               => [],
 		'nuConfig2FAAdmin'                 => false,
+		'nuConfigLocalLogin'               => false,
 		'nuConfig2FAUser'                  => false,
 		'nuConfig2FATrustDays'             => 30,
 		'nuConfigSharedLogin'              => false,
@@ -335,15 +337,6 @@ function nu_db(): NuDB
 		$failing = true;
 		nu_fatal(t('err_db_connect'), $c['nuConfigDebug'] ? $e->getMessage() : t('err_db_connect_hint'));
 	}
-}
-
-/**
- * cURL option for a progress callback ($ch, $downloadTotal, $downloaded, …): CURLOPT_XFERINFOFUNCTION exists from PHP 8.2 on, PHP 8.1 has
- * CURLOPT_PROGRESSFUNCTION with the same arguments ("Undefined constant CURLOPT_XFERINFOFUNCTION" stopped GitHub on PHP 8.1).
- */
-function nu_curl_progress_opt(): int
-{
-	return defined('CURLOPT_XFERINFOFUNCTION') ? (int)constant('CURLOPT_XFERINFOFUNCTION') : CURLOPT_PROGRESSFUNCTION;
 }
 
 /*

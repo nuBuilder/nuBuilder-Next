@@ -104,6 +104,7 @@ $nuConfigNuBuilderURL					= "";						//-- e.g. "/" or "https://www.example.com/"
 //$nuConfigMailLog						= "mail.log";				//-- Testing: write mails to this file instead of sending them.
 
 $nuConfigTimezone						= "Europe/Zurich";			//-- Time zone for log entries, audit columns and codes.
+//$nuConfigLocalLogin					= true;						//-- ONLY on your own computer, never on a server: a button signs the globeadmin in without a password (localhost / 127.0.0.1 only).
 //$nuConfigDevMode						= true;						//-- Developer mode for the globeadmin: #DEV_MODE# = 1, nuDevMode() = true (as nuBuilder).
 $nuConfigFileMaxKB						= 300;						//-- Maximum size of files uploaded into form fields (KB).
 

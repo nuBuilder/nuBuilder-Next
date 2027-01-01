@@ -278,7 +278,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 			id="userPermTabCount"><?= $permCount ?></span></button></li>
 	</ul>
 	<div class="tab-content">
-	<div class="tab-pane fade<?= $userTab === '' ? ' show active' : '' ?>" id="userTabGeneral" role="tabpanel" aria-labelledby="userTabGeneralBtn" tabindex="0">
+	<div class="tab-pane fade<?= $userTab === '' ? ' show active' : '' ?>" id="userTabGeneral" role="tabpanel" aria-labelledby="userTabGeneralBtn">
 	<?php // layout (the owner picked mockup A of the canvas "User form layouts"): a summary card on the left (initials, name,
 	// login, status, dates, the sign-in tools), on the right three sections Person · Organisation · Sign-in & access, each one even grid
 	$ini = static function (string $first, string $last, string $full): string {
@@ -609,7 +609,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 	</div>
 	</div>
 	</div>
-	<div class="tab-pane fade<?= $permTab ? ' show active' : '' ?>" id="userTabPerm" role="tabpanel" aria-labelledby="userTabPermBtn" tabindex="0">
+	<div class="tab-pane fade<?= $permTab ? ' show active' : '' ?>" id="userTabPerm" role="tabpanel" aria-labelledby="userTabPermBtn">
 			<div class="card shadow-sm" id="userPerms">
 				<div class="card-header fw-semibold d-flex flex-wrap align-items-center gap-2">
 					<span class="me-auto"><i class="bi bi-key me-2"></i><?= h(t('perm_title')) ?>

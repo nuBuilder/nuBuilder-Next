@@ -756,6 +756,7 @@ write the SELECT / COUNT + update / insert by hand again. `NuDB::tableExists()` 
   `doclang_tools.php labels <lang>` lists labels left in English (names inside the samples and Forte's own labels stay English on purpose).
 
 Gotchas seen while testing:
+- One browser run at a time on a test database: each run ends with a sign-out and puts the database back – a second run (or a sync of other code) beside it fails for no reason of its own.
 - The server runs on UTC, the shell perhaps not: a test that needs "today" asks the database (`SELECT CURDATE()`).
 - A `node -r <file>` / NODE_OPTIONS preload must not start `npm` or `node` itself (it loads itself again without end).
 - Playwright `click()` waits for the navigation it started – use `{noWaitAfter: true}` to look at a page before it leaves.
@@ -782,14 +783,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (December 2026, 0.8.1731)
+## Where things stand (January 2027, 0.8.1744)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1731 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1728 (tag, zip and signature checked 31 Dec 2026).
+Last gate 0.8.1744 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1731 (tag, zip and signature checked 31 Dec 2026).
 
 **Open with the owner** (27 Dec 2026):
 - nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1731 (fast releases, not pushed unless noted): nothing yet.
+Since the gate 0.8.1744 (fast releases, not pushed unless noted): nothing yet.

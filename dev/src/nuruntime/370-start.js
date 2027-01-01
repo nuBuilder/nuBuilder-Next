@@ -66,7 +66,10 @@
 				if (tb && !tb.classList.contains('active') && empty(nuGetValue(only[0])) && !empty(nuGetValue(only[1]))) { N.autoTab = true; nuSelectTab(tb); }
 			}
 			// the Notes form's text on the tab Additional takes the free height of the window like the editor on Notes
-			if (N.form.id === 'nunotes') fitTextToWindow(g('not_text'), g('nuw_not_content'));
+			if (N.form.id === 'nunotes') {
+				var refit = fitTextToWindow(g('not_text'), g('nuw_not_content'));
+				textTools(['not_content', 'not_text'], refit || function () { /* no plain text */ });
+			}
 			try {
 				var pending = JSON.parse(sessionStorage.getItem('nuNextPendingJs') || '[]');
 				sessionStorage.removeItem('nuNextPendingJs');

@@ -3,6 +3,7 @@
 		if (!el || !el.getAttribute) return;
 		el.classList.add('nuEdited');
 		el.classList.remove('is-invalid');
+		if (el.id) fieldError(el, '');
 		if (!N.edited) callHook('nuOnSetSaved', false);                     // nuBuilder: nuSetSaved(false) when the record gets edited
 		N.edited = true;
 		$('#nuSaveButton').addClass('nuSaveEdited').prop('disabled', false);   // a change makes the record saveable again

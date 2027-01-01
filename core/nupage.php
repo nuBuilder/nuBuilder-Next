@@ -64,7 +64,7 @@ final class NuPage
 	 * Pages that come with nuBuilder Next: program files in apps/<code>/ (replaced by every update, closed to the web by
 	 * apps/.htaccess). A folder of the same name in custom/pages/ takes precedence (an own copy). Their data stays in custom/pages/<code>/_data.
 	 */
-	public const BUILTIN = ['nufiles'];
+	public const BUILTIN = ['nufiles', 'rnt_board'];
 
 	/** Folder of a page form ('' when the code is no valid folder name). Does not check that it exists. */
 	public static function folder(string $code): string

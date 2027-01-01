@@ -26,7 +26,6 @@
     "3c04c88d82aa": "Przełącz motyw na ciemny i z powrotem.",
     "65de811bf6da": "<a1>Nawigacja, język i motyw</a1> · <a2>Strona startowa globeadmina</a2> · <a3>Lista kontrolna Przygotowanie</a3>",
     "626aeef19c2c": "Dane przykładowe do ćwiczeń",
-    "f1f2cc2fc65b": "Najlepiej uczyć się na małej aplikacji, którą można się pobawić. <a1>Dane przykładowe</a1> instalują dwie – w formacie nuBuilder Forte, więc otwierają się także w nuBuilder Forte. <strong>Przykład sprzedaży</strong>:",
     "56d3d582ee26": "<strong>Formularze</strong>: klienci, produkty, zamówienia z pozycjami, formularz startowy oraz <em>Wszystkie obiekty</em> (`sample_all`) – formularz pokazujący każdy typ obiektu, jaki zna nuBuilder Forte.",
     "9d002316ef0c": "<strong>Użytkownicy</strong> `sample_anna` … `sample_eva` z różnymi <strong>poziomami dostępu</strong>: tylko podgląd, dodawanie i zmiana, wszystko, tylko zamówienia, z logowaniem dwuskładnikowym.",
     "873cbcd04079": "Formaty, procedury, szablon e-mail, dwa raporty i pulpity.",
@@ -39,7 +38,6 @@
     "3593aa7eaa7e": "Każdy formularz systemu zgłoszeń powstał w <a1>trybie projektowania</a1>: otwórz któryś przyciskiem <em>Projektuj</em>, aby zobaczyć, jak zbudowane są jego listy, reguły i dostęp.",
     "a4b73561d9ca": "Hasła przykładowych użytkowników są losowe i pokazywane po instalacji <strong>tylko raz</strong> – skopiuj je. <em>Nowe hasła</em> na tej samej stronie tworzy w dowolnej chwili nowe. <em>Usuń</em> kasuje wszystko, co zainstalowały dane przykładowe.",
     "097cfcd9d2cb": "Otwórz <a1>Dane przykładowe</a1> i zainstaluj przykład sprzedaży (lub sprawdź, czy jest zainstalowany). Zanotuj jednego przykładowego użytkownika i hasło – przydadzą się w lekcji o działaniu jako inny użytkownik. Zainstaluj też system zgłoszeń, zaloguj się jako `tkt_clara` w oknie prywatnym, utwórz zgłoszenie, a potem otwórz je jako `tkt_alex` i odpowiedz.",
-    "cbd55a2f6437": "<a1>Dane przykładowe w dokumentacji</a1> · <a2>System zgłoszeń</a2>",
     "23d261a96520": "Praca z formularzami i listami",
     "e9b16722c7f7": "Wszystko, co robią użytkownicy, odbywa się w <strong>formularzach</strong>: jest <em>lista</em> (nuBuilder Forte nazywa ją <em>browse</em>) i <em>formularz edycji</em> jednego rekordu. Własne strony nuBuilder Next (użytkownicy, poziomy dostępu …) działają tak samo.",
     "308d5a0903f2": "Listy",
@@ -613,5 +611,8 @@
     "a1c5b7f68167": "<strong>Obiekty na wszystkich kartach</strong>: pole, przycisk lub cała ramka może pozostać widoczna bez względu na otwartą kartę – zaznacz obiekt, a potem wybierz <em>Układ → Pokaż na → Wszystkie karty</em>. Zobacz <a1>Obiekty na wszystkich kartach</a1>.",
     "d4a63407ff39": "nuBuilder Next korzysta z <strong>tych samych tabel</strong> co nuBuilder Forte (4.x): te same formularze, obiekty, użytkownicy, poziomy dostępu, procedury, raporty i zapytania Kreatora SQL – zapisane w tych samych tabelach `zzzzsys_` i formatach. Oba mogą działać obok siebie: to, co zbudujesz lub zmienisz w jednym, otworzy się w drugim.",
     "743ac1164a50": "<a1>REST API</a1> z klientami, zakresami i tokenami: rekordy Twoich formularzy, użytkownicy, poziomy dostępu, elementy uprawnień, raporty w PDF, powiadomienia, eksporty danych i aktualizacje – oraz <a2>Playground API</a2> do wypróbowania w przeglądarce.",
-    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (lub lupa na górnym pasku) otwiera to samo wyszukiwanie na <em>każdej</em> stronie – użytkownicy znajdują w ten sposób swoje kafelki."
+    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (lub lupa na górnym pasku) otwiera to samo wyszukiwanie na <em>każdej</em> stronie – użytkownicy znajdują w ten sposób swoje kafelki.",
+    "ec0c6aa74fa3": "Najlepiej uczyć się na małej aplikacji, którą można się pobawić. <a1>Dane przykładowe</a1> instalują trzy – w formacie nuBuilder Forte, więc otwierają się także w nuBuilder Forte. <strong>Przykład sprzedażowy</strong>:",
+    "fb1549c9d446": "<strong>Wypożyczalnia sprzętu</strong> (wszystko zaczyna się od `rnt_`) pokazuje, jak funkcje współpracują: umowy z kalendarzem, zatwierdzanie w dzwonku, wydanie z telefonem, warsztat, faktury jako PDF. Jej role to lada (`rnt_carl`), magazyn (`rnt_wanda`), warsztat (`rnt_theo`), kierownik (`rnt_mona`) i klienci (`rnt_bella`, `rnt_oscar`).",
+    "bb34386f3df5": "<a1>Dane przykładowe w dokumentacji</a1> · <a2>System zgłoszeń</a2> · <a3>Wypożyczalnia sprzętu</a3>"
 }

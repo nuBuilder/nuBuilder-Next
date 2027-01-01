@@ -523,6 +523,8 @@ forte_legacy_code2
 record_unknown_id
 input_suggest
 sample_ticket_suggest
+sample_rental
+sample_rental_board
 sample_ticket_details
 checkbox_value_attr
 framed_list_outer_values

@@ -170,7 +170,7 @@ final class NuInstall
 		$cfgDir = dirname(self::configPath());
 		return [
 			// 5th element: passed, but with a note to read – shown outside the folded list of passed checks
-			['PHP ≥ 8.1', PHP_VERSION_ID >= 80100, PHP_VERSION . (NuSecurity::phpEnded() ? ' – ' . t('secchk_php_old') : '') . (NuSecurity::phpFixNote() !== '' ? ' – ' . NuSecurity::phpFixNote() : ''), true,
+			['PHP ≥ ' . NU_PHP_MIN, version_compare(PHP_VERSION, NU_PHP_MIN, '>='), PHP_VERSION . (NuSecurity::phpEnded() ? ' – ' . t('secchk_php_old') : '') . (NuSecurity::phpFixNote() !== '' ? ' – ' . NuSecurity::phpFixNote() : ''), true,
 				NuSecurity::phpEnded() || NuSecurity::phpFixNote() !== ''],
 			['PDO MySQL / MariaDB', extension_loaded('pdo_mysql'), extension_loaded('pdo_mysql') ? 'ok' : t('ins_missing'), false],
 			['PDO MSSQL', extension_loaded('pdo_sqlsrv'), extension_loaded('pdo_sqlsrv') ? 'ok' : t('ins_optional'), false],

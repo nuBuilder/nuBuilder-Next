@@ -2,6 +2,34 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1744, newest first:
+- 0.8.1744 release gate; `nuAnnounce()` in form code too (api() in 350-…js calls the one of nuapp.js) and in the function reference; help translations
+- 0.8.1743 accessibility audit (WCAG 2.2 AA): a11y.js runs the 2.2 rules (BEST=1 = best practices too). Rules for new code: keyboard focus = `outline: 2px solid var(--nu-kb)` (3:1; NuTheme adapts it), never outline: 0 without another
+  clear mark; dialogues give the focus back by themselves (nubs.js show / hidden.bs.modal → nuOpener); `nuAnnounce(text)` = message for screen readers; lists drawn again: nuListFocus / nuListFocusBack (nuapp.js); errors of
+  form fields: fieldError() (060-messages.js); tab panes get no tabindex; Shift+Space ticks a list row. Selected list rows keep the owner's soft fill plus a 3 px accent bar. e2e a11y_keyboard.
+- 0.8.1742 $nuConfigLocalLogin (nuconfig.php only, `=== true`; the owner: without developer mode): core/nulocallogin.php NuLocalLogin::ready() / isLocal($_SERVER …) – loopback address, host localhost / 127.0.0.1,
+  no proxy header, no HTTP/1.0, local Origin / Referer / base URL; button NuLoginPage::localBlock, NuAuth::loginLocal (2FA + IP access as with the password, log via localhost), Security check `locallogin`.
+- 0.8.1741 minimum PHP 8.3 (the owner, 1 Jan 2027; 8.1 before): NU_PHP_MIN in core/nuapp.php + "requires" in nunext-manifest.json (run.php compares them), installer, update page, Security check (red below it),
+  PHPStan phpVersion 80300, unit test = no PHP 8.4+ names, CI rows 8.3 (three servers) / 8.4 / 8.5 / 8.6. Next time: change both places, the docs, README, ci.yml, the word list in run.php. Say it in the release notes.
+- 0.8.1740 phones, fixed positions (html.nuPhoneStack): the canvas is a wrapping row, every object 100 % wide, buttons (input button, run button) their own width – neighbours share a line; not inside a
+  card box (.nuBoxCard). Notes: no fullscreen in the editor's default toolbars (330-wysiwyg-editor.js bar()). Clone stays in the button row (the owner, moved only in 0.8.1739). e2e phone_buttons_size.
+- 0.8.1739 Notes: #nuTextTools at the right of the tab row (290-phones.js textTools: copy + full screen for the open tab, editor and plain text; html.nuTextFull keeps the tab row on top) – replaces
+  the button inside the text field. e2e notes_text_phone_full.
+- 0.8.1738 phone cards of lists with totals: no ticks until ⋮ → Select rows (200-browse.js phoneSel / phoneSelBar, html.nuPhoneSel; menu entry li.nuOptSel in buildOptionsMenu – a ⋮ only for it
+  has d-sm-none); then a tap ticks the card, bar #nuPhoneSelBar inside the sticky .nuListFooter; details arrow and tick stand at the top right of the card (absolute). Texts ph_sel*.
+- 0.8.1737 guided tours: nutour.js `here()` compares a form step with what the server wrote (body data-nu-form / -mode, nuNext.form.id / code, record_id), not with location.search –
+  form code or the Setup header may shorten the address (history.replaceState); other pages still by address; `s.went` = the tour opened the page itself → the step always shows. Rental sample version 3.
+- 0.8.1736 lookups in the phone cards of grid sub-forms (G15 block in nuform.css): button as high as the fields, description as plain text on its own line, hidden while empty
+  (`:placeholder-shown`, so nuRender gives every lookup description the placeholder " "). e2e review (G15).
+- 0.8.1734 library packs on phones (layout A of three mockups): `#lpTable` is no data-nu-phcards table any more but a grid of one line per library (< 576 px, end of the M4 block in nuapp.css);
+  nulibpacks.js ticks the updates there, "Update selected (n)" asks like Update all when exactly these are ticked; upload behind the ⋮ menu of the card.
+- 0.8.1733 rental sample version 2: availability board = page form rnt_board, built in `apps/rnt_board/` (NuPage::BUILTIN; an own copy in custom/pages/ wins); `webhooks` + `api_clients` in the JSON →
+  NuSampleSet::addConnections() installs them switched off with secrets made on the server, dropConnections() removes them; service user rnt_shop / level rnt_api (userIds()). Guided tours: `assets/js/nutour.js`
+  (sessionStorage nunext-tour, loaded by nuapp.js through the script attribute data-nu-tour only while a tour runs), `nuTourStart()` on any page, `nuNextTour()` in form code, texts tour_*. e2e sample_rental_board.
+- 0.8.1732 rental sample (key rental, prefix rnt_): described in `dev/samples/rental.py` + rental_forms.py + rental_rest.py (data, forms, code, rights, dashboards, help, project; pictures rental_img.js) →
+  `python3 -I dev/samples/rental.py` writes install/samples/rental.json – never edit the JSON; raise VERSION + CHANGES there. NuSampleSet: `user_fields` + user `_fields`, tables export / notification, deleteTraces()
+  (notifications, recycle bin) on Remove. All-tabs phone row: a content box no longer repeats its first value. e2e sample_rental (also SQLite); compat covers the rnt forms when the sample is installed.
+
 Up to the gate 0.8.1731, newest first:
 - 0.8.1731 the small points of the end-user test (the owner), release gate: NuRecord::badEmails / emailOk (input type email, edited fields only, several
   addresses; off per form sfo_json nunext.email_check false, NuFormMeta::emailCheckIn); applyFormat answers true when it cleared a date (toast

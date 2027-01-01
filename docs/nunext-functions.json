@@ -1998,7 +1998,7 @@
     "g": "misc",
     "n": "nuNextSpreadsheetAvailable",
     "s": "nuNextSpreadsheetAvailable(): bool",
-    "d": "Whether Excel and OpenDocument files can be read here: the PhpSpreadsheet library pack is installed (Update → Libraries), PHP is 8.2 or newer and the extensions it needs are there. While it is true, the classes \\PhpOffice\\PhpSpreadsheet\\… can be used directly in procedures and hooks.",
+    "d": "Whether Excel and OpenDocument files can be read here: the PhpSpreadsheet library pack is installed (Update → Libraries), and the extensions it needs are there. While it is true, the classes \\PhpOffice\\PhpSpreadsheet\\… can be used directly in procedures and hooks.",
     "r": "bool",
     "e": "if (!nuNextSpreadsheetAvailable()) nuDisplayError('Please install the PhpSpreadsheet pack.');",
     "o": "next",
@@ -5106,7 +5106,7 @@
     "s": "nuRemoveActionButton(id)",
     "d": "Removes an action button.",
     "o": "nb",
-    "e": "nuRemoveActionButton('nuCloneButton');",
+    "e": "nuRemoveActionButton('Clone');",
     "p": {
      "id": "button id"
     }
@@ -9375,6 +9375,31 @@
     "d": "nuBuilder Forte adds its Home icon to the breadcrumb with it. nuBuilder Next always shows its own Home button, so the call does nothing.",
     "o": "nb",
     "e": "nuAddHome();"
+   },
+   {
+    "g": "msg",
+    "n": "nuAnnounce",
+    "s": "nuAnnounce(text)",
+    "d": "Reads a short message out to people who use a screen reader; nothing is shown. For changes a script makes without opening a message, such as a new total or a shorter list. Works on every page of nuBuilder Next. Empty text does nothing.",
+    "o": "next",
+    "e": "nuAnnounce('3 items added');",
+    "p": {
+     "text": "the message as plain text"
+    }
+   },
+   {
+    "g": "msg",
+    "n": "nuNextTour",
+    "s": "nuNextTour(steps, options)",
+    "d": "A guided tour through your application: a small card explains one thing after the other, frames the element it talks about and goes on over several pages – also after a page has loaded. Esc, × or End tour stops it. A step whose element is missing is shown without a frame. Titles and texts are shown as plain text.",
+    "r": "true when the tour could start",
+    "o": "next",
+    "e": "nuNextTour([\n    {page: 'p=form&f=orders', el: '#nuBrowseTable', title: 'Your orders', text: 'The newest are on top.'},\n    {el: '#nuAddButton', title: 'A new order', text: 'Start here.'},\n    {page: 'p=form&f=orders&r=-1', tab: 'Items', el: '#ord_items', title: 'Items', text: 'One row per article.'}\n]);",
+    "p": {
+     "steps": "list of {title, text, el (CSS selector of what is framed, or a list – the first that is visible counts), page (query of a page of this nuBuilder Next, p=form&f=code or id; left out = the page before), tab (title of a form tab to open), click (CSS selector of a button to press when el is not there yet)}",
+     "options": "step (number of the first step, from 0)"
+    },
+    "x": "true"
    },
    {
     "g": "objects",

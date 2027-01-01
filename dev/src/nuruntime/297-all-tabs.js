@@ -22,7 +22,7 @@
 	function allTabsFill(area) {
 		var bar = area.querySelector(':scope > .nuAllTabsBar');
 		if (!bar) return false;
-		var vals = allTabsWraps(area).filter(function (w) { return !w.classList.contains('nuHidden'); }).map(foldText).filter(function (v) { return v !== ''; });
+		var vals = allTabsWraps(area).filter(function (w) { return !w.classList.contains('nuHidden') && !w.querySelector('.nuWrap'); }).map(foldText).filter(function (v) { return v !== ''; });
 		bar.querySelector('.nuAllTabsTitle').textContent = vals[0] || '';
 		bar.querySelector('.nuAllTabsMeta').textContent = vals.slice(1).join(' · ');
 		return vals.length > 0;

@@ -163,7 +163,7 @@
 <div class="doc-sub">
 	<h3 id="update-by-hand">Without the update page</h3>
 <p>If the update page is not available (e.g. PHP may not write to the folder): unpack the zip over the old folder (<code>nuconfig.php</code> and <code>_backup/</code> stay), and sign in as globeadmin – the database steps run automatically. What changed in each version: <code>CHANGELOG.md</code> in the package, or the tab <em>History</em> of the update page.</p>
-<p>The server needs PHP 8.1+, the <code>zip</code> and <code>sodium</code> extensions, write permission for PHP on the nuBuilder Next folder (Plesk: the folder belongs to the site user) and some free disk space – the update page shows each of them.</p>
+<p>The server needs PHP 8.3 or newer (with an older PHP the update page and the unattended update refuse the package and change nothing), the <code>zip</code> and <code>sodium</code> extensions, write permission for PHP on the nuBuilder Next folder (Plesk: the folder belongs to the site user) and some free disk space – the update page shows each of them.</p>
 </div>
 	<p class="doc-see">See also: <a href="#copy-files">Libraries (library packs)</a> · <a href="#security-cron">Housekeeping (cron)</a></p>
 	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nuupdate.php</code></li><li><code>core/nuautoupdate.php</code></li><li><code>core/nugithub.php</code></li><li><code>pages/nuupdate.php</code></li><li><code>nucron.php</code></li></ul></details>

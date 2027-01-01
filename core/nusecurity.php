@@ -570,8 +570,9 @@ final class NuSecurity
 		$de = filter_var(nu_ini_get('display_errors'), FILTER_VALIDATE_BOOLEAN) || in_array(strtolower((string)nu_ini_get('display_errors')), ['stdout', 'stderr'], true);
 		$add('display_errors', $de ? 'warn' : 'ok', 'secchk_chk_display_errors', $de ? t('secchk_chk_display_errors_on') : '');
 		$fix = self::phpFixNote();                         // PHP2Shell – a version without the fix is a red point
-		$add('php', $fix !== '' ? 'bad' : (self::phpEnded() ? 'warn' : 'ok'), 'secchk_chk_php',
-			PHP_VERSION . (self::phpEnded() && $fix === '' ? ' – ' . t('secchk_php_old') : '') . ($fix !== '' ? ' – ' . $fix : ''));
+		$low = version_compare(PHP_VERSION, NU_PHP_MIN, '<');        // files copied by hand onto a server with an older PHP
+		$add('php', $fix !== '' || $low ? 'bad' : (self::phpEnded() ? 'warn' : 'ok'), 'secchk_chk_php',
+			PHP_VERSION . ($low ? ' – ' . t('upd_err_php', NU_PHP_MIN) : '') . (self::phpEnded() && $fix === '' ? ' – ' . t('secchk_php_old') : '') . ($fix !== '' ? ' – ' . $fix : ''));
 		// updates: packages are zips with an Ed25519 signature – without zip nothing can be read, without sodium the signature is not checked
 		$zip = class_exists('ZipArchive'); $sod = function_exists('sodium_crypto_sign_verify_detached');
 		$add('php_update_ext', $zip && $sod ? 'ok' : ($zip ? 'warn' : 'bad'), 'secchk_chk_update_ext', $zip
@@ -579,6 +580,10 @@ final class NuSecurity
 		if (nu_cfg('nuConfigApiAllowHttp')) $add('api_http', 'bad', 'secchk_chk_api_http', t('secchk_chk_api_http_on'));
 		if (NuDemo::configured()) $add('demo', 'warn', 'secchk_chk_demo', t('secchk_chk_demo_on'), nu_url('vendor') . '#demomode');
 		if (nu_cfg('nuConfigAutoLogin')) $add('autologin', NuAuth::autoLoginReady() ? 'info' : 'bad', 'secchk_chk_autologin', t(NuAuth::autoLoginReady() ? 'secchk_chk_autologin_on' : 'autologin_no_key'));
+		if (NuLocalLogin::enabled()) {                      // globeadmin without a password: fine on a developer's computer, a problem everywhere else
+			$lcl = NuLocalLogin::ready();
+			$add('locallogin', $lcl ? 'info' : 'bad', 'secchk_chk_locallogin', t($lcl ? 'secchk_chk_locallogin_on' : 'secchk_chk_locallogin_bad'), nu_url('configfile'));
+		}
 		if (NuHomeHook::active()) $add('homehook', 'info', 'secchk_chk_homehook', t('secchk_chk_homehook_on'), nu_url('procedures', ['id' => (string)(NuHomeHook::procedure()['id'] ?? '')]));
 		if (!empty(nu_cfg('nuConfigDevMode'))) {             // developer mode relaxes the password confirmation of the globeadmin
 			$dm = (int)self::get('reauth_minutes_dev');

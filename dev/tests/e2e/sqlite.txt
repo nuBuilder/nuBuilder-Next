@@ -44,3 +44,5 @@ forte_app_habits
 forte_app_messages
 forte_app_details
 review_small_points
+sample_rental
+sample_rental_board

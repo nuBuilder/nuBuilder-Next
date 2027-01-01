@@ -3,6 +3,85 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1744 – Release gate
+- Full test run of everything since 0.8.1731: the equipment rental sample with guided tour, sign-in button on localhost, PHP 8.3 as the minimum, the improvements on phones and the accessibility audit.
+- Help: the changed pages are up to date in all languages.
+- `nuAnnounce()` is described in the function reference.
+
+## 0.8.1743 – Accessibility audit (WCAG 2.2 AA)
+- **Accessibility audit (WCAG 2.2 AA)** of about 120 pages in light and dark mode, on computer, tablet and phone. Contrast of texts: nothing found. Fixed:
+  - Keyboard: after closing a lookup, a dialogue or the search palette the focus goes back to where it was; in lists it stays on the search field, title or page button after searching, sorting or paging.
+  - The element with the focus is clearly marked everywhere (at least 3:1, also in themes with a light focus colour); selected list rows have an accent bar at the left. It no longer disappears below the list's footer.
+  - *Shift+Space* ticks a list row for the totals. The content of tabs is no extra Tab stop any more.
+  - Screen readers: wrong fields are announced with their message, lists tell the number of records after a search, lookup buttons name their field, and menu and breadcrumb have names in the user's language.
+  - Small click targets are at least 24 pixels high or far enough apart.
+- New for scripts of your own: `nuAnnounce('text')` reads a short message out to screen readers.
+
+## 0.8.1742 – Sign-in button for the globeadmin on localhost
+- For development on your own computer: with `$nuConfigLocalLogin = true;` in `nuconfig.php` the sign-in page shows *Sign in as globeadmin* – no password needed. It works only while browser and
+  server are the same computer, at `localhost` or `127.0.0.1`, without a proxy; everywhere else the button is not shown and the request is refused. Off by default; never switch it on on a server.
+  Two-factor sign-in and IP access stay in force, the sign-in is logged, and the Security check shows the setting – in red when the installation is not opened from its own computer.
+
+## 0.8.1741 – PHP 8.3 or newer
+- **PHP 8.3 is the minimum now** (8.1 before): PHP 8.1 and 8.2 get no security fixes from the PHP project any more (8.2 since 31 December 2026). Servers with an older PHP keep the version
+  they have – the update page and the unattended update refuse the package with a message and change nothing.
+- Security check: a red point when nuBuilder Next runs on a PHP older than its minimum (files copied by hand).
+- Automatic tests on GitHub: MariaDB 10.11, MariaDB 11.4 and MySQL 8.4 with PHP 8.3, MySQL 8.4 also with PHP 8.4; PHP 8.4 to 8.6 as before.
+
+## 0.8.1740 – Forms on phones: buttons keep their own size
+- Forms with fixed positions on phones: buttons keep their own size (at least their text) instead of the full width, and buttons next to each other share a line when they fit.
+- There a long text field no longer covers the label of the field below it.
+- Notes: the editor's toolbar has no full-screen button of its own any more; the one in the tab row is for both tabs.
+- *Clone* is in the button row on phones again.
+
+## 0.8.1739 – Notes: copy and full screen for both tabs; Clone in the ⋮ menu on phones
+- Notes: one pair of buttons for both tabs, at the right of the tab row: *Copy text* and *Full screen*. Full screen keeps the tabs at the top, so you can switch between *Notes* and *Text*
+  without leaving it; Esc ends it. Nothing lies on the text any more: the button on the tab *Text* covered part of the scrollbar.
+- Forms on phones: *Clone* is in the ⋮ menu instead of in the button row.
+- Help: the example of `nuRemoveActionButton()` was wrong (`nuRemoveActionButton('Clone')`).
+
+## 0.8.1738 – Lists on phones: Select rows
+- Lists with totals on phones: the cards show no checkboxes any more until you choose ⋮ → *Select rows*. A tap on a card then selects it, and the bar at the bottom shows how many
+  are selected and their totals. × clears the selection, a second × ends it. Before, the totals were at the end of the list, out of sight.
+- List cards on phones: the arrow for the details is always at the top right of the card. Its place depended on the length of the texts.
+
+## 0.8.1737 – Guided tours: Continue works when the address was changed
+- Guided tours: *Continue* and *Next* work also where code of an application changes the address of the page after it has loaded. There the tour stayed at "The tour is waiting".
+  `nuNextTour()` compares the form and the record of the page itself now; a step whose page the tour has opened is shown in any case.
+- Equipment rental sample, version 3 (*Refresh*): the *Guided tour* tile starts the tour there too; on phones the tour also frames the menu with the bell and the folded head of a contract.
+
+## 0.8.1736 – Lookups in sub-form rows on phones
+- Lookups in sub-form rows on phones: the search button is as high as the field next to it and wider, so it is easier to tap. It was lower than the field.
+- There the description of a lookup stands on its own line as plain text, so long names fit much better. The line is left out while nothing is chosen.
+- In the same cards *Delete* lines up with the other labels, and calculated numbers end at the same place as typed ones.
+
+## 0.8.1735 – Library packs on phones: larger tick boxes
+- Update page → *Libraries* on phones: larger tick boxes (at least 24 × 24 pixels, as the accessibility guidelines ask).
+
+## 0.8.1734 – Library packs on phones: one line per library
+- Update page → *Libraries* on phones: **one line per library** – tick, name, version and ⋮ menu. All library packs fit on about one screen; before, each one took a quarter of it.
+- The libraries with an update are ticked from the start, *Update selected* installs them after a question. Update, self-test, roll back and the project page of a single library are in its ⋮ menu.
+- *Look on GitHub* is the ↻ button there, *Upload a pack* is in the ⋮ menu of the card. Computers and tablets are unchanged.
+
+## 0.8.1733 – Equipment rental sample: availability board, guided tour, webhook, REST API
+- **Equipment rental sample, version 2** (Settings → *Sample data* → *Refresh*):
+  - **Availability board**, a custom page: one row per machine, the days across. *Who is free?* shows the free machines of a period; dragging over free days
+    (phone: two taps) opens a new contract with machine and days filled in. The warehouse sees its own branch only.
+  - **Guided tour** for every role, over several pages.
+  - **Webhook** for handovers and a **REST API client** for a web shop, both installed switched off, with secrets made on the server. The help has a complete example.
+- **New function `nuNextTour(steps)`**: guided tours through your own applications (Help → JavaScript → *Guided tours*).
+- Sample data: *Refresh* and *Remove* also handle webhooks, API clients with their service users, and custom pages of a sample.
+
+## 0.8.1732 – New sample application: equipment rental
+- **New sample application: equipment rental** (Settings → *Sample data*). A rental company with five roles, from the reservation to the invoice: contracts with a
+  calendar and a check for double bookings, approval of discounts in the bell, handover and return with the phone (checklist, photos, damage), work orders,
+  invoices as PDF, dashboards, start pages and help pages per role. It shows objects on all tabs, content boxes that fold, row details, totals and groups,
+  field access, validation rules, suggestions, pivots, a data export, a custom user field, the recycle bin and a job for cron.
+- The sample sends no e-mails. Its forms also open and save in nuBuilder Forte; it works on MySQL / MariaDB and SQLite.
+- Sample data: *Remove* also deletes the notifications and the recycle bin entries a sample left behind.
+- Objects on all tabs, phones: a content box no longer shows its first value twice in the folded row.
+- Calendars: moving a record that has protected fields no longer fills the Debug results with "not saved" messages.
+
 ## 0.8.1731 – End-user test: small points, release gate
 - **Dates**: a date that does not exist (31.02.) still empties the field, as in nuBuilder Forte, but a message now names what was typed; *Save* waits
   until it has been seen.

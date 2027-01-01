@@ -225,7 +225,7 @@ if (!isset($tabs[$updTab])) $updTab = 'update'; ?>
 	<?php endforeach; ?>
 </ul>
 <div class="tab-content" id="updPanes" data-nu-tab-restore>
-<div class="tab-pane fade<?= $updTab === 'update' ? ' show active' : '' ?>" id="updPane-update" role="tabpanel" aria-labelledby="updTabBtn-update" tabindex="0">
+<div class="tab-pane fade<?= $updTab === 'update' ? ' show active' : '' ?>" id="updPane-update" role="tabpanel" aria-labelledby="updTabBtn-update">
 <?php ob_start(); if ($finished): ?>
 	<div class="card shadow-sm mb-4 border-<?= $finished['ok'] ? 'success' : 'danger' ?>" id="updFinished">
 		<div class="card-body">
@@ -548,7 +548,7 @@ if (!$devUploadFirst) echo $finishedHtml; ?>
 		<a class="alert-link" href="#system"><?= h(t('upd_req_details')) ?></a></div>
 <?php endif; ?>
 </div>
-<div class="tab-pane fade<?= $updTab === 'backups' ? ' show active' : '' ?>" id="updPane-backups" role="tabpanel" aria-labelledby="updTabBtn-backups" tabindex="0">
+<div class="tab-pane fade<?= $updTab === 'backups' ? ' show active' : '' ?>" id="updPane-backups" role="tabpanel" aria-labelledby="updTabBtn-backups">
 		<?php $rstOk = !empty(NuAuth::user()['globeadmin']) && NuSqlDump::canRestore() && NuUpdate::enabled();
 		$rstName = is_string($_GET['restore'] ?? null) ? (string)$_GET['restore'] : '';
 		$rstFile = $rstOk && $rstName !== '' ? NuUpdate::backupPath($rstName) : null;
@@ -757,7 +757,7 @@ if (!$devUploadFirst) echo $finishedHtml; ?>
 		</div>
 	
 </div>
-<div class="tab-pane fade<?= $updTab === 'history' ? ' show active' : '' ?>" id="updPane-history" role="tabpanel" aria-labelledby="updTabBtn-history" tabindex="0">
+<div class="tab-pane fade<?= $updTab === 'history' ? ' show active' : '' ?>" id="updPane-history" role="tabpanel" aria-labelledby="updTabBtn-history">
 <?php $history = NuUpdate::history(); if ($history):
 	// change history: 10 per page (?hpg=), search in version, title and text (?hq=) – the backup list keeps its page (?pg=) and vice versa
 	$hq = trim((string)($_GET['hq'] ?? ''));
@@ -792,7 +792,7 @@ if (!$devUploadFirst) echo $finishedHtml; ?>
 <?php endif; ?>
 <?php if (!$history): ?><p class="text-body-secondary small" id="updHistoryNone"><?= h(t('no_records')) ?></p><?php endif; ?>
 </div>
-<div class="tab-pane fade<?= $updTab === 'libraries' ? ' show active' : '' ?>" id="updPane-libraries" role="tabpanel" aria-labelledby="updTabBtn-libraries" tabindex="0">
+<div class="tab-pane fade<?= $updTab === 'libraries' ? ' show active' : '' ?>" id="updPane-libraries" role="tabpanel" aria-labelledby="updTabBtn-libraries">
 <?php // library packs (core/nulibs.php)
 $lpGh = NuLibs::ghState();
 $lpTests = $_SESSION[NuSess::LIBPACK_TEST] ?? [];
@@ -804,25 +804,38 @@ $lpTip = static fn(string $tip,
 	string $icon = 'bi-info-circle'): string => '<span class="nuInfoTip ms-1" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-custom-class="nuTipWide nuTipPre" aria-label="'
 	. h($tip) . '" title="' . h($tip) . '"><i class="bi ' . $icon . '"></i></span>';
 ?>
-<div class="card shadow-sm mb-4" id="updLibPacks">
+<div class="card shadow-sm mb-4<?= $lpGh['checked_at'] && $lpGh['error'] === '' ? ' nuLpShort' : '' ?>" id="updLibPacks">
 	<div class="card-header d-flex flex-wrap align-items-center gap-2"><span class="fw-semibold me-auto"><i class="bi bi-boxes me-2"></i><?= h(t('lp_title')) ?>
 		<?php if ($lpUpdates): ?><span class="badge text-bg-info ms-1" id="lpBadgeUpdates"><?= h(t('lp_badge_updates', $lpUpdates)) ?></span><?php endif; ?>
 		<?php if ($lpWarn): ?><span class="badge text-bg-warning ms-1" id="lpBadgeWarn"><i class="bi bi-exclamation-triangle me-1"></i><?= h(t('lp_badge_warn', $lpWarn)) ?></span><?php endif; ?>
 		<?= $lpTip(t('lp_hint')) ?></span>
-		<form method="post" action="<?= h(nu_url('update')) ?>" data-nu-once class="m-0"><?= nu_csrf_field() ?><input type="hidden" name="action" value="lp_gh_check">
-			<button class="btn btn-sm btn-outline-secondary" type="submit" id="lpGhCheck" data-nu-busy="<?= h(t('gh_checking')) ?>"><i class="bi bi-github me-1"></i><?= h(t('lp_gh_check')) ?></button></form>
-		<?php if (NuHash::devMode() && !empty(NuAuth::user()['globeadmin'])): ?><a class="btn btn-sm btn-outline-secondary"
+		<form method="post" action="<?= h(nu_url('update')) ?>" data-nu-once class="m-0 nuLpLook"><?= nu_csrf_field() ?><input type="hidden" name="action" value="lp_gh_check">
+			<button class="btn btn-sm btn-outline-secondary" type="submit" id="lpGhCheck" data-nu-busy="<?= h(t('gh_checking')) ?>"
+				aria-label="<?= h(t('lp_gh_check')) ?>"><i class="bi bi-github me-1 d-none d-sm-inline"></i><i class="bi bi-arrow-clockwise d-sm-none"></i><span class="d-none d-sm-inline"><?= h(t('lp_gh_check')) ?></span></button></form>
+		<?php if (NuHash::devMode() && !empty(NuAuth::user()['globeadmin'])): ?><a class="btn btn-sm btn-outline-secondary d-none d-sm-inline-block"
 			href="<?= h(nu_url('libpack')) ?>"
 			id="lpBuildLink"><i class="bi bi-pen me-1"></i><?= h(t('lp_build_title')) ?> <span class="badge text-bg-secondary">Dev</span></a><?php endif; ?>
+		<?php $lpDev = NuHash::devMode() && !empty(NuAuth::user()['globeadmin']); // phones: the rarely used actions in a menu
+		if ($lpCan || $lpDev): ?><div class="dropdown d-sm-none">
+			<button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="lpMore"
+				aria-label="<?= h(t('more_actions')) ?>"><i class="bi bi-three-dots-vertical"></i></button>
+			<ul class="dropdown-menu dropdown-menu-end">
+				<?php if ($lpCan): ?><li><button class="dropdown-item" type="button" id="lpUploadOpen"><i class="bi bi-upload me-2"></i><?= h(t('lp_upload')) ?></button></li><?php endif; ?>
+				<?php if ($lpDev): ?><li><a class="dropdown-item" href="<?= h(nu_url('libpack')) ?>"><i class="bi bi-pen me-2"></i><?= h(t('lp_build_title')) ?></a></li><?php endif; ?>
+			</ul></div><?php endif; ?>
 	</div>
-	<div class="card-body py-2 small text-body-secondary" id="lpGhState">
+	<?php if ($lpGh['checked_at'] && $lpGh['error'] === ''): $lpAt = (int)$lpGh['checked_at']; // phones: the short form ?>
+	<div class="small text-body-secondary d-sm-none" id="lpGhShort"><?= h(t('lp_gh_short',
+		(date('Y-m-d', $lpAt) === date('Y-m-d') ? t('cal_today') : date(nu_dfmt('d.m.Y'), $lpAt)) . ' ' . date('H:i', $lpAt))) ?><?= $lpTip(t('lp_hint')) ?></div>
+	<?php endif; ?>
+	<div class="card-body py-2 small text-body-secondary<?= $lpGh['checked_at'] && $lpGh['error'] === '' ? ' d-none d-sm-block' : '' ?>" id="lpGhState">
 		<?php if ($lpGh['checked_at']): ?>
 			<?= $lpGh['error'] !== '' ? '<i class="bi bi-exclamation-triangle text-warning me-1"></i>' . h(t('lp_gh_error', $lpGh['error'])) : h(t('lp_gh_state', $lpGh['repo'], date(nu_dfmt('d.m.Y H:i'), (int)$lpGh['checked_at']), count($lpGh['libs']))) ?>
 		<?php else: ?><?= h(t('lp_gh_never')) ?><?php endif; ?>
 		· <?= h(t('lp_folder_hint', '_update/')) ?>
 	</div>
-	<div class="table-responsive">
-		<table class="table table-sm nu-table mb-0 small align-middle" data-nu-phcards id="lpTable">
+	<div class="table-responsive nuLpWrap">
+		<table class="table table-sm nu-table mb-0 small align-middle" id="lpTable">
 			<thead><tr><th class="nuLpCheck"><input class="form-check-input" type="checkbox" id="lpAll"<?= $lpUpdates ? ' title="' . h(t('lp_select_upd')) . '"' : '' ?>
 				aria-label="<?= h(t('lp_select_all')) ?>"></th><th><?= h(t('upd_libs_name')) ?></th><th class="d-none d-md-table-cell"><?= h(t('lp_col_inuse')) ?></th><th class="d-none d-md-table-cell"><?= h(t('lp_col_available')) ?></th><th class="d-none d-md-table-cell"><?= h(t('upd_libs_state')) ?></th><th class="text-end"><span class="visually-hidden"><?= h(t('lp_col_actions')) ?></span></th></tr></thead>
 			<tbody>
@@ -837,14 +850,17 @@ $lpTip = static fn(string $tip,
 				};
 				$test = $lpTests[$sl] ?? null; ?>
 				<tr data-slot="<?= h($sl) ?>" class="nuLpRow">
-					<td class="nuLpCheck"><input class="form-check-input" type="checkbox" form="lpForm" name="slots[]" value="<?= h($sl) ?>"<?= isset($lpAll['take'][$sl]) ? ' data-lp-update' : '' ?> id="lpSel-<?= h($sl) ?>" aria-label="<?= h($x['title']) ?>"></td>
-					<td><label class="fw-semibold"
+					<td class="nuLpCheck"><input class="form-check-input" type="checkbox" form="lpForm" name="slots[]" value="<?= h($sl) ?>"<?= isset($lpAll['take'][$sl]) ? ' data-lp-update' : '' ?><?= $x['version'] !== '' || $x['pack'] !== '' ? ' data-lp-here' : '' ?> id="lpSel-<?= h($sl) ?>" aria-label="<?= h($x['title']) ?>"></td>
+					<td class="nuLpMain"><div class="nuLpName"><label class="fw-semibold"
 						for="lpSel-<?= h($sl) ?>"><?= h($x['title']) ?></label><?php if (($lpPrj = NuLibs::projectUrl($sl)) !== ''): ?><a class="ms-1 small text-body-secondary nuLpProject"
 						href="<?= h($lpPrj) ?>" target="_blank" rel="noopener noreferrer" title="<?= h(t('upd_libs_project', $x['title'])) ?>"
 						aria-label="<?= h(t('upd_libs_project', $x['title'])) ?>"><i class="bi bi-box-arrow-up-right"
-						aria-hidden="true"></i></a><?php endif; ?><div class="text-body-secondary"><?= h(t('upd_libuse_' . $x['use'])) ?></div>
-						<div class="d-md-none nuLpCompact"><i class="bi <?= $icon ?> me-1"></i><?= h(($x['pack'] !== '' ? $x['pack'] : ($x['version'] !== '' ? $x['version'] : $text)) . ($best && $x['update'] ? ' → ' . $best['version'] : '')) ?></div>
-						<?php if ($test): ?><div class="d-md-none small"><?= h($test[1]) ?></div><?php endif; ?></td>
+						aria-hidden="true"></i></a><?php endif; ?><div class="text-body-secondary"><?= h(t('upd_libuse_' . $x['use'])) ?></div></div>
+						<?php $lpHas = $x['pack'] !== '' ? $x['pack'] : $x['version']; $lpWarnRow = str_contains($icon, 'exclamation'); ?>
+						<div class="d-md-none nuLpCompact<?= $best && $x['update'] && $lpHas !== '' && !$lpWarnRow ? ' nuLpNew' : '' ?>"><i class="bi <?= $icon ?> me-1"></i><span><?= h($lpHas !== '' ? $lpHas : t('lp_missing'))
+							?><?php if ($best && $x['update']): ?><span class="<?= $lpHas === '' ? 'd-none d-sm-inline' : '' ?>"> → <b class="nuLpTo"><?= h($best['version']) ?></b></span><?php endif; ?></span></div>
+						<?php if ($lpWarnRow && $lpHas !== ''): ?><div class="d-sm-none nuLpNote"><?= h($text) ?></div><?php endif; ?>
+						<?php if ($test): ?><div class="d-md-none nuLpNote"><?= h($test[1]) ?></div><?php endif; ?></td>
 					<td class="nuLpInUse d-none d-md-table-cell"><?php if ($x['version'] !== '' || $x['pack'] !== ''): ?>
 						<span class="fw-semibold"><?= h($x['pack'] !== '' ? $x['pack'] : $x['version']) ?></span>
 						<span class="badge text-bg-light border ms-1 nuLpFrom"><?= h($lpFrom($x)) ?></span><?= $x['path'] !== '' ? $lpTip(nu_short_path($x['path']), 'bi-folder2') : '' ?>
@@ -863,8 +879,8 @@ $lpTip = static fn(string $tip,
 						<div class="text-danger nuLpRejected"><i class="bi bi-shield-x me-1"></i><?= h(t('lp_rejected', count($x['rejected']))) ?><?= $lpTip($rt) ?></div><?php endif; ?></td>
 					<td class="nuLibState d-none d-md-table-cell"><i class="bi <?= $icon ?> me-1"></i><?= h($text) ?>
 						<?php if ($test): ?><div class="nuLpTest nuLpTest-<?= h($test[0]) ?>"><i class="bi <?= ['ok' => 'bi-check2-circle text-success', 'warn' => 'bi-exclamation-circle text-warning', 'fail' => 'bi-x-octagon text-danger'][$test[0]] ?? 'bi-question-circle' ?> me-1"></i><?= h($test[1]) ?></div><?php endif; ?></td>
-					<td class="text-end text-nowrap">
-						<?php if ($best && $x['update'] && $lpCan): ?><button class="btn btn-sm btn-primary nuLpInstall" type="submit"
+					<td class="text-end text-nowrap nuLpAct">
+						<?php $lpLbl = ''; if ($best && $x['update'] && $lpCan): ?><button class="btn btn-sm btn-primary nuLpInstall" type="submit"
 							form="lpF-lp_install-<?= h($sl) ?>"
 							data-nu-busy="<?= h(t('lp_installing')) ?>" <?php // the same version from an old place (no pack yet): "Use pack", not "Update" (review D9)
 							$lpLbl = $x['pack'] === '' && $x['version'] !== '' && !NuLibs::newer((string)$best['version'], (string)$x['version']) ? 'lp_use_pack' : ($x['pack'] !== '' || $x['version'] !== '' ? 'lp_update' : 'lp_install'); ?>
@@ -873,11 +889,15 @@ $lpTip = static fn(string $tip,
 							<button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false"
 								aria-label="<?= h(t('lp_col_actions')) ?>" title="<?= h(t('lp_col_actions')) ?>"><i class="bi bi-three-dots-vertical"></i></button>
 							<ul class="dropdown-menu dropdown-menu-end">
+								<?php if ($lpLbl !== ''): // phones: no button of its own in the row ?><li class="d-sm-none"><button class="dropdown-item" type="submit"
+									form="lpF-lp_install-<?= h($sl) ?>"><i class="bi bi-download me-2"></i><?= h(t($lpLbl) . ' (' . $best['version'] . ')') ?></button></li><?php endif; ?>
 								<?php if ($best && !$x['update'] && $lpCan): ?><li><button class="dropdown-item" type="submit"
 									form="lpF-lp_install-<?= h($sl) ?>"><i class="bi bi-arrow-repeat me-2"></i><?= h(t('lp_reinstall', $best['version'])) ?></button></li><?php endif; ?>
 								<li><button class="dropdown-item" type="submit" form="lpF-lp_test-<?= h($sl) ?>"><i class="bi bi-clipboard2-pulse me-2"></i><?= h(t('lp_test')) ?></button></li>
 								<?php if ($x['prev'] !== '' && $lpCan): ?><li><button class="dropdown-item" type="submit"
 									form="lpF-lp_rollback-<?= h($sl) ?>"><i class="bi bi-arrow-counterclockwise me-2"></i><?= h(t('lp_rollback', $x['prev'])) ?></button></li><?php endif; ?>
+								<?php if ($lpPrj !== ''): ?><li class="d-sm-none"><a class="dropdown-item" href="<?= h($lpPrj) ?>" target="_blank"
+									rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2"></i><?= h(t('lp_project')) ?></a></li><?php endif; ?>
 								<?php if ($lpCan && NuLibs::older($sl)): ?><li><hr class="dropdown-divider"></li><li><button class="dropdown-item nuLpOldOpen" type="button"
 									data-bs-toggle="modal"
 									data-bs-target="#lpOld-<?= h($sl) ?>"><i class="bi bi-layers-half me-2"></i><?= h(t('lp_remove_old')) ?></button></li><?php endif; ?>
@@ -936,13 +956,14 @@ $lpTip = static fn(string $tip,
 		<?php if (count($lpAll['take']) > 1): ?><button class="btn btn-sm btn-primary" type="submit" form="lpAllForm" id="lpUpdateAll"
 			data-nu-busy="<?= h(t('lp_installing')) ?>"><i class="bi bi-download me-1"></i><?= h(t('lp_update_all')) ?> (<?= count($lpAll['take']) ?>)</button><?php endif; ?>
 		<?php if ($lpCan): ?><button class="btn btn-sm <?= count($lpAll['take']) > 1 ? 'btn-outline-secondary' : 'btn-primary' ?>" type="submit" name="action" value="lp_install" id="lpInstallSel" data-lp-bulk disabled
-			data-nu-busy="<?= h(t('lp_installing')) ?>"><i class="bi bi-download me-1"></i><?= h(t('lp_install_sel')) ?></button><?php endif; ?>
+			data-nu-busy="<?= h(t('lp_installing')) ?>"><i class="bi bi-download me-1"></i><span class="nuLpSelAny"><?= h(t('lp_install_sel')) ?></span><span
+			class="nuLpSelUpd d-none"><?= h(t('lp_update_sel')) ?></span><span class="nuLpSelN d-sm-none"></span></button><?php endif; ?>
 		<button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="lp_test" id="lpTestSel" data-lp-bulk
-			disabled><i class="bi bi-clipboard2-pulse me-1"></i><?= h(t('lp_test_sel')) ?></button>
-		<span class="small text-body-secondary ms-auto"><?= h(t('lp_keep_hint', NuLibs::KEEP)) ?></span>
+			disabled><i class="bi bi-clipboard2-pulse me-1"></i><span class="d-none d-sm-inline"><?= h(t('lp_test_sel')) ?></span><span class="d-sm-none"><?= h(t('lp_test')) ?></span></button>
+		<span class="small text-body-secondary ms-auto d-none d-sm-inline"><?= h(t('lp_keep_hint', NuLibs::KEEP)) ?></span>
 	</form>
 	<?php if ($lpCan): ?>
-	<div class="card-footer">
+	<div class="card-footer nuLpUpload">
 		<form method="post" action="<?= h(nu_url('update')) ?>" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2"
 			id="lpUploadForm" data-nu-once><?= nu_csrf_field() ?><input type="hidden" name="action" value="lp_upload">
 			<label class="small fw-semibold" for="lpUpload"><?= h(t('lp_upload')) ?></label><?= $lpTip(t('lp_upload_hint')) ?>
@@ -988,11 +1009,11 @@ $lpTip = static fn(string $tip,
 </details>
 </div>
 <?php if ($plgTab): ?>
-<div class="tab-pane fade<?= $updTab === 'plugins' ? ' show active' : '' ?>" id="updPane-plugins" role="tabpanel" aria-labelledby="updTabBtn-plugins" tabindex="0">
+<div class="tab-pane fade<?= $updTab === 'plugins' ? ' show active' : '' ?>" id="updPane-plugins" role="tabpanel" aria-labelledby="updTabBtn-plugins">
 	<?= NuPluginsPage::tab() ?>
 </div>
 <?php endif; ?>
-<div class="tab-pane fade<?= $updTab === 'system' ? ' show active' : '' ?>" id="updPane-system" role="tabpanel" aria-labelledby="updTabBtn-system" tabindex="0">
+<div class="tab-pane fade<?= $updTab === 'system' ? ' show active' : '' ?>" id="updPane-system" role="tabpanel" aria-labelledby="updTabBtn-system">
 <?php // what lights the tab's dot, each line jumps to its card (assets/js/nuupdsteps.js: opens a folded card, scrolls, flashes)
 $sysPts = [];
 if (!$reqOk) $sysPts[] = ['danger', 'updRequirements', t('upd_sys_pt_req')];

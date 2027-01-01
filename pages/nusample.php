@@ -36,7 +36,7 @@ foreach (NuSampleSet::keys() as $key) {
 	$users = [];
 	foreach ($def['users'] as $u) $users[] = [(string)$u['sus_login_name'], (string)$u['sus_zzzzsys_access_id'],
 		trim((string)$u['sus_name'] . (isset($levels[$u['sus_zzzzsys_access_id']]) ? ' · ' . $levels[$u['sus_zzzzsys_access_id']] : ''))];
-	$samples[$key] = ['title' => t('smp_' . $key . '_title'), 'icon' => ['ticket' => 'headset'][$key] ?? 'box-seam', 'intro' => t('smp_' . $key . '_intro'), 'st' => $ss,
+	$samples[$key] = ['title' => t('smp_' . $key . '_title'), 'icon' => ['ticket' => 'headset', 'rental' => 'truck-front'][$key] ?? 'box-seam', 'intro' => t('smp_' . $key . '_intro'), 'st' => $ss,
 		'pw' => $setPw[$key] ?? [], 'users' => $users, 'open' => nu_url('form', ['f' => (string)$def['home']]), 'more' => t('smp_' . $key . '_more'), 'set' => $key,
 		'project' => $ss['project'] !== '' && NuProject::canView() ? nu_url('projects', ['id' => $ss['project']]) : '',
 		'changes' => array_combine(array_map('intval', array_keys((array)($def['changes'] ?? []))), array_values((array)($def['changes'] ?? []))),
@@ -129,7 +129,7 @@ nu_layout_start(t('smp_title'), 'home');
 				<?php endforeach; ?>
 				</ul>
 				<div class="tab-content">
-					<div class="tab-pane fade<?= $tab === 'overview' ? ' show active' : '' ?>" id="<?= $tid ?>overview" role="tabpanel" aria-labelledby="<?= $tid ?>overview_tab" tabindex="0">
+					<div class="tab-pane fade<?= $tab === 'overview' ? ' show active' : '' ?>" id="<?= $tid ?>overview" role="tabpanel" aria-labelledby="<?= $tid ?>overview_tab">
 						<p class="mb-2"><?= h($x['intro']) ?></p>
 						<?php if ($x['counts'] !== ''): ?><p class="small text-body-secondary mb-0"><?= h($x['counts']) ?></p><?php endif; ?>
 						<?php if ($out && ($new = $history($x['changes'], $s['version'], $s['version'])) !== ''): // what a refresh brings ?>
@@ -137,10 +137,10 @@ nu_layout_start(t('smp_title'), 'home');
 							aria-hidden="true"></i><?= h(t('smp_chg_since', $s['version'], $s['current'])) ?></div><?= $new ?></div>
 						<?php endif; ?>
 					</div>
-					<div class="tab-pane fade" id="<?= $tid ?>changes" role="tabpanel" aria-labelledby="<?= $tid ?>changes_tab" tabindex="0">
+					<div class="tab-pane fade" id="<?= $tid ?>changes" role="tabpanel" aria-labelledby="<?= $tid ?>changes_tab">
 						<?= $history($x['changes'], $s['installed'] ? $s['version'] : 0) ?: '<p class="small text-body-secondary mb-0">' . h(t('smp_chg_none')) . '</p>' ?>
 					</div>
-					<div class="tab-pane fade" id="<?= $tid ?>contents" role="tabpanel" aria-labelledby="<?= $tid ?>contents_tab" tabindex="0">
+					<div class="tab-pane fade" id="<?= $tid ?>contents" role="tabpanel" aria-labelledby="<?= $tid ?>contents_tab">
 						<div class="row g-4 small"<?= $set === '' ? ' id="smpContents"' : '' ?>>
 						<?php if ($set === ''): ?>
 							<div class="col-md-6"><h3 class="h6"><?= h(t('smp_c_forms')) ?></h3><ul class="mb-0">
@@ -160,7 +160,7 @@ nu_layout_start(t('smp_title'), 'home');
 						<?php endif; ?>
 						</div>
 					</div>
-					<div class="tab-pane fade<?= $tab === 'logins' ? ' show active' : '' ?>" id="<?= $tid ?>logins" role="tabpanel" aria-labelledby="<?= $tid ?>logins_tab" tabindex="0">
+					<div class="tab-pane fade<?= $tab === 'logins' ? ' show active' : '' ?>" id="<?= $tid ?>logins" role="tabpanel" aria-labelledby="<?= $tid ?>logins_tab">
 						<?php if ($x['pw']): ?>
 							<div class="d-flex flex-wrap align-items-center gap-2 mb-2<?= $set !== '' ? ' smpSetPasswords' : '' ?>"<?= $set === '' ? ' id="smpPasswords"' : '' ?>>
 								<span class="small text-body-secondary me-auto"><i class="bi bi-key me-1" aria-hidden="true"></i><?= h(t('smp_pw_hint')) ?></span>
@@ -178,7 +178,7 @@ nu_layout_start(t('smp_title'), 'home');
 										aria-label="<?= h(t('smp_pw_copy') . ' ' . $login) ?>"><i class="bi bi-clipboard" aria-hidden="true"></i></button><?php endif; ?></td><?php endif; ?>
 							</tr><?php endforeach; ?></tbody></table></div>
 					</div>
-					<div class="tab-pane fade" id="<?= $tid ?>maint" role="tabpanel" aria-labelledby="<?= $tid ?>maint_tab" tabindex="0">
+					<div class="tab-pane fade" id="<?= $tid ?>maint" role="tabpanel" aria-labelledby="<?= $tid ?>maint_tab">
 						<?php if ($s['installed']): ?>
 						<div class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
 							<span class="small flex-grow-1"><?= h(t('smp_maint_pw')) ?></span>

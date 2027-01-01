@@ -2245,26 +2245,61 @@ T.notes_text_phone_full = async (s) => {
 		await pg.waitForTimeout(400);
 	};
 	const st = (pg) => pg.evaluate(() => { const t = document.getElementById('not_text'), r = t.getBoundingClientRect();
-		return { right: r.right, w: r.width, h: r.height, vw: document.documentElement.clientWidth, vh: innerHeight, full: !!document.querySelector('.nuTaFullOn'), focus: document.activeElement === t }; });
+		return { right: r.right, w: r.width, h: r.height, vw: document.documentElement.clientWidth, vh: innerHeight, full: document.documentElement.classList.contains('nuTextFull'), focus: document.activeElement === t }; });
 	const ctx = await browser.newContext({ storageState: await s.ga.context().storageState(), locale: 'en-GB', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 	const ph = await ctx.newPage();
 	try {
 		await go(ph);
 		const a = await st(ph);
 		expect(a.right <= a.vw, 'phone: field inside the screen ' + JSON.stringify(a));
-		await ph.tap('.nuTaFullBtn'); await ph.waitForTimeout(300);
+		await ph.tap('#nuTextFull'); await ph.waitForTimeout(300);
 		const b = await st(ph);
 		expect(b.full && b.h > b.vh * 0.8 && !b.focus, 'phone, full screen: ' + JSON.stringify(b));
-		await ph.tap('.nuTaFullBtn'); await ph.waitForTimeout(200);
+		// the tabs stay: the editor of the other tab fills the window too
+		await ph.locator('.nuTab').first().tap(); await ph.waitForTimeout(400);
+		const ed = await ph.evaluate(() => { const r = document.getElementById('nuw_not_content').getBoundingClientRect(); return [r.width, r.height, innerWidth, innerHeight]; });
+		expect(ed[0] >= ed[2] - 1 && ed[1] > ed[3] * .8, 'phone, full screen of the editor: ' + ed);
+		await ph.tap('#nuTextFull'); await ph.waitForTimeout(200);
 		expect(!(await st(ph)).full, 'phone: back to normal size');
+		// copy: the text of the open tab
+		await ph.evaluate(() => { window.copied = []; NuUtil.copy = (t) => { window.copied.push(t); return Promise.resolve(); }; document.getElementById('not_text').value = 'plain text'; });
+		await ph.locator('.nuTab').nth(1).tap(); await ph.waitForTimeout(300); await ph.tap('#nuTextCopy');
+		expect(await ph.evaluate(() => window.copied.join('|')) === 'plain text', 'phone: copy');
+		if (await ph.evaluate(() => !!(window.tinymce && tinymce.activeEditor))) {                // the editor: its text without HTML
+			await ph.evaluate(() => tinymce.activeEditor.setContent('<p>A <b>bold</b> word</p>')); await ph.locator('.nuTab').first().tap(); await ph.waitForTimeout(300); await ph.tap('#nuTextCopy');
+			expect(await ph.evaluate(() => window.copied[1]) === 'A bold word', 'phone: copy from the editor: ' + await ph.evaluate(() => window.copied[1]));
+		}
 	} finally { await ctx.close(); }
 	const p = s.ga;
 	await go(p);
-	await p.click('.nuTaFullBtn'); await p.waitForTimeout(300);
+	await p.click('#nuTextFull'); await p.waitForTimeout(300);
 	const c = await st(p);
 	await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 	const d = await st(p);
 	expect(c.full && c.focus && c.w > 1000 && !d.full, 'wide screen: full screen with focus, Esc ends it ' + JSON.stringify([c, d]));
+};
+
+// phones, fixed positions: buttons keep their own size, those of one row share a line; fields take the full width
+T.phone_buttons_size = async (s) => {
+	const ctx = await browser.newContext({ storageState: await s.ga.context().storageState(), locale: 'en-GB', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	const ph = await ctx.newPage();
+	const keep = ['sob_all_type', 'sob_input_type', 'sob_all_label', 'sob_all_top', 'sob_all_left', 'sob_all_width'];
+	const old = sql("SELECT zzzzsys_object_id, " + keep.join(', ') + " FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = 'nunotes' AND sob_all_id IN ('not_title', 'not_updated_on')").split('\n').map(r => r.split('\t'));
+	try {
+		sql("UPDATE zzzzsys_object SET sob_all_type = 'input', sob_input_type = 'button', sob_all_label = 'Copy', sob_all_width = 70, sob_all_top = 2, sob_all_left = 20 WHERE sob_all_zzzzsys_form_id = 'nunotes' AND sob_all_id = 'not_title';"
+			+ "UPDATE zzzzsys_object SET sob_all_type = 'input', sob_input_type = 'button', sob_all_label = 'Another button', sob_all_width = 40, sob_all_top = 2, sob_all_left = 120 WHERE sob_all_zzzzsys_form_id = 'nunotes' AND sob_all_id = 'not_updated_on'");
+		await open(ph, 'index.php?p=form&f=nunotes&r=-1'); await ph.waitForTimeout(800);
+		const r = await ph.evaluate(() => { const b = (id) => { const x = document.getElementById(id), q = x.getBoundingClientRect(); return [q.left, q.top, q.width, x.scrollWidth - x.clientWidth].map(Math.round); };
+			return { a: b('not_title'), b: b('not_updated_on'), ed: Math.round(document.getElementById('nuw_not_content').getBoundingClientRect().width), vw: innerWidth, sw: document.documentElement.scrollWidth }; });
+		expect(r.a[2] < 130 && r.b[2] < 200 && r.a[1] === r.b[1] && r.b[0] > r.a[0] + r.a[2] && r.b[3] <= 0 && r.ed > r.vw * .8 && r.sw <= r.vw, 'buttons on a phone: ' + JSON.stringify(r));
+		expect(await ph.locator('.tox-tbtn[data-mce-name=fullscreen]').count() === 0, 'second full-screen button in the editor of the Notes form');
+		expect(await ph.isVisible('#nuCloneButton') === false && await ph.isVisible('#nuSaveButton'), 'new note: Save, no Clone');
+	} finally {
+		old.forEach(r => sql('UPDATE zzzzsys_object SET ' + keep.map((k, i) => k + " = '" + r[i + 1].replace(/'/g, "''") + "'").join(', ') + " WHERE zzzzsys_object_id = '" + r[0] + "'"));
+		await ctx.close();
+	}
+	await open(s.ga, 'index.php?p=form&f=sampleorder&r=sample_ord_1');
+	expect(await s.ga.isVisible('#nuCloneButton'), 'Clone in the button row');
 };
 
 T.notes_phone_fold = async (s) => {
@@ -2311,13 +2346,13 @@ T.tinymce_phone_toolbar = async (s) => {
 				rows: document.querySelectorAll('.tox-toolbar').length, scroll: tb && tb.scrollWidth > tb.clientWidth, tbH: tb && tb.offsetHeight, edH: ed && ed.offsetHeight }; });
 		expect(!m.menubar && m.bold && !m.more && !m.font && m.rows === 1 && m.tbH < 60, 'phone toolbar: one row ' + JSON.stringify(m));
 		const first = await ph.evaluate(() => { const b = document.querySelector('.tox-toolbar .tox-tbtn'); return b && b.getAttribute('aria-label'); });
-		expect(/full ?screen/i.test(first || ''), 'phone toolbar: full screen first, got ' + first);
+		expect(first && !/full ?screen/i.test(first) && await ph.isVisible('#nuTextFull'), 'Notes: full screen only in the tab row, toolbar starts with ' + first);
 		// full screen on and off: the text gets no focus on a touch screen (no on-screen keyboard)
-		const focused = () => ph.evaluate(() => { const ed = window.tinymce.activeEditor; return { has: ed.hasFocus(), act: document.activeElement && document.activeElement.tagName, full: !!document.querySelector('.tox-fullscreen') }; });
-		await ph.tap('.tox-toolbar .tox-tbtn'); await ph.waitForTimeout(400);
+		const focused = () => ph.evaluate(() => { const ed = window.tinymce.activeEditor; return { has: ed.hasFocus(), act: document.activeElement && document.activeElement.tagName, full: document.documentElement.classList.contains('nuTextFull') }; });
+		await ph.tap('#nuTextFull'); await ph.waitForTimeout(400);
 		const f1 = await focused();
 		expect(f1.full && !f1.has && f1.act !== 'IFRAME', 'full screen on: no focus ' + JSON.stringify(f1));
-		await ph.tap('.tox-toolbar .tox-tbtn'); await ph.waitForTimeout(400);
+		await ph.tap('#nuTextFull'); await ph.waitForTimeout(400);
 		const f2 = await focused();
 		expect(!f2.full && !f2.has && f2.act !== 'IFRAME', 'full screen off: no focus ' + JSON.stringify(f2));
 	} finally { await ctx.close(); }

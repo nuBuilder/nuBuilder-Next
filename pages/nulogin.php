@@ -48,6 +48,7 @@ if ($custom !== null) {
 <?= $custom ?>
 <?php if (($sso = NuLoginPage::ssoBlock($next)) !== ''): ?><div class="nuLoginSsoCustom"><?= $sso ?></div><?php endif; ?>
 <?php if (($pk = NuLoginPage::passkeyBlock()) !== ''): ?><div class="nuLoginPasskeyCustom"><?= $pk ?></div><?php endif; ?>
+<?php if (($lcl = NuLoginPage::localBlock($loginAction, $next)) !== ''): ?><div class="nuLoginDemoCustom"><?= $lcl ?></div><?php endif; ?>
 <?php if (($demo = NuLoginPage::demoBlock($loginAction, $next)) !== ''): ?><div class="nuLoginDemoCustom"><?= $demo ?></div><?php endif; ?>
 <?php if (NuMail::configured()): ?>
 	<div class="text-center mt-3"><a class="small text-decoration-none" href="<?= h(nu_url('forgot')) ?>"><?= h(t('forgot_link')) ?></a></div>
@@ -115,6 +116,7 @@ nu_center_top(t('login_title'));
 			</form>
 			<?php if ($ssoFirst): ?></div></details><?php endif; ?>
 			<?= NuLoginPage::passkeyBlock() ?>
+			<?= NuLoginPage::localBlock($loginAction, $next) ?>
 			<?= NuLoginPage::demoBlock($loginAction, $next) ?>
 			<?php if (NuMail::configured()): ?>
 				<div class="text-center mt-3"><a class="small text-decoration-none" href="<?= h(nu_url('forgot')) ?>"><?= h(t('forgot_link')) ?></a></div>

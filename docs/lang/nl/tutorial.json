@@ -26,7 +26,6 @@
     "3c04c88d82aa": "Zet het thema op donker en weer terug.",
     "65de811bf6da": "<a1>Navigatie, taal en thema</a1> · <a2>Startpagina van de globeadmin</a2> · <a3>Checklist Klaar voor gebruik</a3>",
     "626aeef19c2c": "Voorbeeldgegevens om mee te oefenen",
-    "f1f2cc2fc65b": "Het beste leer je met een kleine applicatie om mee te experimenteren. <a1>Voorbeeldgegevens</a1> installeert er twee – in het formaat van nuBuilder Forte, dus ze openen ook in nuBuilder Forte. Het <strong>verkoopvoorbeeld</strong>:",
     "56d3d582ee26": "<strong>Formulieren</strong>: klanten, producten, orders met orderregels, een startformulier en <em>All objects</em> (`sample_all`) – een formulier dat elk objecttype toont dat nuBuilder Forte kent.",
     "9d002316ef0c": "<strong>Gebruikers</strong> `sample_anna` … `sample_eva` met verschillende <strong>toegangsniveaus</strong>: alleen bekijken, toevoegen en wijzigen, alles, alleen orders, met tweestapsverificatie.",
     "873cbcd04079": "Opmaken, procedures, een e-mailsjabloon, twee rapporten en dashboards.",
@@ -39,7 +38,6 @@
     "3593aa7eaa7e": "Elk formulier van het ticketsysteem is in de <a1>ontwerpmodus</a1> gemaakt: open er een met <em>Ontwerpen</em> om te zien hoe de lijsten, regels en toegang zijn opgebouwd.",
     "a4b73561d9ca": "De wachtwoorden van de voorbeeldgebruikers zijn willekeurig en worden na de installatie <strong>maar één keer</strong> getoond – kopieer ze. <em>Nieuwe wachtwoorden</em> op dezelfde pagina maakt op elk moment nieuwe aan. <em>Verwijderen</em> verwijdert alles wat de voorbeeldgegevens hebben geïnstalleerd.",
     "097cfcd9d2cb": "Open <a1>Voorbeeldgegevens</a1> en installeer het verkoopvoorbeeld (of controleer of het al is geïnstalleerd). Noteer één voorbeeldgebruiker met wachtwoord – je hebt die nodig in de les over optreden als een andere gebruiker. Installeer ook het ticketsysteem, meld je in een privévenster aan als `tkt_clara`, meld een ticket, open het daarna als `tkt_alex` en antwoord.",
-    "cbd55a2f6437": "<a1>Voorbeeldgegevens in de documentatie</a1> · <a2>Het ticketsysteem</a2>",
     "23d261a96520": "Werken met formulieren en lijsten",
     "e9b16722c7f7": "Alles wat je gebruikers doen, gebeurt in <strong>formulieren</strong>: een <em>lijst</em> (nuBuilder Forte noemt die <em>browse</em>) en een <em>bewerkformulier</em> voor één record. De eigen pagina's van nuBuilder Next (gebruikers, toegangsniveaus …) werken op dezelfde manier.",
     "308d5a0903f2": "Lijsten",
@@ -613,5 +611,8 @@
     "a1c5b7f68167": "<strong>Objecten op alle tabbladen</strong>: een veld, een knop of een heel inhoudsvak kan in beeld blijven, welk tabblad er ook open is – selecteer het en kies <em>Lay-out → Tonen op → Alle tabbladen</em>. Zie <a1>Objecten op alle tabbladen</a1>.",
     "d4a63407ff39": "nuBuilder Next gebruikt <strong>dezelfde tabellen</strong> als nuBuilder Forte (4.x): dezelfde formulieren, objecten, gebruikers, toegangsniveaus, procedures, rapporten en query's van de SQL-bouwer – opgeslagen in dezelfde `zzzzsys_`-tabellen en opmaak. Beide kunnen naast elkaar draaien: wat je in de ene bouwt of wijzigt, opent in de andere.",
     "743ac1164a50": "Een <a1>REST-API</a1> met clients, scopes en tokens: de records van je formulieren, gebruikers, toegangsniveaus, machtigingsitems, rapporten als PDF, meldingen, gegevensexports en updates – en de <a2>API-playground</a2> om hem in de browser uit te proberen.",
-    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (of het vergrootglas in de bovenbalk) opent dezelfde zoekfunctie op <em>elke</em> pagina – gebruikers vinden er hun eigen tegels mee."
+    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (of het vergrootglas in de bovenbalk) opent dezelfde zoekfunctie op <em>elke</em> pagina – gebruikers vinden er hun eigen tegels mee.",
+    "ec0c6aa74fa3": "Je leert het best met een kleine applicatie om mee te spelen. <a1>Voorbeeldgegevens</a1> installeert er drie – in het formaat van nuBuilder Forte, dus ze openen ook in nuBuilder Forte. Het <strong>verkoopvoorbeeld</strong>:",
+    "fb1549c9d446": "De <strong>materieelverhuur</strong> (alles begint met `rnt_`) laat zien hoe de functies samenwerken: contracten met een kalender, een goedkeuring in de bel, overdracht met de telefoon, een werkplaats, facturen als PDF. De rollen zijn balie (`rnt_carl`), magazijn (`rnt_wanda`), werkplaats (`rnt_theo`), manager (`rnt_mona`) en klanten (`rnt_bella`, `rnt_oscar`).",
+    "bb34386f3df5": "<a1>Voorbeeldgegevens in de documentatie</a1> · <a2>Het ticketsysteem</a2> · <a3>De materieelverhuur</a3>"
 }

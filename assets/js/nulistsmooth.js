@@ -64,7 +64,7 @@
 		ctrl = window.AbortController ? new AbortController() : null;
 		var old = document.querySelector('.nuListCard[data-lv-smooth]');
 		if (!old) return false;
-		var act = document.activeElement, focusId = act && act.id && old.contains(act) ? act.id : '', caret = null;
+		var act = document.activeElement, focusId = act && act.id && old.contains(act) ? act.id : '', caret = null, back = act && old.contains(act) && window.nuListFocus ? window.nuListFocus(act) : null;
 		try { if (act && typeof act.selectionStart === 'number') caret = act.selectionStart; } catch (e) { /* not a text field */ }
 		var slow = setTimeout(function () { old.classList.add('nuLvLoading'); old.setAttribute('aria-busy', 'true'); }, 150);
 		fetch(url, {credentials: 'same-origin', headers: {'X-Nu-List': '1'}, signal: ctrl ? ctrl.signal : undefined}).then(function (r) {
@@ -90,7 +90,7 @@
 			if (focusId) {
 				var f = document.getElementById(focusId);
 				if (f) { f.focus({preventScroll: true}); try { if (caret !== null) f.setSelectionRange(caret, caret); } catch (e) { /* select */ } }
-			}
+			} else if (back) window.nuListFocusBack(back);
 			var top = node.getBoundingClientRect().top;
 			if (top < 0) node.scrollIntoView({block: 'start'});   // a page further down: back to the top of the list
 			document.documentElement.setAttribute('data-nu-lv-swaps', String((+document.documentElement.getAttribute('data-nu-lv-swaps') || 0) + 1));   // for the tests

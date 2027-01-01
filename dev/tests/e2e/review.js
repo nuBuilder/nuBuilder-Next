@@ -783,6 +783,11 @@ T.usability_g = async (s) => {
 			return {cards: !!document.querySelector('#sample_items .nuSfPhCards'), disp: tr ? getComputedStyle(tr).display : '', label: td ? getComputedStyle(td, '::before').content : '', del: del ? del.getBoundingClientRect().width : 0,
 				wide: document.querySelector('#sample_items .nuSubformScroll').scrollWidth > document.querySelector('#sample_items .nuSubformScroll').clientWidth + 2}; });
 		expect(g15.cards && g15.disp === 'block' && /Product/.test(g15.label) && g15.del >= 20 && !g15.wide, 'G15 sub-form cards: ' + JSON.stringify(g15));
+		// lookup in a card: button as high as the code, the description below it, no line while it is empty
+		const lk = await ph.evaluate(() => [...document.querySelectorAll('#sample_items .nuSubformRow')].filter(r => r.offsetHeight).map(r => r.querySelector('.nuLookupGroup')).filter(Boolean).map(g => {
+			const r = (q) => g.querySelector(q).getBoundingClientRect(), c = r('.nuLookupCode'), b = r('.nuLookupButton'), d = r('.nuLookupDescription'), v = g.querySelector('.nuLookupDescription').value;
+			return { same: Math.abs(c.height - b.height) < 1 && Math.abs(c.top - b.top) < 1, below: v === '' ? d.height === 0 : d.top >= c.bottom - 1 && d.height > 20 }; }));
+		expect(lk.length > 1 && lk.every(x => x.same && x.below), 'G15 lookup in a card: ' + JSON.stringify(lk));
 		// switched off per sub-form
 		sql("UPDATE zzzzsys_object SET sob_all_json = '{\"nunext\":{\"phone\":\"table\"}}' WHERE zzzzsys_object_id = 'sample_order_o5'");
 		try {
@@ -1394,4 +1399,32 @@ T.review_user_palette = async () => {
 		expect(!JSON.stringify(k.items).includes('p=users') && !JSON.stringify(k.items).includes('p=procedures'), 'administration in the search of a user');
 		await a.context().close();
 	} finally { await u.context().close(); }
+};
+
+// accessibility (WCAG 2.2 AA, 0.8.1743): focus back after dialogues, list keys, errors tied to their fields, announcements, focus not hidden
+T.a11y_keyboard = async (s) => {
+	const p = s.ga, at = () => p.evaluate(() => document.activeElement.id || document.activeElement.className || document.activeElement.tagName);
+	await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1');
+	expect(/: .*Customer/.test(await p.getAttribute('#ord_sample_customer_idbutton', 'aria-label')), 'lookup button names its field');
+	await p.focus('#ord_sample_customer_idbutton'); await p.keyboard.press('Enter'); await p.waitForSelector('#nuLookupModal.show'); await p.waitForTimeout(900);
+	await p.keyboard.press('Escape'); await p.waitForSelector('#nuLookupModal', { state: 'hidden' }); await p.waitForTimeout(300);
+	expect(await at() === 'ord_sample_customer_idbutton', 'focus after the lookup: ' + await at());
+	await p.focus('#nuDeleteButton'); await p.keyboard.press('Enter'); await p.waitForSelector('.modal.show'); await p.waitForTimeout(500);
+	await p.keyboard.press('Escape'); await p.waitForTimeout(700); expect(await at() === 'nuDeleteButton', 'focus after the confirmation: ' + await at());
+	// errors: aria-invalid + the message as description, gone once the field is edited
+	await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
+	await p.click('#nuSaveButton'); await p.waitForSelector('#nuMessageDiv');
+	const inv = () => p.evaluate(() => { const f = document.getElementById('cus_name'), d = document.getElementById('nuErr_cus_name'); return [f.getAttribute('aria-invalid'), d ? d.textContent.length > 3 : false, (f.getAttribute('aria-describedby') || '').includes('nuErr_cus_name')].join(); });
+	expect(await inv() === 'true,true,true', 'wrong field: ' + await inv());
+	expect(await p.evaluate(() => { const m = document.getElementById('nuMessageDiv'), l = document.getElementById(m.getAttribute('aria-labelledby')); return !!l && l.textContent.length > 3; }), 'message box has a name');
+	await p.fill('#cus_name', 'A'); await p.keyboard.press('Tab'); expect(await inv() === ',false,false', 'field fine again: ' + await inv());
+	await p.evaluate(() => { nuNext.edited = false; }); await p.evaluate(() => nuSetSaved(true)).catch(() => {});
+	await p.evaluate(() => nuAnnounce('e2e spoken')); await p.waitForTimeout(200); expect(await p.textContent('#nuLive') === 'e2e spoken', 'nuAnnounce in form code');
+	// lists: focus stays on the sort title, the result is announced, no row hidden below the footer, focus visible
+	await open(p, 'index.php?p=users');
+	const sort = p.locator('th[data-nu-col] a').nth(1); await sort.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
+	expect(await p.evaluate(() => !!document.activeElement.closest('th')), 'focus after sorting: ' + await at());
+	const bad = await p.evaluate(async () => { const out = []; for (const a of document.querySelectorAll('#main tbody a')) { a.focus(); await new Promise(r => setTimeout(r, 120)); const r = a.getBoundingClientRect(), t = document.elementFromPoint(r.left + 4, r.top + r.height / 2); if (!t || !(a.contains(t) || t.contains(a))) out.push(a.textContent.trim()); } return out.slice(0, 5).join(', '); });
+	expect(bad === '', 'focus hidden below a sticky bar: ' + bad);
+	expect(await p.evaluate(() => document.querySelectorAll('.tab-pane[tabindex="0"]').length) === 0, 'tab contents are no Tab stops');
 };

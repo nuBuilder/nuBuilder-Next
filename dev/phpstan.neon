@@ -14,7 +14,7 @@ includes:
 	- phpstan-baseline.neon
 parameters:
 	level: 5
-	phpVersion: 80100
+	phpVersion: 80300
 	excludePaths:
 		- ../core/nutcpdf.php
 		- ../core/nuspreadsheetfilter.php   # implements an interface of the PhpSpreadsheet library pack (0.8.755)

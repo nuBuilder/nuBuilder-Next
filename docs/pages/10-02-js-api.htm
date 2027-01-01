@@ -75,6 +75,23 @@ nuRunPHPHidden('export_orders');   // the procedure ends it: nuAddJavascript("nu
   {default: true, bg: '#eee'}
 ], {ignoreCase: true});</pre>
 </div>
+	<div class="doc-sub" data-doc="admin">
+<h3 id="js-tour">Guided tours (nuNextTour)</h3>
+<p><code>nuNextTour(steps)</code> explains your application step by step: a small card frames one element after the other and goes on over several pages. Put it behind a button, for example on the start form.</p>
+<ul>
+<li><code>title</code>, <code>text</code>: what the card says – always shown as plain text.</li>
+<li><code>el</code>: CSS selector of the element to frame (a field: <code>#ord_date</code>), or a list – the first that is visible counts. Without a match the card stands in the corner.</li>
+<li><code>page</code>: where the step is, as a query of this nuBuilder Next: <code>p=form&amp;f=orders</code> (list) or <code>p=form&amp;f=orders&amp;r=</code>record id. Left out = the page of the step before.</li>
+<li><code>tab</code>: title of a form tab to open first. <code>click</code>: selector of a button to press when the element is not there yet.</li>
+</ul>
+<p>The tour ends with <em>Finish</em>, <em>End tour</em>, <kbd>Esc</kbd> or signing out. A user who leaves its path can continue it from a card in the corner. Choose the steps by access level, and name only pages its users may open.</p>
+<pre class="doc-code">nuNextTour([
+  {page: 'p=form&amp;f=orders', el: '#nuBrowseTable', title: 'Your orders', text: 'The newest are on top.'},
+  {el: '#nuAddButton', title: 'A new order', text: 'Start here.'},
+  {page: 'p=form&amp;f=orders&amp;r=-1', tab: 'Items', el: '#ord_items', title: 'Items', text: 'One row per article.'}
+]);</pre>
+<p data-level="detail">On pages that are not forms the same function is called <code>nuTourStart()</code>. In nuBuilder Forte neither exists – test with <code>typeof nuNextTour === 'function'</code>.</p>
+</div>
 	<p class="doc-see">See also: <a href="#ref">Function reference</a></p>
 	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>assets/js/nu/nuruntime.js</code></li><li><code>assets/js/nu/nucompat.js</code></li><li><code>assets/js/nu/nuinfobar.js</code></li><li><code>assets/js/nu/nutooltip.js</code></li></ul></details>
 </section>

@@ -38,7 +38,7 @@ nu_layout_start(t('secchk_title'), 'home', ['container' => 'nuContainer', 'setti
 		aria-hidden="true"></i><?= h(t('secchk_settings')) ?></button></li>
 </ul>
 <div class="tab-content">
-<div class="tab-pane fade<?= $secTab === 'checks' ? ' show active' : '' ?>" id="secPane-checks" role="tabpanel" aria-labelledby="secTabBtn-checks" tabindex="0">
+<div class="tab-pane fade<?= $secTab === 'checks' ? ' show active' : '' ?>" id="secPane-checks" role="tabpanel" aria-labelledby="secTabBtn-checks">
 <div class="card shadow-sm mb-4" id="secChecks">
 	<div class="card-header d-flex flex-wrap gap-2 align-items-center">
 		<span class="fw-semibold me-auto"><?= h(t('secchk_checks')) ?></span>
@@ -92,7 +92,7 @@ nu_layout_start(t('secchk_title'), 'home', ['container' => 'nuContainer', 'setti
 </div>
 
 </div>
-<div class="tab-pane fade<?= $secTab === 'settings' ? ' show active' : '' ?>" id="secPane-settings" role="tabpanel" aria-labelledby="secTabBtn-settings" tabindex="0">
+<div class="tab-pane fade<?= $secTab === 'settings' ? ' show active' : '' ?>" id="secPane-settings" role="tabpanel" aria-labelledby="secTabBtn-settings">
 <form method="post" action="<?= h(nu_url('securitycheck')) ?>" class="card shadow-sm mb-4" id="secSettings" data-nu-guard>
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
 	<div class="card-header d-flex flex-wrap gap-2 align-items-center">

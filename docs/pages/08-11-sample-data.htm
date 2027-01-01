@@ -1,6 +1,6 @@
 <section id="sample-data" data-doc="admin">
 	<h2 id="sample-data-h">Sample data</h2>
-	<p class="doc-lead">Two sample applications for trying things out: a sales sample with every object type, and a ticket system with roles and a real workflow.</p>
+	<p class="doc-lead">Three sample applications for trying things out: a sales sample with every object type, a ticket system with roles and a real workflow, and an equipment rental that shows the most features.</p>
 	<p class="doc-for" data-doc="admin">For: Administrators (globeadmin, admin roles)</p>
 	<p>The start page tile <em>Sample data</em> (<code>index.php?p=sample</code>) installs the samples one by one. The list on the left shows every sample with its state at a glance (green dot = installed, yellow = a newer version is available, grey ring = not installed); the selected sample opens on the right with <em>Install</em> or <em>Open sample start page</em> / <em>Refresh</em> / <em>Remove</em> and the tabs <em>Overview</em>, <em>Contents</em>, <em>Logins</em> (users, access levels and – right after installing or <em>New passwords</em> – the passwords, masked until <em>Show passwords</em>, each with a copy button) and <em>Maintenance</em> (<em>New passwords</em>). <code>?p=sample&amp;s=ticket</code> opens a sample directly. The <b>sales sample</b> is a small application for trying out and testing nuBuilder Next (and nuBuilder Forte (4.x) – the forms are stored in nuBuilder Forte's format and open there too).</p>
 <ul>
@@ -34,6 +34,50 @@
 	<p data-level="detail"><b>What to look at in the lists</b> (also as a box on <code>tkt_home</code> for the team): the ticket list has the filters <i>Category</i>, <i>Priority</i>, <i>Status</i>, <i>Assigned to</i> and <i>Requester</i> (design mode, column <em>Filter</em>) and badges for priority, status and an overdue <i>Due</i> date (the list's JavaScript, <code>nuBrowseStyleBadge</code> with rules – the overdue rule tests the row: not resolved or closed and past the due date); the knowledge base shows <i>Visibility</i> as Public / Internal badges and categories <i>Active</i> as a badge (design mode's <em>Show as badge</em>, no code), with the filters <i>Category</i> and <i>Team</i>; the dashboards' tables <i>Due next</i> and <i>My latest tickets</i> open a ticket in a new tab (<code>nu_record_id</code>). Badges and filters are nuBuilder Next features – nuBuilder Forte shows the lists without them.</p>
 	<p data-level="advanced">The ticket system is stored as <code>install/samples/ticket.json</code>. It was built on a test installation and captured with <code>php dev/sample_capture.php &lt;installation&gt; ticket tkt_</code> – the tool replaces design mode's ids by readable ones – so it can be changed in design mode and captured again.</p>
 	</div>
+	<div class="doc-sub" id="sample-rental">
+	<h3>The equipment rental</h3>
+	<p>A rental company from the reservation to the invoice, with five roles. It is the sample to look at when you want to see how the features of nuBuilder Next work together. Everything starts with <code>rnt_</code>; <code>?p=sample&amp;s=rental</code> opens it on the page <em>Sample data</em>.</p>
+	<ul>
+	<li><b>Roles</b>: <code>rnt_carl</code> works at the counter (contracts, customers, invoices), <code>rnt_wanda</code> in the warehouse (handover and return with the phone), <code>rnt_theo</code> in the workshop (work orders), <code>rnt_mona</code> is the manager (everything, approves discounts), <code>rnt_bella</code> and <code>rnt_oscar</code> are customers and see only their own contracts and invoices. Each role has its own <a href="#home-users">start page</a> and <a href="#dashboards">dashboard</a>.</li>
+	<li><b>Contracts</b> (<code>rnt_contract</code>): customer, period, status and total stay in view above the tabs (<a href="#all-tabs">objects on all tabs</a>); the price follows while typing. The list has a <a href="#list-calendar">calendar</a> (drag a reservation to other days), <a href="#design-row-details">row details</a> with machines, handovers and invoices, filters, badges and a row of totals.</li>
+	<li><b>Approval</b>: a contract more than 10 % below the price list waits for the manager, who answers it with a button in the <a href="#notifications">bell</a>. Two contracts wait from the start.</li>
+	<li><b>Handover and return</b> (<code>rnt_handover</code>), made for the phone: checklist, condition, photos. A damaged machine gets a work order, and the workshop is notified.</li>
+	<li><b>Equipment</b>: content boxes that fold, a picture, a QR code that opens the record on the phone, documents, and the contracts and work orders of the machine.</li>
+	<li><b>Invoices</b>: created from a returned contract, grouped by status with subtotals, the PDF one click away, two shared <a href="#list-pivot">pivots</a>.</li>
+	<li><b>Availability board</b> (<code>rnt_board</code>), a <a href="#pages">custom page</a>: one row per machine, the days across. <em>Who is free?</em> shows the machines that are free in a period; dragging over free days opens a new contract with machine and days filled in.</li>
+	<li><b>Guided tour</b>: every role has one (button on the sample's start page, tile <em>Guided tour</em>). It is a list of steps for <code>nuNextTour()</code> in the code of <code>rnt_home</code> – the same function makes a <a href="#js-tour">tour through your own application</a>.</li>
+	<li><b>More</b>: <a href="#validation-rules">validation rules</a>, <a href="#data-access">field access</a>, suggestions while typing, a <a href="#recycle-bin">recycle bin</a>, a <a href="#user-fields">custom user field</a> (the branch: the warehouse sees only its own), a saved <a href="#data-export">data export</a>, two reports, five <a href="#user-help">help pages</a> and a <a href="#projects">project</a> with notes.</li>
+	</ul>
+	<p><b>A walk through the sample</b>:</p>
+	<ol>
+	<li>Sign in as <code>rnt_carl</code> and write a contract with 15 % discount. Save: it waits for approval.</li>
+	<li>Sign in as <code>rnt_mona</code> in a private window and press <em>Approve</em> in the bell.</li>
+	<li>As <code>rnt_wanda</code>, on the phone if you like, open the contract, tab <em>Handovers</em>, and press <em>Hand over</em>, later <em>Take back</em>. Report a damage.</li>
+	<li>As <code>rnt_theo</code>, take the new work order and finish it.</li>
+	<li>As <code>rnt_carl</code>, press <em>Create invoice</em> on the tab <em>Invoices</em>.</li>
+	</ol>
+	<p><b>Connections to other systems</b>, both installed switched off. Their secrets are made on your server and not shown to anybody:</p>
+	<ul>
+	<li><a href="#webhooks">Webhook</a> <em>Rental: handovers</em>: reports every handover and return. Open it, enter the address of the receiver, tick <em>New secret</em> and <em>Active</em>. Only the chosen columns are sent – not the name of the person.</li>
+	<li><a href="#api">REST API</a> client <em>Rental: web shop</em>: acts as the user <code>rnt_shop</code> with the access level <code>rnt_api</code>. It reads machines, customers and contracts and writes contracts. <a href="#data-access">Field access</a> keeps discount and day rate out of its hands and hides internal notes; a double booking is refused as on the form. Make a new secret and switch it on, on the page <em>API clients</em>, or try it in the API playground.</li>
+	</ul>
+	<div data-level="detail"><p>A reservation by the web shop (replace address, id and secret):</p>
+<pre class="doc-code"># 1. a token
+curl -X POST https://example.com/nunext/api.php/v1/token -H 'Content-Type: application/json' \
+  -d '{"grant_type": "client_credentials", "client_id": "nk_…", "client_secret": "ns_…"}'
+
+# 2. the machines
+curl https://example.com/nunext/api.php/v1/forms/rnt_equipment/records?limit=20 -H 'Authorization: Bearer TOKEN'
+
+# 3. a contract: 201 = reserved, 422 = refused, with the reason (for example: already booked)
+curl -X POST https://example.com/nunext/api.php/v1/forms/rnt_contract/records \
+  -H 'Authorization: Bearer TOKEN' -H 'Content-Type: application/json' \
+  -d '{"con_rnt_customer_id": "rnt_cus_10", "con_start": "2027-03-01", "con_end": "2027-03-03", "con_branch": "North",
+       "con_delivery": "pickup", "con_items": [{"cit_rnt_equipment_id": "rnt_eqp_02"}]}'</pre></div>
+	<p><b>Switched off</b>: the sample sends no e-mails – <em>E-mail to the customer</em> shows the text only. The nightly job (work orders for due services, overdue invoices) runs when the manager presses its tile, or from the server's cron: <code>php nucron.php run rnt_nightly --user=rnt_mona</code>.</p>
+	<p data-level="detail">In nuBuilder Forte the forms open and save too. Availability board, tour, calendar, approval buttons, row details, badges and objects on all tabs exist only in nuBuilder Next.</p>
+	<p data-level="advanced">Worth reading in the code: <em>Before Save</em> of the contract (double bookings, closed contracts), <em>After Save</em> (prices and status are worked out on the server, whatever the browser showed) and <em>After Save</em> of the handover (it changes contract and machines only once). <em>Remove</em> also deletes the sample's notifications, its records in the recycle bin and the user field. The sample is written by <code>dev/samples/rental.py</code> into <code>install/samples/rental.json</code>. The board is in <code>apps/rnt_board/</code>; to change it, copy the folder to <code>custom/pages/rnt_board/</code> – your copy takes precedence and updates leave it alone.</p>
+	</div>
 	<p class="doc-see">See also: <a href="#tutorial-doc">Tutorial</a></p>
-	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nusample.php</code></li><li><code>core/nusampleset.php</code></li><li><code>install/samples/ticket.json</code></li></ul></details>
+	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nusample.php</code></li><li><code>core/nusampleset.php</code></li><li><code>install/samples/ticket.json</code></li><li><code>install/samples/rental.json</code></li></ul></details>
 </section>

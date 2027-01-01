@@ -123,6 +123,9 @@
 	});
 	api('nuSearchColumnsReset', function () { applyNoSearch([]); });
 	// advanced search: the panel lives in assets/js/nu/nuadvsearch.js (browse lists only)
+	var announce = window.nuAnnounce;                                 // nuapp.js (loaded before)
+	api('nuAnnounce', function (text) { if (announce) announce(text); });
+	api('nuNextTour', function (steps, options) { return typeof window.nuTourStart === 'function' ? window.nuTourStart(steps, options) : false; });
 	api('nuNextAdvancedSearch', function (conditions, mode) { return typeof window.nuNextAdvSearch === 'function' ? window.nuNextAdvSearch(conditions, mode) : null; });
 	api('nuSearchAction', function (search, filter) {
 		var field = g('nuSearchField'), u = browseUrl();
@@ -190,7 +193,7 @@
 		if (!old) return false;
 		if (SM.ctrl) SM.ctrl.abort();
 		SM.ctrl = window.AbortController ? new AbortController() : null;
-		var act = document.activeElement, focusId = act && act.id && old.contains(act) ? act.id : '', caret = null;
+		var act = document.activeElement, focusId = act && act.id && old.contains(act) ? act.id : '', caret = null, back = act && old.contains(act) && window.nuListFocus ? window.nuListFocus(act) : null;
 		try { if (act && typeof act.selectionStart === 'number') caret = act.selectionStart; } catch (e) { /* not a text field */ }
 		var slow = setTimeout(function () { old.classList.add('nuLvLoading'); old.setAttribute('aria-busy', 'true'); }, 150);
 		fetch(url, {credentials: 'same-origin', signal: SM.ctrl ? SM.ctrl.signal : undefined}).then(function (r) {
@@ -222,7 +225,7 @@
 			if (focusId) {
 				var f = document.getElementById(focusId);
 				if (f) { f.focus({preventScroll: true}); try { if (caret !== null) f.setSelectionRange(caret, caret); } catch (e) { /* select */ } }
-			}
+			} else if (back) window.nuListFocusBack(back);
 			if (node.getBoundingClientRect().top < 0) node.scrollIntoView({block: 'start'});
 			document.documentElement.setAttribute('data-nu-lv-swaps', String((+document.documentElement.getAttribute('data-nu-lv-swaps') || 0) + 1));   // for the tests
 		}).catch(function (e) {

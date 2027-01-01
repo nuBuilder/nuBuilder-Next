@@ -380,7 +380,7 @@ T.notify_exclude = async (s) => {
 			await exWrap.locator('.ts-control input').fill(''); await exWrap.locator('.ts-control input').fill('sample_anna');
 			await annaOpt.waitFor({ state: 'visible', timeout: 15000 }).catch(() => { throw new Error('exclude: option sample_anna not shown'); });
 		}
-		await annaOpt.click(); await p.keyboard.press('Escape');
+		await annaOpt.click(); await p.waitForTimeout(400); await p.keyboard.press('Escape');            // Tom Select filters 300 ms after typing and opens its list again: Esc after that
 		await p.waitForTimeout(700);
 		expect(+(await p.textContent('#ntfCount')).replace(/\D+/g, '') === total - 1, 'count did not drop by one: ' + await p.textContent('#ntfCount'));
 		await p.click('#ntfCountShow', { timeout: 15000 }).catch(() => { throw new Error('people list: #ntfCountShow not clickable'); });

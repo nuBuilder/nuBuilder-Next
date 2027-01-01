@@ -37,6 +37,21 @@
 		return on;
 	};
 
+	// ---------------------------------------------------------------- guided tours (assets/js/nutour.js, loaded when one starts or goes on)
+	(function () {
+		var tag = $('script[data-nu-tour]');
+		var load = function (fn) {
+			if (window.NuTour) { fn(); return; }
+			var x = document.createElement('script');
+			x.src = tag.getAttribute('data-nu-tour');
+			x.onload = fn;
+			document.head.appendChild(x);
+		};
+		window.nuTourStart = function (steps, opt) { if (tag) load(function () { window.NuTour.start(steps, opt); }); return !!tag; };
+		if (!tag) { if (window === window.top) nuStore.session.remove('nunext-tour'); return; }      // sign-in page: a tour ends with the session
+		if (window === window.top && nuStore.session.get('nunext-tour')) window.addEventListener('load', function () { load(function () { window.NuTour.resume(); }); });
+	})();
+
 	// ---------------------------------------------------------------- list search: focus on desktop (not on phones/tablets – no keyboard pops up)
 	(function () {
 		var q = $('[data-nu-autofocus]');
@@ -47,6 +62,48 @@
 		try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) { /* type=search may not support it */ }
 	})();
 
+	// ---------------------------------------------------------------- screen readers
+	// short messages for screen readers (WCAG 4.1.3) – a status region nobody sees; nuAnnounce('18 records')
+	var liveBox = null;
+	window.nuAnnounce = function (text) {
+		if (!liveBox) { liveBox = document.createElement('div'); liveBox.id = 'nuLive'; liveBox.className = 'visually-hidden'; liveBox.setAttribute('role', 'status'); document.body.appendChild(liveBox); }
+		liveBox.textContent = '';
+		setTimeout(function () { liveBox.textContent = String(text || ''); }, 60);
+	};
+	document.addEventListener('nu:listrefresh', function (e) {
+		var n = e.detail && e.detail.card && e.detail.card.querySelector('.nuLfTotal');
+		if (n) window.nuAnnounce(n.textContent.replace(/\s+/g, ' ').trim());
+	});
+	(function () {                                                 // the breadcrumb's name in the user's language (the attribute itself is a hook of scripts and styles)
+		var nav = document.querySelector('[data-nu-crumb-name]');
+		if (!nav) return;
+		var s = document.createElement('span');
+		s.id = 'nuCrumbName'; s.hidden = true; s.textContent = nav.getAttribute('data-nu-crumb-name');
+		nav.appendChild(s);
+		document.querySelectorAll('nav[aria-label="breadcrumb"]').forEach(function (n) { n.setAttribute('aria-labelledby', 'nuCrumbName'); });
+	})();
+	// fields the server marked as wrong: told to screen readers, with their message (WCAG 3.3.1 / 1.3.1)
+	document.querySelectorAll('.is-invalid').forEach(function (f, i) {
+		if (!f.matches('input, select, textarea')) return;
+		f.setAttribute('aria-invalid', 'true');
+		var m = f.parentElement && f.parentElement.querySelector('.invalid-feedback');
+		if (m && !f.hasAttribute('aria-describedby')) { m.id = m.id || 'nuInv' + i; f.setAttribute('aria-describedby', m.id); }
+	});
+	// where the focus was in a list that is drawn again: a function that puts it back into the new list (null = nothing to remember)
+	window.nuListFocus = function (el) {
+		if (!el || !el.closest || el === document.body) return null;
+		var th = el.closest('th[data-nu-col]'), pg = el.closest('.nuPager'), sel = el.id ? '#' + CSS.escape(el.id)
+			: th ? 'th[data-nu-col="' + CSS.escape(th.getAttribute('data-nu-col')) + '"] a' : pg ? '.nuPager .' + (String(el.className).match(/nuPager(?:First|Prev|Next|Last|Jump)/) || ['nuPagerJump'])[0] : '';
+		return sel === '' ? null : {sel: sel, alt: pg ? '.nuPagerJump' : ''};
+	};
+	window.nuListFocusBack = function (k) {
+		if (!k) return false;
+		var f = document.querySelector(k.sel) || (k.alt ? document.querySelector(k.alt) : null);
+		if (!f || f.disabled || f.getAttribute('aria-disabled') === 'true') f = k.alt ? document.querySelector(k.alt) : null;
+		if (!f) return false;
+		f.focus({preventScroll: true});
+		return true;
+	};
 	// ---------------------------------------------------------------- edit forms: focus the first field
 	// Only with mouse / trackpad: on touch screens a focused field would pop up the on-screen keyboard, so there nothing gets the
 	// focus automatically (also autofocus attributes are dropped). nuFocusFirst(root) is used by the form runtime after nuOnLoad.
@@ -2563,6 +2620,20 @@ window.nuPageNoGo = function (value) {
 		store(KB, null);
 		if (back && back.p === here()) store(BACK, null);
 	}
+	// search, sort or page with the keyboard on a list that loads the whole page again: the focus stays where it was
+	var KF = 'nunext-list-focus';
+	function listOf() { var q = new URLSearchParams(window.location.search); return [q.get('p'), q.get('f'), q.get('tab')].join('|'); }
+	document.addEventListener('keydown', function (e) {
+		if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || !e.target.closest || !e.target.closest('.nuBrowseCard, .nuListCard') || !e.target.matches(SEARCH + ', th a, .nuPager a')) return;
+		var k = window.nuListFocus(e.target);
+		store(KF, k ? JSON.stringify({l: listOf(), t: Date.now(), k: k}) : null);
+	}, true);
+	window.addEventListener('load', function () {
+		var x = null, a = document.activeElement;
+		try { x = JSON.parse(read(KF) || 'null'); } catch (i) { x = null; }
+		store(KF, null);
+		if (x && x.l === listOf() && Date.now() - x.t < 20000 && window.nuHasKeyboard() && (!a || a === document.body)) window.nuListFocusBack(x.k);
+	});
 	document.addEventListener('keydown', function (e) {
 		var t = e.target;
 		if (!t || !t.matches) return;
@@ -2589,7 +2660,11 @@ window.nuPageNoGo = function (value) {
 				if (a) { store(KB, down ? 'first' : 'last'); a.click(); } else focusRow(down ? rows[rows.length - 1] : rows[0]);
 				return;
 			}
-			case ' ':
+			case ' ': {                                                // checkbox of the row (totals of selected rows): Shift+Space, or Space without details
+				var tick = t.querySelector('.nuRowSel');
+				if (tick && (e.shiftKey || !t.querySelector('.nuDetBtn'))) { e.preventDefault(); tick.click(); return; }
+			}
+			// falls through
 			case 'ArrowRight':
 			case 'ArrowLeft': {                                        // row details: Space toggles, → opens, ← closes
 				var rd = window.nuNext && window.nuNext.rowDetails;

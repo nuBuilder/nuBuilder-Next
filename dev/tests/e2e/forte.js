@@ -865,6 +865,7 @@ T.forte_db3_compat = async (s) => {
 			expect(tm.t === 'function' && tm.script, 'TinyMCE for form code: ' + JSON.stringify(tm));
 		}
 	} finally {
+		sql('UPDATE sample_customer SET cus_code = TRIM(cus_code)');            // the blank added above
 		sql(`UPDATE zzzzsys_form SET sfo_browse_sql = FROM_BASE64('${bsql}') WHERE zzzzsys_form_id = 'samplecustomer'`);
 		sql(`UPDATE zzzzsys_form SET sfo_edit_javascript = ${ejs === 'NULL' ? 'NULL' : `FROM_BASE64('${ejs}')`} WHERE zzzzsys_form_id = 'samplecustomer'`);
 		sql("UPDATE zzzzsys_object SET sob_subform_foreign_key = 'ori_sample_order_id' WHERE sob_all_id = 'sample_items' AND sob_all_zzzzsys_form_id = 'sampleorder'");

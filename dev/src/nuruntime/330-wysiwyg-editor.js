@@ -45,21 +45,26 @@
 				if (delta && area && area !== document.body && area.style.height) area.style.height = Math.max(0, area.offsetHeight + delta) + 'px';
 			}
 		}
+		// Notes: full screen is one button for both tabs, in the tab row (textTools) – not a second one in the editor's default toolbars
+		var bar = function (t) {
+			if (N.form.id !== 'nunotes') return t;
+			return t.split('|').map(function (x) { return x.replace(/\bfullscreen\b/, '').replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | ');
+		};
 		var cfg = {
 			target: box,
 			base_url: N.tinymceBase || 'assets/vendor/tinymce', suffix: '.min', license_key: 'gpl', promotion: false, branding: false,
 			plugins: plugins
 				|| 'code preview searchreplace autolink autosave directionality visualblocks visualchars fullscreen image link media codesample table charmap pagebreak nonbreaking anchor insertdatetime advlist lists help emoticons',
 			toolbar: toolbar === 'minimal'
-				? 'undo redo | bold italic underline strikethrough | link | bullist numlist | blocks | alignleft aligncenter alignright | forecolor backcolor | fullscreen'
+				? bar('undo redo | bold italic underline strikethrough | link | bullist numlist | blocks | alignleft aligncenter alignright | forecolor backcolor | fullscreen')
 				: (toolbar
-					|| 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image table charmap emoticons | fullscreen preview code'),
+					|| bar('undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image table charmap emoticons | fullscreen preview code')),
 			toolbar_groups: toolbarGroups || {}, menubar: menubar || 'file edit view insert format tools table help', contextmenu: contextmenu || 'link image table',
 			// phones (TinyMCE's own detection – tablets keep the desktop set): no menu bar, ONE toolbar row that scrolls sideways
 			// (a drawer of more rows took most of the editor's height), the most used buttons first.
 			// A toolbar or mobile set of the form's code is kept as given
 			mobile: mobile || $.extend({menubar: false, toolbar_mode: 'scrolling'}, !toolbar || toolbar === 'minimal'
-				? {toolbar: 'fullscreen | undo redo | bold italic underline | bullist numlist | blocks | link image | forecolor backcolor removeformat | alignleft aligncenter alignright'} : {}),
+				? {toolbar: bar('fullscreen | undo redo | bold italic underline | bullist numlist | blocks | link image | forecolor backcolor removeformat | alignleft aligncenter alignright')} : {}),
 			toolbar_mode: 'sliding', resize: true, elementpath: false, image_advtab: true,
 			height: edH, width: '100%',
 			skin: dark ? 'oxide-dark' : 'oxide', content_css: dark ? 'dark' : 'default', content_style: 'p { margin: 0; }',

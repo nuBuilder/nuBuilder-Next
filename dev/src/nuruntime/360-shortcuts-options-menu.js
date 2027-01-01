@@ -207,14 +207,25 @@
 			.attr({title: S.options || 'Options', 'aria-label': S.options || 'Options'});
 		var ul = $('<ul class="dropdown-menu nuOptionsList"></ul>');
 		phoneDesignItems(ul);
+		var design = ul.children().length > 0, select = N.mode === 'browse' && !!g('nuRowSelAll') && !!g('nuBrowseTotals');
 		// nothing but entries the user menu of the top bar has too (Documentation, Change password): no ⋮ at all – the keys
 		// stay; form code that fills the list itself (nuOnOptionsListLoadedGlobal) keeps it
 		var inUserMenu = function (a) {
 			return (a[1] === 'help' && g('nuMenuDocs')) || (a[1] === 'password' && document.querySelector('.nu-navbar .dropdown-menu a[href*="p=password"]'));
 		};
-		if (!N.iframe && !N.audit && !N.nulog && !ul.children().length && typeof window.nuOnOptionsListLoadedGlobal !== 'function'
-			&& acts.every(inUserMenu)) return;
-		ul.append($('<li><h6 class="dropdown-header"></h6></li>').find('h6').text(S.options || 'Options').end());
+		if (!N.iframe && !N.audit && !N.nulog && !design && typeof window.nuOnOptionsListLoadedGlobal !== 'function'
+			&& acts.every(inUserMenu)) {
+			if (!select) return;
+			wrap.addClass('d-sm-none');                                   // only for "Select rows" on phones
+			acts = [];
+		}
+		if (select) {                                                       // phones: ticks for the totals of selected rows
+			ul.prepend('<li class="nuOptPhone nuOptSel"><hr class="dropdown-divider"></li>').prepend($('<li class="nuOptPhone nuOptSel"></li>')
+				.append($('<button type="button" class="dropdown-item d-flex align-items-center gap-2" data-nu-opt="select_rows"><i class="bi bi-check2-square" aria-hidden="true"></i></button>')
+					.append($('<span class="me-auto"></span>').text(M.ph_sel)).on('click', function () { phoneSel(!phoneSelOn()); })));
+			if (!acts.length) ul.children('.nuOptSel').last().remove();
+		}
+		if (acts.length) ul.append($('<li><h6 class="dropdown-header"></h6></li>').find('h6').text(S.options || 'Options').end());
 		var last = null;
 		acts.forEach(function (a) {
 			if (last !== null && a[3] !== last) ul.append('<li><hr class="dropdown-divider"></li>');

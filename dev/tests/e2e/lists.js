@@ -1252,7 +1252,17 @@ T.browse_groups_selection = async (s) => {
 		await ga.setViewportSize({ width: 390, height: 800 });
 		await open(ga, 'index.php?p=form&f=samplecustomer');
 		await ga.waitForFunction(() => document.documentElement.classList.contains('nuPhoneCards'));
-		expect(!(await ga.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) && await ga.isVisible('tr.nuGroupRow') && await ga.isVisible('#nuRECORD .nuRowSel'), 'phones: headings and checkboxes fit');
+		expect(!(await ga.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) && await ga.isVisible('tr.nuGroupRow') && !(await ga.isVisible('#nuRECORD .nuRowSel')), 'phones: headings fit, no checkboxes');
+		// phones: ⋮ → Select rows; a tap ticks the card instead of opening it, the bar at the bottom shows the totals, × clears, then ends
+		const bar = () => ga.evaluate(() => { const b = document.getElementById('nuPhoneSelBar'); return b ? b.textContent : ''; });
+		await ga.click('#nuOptions'); await ga.click('[data-nu-opt=select_rows]');
+		expect(await ga.isVisible('#nuRECORD .nuRowSel') && await ga.isVisible('#nuPhoneSelBar'), 'phones: Select rows');
+		const url1 = ga.url();
+		for (const i of [idx[0], idx[2]]) await ga.locator('#nuRECORD tr.nuBrowseRow').nth(i).click({ position: { x: 40, y: 20 } });
+		const sum = (await ga.textContent('#nuPhoneSelBar b')) || '';
+		expect(ga.url() === url1 && /2/.test(await bar()) && Math.abs(num(sum) - want) < 0.01, 'phones: totals of the ticked cards: ' + await bar() + ' / ' + want);
+		await ga.click('#nuPhoneSelBar .btn-close'); expect(await ga.locator('#nuRECORD .nuRowSel:checked').count() === 0 && await ga.isVisible('#nuPhoneSelBar'), 'phones: × clears');
+		await ga.click('#nuPhoneSelBar .btn-close'); expect(await bar() === '' && !(await ga.isVisible('#nuRECORD .nuRowSel')), 'phones: × ends the selection');
 		await ga.setViewportSize(vp);
 		// ---- Form with AI: the columns' total / group are read and written
 		const spec = JSON.parse(php("echo json_encode(NuFormSpec::fromForm('samplecustomer'));"));

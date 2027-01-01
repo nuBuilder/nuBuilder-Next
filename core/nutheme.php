@@ -487,7 +487,8 @@ final class NuTheme
 		if (!empty($c['input_bg'])) $set('--nu-input-bg', $c['input_bg']);
 		if (!empty($c['input_text'])) $set('--nu-input-text', $c['input_text']);
 		if (!empty($c['input_border'])) $set('--nu-input-border', $c['input_border']);
-		if (!empty($c['focus'])) { $set('--nu-focus', $c['focus']); $set('--nu-focus-rgb', $rgb($c['focus'])); $set('--bs-focus-ring-color', 'rgba(' . $rgb($c['focus']) . ', .35)'); }
+		if (!empty($c['focus'])) { $set('--nu-focus', $c['focus']); $set('--nu-kb', NuBranding::readable($c['focus'], $dark ? '#212529' : '#ffffff', 3.0, $dark ? '#ffffff' : '#000000'));   // keyboard focus: 3:1 at least
+			 $set('--nu-focus-rgb', $rgb($c['focus'])); $set('--bs-focus-ring-color', 'rgba(' . $rgb($c['focus']) . ', .35)'); }
 		if (!empty($c['label'])) $set('--nu-label', $c['label']);
 		if (!empty($c['req'])) $set('--nu-mark-required', $c['req']);
 		if (!empty($c['tab_text'])) $set('--nu-tab-color', $c['tab_text']);
@@ -515,7 +516,7 @@ final class NuTheme
 		$o .= ".nuActionButton:where(:not(.btn)) { color: var(--nu-btn-text, var(--bs-body-color)); background-color: var(--nu-btn-bg, var(--bs-tertiary-bg)); border-color: var(--nu-btn-border, var(--bs-border-color)); }\n";
 		// fields
 		$o .= ".form-control, .form-select, .ts-wrapper .ts-control { background-color: var(--nu-input-bg, var(--bs-body-bg)); color: var(--nu-input-text, var(--bs-body-color)); border-color: var(--nu-input-border, var(--bs-border-color)); }\n";
-		$o .= ".form-control:focus, .form-select:focus, .form-check-input:focus { border-color: var(--nu-focus, var(--bs-primary)); box-shadow: 0 0 0 .2rem rgba(var(--nu-focus-rgb, var(--bs-primary-rgb)), .3); }\n";
+		$o .= ".form-control:focus, .form-select:focus, .form-check-input:focus { border-color: var(--nu-kb, var(--bs-primary)); box-shadow: 0 0 0 .2rem rgba(var(--nu-focus-rgb, var(--bs-primary-rgb)), .3); }\n";
 		if ($label) $o .= ".form-label, .form-check-label { color: var(--nu-label, var(--bs-body-color)); }\n.nuLabel, .nuLabelLeft, .nuLabelTop, .nuCell .form-label { color: var(--nu-label, var(--bs-secondary-color)); }\n";
 		if ($fLabel) $o .= ".nuEditForm .nuLabel, .nuEditForm .nuLabelLeft, .nuEditForm .nuLabelTop, .nuEditForm .form-label { color: var(--nu-f-label, var(--nu-label, var(--bs-secondary-color))); }\n";
 		// top bar

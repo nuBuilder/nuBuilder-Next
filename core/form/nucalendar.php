@@ -303,7 +303,9 @@ final class NuCalendar
 			}
 			$subforms[(string)$o['sob_all_id']] = ['rows' => $rows];
 		}
-		$res = NuRecord::save($meta, ['record_id' => $pk, 'values' => $values, 'edited' => $edited, 'subforms' => $subforms]);
+		NuRecord::$reportDropped = false;
+		try { $res = NuRecord::save($meta, ['record_id' => $pk, 'values' => $values, 'edited' => $edited, 'subforms' => $subforms]); }
+		finally { NuRecord::$reportDropped = true; }
 		if (empty($res['ok'])) {
 			$msg = $res['error'] ?? (isset($res['errors'][0]['message']) ? strip_tags((string)$res['errors'][0]['message']) : t('form_error'));
 			return ['ok' => false, 'error' => $msg];

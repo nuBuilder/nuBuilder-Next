@@ -16,11 +16,6 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
   "available offline", a simple entry page stored on the phone, entries and photos wait there and are saved normally later; off by default, a main switch and one per form.
   Limits: no background sending on iPhones, storage of Safari and of the Home Screen app are separate, PHP events run only when sent, no lists / editing / approvals offline.
 
-- [ ] **Minimum PHP version** (0.8.1702) – now 8.1 (no security fixes since the end of 2025). Options: 1 raise to 8.2 · 2 raise to 8.3 · 3 leave it.
-      Recommendation: raise it later, announced in the release notes of a version before.
-- [ ] **Globeadmin sign-in on localhost without a password** – options: 1 button on the sign-in page (recommended) · 2 fully automatic ·
-      3 auto-login link also for the globeadmin. Only with a variable in nuconfig.php (never in the database) and developer mode, browser and
-      server on the same computer, address localhost / 127.0.0.1, no sign of a proxy; logged, red in the security check otherwise.
 - [ ] **Spanish: "tú" or "usted"** (0.8.1694) – the interface mixes both forms of address; the owner picks one, then `lang/es.php` and the Spanish
       documentation follow it.
 - [ ] **Second example plugin** (0.8.1364) – "Who's in?" (a board of who is present) was built for the plugins tour and given to the owner as
@@ -510,6 +505,9 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **File Manager editor on phones** (0.8.1253) – please verify: opening a file for editing on a phone no longer pops up the on-screen keyboard.
 
 ## Samples
+- [ ] **Rental sample, please verify** (0.8.1732) – Settings → Sample data → Equipment rental: the walk in the help (*The equipment rental*); on a real phone as rnt_wanda: handover with the camera, and the
+      QR code of a machine; SQL Server: install, dashboards, both reports.
+- [ ] **Rental sample, second version, please verify** (0.8.1733) – the availability board on a real phone (tap the first and the last day) and on SQL Server; the webhook with a receiver of your own.
 - [ ] **Sales sample showcase** (0.8.691, version 19 – *Refresh*): orders Status badges + filters Customer / Status, customer name →
       customer, products Active badge + filter Category, customers filter Country + credit > 30,000 red (JS test rule, nuBuilder Next only),
       Select / Checkbox badges, start form box "What to look at".
@@ -690,7 +688,7 @@ Checked against what nuBuilder Next already has (October 2026) – only real gap
 - [x] **8 · Single sign-on with OpenID Connect** – built in 0.8.863.
 - [x] **8 · Passkeys (WebAuthn)** – built in 0.8.877.
 - [ ] **8 · OpenAPI description of the REST API** – generated from forms and rights, Swagger-style view in the API playground.
-- [ ] **8 · Accessibility audit (WCAG 2.2 AA)** – keyboard use of forms and lists, screen reader labels, contrast in both themes.
+- [x] **8 · Accessibility audit (WCAG 2.2 AA)** – done in 0.8.1743 (all pages in light, dark, tablet and phone with axe-core; keyboard and names of forms and lists by hand). Open: a test with real screen readers (NVDA, VoiceOver, TalkBack).
 - [ ] **7 · Record-level rights** – rules per access level like "only own department" without writing them into every browse SQL.
 - [ ] **7 · Excel (.xlsx) export and import** – partly done (list exports 0.8.398, import 0.8.755, data export 0.8.758); subforms and reports to xlsx open.
 - [x] **7 · Scheduled procedures** – built in 0.8.1135 as a command for the server's cron (`php nucron.php run <code>`, log entry, e-mail on failure). Not built (the owner chose the small version): schedules, run list and "Run now" inside the application for servers without crontab access.

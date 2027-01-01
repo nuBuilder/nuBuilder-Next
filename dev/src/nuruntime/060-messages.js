@@ -30,7 +30,8 @@
 			head.append(put($('<div class="nuMessageTitle"></div>').attr('id', tid), title)).append(close);
 			box.attr('aria-labelledby', tid).addClass('nuMessageHasHead').append(head);
 		} else {
-			box.append(close);
+			body.attr('id', 'nuMessageText');                                  // no title: the text is the name of the box
+			box.attr('aria-labelledby', 'nuMessageText').append(close);
 		}
 		lines.forEach(function (l) { body.append(put($('<div class="nuMessageLine"></div>'), String(l))); });
 		if (lines.length) box.append(body);
@@ -42,13 +43,32 @@
 	api('nuMessageRemove', function () { $('#nuMessageDiv').remove(); });
 	$(document).on('keydown', function (e) { if (e.key === 'Escape') $('#nuMessageDiv').remove(); });
 
+	// a wrong field for screen readers: aria-invalid and the message as its description; text '' = the field is fine again
+	function fieldError(el, text) {
+		var id = 'nuErr_' + el.id, tip = document.getElementById(id), desc = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== id; });
+		if (text === '') {
+			if (!tip && !el.hasAttribute('aria-invalid')) return;
+			if (tip) tip.remove();
+			el.removeAttribute('aria-invalid');
+		} else {
+			if (!tip) tip = $('<span class="visually-hidden"></span>').attr('id', id).insertAfter(el)[0];
+			tip.textContent = window.NuUtil ? window.NuUtil.text(text) : text;
+			el.setAttribute('aria-invalid', 'true');
+			desc.push(id);
+		}
+		if (desc.length) el.setAttribute('aria-describedby', desc.join(' ')); else el.removeAttribute('aria-describedby');
+	}
+
 	api('nuDisplayError', function (data) {
 		var errs = (data && data.errors) || [];
 		if (!errs.length) return false;
 		if (g('nuProgressUpdate')) window.nuAbortSave();                     // the buttons nuSavingProgressMessage() has hidden
 		var box = nuMessage(errs.map(function (e) { return esc(e.message || e); }));
 		callHook('nuOnMessage', box, errs);                                  // nuBuilder: (messageDiv, errors)
-		errs.forEach(function (e) { if (e.field) $('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid'); });
+		errs.forEach(function (e) {
+			if (!e.field) return;
+			$('#' + e.field + ', #' + e.field + 'code').addClass('is-invalid').each(function () { fieldError(this, String(e.message || '').replace(/<[^>]*>/g, ' ')); });
+		});
 		allTabsReveal();
 		return true;
 	});

@@ -1,0 +1,59 @@
+/* Availability board of the rental sample */
+:root { --name: 250px; --day: 34px; --line: var(--bs-border-color); --weekend: #f1f3f5; --today: #fff3cd; }
+[data-bs-theme="dark"] { --weekend: #23282d; --today: #4a3b12; }
+body { font-size: .875rem; background: var(--bs-body-bg); }
+main { padding: .25rem; }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.bar .form-select, .bar .form-control { width: auto; }
+.bar #search { width: 200px; }
+.bar label { display: inline-flex; align-items: center; gap: .35rem; }
+h1 { font-size: 1.15rem; margin: 0 0 .5rem; }
+#period { min-width: 190px; }
+.scroll { overflow: auto; max-height: calc(100vh - 225px); min-height: 240px; border: 1px solid var(--line); border-radius: .5rem; background: var(--bs-body-bg); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; }
+th, td { padding: 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+thead th { position: sticky; top: 0; z-index: 3; background: var(--bs-body-bg); }
+th.name { position: sticky; left: 0; z-index: 2; width: var(--name); min-width: var(--name); max-width: var(--name); padding: .3rem .5rem; background: var(--bs-body-bg); border-right: 1px solid var(--line); text-align: left; }
+thead th.name { z-index: 4; }
+tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 3; background: var(--bs-body-bg); border-top: 1px solid var(--line); border-bottom: 0; }
+tfoot th.name { z-index: 4; }
+.name .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.name .s { display: flex; justify-content: space-between; align-items: center; gap: .25rem; color: var(--bs-secondary-color); font-size: .75rem; }
+tr.cat th { padding: .3rem .5rem; background: var(--bs-tertiary-bg); font-weight: 600; text-align: left; }
+tr.cat span { position: sticky; left: .5rem; }
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--day), 1fr); }
+.days span { text-align: center; font-size: .75rem; line-height: 1.15; padding: .2rem 0; border-left: 1px solid var(--line); }
+.days .we { background: var(--weekend); }
+.days .td { background: var(--today); font-weight: 700; }
+.track { position: relative; height: 40px; }
+.track .days { position: absolute; inset: 0; }
+.track .days span { padding: 0; }
+.can .track { cursor: cell; touch-action: pan-x pan-y; }
+.item { position: absolute; top: 6px; height: 28px; line-height: 28px; padding: 0 .4rem; border-radius: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .75rem; color: #fff; text-decoration: none; }
+a.item:hover, a.item:focus-visible { filter: brightness(1.12); outline: 2px solid var(--bs-body-color); outline-offset: 1px; z-index: 1; }
+.item.cutL { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.item.cutR { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.approval { background: #a16207; }
+.reserved { background: #2563eb; }
+.out { background: #c2410c; }
+.late { background: #b91c1c; }
+.returned { background: #64748b; }
+.service { background: repeating-linear-gradient(45deg, #475569 0 7px, #334155 7px 14px); }
+.sel { position: absolute; top: 3px; height: 34px; border: 2px dashed var(--bs-primary); border-radius: 5px; background: rgba(var(--bs-primary-rgb), .18); pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; list-style: none; padding: 0; margin: .5rem 0 0; font-size: .8125rem; }
+.legend .k { display: inline-block; width: 14px; height: 14px; margin-right: .35rem; border-radius: 3px; vertical-align: -2px; }
+.hint { margin: .25rem 0 0; font-size: .8125rem; }
+.pick { position: fixed; left: .5rem; right: .5rem; bottom: .5rem; z-index: 10; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem .75rem; background: var(--bs-body-bg); border: 1px solid var(--bs-primary); border-radius: .5rem; box-shadow: 0 4px 18px rgba(0, 0, 0, .25); }
+.pick[hidden], [hidden] { display: none !important; }
+.none { padding: 1.5rem; text-align: center; color: var(--bs-secondary-color); }
+@media (max-width: 767px) {
+	:root { --name: 128px; }
+	.bar #search { flex: 1 1 130px; width: auto; }
+	#period { min-width: 0; }
+	.scroll { max-height: none; overflow-y: hidden; }
+}
+tr .btn-sm { min-height: 25px; line-height: 23px; }
+@media (pointer: coarse) { .name .t { line-height: 25px; } .form-control, .form-select { font-size: 16px; } }
+
+/* Bootstrap's grey of outline buttons is too dark on the dark background */
+[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: #adb5bd; --bs-btn-border-color: #6c757d; }

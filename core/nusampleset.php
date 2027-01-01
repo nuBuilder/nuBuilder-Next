@@ -3,12 +3,16 @@ declare(strict_types=1);
 defined('NU_ROOT') || exit;
 
 /**
- * Further sample applications: a sample set described in install/samples/<key>.json instead of PHP code – the first is the
- * ticket system (key "ticket", prefix tkt_). The JSON is written by dev/sample_capture.php from an application built with design
- * mode on a test installation, so a sample can be changed in design mode and captured again.
+ * Further sample applications: a sample set described in install/samples/<key>.json instead of PHP code:
+ *   ticket  ticket system (prefix tkt_)     – the JSON is written by dev/sample_capture.php from an application built with design mode on a
+ *           test installation, so it can be changed in design mode and captured again
+ *   rental  equipment rental (prefix rnt_)  – the JSON is written by dev/samples/rental.py (everything is described there)
  *
  *   {key, version, prefix, home (form id), date_ref (Y-m-d), tables {name: {columns: [{name, type, length}], audit}},
- *    indexes {table: [column, …]}, rows [[table, row], …], users [row without password, …]}
+ *    indexes {table: [column, …]}, rows [[table, row], …], users [row without password (+ _fields {code: value}), …],
+ *    user_fields [custom user field of the sample: {code, label, type, options, …}, …],
+ *    webhooks [NuWebhook::save's input, …], api_clients [{name, scopes, rate_limit, user: service user's row}, …]} – both are installed
+ *    switched off, their secrets are made on this server and shown to nobody (the owner makes a new one when he switches them on)
  *
  * Every row carries its own id (all start with the prefix or are listed in the JSON), so removing deletes exactly these rows. Date and
  * date-time columns of the sample's own tables are moved by the days between date_ref and today, so dashboards show recent figures.
@@ -17,10 +21,12 @@ defined('NU_ROOT') || exit;
 final class NuSampleSet
 {
 	/** Sample sets besides NuSample: key => JSON file below install/samples/. */
-	public const SETS = ['ticket' => 'ticket.json'];
+	public const SETS = ['ticket' => 'ticket.json', 'rental' => 'rental.json'];
 
 	/** System tables and their primary keys, children first (removal order). */
 	private const PK = [
+		'zzzzsys_nunext_page' => 'zzzzsys_nunext_page_id',
+		'zzzzsys_nunext_notification' => 'zzzzsys_nunext_notification_id', 'zzzzsys_nunext_export' => 'zzzzsys_nunext_export_id',
 		'zzzzsys_nunext_project_task' => 'zzzzsys_nunext_project_task_id', 'zzzzsys_nunext_project_note' => 'zzzzsys_nunext_project_note_id',
 		'zzzzsys_nunext_project_item' => 'zzzzsys_nunext_project_item_id', 'zzzzsys_nunext_project' => 'zzzzsys_nunext_project_id',
 		'zzzzsys_nunext_help' => 'zzzzsys_nunext_help_id',
@@ -40,6 +46,7 @@ final class NuSampleSet
 		'zzzzsys_nunext_project' => ['created_at', 'updated_at'], 'zzzzsys_nunext_project_item' => ['added_at'],
 		'zzzzsys_nunext_project_note' => ['created_at', 'updated_at'], 'zzzzsys_nunext_project_task' => ['created_at', 'updated_at', 'due', 'done_at'],
 		'zzzzsys_nunext_help' => ['created_at', 'updated_at'],
+		'zzzzsys_nunext_notification' => ['publish_at', 'created_at', 'updated_at'], 'zzzzsys_nunext_export' => ['created_at', 'updated_at'],
 	];
 
 	/** @return list<string> */
@@ -102,7 +109,7 @@ final class NuSampleSet
 	{
 		$d = self::definition($key);
 		$levels = self::ids($d)['zzzzsys_access'] ?? [];
-		$users = array_column($d['users'] ?? [], 'zzzzsys_user_id');
+		$users = self::userIds($d);
 		if (!$levels) return [];
 		$db = nu_db();
 		$args = $levels;
@@ -134,6 +141,7 @@ final class NuSampleSet
 			}
 			foreach ($d['indexes']
 				?? [] as $t => $cols) foreach ($cols as $c) { try { NuDDL::ensureIndex((string)$t, (string)$c); } catch (Throwable $e) { error_log('nuBuilder Next sample index: ' . $e->getMessage()); } }
+			self::addUserFields($d);
 			$shift = self::shiftDays($d);
 			$dates = self::dateColumns($d);
 			$db->transaction(static function (NuDB $db) use ($d, $shift, $dates, &$passwords) {
@@ -147,14 +155,17 @@ final class NuSampleSet
 					self::insert($db, (string)$table, $row);
 				}
 				foreach ($d['users'] ?? [] as $u) {
+					unset($u['_fields']);
 					$pw = self::password();
 					$passwords[(string)$u['sus_login_name']] = $pw;
 					self::insert($db, 'zzzzsys_user', $u + ['sus_login_password' => NuAuth::hash($pw)]);
 				}
 			});
+			foreach ($d['users'] ?? [] as $u) if (!empty($u['_fields'])) NuUserFields::save((string)$u['zzzzsys_user_id'], $u['_fields']);
+			self::addConnections($d);
 		} catch (Throwable $e) {
 			foreach (array_reverse($created) as $t) { try { NuDDL::dropTable($t); } catch (Throwable $ig) { nu_ignored($ig); } }
-			try { self::deleteRows($d); } catch (Throwable $ig) { nu_ignored($ig); }
+			try { self::deleteRows($d); self::dropUserFields($d); } catch (Throwable $ig) { nu_ignored($ig); }
 			throw $e;
 		}
 		NuLog::write('sample_installed', 'sample', $key, ['version' => (int)$d['version']]);
@@ -167,6 +178,7 @@ final class NuSampleSet
 		if (!$forRefresh && ($b = self::blockingUsers($key))) throw new RuntimeException(t('smp_err_blocking', implode(', ', $b)));
 		$known = self::status($key);
 		self::deleteRows($d);
+		self::dropUserFields($d);
 		$db = nu_db();
 		if ($known['installed'] || $known['leftovers']) {
 			foreach (array_reverse(array_keys($d['tables'] ?? [])) as $t) {
@@ -210,11 +222,13 @@ final class NuSampleSet
 	{
 		$db = nu_db();
 		$ids = self::ids($d);
-		$users = array_column($d['users'] ?? [], 'zzzzsys_user_id');
+		$users = self::userIds($d);
 		$forms = $ids['zzzzsys_form'] ?? [];
 		$levels = $ids['zzzzsys_access'] ?? [];
 		$items = $ids['zzzzsys_permission_item'] ?? [];
-		$db->transaction(static function (NuDB $db) use ($ids, $users, $forms, $levels, $items) {
+		$prefix = (string)$d['prefix'];
+		self::dropConnections($users, $forms);
+		$db->transaction(static function (NuDB $db) use ($ids, $users, $forms, $levels, $items, $prefix) {
 			// rights of other access levels on the sample's forms / procedures, assignments of its items and users, start pages of its levels
 			if ($forms && $db->tableExists('zzzzsys_access_form')) $db->run('DELETE FROM zzzzsys_access_form WHERE slf_zzzzsys_form_id IN (' . self::marks($forms) . ')', $forms);
 			if ($procs = $ids['zzzzsys_php'] ?? []) if ($db->tableExists('zzzzsys_access_php')) $db->run('DELETE FROM zzzzsys_access_php WHERE slp_zzzzsys_php_id IN (' . self::marks($procs) . ')', $procs);
@@ -229,12 +243,89 @@ final class NuSampleSet
 			foreach ($levels as $lv) {
 				if ($db->tableExists('zzzzsys_nunext_list_view')) $db->run("DELETE FROM zzzzsys_nunext_list_view WHERE list_key = ? AND access_ids = ?", [NuHome::LIST_USER, json_encode([$lv])]);
 			}
+			self::deleteTraces($db, $users, $forms, $levels, $prefix);
 			if ($users) $db->run('DELETE FROM zzzzsys_user WHERE zzzzsys_user_id IN (' . self::marks($users) . ')', $users);
 			foreach (array_keys(self::PK) as $t) {
 				$list = $ids[$t] ?? [];
 				if ($list && $db->tableExists($t)) foreach (array_chunk($list, 200) as $part) $db->run('DELETE FROM ' . $t . ' WHERE ' . self::PK[$t] . ' IN (' . self::marks($part) . ')', $part);
 			}
 		});
+	}
+
+	/** What working with the sample left behind: its notifications (by its users, for its levels only, or with its ref) and its records in the recycle bin. */
+	private static function deleteTraces(NuDB $db, array $users, array $forms, array $levels, string $prefix): void
+	{
+		if ($forms && $db->tableExists(NuRecycle::TABLE)) $db->run('DELETE FROM ' . NuRecycle::TABLE . ' WHERE form_id IN (' . self::marks($forms) . ')', $forms);
+		if (!$db->tableExists('zzzzsys_nunext_notification')) return;
+		$gone = [];
+		foreach ($db->all('SELECT zzzzsys_nunext_notification_id AS id, ref, audience, created_by_id FROM zzzzsys_nunext_notification') as $n) {
+			$aud = array_filter((array)json_decode((string)$n['audience'], true));
+			$only = $aud && !array_diff(array_keys($aud), ['access', 'users', 'exclude'])
+				&& !array_diff((array)($aud['access'] ?? []), $levels) && !array_diff((array)($aud['users'] ?? []), $users);
+			if ($only || in_array((string)$n['created_by_id'], $users, true) || str_starts_with((string)$n['ref'], $prefix)) $gone[] = (string)$n['id'];
+		}
+		foreach (array_chunk($gone, 200) as $part) {
+			$db->run('DELETE FROM zzzzsys_nunext_notification_user WHERE notification_id IN (' . self::marks($part) . ')', $part);
+			$db->run('DELETE FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id IN (' . self::marks($part) . ')', $part);
+		}
+		if ($users) $db->run('DELETE FROM zzzzsys_nunext_notification_user WHERE user_id IN (' . self::marks($users) . ')', $users);
+	}
+
+	/** The sample's users and the service users of its API clients. @return list<string> */
+	private static function userIds(array $d): array
+	{
+		return array_merge(array_column($d['users'] ?? [], 'zzzzsys_user_id'), array_column(array_column($d['api_clients'] ?? [], 'user'), 'zzzzsys_user_id'));
+	}
+
+	/** Webhooks and API clients of the sample: always switched off, secrets made here (nobody knows them – "New secret" on their page gives a usable one). */
+	private static function addConnections(array $d): void
+	{
+		foreach ($d['webhooks'] ?? [] as $w) {
+			[, $errors] = NuWebhook::save(['active' => false] + $w);
+			if ($errors) throw new RuntimeException('webhook ' . ($w['name'] ?? '') . ': ' . implode(' ', $errors));
+		}
+		foreach ($d['api_clients'] ?? [] as $c) {
+			self::insert(nu_db(), 'zzzzsys_user', $c['user'] + ['sus_login_password' => NuAuth::hash(bin2hex(random_bytes(32))), 'sus_change_password' => '0']);
+			NuMemo::reset();
+			[, $errors] = NuApiClient::save(['active' => false, 'user_id' => $c['user']['zzzzsys_user_id']] + $c);
+			if ($errors) throw new RuntimeException('API client ' . ($c['name'] ?? '') . ': ' . implode(' ', $errors));
+		}
+	}
+
+	/** Removes webhooks that listen only to the sample's forms and the API clients of its users; a webhook that also has other forms loses the sample's. */
+	private static function dropConnections(array $users, array $forms): void
+	{
+		$db = nu_db();
+		if ($forms && $db->tableExists(NuWebhook::T)) foreach (NuWebhook::all() as $w) {
+			$keep = array_values(array_diff($w['forms'], $forms));
+			if ($keep === $w['forms']) continue;
+			if (!$keep) NuWebhook::delete((string)$w['id']);
+			else $db->update(NuWebhook::T, ['forms' => json_encode($keep)], NuWebhook::T . '_id', (string)$w['id']);
+		}
+		if ($users && $db->tableExists(NuApiClient::CLIENT)) {
+			foreach ($db->all('SELECT zzzzsys_nunext_api_client_id AS id FROM ' . NuApiClient::CLIENT . ' WHERE user_id IN (' . self::marks($users) . ')', $users) as $c) NuApiClient::delete((string)$c['id']);
+		}
+	}
+
+	/** Custom user fields of the sample (their codes start with its prefix). */
+	private static function addUserFields(array $d): void
+	{
+		foreach ($d['user_fields'] ?? [] as $f) {
+			if (isset(NuUserFields::all()[(string)$f['code']])) continue;
+			[$row, $errors] = NuUserFields::check($f, null);
+			if ($errors) throw new RuntimeException($f['code'] . ': ' . implode(' ', $errors));
+			NuUserFields::add($row);
+		}
+	}
+
+	private static function dropUserFields(array $d): void
+	{
+		if (empty($d['user_fields'])) return;
+		foreach ($d['users'] ?? [] as $u) NuUserFields::forget((string)$u['zzzzsys_user_id']);
+		foreach ($d['user_fields'] as $f) {
+			$row = NuUserFields::all()[(string)$f['code']] ?? null;
+			if ($row && str_starts_with((string)$f['code'], (string)$d['prefix'])) NuUserFields::delete((string)$row['zzzzsys_nunext_user_field_id']);
+		}
 	}
 
 	/** Days to move the sample's dates: today − date_ref. */

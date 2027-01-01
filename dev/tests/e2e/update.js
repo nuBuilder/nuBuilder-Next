@@ -1614,7 +1614,7 @@ T.libs_update_all = async (s) => {
 		fs.cpSync(src, broken, { recursive: true }); fs.writeFileSync(path.join(broken, 'PHPMailer.php'), "<?php throw new RuntimeException('e2e: broken');\n");
 		build('99.0.1', src); build('99.0.2', src); build('100.0.1', broken);
 		fs.rmSync(tp, { recursive: true, force: true }); fs.mkdirSync(up, { recursive: true });
-		execSync('php', { cwd: SITE, input: "<?php require 'core/nuapp.php'; nu_config(); foreach (['phpmailer', 'uppy'] as $n) NuLibs::install('" + path.join(tmp, '99.0.1') + "/nunext-lib-' . $n . '-99.0.1.zip', 'e2e');" });
+		execSync('php', { cwd: SITE, input: "<?php require 'core/nuapp.php'; nu_config(); foreach (['phpmailer', 'uppy'] as $n) NuLibs::install('" + path.join(tmp, '99.0.1') + "/nunext-lib-' . $n . '-99.0.1.zip', 'e2e'); nu_setting_json_save(NuLibs::SETTING, ['repo' => '', 'checked_at' => time(), 'built' => '', 'libs' => [], 'error' => '']);" });
 		await go();
 		expect(await p.locator('#lpUpdateAll').count() === 0, 'Update all without an update');
 		offer('99.0.2'); await go();
@@ -1623,6 +1623,19 @@ T.libs_update_all = async (s) => {
 		await p.click('#lpAll'); expect(await ticked() === 'phpmailer,uppy', 'header tick, first click: ' + await ticked());
 		await p.click('#lpAll'); expect((await ticked()).split(',').length === await p.locator('#lpTable input[name="slots[]"]').count(), 'second click: ' + await ticked());
 		await p.click('#lpAll'); expect(await ticked() === '', 'third click: ' + await ticked());
+		// phones: one line per library, the updates are ticked, the button asks like "Update all"
+		const size = p.viewportSize(); await p.setViewportSize({ width: 390, height: 800 }); await go();
+		expect(await ticked() === 'phpmailer,uppy' && !await p.isVisible('#lpUpdateAll') && !await p.isVisible('#lpUpload'), 'phone: ticks ' + await ticked());
+		expect(/\(2\)/.test(await p.locator('#lpInstallSel').innerText()), 'phone: count on the button');
+		const high = await p.$$eval('#lpTable tbody tr', l => Math.max(...l.map(x => x.offsetHeight)));
+		expect(high <= 90 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: row height ' + high);
+		await p.click('tr[data-slot=uppy] .nuLpName label'); expect(await ticked() === 'phpmailer', 'phone: tap on the name'); await p.click('tr[data-slot=uppy] .nuLpName label');
+		await p.click('#lpInstallSel'); await p.waitForSelector('#nuConfirm.show'); await p.waitForTimeout(400);
+		expect(/Uppy 99\.0\.1 → 99\.0\.2/.test(await p.locator('#nuConfirm').innerText()), 'phone: question');
+		await p.click('#nuConfirm .modal-footer [data-bs-dismiss=modal]'); await p.waitForTimeout(500);
+		await p.click('tr[data-slot=uppy] .nuLpAct [data-bs-toggle=dropdown]'); expect(/99\.0\.2/.test(await p.locator('tr[data-slot=uppy] .dropdown-menu').innerText()), 'phone: update in the menu');
+		await p.keyboard.press('Escape'); await p.click('#lpMore'); await p.click('#lpUploadOpen'); expect(await p.isVisible('#lpUpload'), 'phone: upload');
+		await p.setViewportSize(size); await go();
 		let d = await all();
 		expect(/PHPMailer 99\.0\.1 → 99\.0\.2/.test(d) && /Uppy 99\.0\.1 → 99\.0\.2/.test(d) && !/major/.test(d) && !/TCPDF/.test(d), 'dialogue: ' + d);
 		await p.click('#nuConfirm .modal-footer [data-bs-dismiss=modal]'); await p.waitForTimeout(500);

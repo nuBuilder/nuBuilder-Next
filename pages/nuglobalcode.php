@@ -87,7 +87,7 @@ nu_layout_start(t('scode_title'), 'home', ['container' => 'nuContainer', 'settin
 	</div>
 	<div class="tab-content" data-nu-tab-restore>
 		<?php foreach ($tabs as $k => [, $mode]): if (!isset($cols[$k])) continue; $global = $k === 'gjs' || $k === 'gcss'; ?>
-			<div class="tab-pane fade<?= $k === $scTab ? ' show active' : '' ?>" id="scodePane-<?= $k ?>" role="tabpanel" aria-labelledby="scodeTabBtn-<?= $k ?>" tabindex="0">
+			<div class="tab-pane fade<?= $k === $scTab ? ' show active' : '' ?>" id="scodePane-<?= $k ?>" role="tabpanel" aria-labelledby="scodeTabBtn-<?= $k ?>">
 				<div class="d-flex flex-wrap align-items-start gap-2 mb-2">
 					<p class="small text-body-secondary mb-0 scodeHint nuCodeFullHide"><?= h(t('scode_hint_' . $k)) ?><?php if (!$global): $nbTip = t('scode_nb_field', ['header' => 'Header', 'style' => 'Style', 'include' => 'Include'][$k], NU_SETUP_CODE[$k] ?? $k); // nuBuilder's name of the field ?>
 						<?= nu_info_tip($nbTip) ?><?php endif; ?></p>

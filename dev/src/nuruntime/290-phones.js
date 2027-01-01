@@ -32,10 +32,9 @@
 			var w = parseFloat(like.style.left) + parseFloat(like.style.width) - parseFloat(own.style.left);
 			if (w > ta.offsetWidth || !ta.offsetWidth) { own.style.width = w + 'px'; ta.style.width = w + 'px'; }
 		}
-		fullButton(ta);
 		var fit = function () {
 			if (ta.offsetParent === null || document.documentElement.classList.contains('nuDesigning')) return;
-			if (ta.closest('.nuTaFullOn')) return;
+			if (document.documentElement.classList.contains('nuTextFull')) return;
 			var wrap = ta.closest('.nuWrap') || ta, pane = ta.closest('.nuTabPane') || document;
 			var rect = wrap.getBoundingClientRect(), below = false;
 			pane.querySelectorAll('.nuWrap').forEach(function (w) {
@@ -55,6 +54,7 @@
 		fit();
 		document.addEventListener('shown.bs.tab', function () { setTimeout(fit, 0); });
 		var tm; window.addEventListener('resize', function () { clearTimeout(tm); tm = setTimeout(fit, 120); });
+		return fit;
 	}
 	// auto / grid layouts: a text field is as high as its text, its designed height the minimum (nuapp.js, data-nu-grow) – also in the
 	// rows of a sub-form drawn as a form, not in the cells of a grid sub-form. Absolute layouts keep the designed size
@@ -93,37 +93,46 @@
 	var fitSfTimer;
 	window.addEventListener('resize', function () { clearTimeout(fitSfTimer); fitSfTimer = setTimeout(fitSubforms, 120); });
 	document.addEventListener('shown.bs.tab', function () { setTimeout(fitSubforms, 0); });
-	// a full-screen button at the top right of a long text field (Notes): the whole window to read and write; Esc or the button ends it.
-	// The cursor goes into the field only with a real keyboard – on phones / tablets no on-screen keyboard pops up
-	function fullButton(ta) {
-		var wrap = ta.closest('.nuWrap');
-		if (!wrap || wrap.querySelector('.nuTaFullBtn') || document.documentElement.classList.contains('nuDesigning')) return;
-		var b = document.createElement('button');
-		b.type = 'button';
-		b.className = 'btn btn-sm nuTaFullBtn';
-		b.innerHTML = '<i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>';
-		var label = function (on) {
-			var t = on ? (M.ta_full_exit || 'Exit full screen (Esc)') : (M.code_fullscreen || 'Full screen');
-			b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-			b.firstChild.className = 'bi ' + (on ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen');
-		};
-		var place = function () { b.style.top = (ta.offsetTop + 6) + 'px'; b.style.left = (ta.offsetLeft + ta.offsetWidth - b.offsetWidth - 6) + 'px'; };
+	// Notes: one pair of buttons in the tab row for the text of the open tab (editor / plain text) – copy and full screen. Full screen keeps the
+	// tab row at the top, so both texts are one tap apart (html.nuTextFull, nuform.css); Esc or the button ends it. The cursor goes into the
+	// plain text only with a real keyboard – on phones / tablets no on-screen keyboard pops up
+	function textTools(fields, refit) {
+		var html = document.documentElement, holder = g('nuTabHolder');
+		if (!holder || g('nuTextTools') || html.classList.contains('nuDesigning')) return;
+		var box = $('<div id="nuTextTools"><button type="button" class="btn" id="nuTextCopy"><i class="bi bi-clipboard" aria-hidden="true"></i></button>'
+			+ '<button type="button" class="btn" id="nuTextFull"><i class="bi" aria-hidden="true"></i></button></div>').insertAfter(holder);
+		var copy = g('nuTextCopy'), full = g('nuTextFull');
+		var open = function () { return fields.map(g).filter(function (f) { var w = f && f.closest('.nuWrap'); return w && w.offsetParent !== null || w && html.classList.contains('nuTextFull') && w.offsetWidth; })[0] || null; };
+		var editor = function (f) { return f && window.tinymce && window.tinymce.get ? window.tinymce.get(f.id + '_container') || null : null; };
+		var place = function () { box.css('height', Math.max(36, holder.offsetHeight) + 'px'); };
 		var set = function (on) {
-			wrap.classList.toggle('nuTaFullOn', on);
-			document.documentElement.classList.toggle('nuTaFullOpen', on);
-			label(on);
+			html.classList.toggle('nuTextFull', on);
+			var t = on ? M.ta_full_exit : M.code_fullscreen, f = open(), ed = editor(f);
+			$(full).attr({ title: t, 'aria-label': t, 'aria-pressed': on ? 'true' : 'false' }).children('i').attr('class', 'bi ' + (on ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'));
 			place();
-			var kb = window.nuHasKeyboard ? window.nuHasKeyboard() : matchMedia('(hover: hover) and (pointer: fine)').matches;
-			if (kb) ta.focus(); else if (document.activeElement === ta) ta.blur();
+			if (!on) refit();
+			if (f && !ed && document.activeElement !== f && window.nuHasKeyboard && window.nuHasKeyboard()) f.focus();
+			fields.map(g).map(editor).forEach(function (e) {                   // Esc inside the editor's own frame
+				if (e && !e.nuEsc) { e.nuEsc = true; e.on('keydown', function (k) { if (k.key === 'Escape' && html.classList.contains('nuTextFull')) set(false); }); }
+			});
 		};
-		label(false);
-		ta.classList.add('nuTaHasFull');                       // room on the right, so the button covers no text
-		wrap.appendChild(b);
-		place();
-		b.addEventListener('click', function (e) { e.preventDefault(); set(!wrap.classList.contains('nuTaFullOn')); });
-		document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wrap.classList.contains('nuTaFullOn')) { e.preventDefault(); set(false); } });
-		if (window.ResizeObserver) new ResizeObserver(place).observe(ta);
-		document.addEventListener('shown.bs.tab', function () { setTimeout(place, 0); });
+		holder.parentNode.classList.add('nuHasTextTools');
+		$(copy).attr({ title: M.text_copy, 'aria-label': M.text_copy }).on('click', function () {
+			var f = open(), ed = editor(f), i = $(copy).children('i');
+			if (!f) return;
+			window.NuUtil.copy(ed ? ed.getContent({ format: 'text' }) : f.value).then(function () {
+				nuToast(M.copied, 'success');
+				i.attr('class', 'bi bi-clipboard-check');
+				setTimeout(function () { i.attr('class', 'bi bi-clipboard'); }, 1500);
+			}, function () { nuToast(M.copy_failed, 'danger'); });
+		});
+		$(full).on('click', function () { set(!html.classList.contains('nuTextFull')); });
+		document.addEventListener('keydown', function (e) {
+			// an open menu / dialogue of the editor takes its Esc itself (seen here first: capture)
+			if (e.key === 'Escape' && html.classList.contains('nuTextFull') && !document.querySelector('.modal.show, .tox-menu, .tox-dialog')) { e.preventDefault(); set(false); }
+		}, true);
+		window.addEventListener('resize', place);
+		set(false);
 	}
 	function phoneStack() {
 		var html = document.documentElement;

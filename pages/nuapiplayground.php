@@ -249,7 +249,7 @@ nu_layout_start(t('apg_title'), 'home', ['container' => 'container-fluid', 'body
 				<div class="tab-content">
 					<div class="tab-pane fade show active" id="apgResBodyPane" role="tabpanel" aria-labelledby="apgResBodyTab"><pre class="apgOut mb-0"
 						id="apgResBody" tabindex="0"><span class="text-body-secondary"><?= h(t('apg_response_hint')) ?></span></pre></div>
-					<div class="tab-pane fade" id="apgResHeadPane" role="tabpanel" aria-labelledby="apgResHeadTab"><pre class="apgOut mb-0" id="apgResHead" tabindex="0"></pre></div>
+					<div class="tab-pane fade" id="apgResHeadPane" role="tabpanel" aria-labelledby="apgResHeadTab"><pre class="apgOut mb-0" id="apgResHead"></pre></div>
 				</div>
 				<pre class="apgOut mt-2 mb-0" id="apgCurlOut" hidden></pre>
 			</div>

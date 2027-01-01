@@ -111,7 +111,7 @@ html.nuNoNavbar .nuHomeSearchRow { top: 0; }
 .nuHomeTile { flex: 1 1 auto; display: flex; align-items: center; gap: .95rem; min-width: 0; margin: 0; padding: 0; font: inherit; text-align: start; color: var(--bs-body-color);
 	text-decoration: none; background: none; border: 0; cursor: pointer; }
 .nuHomeTile:hover, .nuHomeTile:focus { color: var(--bs-body-color); }
-.nuHomeTile:focus-visible { outline: 0; box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .4) !important; }
+.nuHomeTile:focus-visible { outline: 2px solid var(--nu-kb); outline-offset: 2px; }
 .nuHomeText { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
 .nuHomeLabelRow { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .4rem; min-width: 0; }
 .nuHomeLabel { min-width: 0; overflow-wrap: anywhere; }

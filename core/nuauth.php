@@ -384,6 +384,31 @@ final class NuAuth
 	}
 
 	private static bool $byUrl = false;
+	private static bool $byLocal = false;
+
+	/**
+	 * Button on the sign-in page of a developer's own computer (NuLocalLogin): signs the globeadmin in without the password – IP access
+	 * and the second factor as with it. @return string|null null = signed in, '2fa', else a text key
+	 */
+	public static function loginLocal(): ?string
+	{
+		$name = (string)nu_cfg('nuConfigDBGlobeadminUsername');
+		if (!NuLocalLogin::ready()) {
+			NuLog::write('login_failed', '', '', ['reason' => 'local_login_refused', 'via' => 'localhost'], ['id' => '', 'login' => $name]);
+			return 'local_login_refused';
+		}
+		self::$byUrl = false;
+		self::$byLocal = true;
+		self::applyLanguage(null, '', true);
+		$r = self::gaAfterPassword($name);
+		return $r === null ? self::startupHook() : $r;
+	}
+
+	private static function gaAfterPassword(string $name): ?string
+	{
+		return self::afterPassword(['id' => 'globeadmin', 'globeadmin' => true, 'fp' => self::adminFingerprint(), 'login' => $name],
+			(bool)nu_cfg('nuConfig2FAAdmin') && !self::safe2faIp('globeadmin'), (string)(nu_cfg('nuConfigGlobeadminEmail') ?: NuMail::settings()['from']));
+	}
 
 	private static function attempt(string $login, string $password, bool $byHash = false): ?string
 	{
@@ -407,8 +432,7 @@ final class NuAuth
 			NuPwPolicy::onGaLogin($adminPass);                  // password policy: reminders only – the password lives in nuconfig.php
 			// language: one picked on the sign-in page, else nuBuilder's default language (Setup → set_language, as nuBuilder does)
 			self::applyLanguage(null, '', true);
-			return self::afterPassword(['id' => 'globeadmin', 'globeadmin' => true, 'fp' => self::adminFingerprint(), 'login' => $adminName],
-				(bool)nu_cfg('nuConfig2FAAdmin') && !self::safe2faIp('globeadmin'), (string)(nu_cfg('nuConfigGlobeadminEmail') ?: NuMail::settings()['from']));
+			return self::gaAfterPassword($adminName);
 		}
 
 		$db  = nu_db();
@@ -538,8 +562,8 @@ final class NuAuth
 			return '2fa';
 		}
 		self::start($auth);
-		if (!self::$byUrl) $_SESSION[NuSess::PASSKEY_ASK] = true;
-		NuLog::write('login', '', '', ($need2fa ? ['2fa' => 'trusted device'] : []) + (self::$byUrl ? ['via' => 'url'] : []), $auth);
+		if (!self::$byUrl && !self::$byLocal) $_SESSION[NuSess::PASSKEY_ASK] = true;
+		NuLog::write('login', '', '', ($need2fa ? ['2fa' => 'trusted device'] : []) + (self::$byUrl ? ['via' => 'url'] : []) + (self::$byLocal ? ['via' => 'localhost'] : []), $auth);
 		return null;
 	}
 

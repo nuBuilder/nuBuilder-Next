@@ -1,5 +1,5 @@
 /*
- * nuBuilder Next – accessibility scan (0.8.368): axe-core (WCAG 2.1 A / AA) over every page, in light and dark mode, on a tablet
+ * nuBuilder Next – accessibility scan (0.8.368): axe-core (WCAG 2.2 A / AA; BEST=1 adds axe's best practices) over every page, in light and dark mode, on a tablet
  * (820 px) and a phone (390 px); also: no page wider than the screen, no script error, no error status. MODES=light,phone runs only these.
  *     NODE_PATH=$(npm root -g) BASE=http://127.0.0.1:8099/nunext/ node dev/tests/a11y.js
  * Env: AXE (path of axe.min.js, default ../node_modules/axe-core/axe.min.js – npm install --no-save --prefix .. axe-core@4.10.2),
@@ -37,10 +37,10 @@ const src = fs.readFileSync(AXE, 'utf8');
 
 async function scan(p) {
 	await p.addScriptTag({ content: src });
-	return p.evaluate(async () => {
-		const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] });
+	return p.evaluate(async (best) => {
+		const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'].concat(best ? ['best-practice'] : []) }, resultTypes: ['violations'] });
 		return r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map(n => n.target.join(' ')).slice(0, 6), count: v.nodes.length }));
-	});
+	}, !!process.env.BEST);
 }
 
 (async () => {

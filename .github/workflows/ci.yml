@@ -23,7 +23,7 @@ jobs:
       # ESLint 9 = the maintenance line (9.17.0 was marked unsupported on npm, 0.8.890); 10 changes the config defaults – not yet
       - run: npm install --no-save --prefix .. eslint@9.39.5 globals@15.14.0 && npx --prefix .. eslint -c dev/eslint.config.mjs assets/js
 
-  # three MySQL-type servers × PHP 8.2 / 8.3: MySQL 8.4 differs from MariaDB in collation (utf8mb4_0900_ai_ci), SQL modes and the JSON
+  # three MySQL-type servers with the oldest supported PHP (8.3): MySQL 8.4 differs from MariaDB in collation (utf8mb4_0900_ai_ci), SQL modes and the JSON
   # type – the same installation, smoke test and self-test on each; the newer PHP versions 8.4 / 8.5 / 8.6 against MariaDB 11.4 only (they
   # check PHP, the database differences are covered by the rows above)
   mysql:
@@ -33,12 +33,13 @@ jobs:
       fail-fast: false
       matrix:
         db: ['mariadb:10.11', 'mariadb:11.4', 'mysql:8.4']
-        php: ['8.2', '8.3']
+        php: ['8.3']
         include:
           - { db: 'mariadb:10.11', health: 'healthcheck.sh --connect' }
           - { db: 'mariadb:11.4', health: 'healthcheck.sh --connect' }
           - { db: 'mysql:8.4', health: 'mysqladmin ping -h 127.0.0.1 -uroot -proot' }
           - { db: 'mariadb:11.4', php: '8.4', health: 'healthcheck.sh --connect' }
+          - { db: 'mysql:8.4', php: '8.4', health: 'mysqladmin ping -h 127.0.0.1 -uroot -proot' }
           - { db: 'mariadb:11.4', php: '8.5', health: 'healthcheck.sh --connect' }
           # a row with nightly: true (a PHP version setup-php only has as a nightly build) does not turn the run red when it fails
           - { db: 'mariadb:11.4', php: '8.6', health: 'healthcheck.sh --connect' }

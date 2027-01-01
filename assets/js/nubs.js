@@ -29,4 +29,24 @@
 		collapse: instance('Collapse'),
 		tooltipOf: function (el) { var b = lib(); return b && b.Tooltip && el ? b.Tooltip.getInstance(el) : null; }
 	};
+	// keyboard and screen reader (WCAG 2.4.3): a closed dialogue gives the focus back to what opened it – Bootstrap does that only for
+	// data-bs-toggle buttons. An entry of a closed menu = the menu's button. Nothing happens when code has put the focus somewhere itself;
+	// a text field gets it back only with a real keyboard (no on-screen keyboard popping up)
+	document.addEventListener('show.bs.modal', function (e) {
+		var a = document.activeElement;
+		if (!a || a === document.body || e.target.contains(a)) return;
+		var menu = a.closest('.dropdown-menu'), box = menu && menu.parentElement;
+		e.target.nuOpener = (box && box.querySelector('[data-bs-toggle="dropdown"]')) || a;
+	});
+	document.addEventListener('hidden.bs.modal', function (e) {
+		var o = e.target.nuOpener;
+		e.target.nuOpener = null;
+		if (!o) return;
+		setTimeout(function () {
+			var a = document.activeElement;
+			if ((a && a !== document.body && a !== document.documentElement && !e.target.contains(a)) || !o.isConnected || o.disabled || !o.offsetParent) return;
+			if (o.matches('input, select, textarea') && window.nuHasKeyboard && !window.nuHasKeyboard()) return;
+			o.focus({preventScroll: true});
+		}, 0);
+	});
 })();

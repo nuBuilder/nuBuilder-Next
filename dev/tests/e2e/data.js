@@ -636,6 +636,283 @@ T.sample_ticket = async (s) => {
 	}
 };
 
+// the rental sample (install/samples/rental.json, written by dev/samples/rental.py): one contract through the whole company – discount and approval in the bell,
+// double booking, handover and return with a damage on the phone, work order, invoice as PDF, the customer's view, the nightly job – and Remove leaves nothing
+T.sample_rental = async (s) => {
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const php = (code) => require('child_process').execFileSync('php', ['-r', 'chdir(' + JSON.stringify(SITE) + "); require 'core/nuapp.php'; " + code]).toString();
+	const was = sql("SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'rnthome'") === '1';
+	const day = (n) => { const d = new Date(sql('SELECT CURRENT_DATE') + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10).split('-').reverse().join('.'); };
+	const saved = async (p) => { await p.click('#nuSaveButton'); await p.waitForTimeout(600); await p.waitForLoadState('networkidle'); await p.waitForTimeout(500); };
+	const ready = (p) => p.waitForFunction(() => window.nuGetValue && document.readyState === 'complete');
+	const look = async (p, id, field) => { await p.evaluate(([i, f]) => nuGetLookupId(i, f), [id, field]); await p.waitForFunction(([i, f]) => document.getElementById(f).value === i, [id, field]); await p.waitForTimeout(400); };
+	const errs = [];
+	const as = async (u, opt) => { const p = await login(u, pw[u], opt); return p; };
+	const done = async (p, who) => { if (p.errors.length) errs.push(who + ': ' + p.errors.slice(0, 2).join(' | ')); await p.context().close(); };
+	let pw = {};
+	try {
+		if (was) php("NuSampleSet::remove('rental');");
+		pw = JSON.parse(php("echo json_encode(NuSampleSet::install('rental'));"));
+		expect(Object.keys(pw).length === 6, 'logins');
+		expect(sql("SELECT COUNT(*) FROM rnt_contract WHERE con_status = 'approval'") === '2', 'contracts waiting for approval');
+		// ---- counter: a contract with 15 % discount; the price follows while typing, the manager has to approve it
+		const free = sql("SELECT rnt_equipment_id FROM rnt_equipment WHERE eqp_status = 'available' AND eqp_branch = 'North' ORDER BY 1 LIMIT 1").trim();
+		const rate = +sql(`SELECT eqp_day_rate FROM rnt_equipment WHERE rnt_equipment_id = '${free}'`);
+		const contract = async (p, from, to, disc) => {
+			await open(p, 'index.php?p=form&f=rntcontract&r=-1'); await ready(p);
+			await look(p, 'rnt_cus_01', 'con_rnt_customer_id');
+			await p.fill('#con_start', from); await p.press('#con_start', 'Tab'); await p.fill('#con_end', to); await p.press('#con_end', 'Tab');
+			await look(p, free, 'con_items000cit_rnt_equipment_id');
+			if (disc !== null) { await p.fill('#con_discount', String(disc)); await p.press('#con_discount', 'Tab'); }
+			await p.waitForTimeout(200);
+		};
+		const c = await as('rnt_carl');
+		await contract(c, day(60), day(62), null);
+		expect(+(await c.inputValue('#con_discount')) === 5, 'standing discount of the customer: ' + await c.inputValue('#con_discount'));
+		await c.fill('#con_discount', '15'); await c.press('#con_discount', 'Tab'); await c.waitForTimeout(200);
+		const shown = parseFloat((await c.inputValue('#con_total')).replace(/,/g, ''));
+		expect(Math.abs(shown - rate * 3 * 0.85) < 0.01, 'price while typing: ' + shown + ' / ' + rate * 3 * 0.85);
+		await saved(c);
+		const row = sql("SELECT CONCAT(rnt_contract_id, '|', con_status, '|', con_days, '|', con_total, '|', con_branch) FROM rnt_contract ORDER BY created_at DESC LIMIT 1").split('|');
+		const id = row[0];
+		expect(row[1] === 'approval' && row[2] === '3' && Math.abs(+row[3] - rate * 2.55) < 0.01 && row[4] === 'North', 'saved contract: ' + row.join('|'));
+		// ---- a lower day rate instead of a discount needs the manager too; the status cannot be written from the browser
+		await open(c, 'index.php?p=form&f=rntcontract&r=' + id); await ready(c);
+		await c.fill('#con_discount', '0'); await c.press('#con_discount', 'Tab');
+		await c.fill('#con_items000cit_rate', String(rate / 2)); await c.press('#con_items000cit_rate', 'Tab');
+		await c.evaluate(() => { nuEnable('con_status'); nuSetValue('con_status', 'returned'); });
+		await saved(c);
+		expect(sql(`SELECT CONCAT(con_status, '|', CAST(con_discount AS SIGNED)) FROM rnt_contract WHERE rnt_contract_id = '${id}'`) === 'approval|0', 'half the day rate: ' + sql(`SELECT CONCAT(con_status, '|', CAST(con_discount AS SIGNED)) FROM rnt_contract WHERE rnt_contract_id = '${id}'`));
+		await open(c, 'index.php?p=form&f=rntcontract&r=' + id); await ready(c);
+		await c.fill('#con_items000cit_rate', String(rate)); await c.press('#con_items000cit_rate', 'Tab'); await c.fill('#con_discount', '15'); await c.press('#con_discount', 'Tab'); await saved(c);
+		// ---- double booking: the same machine on an overlapping day
+		await contract(c, day(62), day(64), 0);
+		await saved(c);
+		expect(/already booked/.test(await c.textContent('body')), 'double booking not refused');
+		expect(sql('SELECT COUNT(*) FROM rnt_contract') === '101', 'double booking saved');
+		await c.evaluate(() => { window.nuNextEdited && nuNextEdited(false); });
+		// ---- calendar: a reservation moves with its price; locked fields of the record are not reported in the Debug results
+		const res = sql("SELECT CONCAT(rnt_contract_id, '|', con_total) FROM rnt_contract WHERE con_status = 'reserved' ORDER BY con_start DESC LIMIT 1").split('|');
+		const iso = (n) => day(n).split('.').reverse().join('-');
+		const dbg = () => sql("SELECT COUNT(*) FROM zzzzsys_debug WHERE deb_flag = 'fieldaccess'"), dbg0 = dbg();
+		const len = +sql(`SELECT con_days FROM rnt_contract WHERE rnt_contract_id = '${res[0]}'`);
+		await open(c, 'index.php?p=form&f=rntcontract');
+		const mv = await c.evaluate(async (x) => NuUtil.post('index.php?p=calendar', NuUtil.form(x)), { action: 'move', f: 'rntcontract', id: res[0], start: iso(90), end: iso(90 + len), allday: '1' });
+		expect(mv.ok && sql(`SELECT CONCAT(con_start, '|', con_days, '|', con_total) FROM rnt_contract WHERE rnt_contract_id = '${res[0]}'`) === iso(90) + '|' + len + '|' + res[1], 'calendar move: ' + JSON.stringify(mv));
+		expect(dbg() === dbg0, 'locked fields reported after a calendar move');
+		// ---- manager: Approve in the bell
+		const m = await as('rnt_mona');
+		const ntf = sql(`SELECT zzzzsys_nunext_notification_id FROM zzzzsys_nunext_notification WHERE ref = 'rnt_contract:${id}' AND status = 'published'`);
+		expect(ntf !== '', 'no notification for the manager');
+		const act = await m.evaluate(async (n) => (await NuUtil.post('index.php?p=notifyapi', { action: 'act', id: n, i: 0, comment: 'fine' })), ntf);
+		expect(act.ok, 'approve: ' + JSON.stringify(act));
+		expect(sql(`SELECT CONCAT(con_status, '|', con_approved_by, '|', con_approval_note) FROM rnt_contract WHERE rnt_contract_id = '${id}'`) === 'reserved|rnt_mona|fine', 'not approved');
+		// refuse the sample's own waiting contract on the form
+		const wait = sql("SELECT rnt_contract_id FROM rnt_contract WHERE con_status = 'approval' ORDER BY con_number LIMIT 1");
+		await open(m, 'index.php?p=form&f=rntcontract&r=' + wait); await ready(m);
+		await m.click('.nuTab:has-text("Details")'); await m.click('#con_refuse'); await m.waitForTimeout(1500);
+		expect(sql(`SELECT CONCAT(con_status, '|', CAST(con_discount AS SIGNED)) FROM rnt_contract WHERE rnt_contract_id = '${wait}'`) === 'reserved|10', 'refuse: ' + sql(`SELECT CONCAT(con_status, '|', CAST(con_discount AS SIGNED)) FROM rnt_contract WHERE rnt_contract_id = '${wait}'`));
+		expect(sql(`SELECT status FROM zzzzsys_nunext_notification WHERE ref = 'rnt_contract:${wait}'`) === 'done', 'notification still open');
+		// ---- warehouse, on the phone: hand over from the contract, take back with a damage
+		const w = await as('rnt_wanda', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+		const hand = async (btn) => {
+			await open(w, 'index.php?p=form&f=rntcontract&r=' + id); await ready(w);
+			await w.click('.nuTab:has-text("Handovers")');
+			await Promise.all([w.waitForURL(/f=rnthandover/), w.click('#' + btn)]); await w.waitForLoadState('networkidle'); await ready(w);
+			await w.waitForFunction((i) => nuGetValue('han_rnt_contract_id') === i, id);
+			await w.waitForTimeout(600);
+		};
+		await hand('con_out');
+		expect(await w.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'handover wider than the phone');
+		expect(await w.evaluate(() => nuGetValue('han_type')) === 'out' && await w.evaluate(() => document.getElementById('han_photo1_file').accept) === 'image/*', 'handover form');
+		await w.check('#han_clean'); await saved(w);
+		expect(sql(`SELECT con_status FROM rnt_contract WHERE rnt_contract_id = '${id}'`) === 'out' && sql(`SELECT eqp_status FROM rnt_equipment WHERE rnt_equipment_id = '${free}'`) === 'rented', 'not handed over: ' + (await w.textContent('body')).slice(0, 300));
+		await hand('con_in');
+		await w.selectOption('#han_condition', 'damaged'); await w.waitForTimeout(300);
+		await saved(w);
+		expect(sql(`SELECT con_status FROM rnt_contract WHERE rnt_contract_id = '${id}'`) === 'out' && /describe the damage/.test(await w.textContent('body')), 'damage without a description');
+		await w.evaluate((e) => nuSetValue('han_rnt_equipment_id', e), free); await w.fill('#han_damage', 'Cracked <b>cover</b>');
+		await w.evaluate(() => { document.querySelectorAll('.modal.show .btn-close, .nuMessage .btn-close').forEach((b) => b.click()); }); await w.waitForTimeout(400);
+		await saved(w);
+		const warn = w.locator('.modal.show .js-confirm-ok, .modal.show .btn-primary'); if (await warn.count()) { await warn.first().click(); await w.waitForLoadState('networkidle'); await w.waitForTimeout(700); }
+		expect(sql(`SELECT CONCAT(con_status, '|', eqp_status) FROM rnt_contract, rnt_equipment WHERE rnt_contract_id = '${id}' AND rnt_equipment_id = '${free}'`) === 'returned|service', 'not taken back: '
+			+ sql(`SELECT CONCAT(con_status, '|', eqp_status) FROM rnt_contract, rnt_equipment WHERE rnt_contract_id = '${id}' AND rnt_equipment_id = '${free}'`));
+		const wo = sql(`SELECT rnt_workorder_id FROM rnt_workorder WHERE wor_rnt_equipment_id = '${free}' AND wor_status = 'open' AND wor_type = 'repair'`);
+		expect(wo !== '', 'no work order');
+		await done(w, 'warehouse');
+		// ---- workshop: take it, finish it – the machine is available again
+		const t = await as('rnt_theo');
+		await open(t, 'index.php?p=form&f=rntworkorder&r=' + wo); await ready(t);
+		await t.click('#wor_start'); await t.waitForTimeout(1500); await t.waitForLoadState('networkidle'); await ready(t);
+		expect(sql(`SELECT CONCAT(wor_status, '|', wor_technician_id) FROM rnt_workorder WHERE rnt_workorder_id = '${wo}'`) === 'progress|rnt_theo', 'I take it');
+		await t.selectOption('#wor_status', 'done'); await t.fill('#wor_result', 'New cover'); await saved(t);
+		expect(sql(`SELECT eqp_status FROM rnt_equipment WHERE rnt_equipment_id = '${free}'`) === 'available' && sql(`SELECT COUNT(*) FROM rnt_workorder WHERE rnt_workorder_id = '${wo}' AND wor_done_at IS NOT NULL`) === '1', 'not finished');
+		expect(await (await t.request.get(BASE + 'index.php?p=form&f=rntinvoice')).status() === 403, 'workshop sees invoices');
+		await done(t, 'workshop');
+		// ---- counter: invoice and its PDF; the purchase price is not in the page
+		await open(c, 'index.php?p=form&f=rntcontract&r=' + id); await ready(c);
+		await c.click('.nuTab:has-text("Invoices")');
+		await Promise.all([c.waitForURL(/f=rntinvoice/), c.click('#con_invoice')]); await c.waitForLoadState('networkidle');
+		const inv = sql(`SELECT CONCAT(rnt_invoice_id, '|', inv_net, '|', inv_total) FROM rnt_invoice WHERE inv_rnt_contract_id = '${id}'`).split('|');
+		expect(Math.abs(+inv[1] - rate * 2.55) < 0.01 && Math.abs(+inv[2] - rate * 2.55 * 1.1) < 0.011 && sql(`SELECT COUNT(*) FROM rnt_invoice_item WHERE iit_rnt_invoice_id = '${inv[0]}'`) === '2', 'invoice: ' + inv.join('|'));
+		await open(c, 'index.php?p=form&f=rntequipment&r=' + free);
+		await c.waitForSelector('#rntQrBox img', { timeout: 8000 });
+		expect(await c.locator('input#eqp_price').count() === 0, 'purchase price is in the page');
+		await done(c, 'counter');
+		// ---- customer: own contracts only, no internal notes, no foreign record, the invoice as PDF
+		const b = await as('rnt_bella');
+		await open(b, 'index.php?p=form&f=rntcontract');
+		const own = sql("SELECT COUNT(*) FROM rnt_contract WHERE con_rnt_customer_id = 'rnt_cus_01'");
+		expect(((await b.textContent('body')).match(/Total:\s*(\d+)/) || [])[1] === own, 'customer list');
+		await open(b, 'index.php?p=form&f=rntcontract&r=' + id);
+		expect(await b.locator('#con_internal').count() === 0 && await b.locator('#nuSaveButton').count() === 0, 'customer: internal notes / Save');
+		await open(b, 'index.php?p=form&f=rntcontract&r=' + sql("SELECT rnt_contract_id FROM rnt_contract WHERE con_rnt_customer_id = 'rnt_cus_02' LIMIT 1"));
+		expect(/another customer|no longer exists/.test(await b.content()), 'customer opened a foreign contract');
+		await done(b, 'customer');
+		// ---- nightly job: work orders for the services that are due, once
+		await open(m, 'index.php?p=home');
+		const n0 = +sql("SELECT COUNT(*) FROM rnt_workorder WHERE wor_type = 'service' AND wor_status = 'open'");
+		const night = () => require('child_process').execFileSync('php', ['nucron.php', 'run', 'rnt_nightly', '--user=rnt_mona'], { cwd: SITE }).toString();
+		night(); const n1 = +sql("SELECT COUNT(*) FROM rnt_workorder WHERE wor_type = 'service' AND wor_status = 'open'"); night();
+		expect(n0 === 0 && n1 >= 3 && +sql("SELECT COUNT(*) FROM rnt_workorder WHERE wor_type = 'service' AND wor_status = 'open'") === n1, 'nightly job: ' + n0 + ' → ' + n1);
+		await done(m, 'manager');
+		expect(!errs.length, errs.join(' · '));
+		// ---- remove: nothing stays
+		php("NuSampleSet::remove('rental');");
+		const left = [['zzzzsys_form', 'sfo_code'], ['zzzzsys_object', 'zzzzsys_object_id'], ['zzzzsys_php', 'zzzzsys_php_id'], ['zzzzsys_browse', 'zzzzsys_browse_id'], ['zzzzsys_user', 'zzzzsys_user_id'], ['zzzzsys_access_form', 'slf_zzzzsys_form_id'],
+			['zzzzsys_nunext_project_item', 'ref'], ['zzzzsys_nunext_export', 'code'], ['zzzzsys_nunext_user_field', 'code'], ['zzzzsys_nunext_notification', 'ref'], ['zzzzsys_nunext_notification_user', 'user_id'], ['zzzzsys_nunext_notification', 'created_by_id']]
+			.filter(([tb, col]) => sql(`SELECT COUNT(*) FROM ${tb} WHERE SUBSTRING(${col}, 1, 3) = 'rnt'`) !== '0').map((x) => x.join('.'));
+		expect(!left.length, 'left after Remove: ' + left.join(', '));
+	} finally {
+		if (sql("SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'rnthome'") === '1') php("NuSampleSet::remove('rental');");
+		if (was) php("NuSampleSet::install('rental');");
+	}
+};
+
+// the rental sample, second version: availability board (custom page), guided tour, webhook and REST API client – both switched off when it is installed
+T.sample_rental_board = async (s) => {
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const php = (code) => require('child_process').execFileSync('php', ['-r', 'chdir(' + JSON.stringify(SITE) + "); require 'core/nuapp.php'; " + code]).toString();
+	const was = sql("SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'rnthome'") === '1';
+	const ready = (p) => p.waitForFunction(() => window.nuGetValue && document.readyState === 'complete');
+	const day = (n) => { const d = new Date(sql('SELECT CURRENT_DATE') + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+	const crypto = require('crypto'), port = 8767, log = path.join(os.tmpdir(), 'e2e-rnt-' + Date.now() + '.log');
+	let srv = null;
+	try {
+		if (was) php("NuSampleSet::remove('rental');");
+		const pw = JSON.parse(php("echo json_encode(NuSampleSet::install('rental'));"));
+		expect(!('rnt_shop' in pw), 'the service user is listed with a password');
+		// ---- board: rights on the server
+		const data = (p, q) => p.request.get(BASE + 'index.php?p=page&f=rntboard&action=data&' + q, { headers: { Accept: 'application/json' } });
+		const w = await login('rnt_wanda', pw.rnt_wanda), t = await login('rnt_theo', pw.rnt_theo), b = await login('rnt_bella', pw.rnt_bella);
+		const r = await data(w, 'from=' + day(0) + '&days=28');
+		const j = await r.json();
+		expect(r.status() === 200 && j.machines.length > 10 && j.machines.every((m) => m.branch === 'North') && j.bars.every((x) => j.machines.some((m) => m.id === x.machine)), 'warehouse: own branch only');
+		expect((await data(t, 'from=' + day(0))).status() === 403 && (await data(b, 'from=' + day(0))).status() === 403, 'board for workshop / customer');
+		expect((await data(w, "from=2027-01-01'--")).status() === 400, 'bad date not refused');
+		await t.context().close(); await w.context().close();
+		// ---- counter: who is free → Reserve → the new contract has days and machine
+		const c = await login('rnt_carl', pw.rnt_carl);
+		await open(c, 'index.php?p=form&f=rntboard');
+		const f = c.frameLocator('#nuPageFrame');
+		await f.locator('tr[data-id]').first().waitFor();
+		expect(await f.locator('tr[data-id]').count() === 35 && await f.locator('a.item').count() > 10, 'rows / bars');
+		await f.locator('#freeFrom').fill(day(70)); await f.locator('#freeTo').fill(day(72)); await f.locator('#freeForm button[type=submit]').click();
+		await f.locator('a:text-is("Reserve")').first().waitFor();
+		expect(/35 machines are free/.test(await f.locator('#count').textContent()), 'free machines: ' + await f.locator('#count').textContent());
+		await Promise.all([c.waitForURL(/rnt_machine=/), f.locator('tr[data-id=rnt_eqp_01] a:text-is("Reserve")').click()]); await ready(c);
+		await c.waitForFunction(() => nuGetValue('con_items000cit_rnt_equipment_id') === 'rnt_eqp_01' && nuGetValue('con_total') !== '');
+		expect(await c.inputValue('#con_start') === day(70).split('-').reverse().join('.') && await c.inputValue('#con_total') === '435.00', 'prefilled contract: ' + await c.inputValue('#con_start') + ' ' + await c.inputValue('#con_total'));
+		await c.evaluate(() => { window.onbeforeunload = null; });
+		await c.context().close();
+		// ---- tour of the customer: every step frames something, it goes on over pages, Back and End work
+		// code of the application shortens the address after loading: the tour still knows its pages
+		const cl = await b.context().newPage();
+		await cl.addInitScript(() => addEventListener('DOMContentLoaded', () => history.replaceState(null, '', location.pathname)));
+		await open(cl, 'index.php?p=form&f=rnthome&tour=1');
+		for (let i = 1; i < 4; i++) {
+			await cl.waitForSelector('.nuTour .btn-primary'); await cl.waitForTimeout(700);
+			const c = await cl.evaluate(() => [location.search, document.querySelector('.nuTourStep').textContent, document.querySelectorAll('.nuTour .btn-primary').length, document.querySelector('.nuTourRing') !== null].join('|'));
+			expect(new RegExp('^\\|Step ' + i + ' .*\\|1\\|true$').test(c), 'tour with a shortened address, step ' + i + ': ' + c);
+			await cl.click('.nuTour .btn-primary');
+		}
+		await cl.close();
+		await open(b, 'index.php?p=form&f=rnthome&tour=1');
+		let titles = [];
+		for (let i = 0; i < 12; i++) {
+			await b.waitForSelector('.nuTour'); await b.waitForFunction(() => { const x = document.querySelector('.nuTourRing'); return x && !x.hidden; }, null, { timeout: 9000 });
+			titles.push(await b.textContent('.nuTourTitle'));
+			if (i === 1) { await b.click('.nuTour button:text-is("Back")'); await b.waitForFunction((x) => (document.querySelector('.nuTourTitle') || {}).textContent === x, titles[0]); await b.click('.nuTour .btn-primary'); await b.waitForFunction((x) => (document.querySelector('.nuTourTitle') || {}).textContent === x, titles[1]); await ready(b); }
+			const last = await b.locator('.nuTour button:text-is("Finish")').count() === 1;
+			await b.click('.nuTour .btn-primary');
+			if (last) break;
+			await b.waitForFunction((x) => { const e = document.querySelector('.nuTourTitle'); return e && e.textContent !== x; }, titles[titles.length - 1]);
+		}
+		expect(titles.length === 5 && await b.locator('.nuTour').count() === 0, 'tour: ' + titles.join(', '));
+		await open(b, 'index.php?p=form&f=rntinvoice');
+		expect(await b.locator('.nuTour').count() === 0, 'tour still there after Finish');
+		// titles and texts are text, other addresses are never opened
+		await b.evaluate(() => nuTourStart([{ title: '<img src=x onerror=window.bad=1>', text: '<b>x</b>' }]));
+		await b.waitForSelector('.nuTour');
+		expect(await b.locator('.nuTour img, .nuTour b').count() === 0 && !(await b.evaluate(() => window.bad)), 'HTML in a tour');
+		await b.keyboard.press('Escape');
+		expect(await b.locator('.nuTour').count() === 0, 'Esc ends the tour');
+		await b.evaluate(() => nuTourStart([{ page: 'https://example.com/?p=form&f=rntcontract', title: 'x' }]));
+		await b.waitForURL(/f=rntcontract/);
+		expect(b.url().startsWith(BASE), 'tour left nuBuilder Next: ' + b.url());
+		await b.context().close();
+		// ---- REST API: switched off at first; then the web shop reads machines and reserves one – no discount, no double booking, no notes
+		const api = async (m, p, body, tok) => { const x = await s.ga.request.fetch(BASE + 'api.php/v1/' + p, { method: m, headers: tok ? { Authorization: 'Bearer ' + tok } : {}, data: body }); let d = null; try { d = await x.json(); } catch (e) { /* 204 */ } return { s: x.status(), d }; };
+		const apiOn = (await api('POST', 'token', {})).s !== 404;                // $nuConfigApi is off on the SQLite site
+		if (apiOn) {
+		const client = () => JSON.parse(php("$c = nu_db()->one(\"SELECT * FROM zzzzsys_nunext_api_client WHERE user_id = 'rnt_shop'\"); echo json_encode(['active' => $c['active'], 'id' => $c['client_id'], 'secret' => NuApiClient::rotate($c['zzzzsys_nunext_api_client_id'], 0)]);"));
+		const k = client();
+		const token = () => api('POST', 'token', { grant_type: 'client_credentials', client_id: k.id, client_secret: k.secret });
+		expect(k.active === '0' && (await token()).s === 401, 'API client works before it is switched on');
+		sql("UPDATE zzzzsys_nunext_api_client SET active = '1' WHERE user_id = 'rnt_shop'");
+		const tk = (await token()).d.access_token;
+		expect(!!tk, 'no token');
+		const eq = await api('GET', 'forms/rnt_equipment/records?limit=3', null, tk);
+		expect(eq.s === 200 && eq.d.data.length === 3 && !JSON.stringify(eq.d).includes('eqp_price'), 'machines / purchase price: ' + JSON.stringify(eq).slice(0, 300));
+		const order = (x) => api('POST', 'forms/rnt_contract/records', { con_rnt_customer_id: 'rnt_cus_10', con_start: day(75), con_end: day(77), con_branch: 'North', con_delivery: 'pickup', con_items: [{ cit_rnt_equipment_id: 'rnt_eqp_02' }], ...x }, tk);
+		expect((await order({ con_discount: '50' })).s === 422 && (await order({ con_items: [{ cit_rnt_equipment_id: 'rnt_eqp_02', cit_rate: '1' }] })).s === 422, 'the web shop sets a price');
+		const made = await order({});
+		expect(made.s === 201, 'contract: ' + JSON.stringify(made).slice(0, 400));
+		const row = sql("SELECT CONCAT(con_status, '|', con_days, '|', CAST(con_total AS SIGNED)) FROM rnt_contract WHERE con_rnt_customer_id = 'rnt_cus_10' ORDER BY created_at DESC LIMIT 1");
+		expect(row === 'reserved|3|435', 'contract of the web shop: ' + row);
+		expect(made.d.data ? !('con_internal' in made.d.data) : !JSON.stringify(made.d).includes('con_internal'), 'internal notes in the answer');
+		const twice = await order({ con_start: day(77), con_end: day(78) });
+		expect(twice.s === 422 && /already booked/.test(JSON.stringify(twice.d)), 'double booking: ' + JSON.stringify(twice).slice(0, 300));
+		expect((await api('GET', 'forms/rnt_invoice/records', null, tk)).s === 403, 'the web shop reads invoices');
+		}
+		// ---- webhook: switched off at first; then a handover is reported, signed, without the customer's name
+		srv = require('child_process').spawn('python3', ['-I', path.join(__dirname, 'fakehook.py'), String(port), log], { stdio: 'ignore' });
+		const lines = () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+		expect(sql("SELECT active FROM zzzzsys_nunext_webhook WHERE name = 'Rental: handovers'") === '0', 'webhook is switched on');
+		const secret = php(`NuWebhook::setSettings(true); foreach (NuWebhook::all() as $w) if ($w['name'] === 'Rental: handovers') { [, $e, $sec] = NuWebhook::save(['active' => true, 'new_secret' => true, 'url' => 'http://127.0.0.1:${port}/ok'] + $w, $w['id']); echo $sec; }`).trim();
+		expect(secret.length === 48, 'webhook: ' + secret);
+		const con = sql("SELECT rnt_contract_id FROM rnt_contract WHERE con_status = 'reserved' ORDER BY con_start LIMIT 1");
+		await open(s.ga, 'index.php?p=form&f=rnthandover&r=-1'); await ready(s.ga);
+		await s.ga.evaluate((i) => nuGetLookupId(i, 'han_rnt_contract_id'), con); await s.ga.waitForFunction((i) => nuGetValue('han_rnt_contract_id') === i, con); await s.ga.waitForTimeout(500);
+		await save(s.ga);
+		for (let i = 0; i < 40 && !lines().length; i++) await s.ga.waitForTimeout(150);
+		const l = lines()[0], p0 = l ? JSON.parse(l.body) : {};
+		expect(l && l.headers['x-nunext-signature'] === 'sha256=' + crypto.createHmac('sha256', secret).update(l.headers['x-nunext-timestamp'] + '.' + l.body).digest('hex'), 'webhook not sent / signature');
+		expect(p0.event === 'record.inserted' && p0.data.han_type === 'out' && p0.data.han_rnt_contract_id === con && !('han_person' in p0.data), 'payload: ' + JSON.stringify(p0));
+		// ---- refresh leaves one of each (switched off again), remove leaves none
+		php("NuSampleSet::install('rental');");
+		expect(sql("SELECT CONCAT(COUNT(*), MAX(active)) FROM zzzzsys_nunext_webhook WHERE name = 'Rental: handovers'") === '10' && sql("SELECT CONCAT(COUNT(*), MAX(active)) FROM zzzzsys_nunext_api_client WHERE user_id = 'rnt_shop'") === '10', 'after Refresh');
+		php("NuSampleSet::remove('rental');");
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_nunext_webhook WHERE name = 'Rental: handovers'") === '0' && sql("SELECT COUNT(*) FROM zzzzsys_nunext_webhook_call WHERE form_id = 'rnthandover'") === '0'
+			&& sql("SELECT COUNT(*) FROM zzzzsys_nunext_api_client WHERE user_id = 'rnt_shop'") === '0' && sql("SELECT COUNT(*) FROM zzzzsys_user WHERE zzzzsys_user_id = 'rnt_shop'") === '0'
+			&& sql("SELECT COUNT(*) FROM zzzzsys_nunext_page WHERE zzzzsys_nunext_page_id = 'rntboard'") === '0', 'left after Remove');
+	} finally {
+		if (srv) srv.kill();
+		php("NuWebhook::setSettings(false); if (nu_db()->value(\"SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = 'rnthome'\")) NuSampleSet::remove('rental');" + (was ? " NuSampleSet::install('rental');" : ''));
+		if (fs.existsSync(log)) fs.unlinkSync(log);
+	}
+};
+
 T.sample_ticket_suggest = async (s) => {
 	// the ticket sample shows suggestions while typing: the subject of a ticket offers the subjects of earlier tickets
 	const p = s.ga;

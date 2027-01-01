@@ -370,6 +370,16 @@ foreach (['8.3.6' => '8.3.36', '8.3.35' => '8.3.36', '8.3.36' => '', '8.3.40' =>
 }
 check('phpFixNote', NuSecurity::phpFixNote('8.5.12') === '' && str_contains(NuSecurity::phpFixNote('8.3.6'), '8.3.36') && str_contains(NuSecurity::phpFixNote('8.1.2'), '8.3.36'));
 // the PHP branch gets no security fixes any more: a note from the day after its last one
+$lo = ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost:8080', 'SERVER_PROTOCOL' => 'HTTP/1.1', 'REQUEST_METHOD' => 'POST', 'HTTP_ORIGIN' => 'http://localhost:8080', 'HTTP_SEC_FETCH_SITE' => 'same-origin'];
+$loT = static fn(array $x, bool $tp = false, string $bu = ''): bool => NuLocalLogin::isLocal($x + $lo, $tp, $bu);
+check('local login: this computer', $loT([]) && $loT(['REMOTE_ADDR' => '::1']) && $loT(['REMOTE_ADDR' => '::ffff:127.0.0.1', 'HTTP_HOST' => '127.0.0.1', 'HTTP_ORIGIN' => 'http://127.0.0.1'])
+	&& $loT(['HTTP_HOST' => '[::1]:80', 'HTTP_ORIGIN' => 'http://[::1]', 'SERVER_ADDR' => '::1']) && $loT([], false, 'http://localhost:8080/nunext'));
+$loBad = array_filter(['address' => ['REMOTE_ADDR' => '192.168.1.5'], 'public' => ['REMOTE_ADDR' => '203.0.113.7'], 'none' => ['REMOTE_ADDR' => ''], 'mapped' => ['REMOTE_ADDR' => '::ffff:10.0.0.1'],
+	'host' => ['HTTP_HOST' => 'app.example.com'], 'rebinding' => ['HTTP_HOST' => 'localhost.example.com'], 'suffix' => ['HTTP_HOST' => '127.0.0.1.example.com'], 'no host' => ['HTTP_HOST' => ''],
+	'server' => ['SERVER_ADDR' => '203.0.113.9'], 'http/1.0' => ['SERVER_PROTOCOL' => 'HTTP/1.0'], 'xff' => ['HTTP_X_FORWARDED_FOR' => '127.0.0.1'], 'xfh' => ['HTTP_X_FORWARDED_HOST' => 'localhost'],
+	'forwarded' => ['HTTP_FORWARDED' => 'for=1.2.3.4'], 'real ip' => ['HTTP_X_REAL_IP' => '1.2.3.4'], 'via' => ['HTTP_VIA' => '1.1 x'], 'cf' => ['HTTP_CF_CONNECTING_IP' => '1.2.3.4'],
+	'origin' => ['HTTP_ORIGIN' => 'https://app.example.com'], 'origin null' => ['HTTP_ORIGIN' => 'null'], 'referer' => ['HTTP_REFERER' => 'https://app.example.com/'], 'cross' => ['HTTP_SEC_FETCH_SITE' => 'cross-site']], $loT);
+check('local login: refused everywhere else', !$loBad && !$loT([], true) && !$loT([], false, 'https://app.example.com'), implode(', ', array_keys($loBad)));
 check('phpEnded', !NuSecurity::phpEnded('8.2.35', '2026-12-31') && NuSecurity::phpEnded('8.2.35', '2027-01-01') && !NuSecurity::phpEnded('8.3.36', '2027-01-01')
 	&& NuSecurity::phpEnded('8.1.34', '2026-12-31') && NuSecurity::phpEnded('7.4.33', '2026-01-01') && !NuSecurity::phpEnded('9.0.0', '2027-01-01') && !NuSecurity::phpEnded('x'));
 
@@ -727,13 +737,11 @@ check('user start page: own favourites and hidden tiles', $ovm['fav'] === ['c_a'
 $cl = NuHome::clean(['groups' => [['id' => 'g_a', 'tiles' => [], 'cond' => ['position' => 'Lead']], ['id' => 'g_b', 'tiles' => []]]], false)[0];
 check('user start page: report kind and conditions kept', $ct['kind'] === 'report' && $ct['cond'] === ['team' => ['A']] && !isset($ct2['cond'])
 	&& $cl['groups'][0]['cond'] === ['position' => ['Lead']] && !isset($cl['groups'][1]['cond']));
-// PHP 8.1 is the minimum (0.8.430): functions and constants of PHP 8.2+ only behind a check – PHPStan's phpVersion does not know constants
-// ("Undefined constant CURLOPT_XFERINFOFUNCTION" stopped the GitHub download on PHP 8.1). Quoted names (defined('…'), constant('…')) and comments are fine.
-$newer = '/(?<![\'"\w$>:])(json_validate|mb_str_pad|mb_trim|mb_ltrim|mb_rtrim|mb_ucfirst|mb_lcfirst|str_increment|str_decrement|array_find|array_find_key|array_any|array_all'
-	. '|memory_reset_peak_usage|ini_parse_quantity|curl_upkeep|openssl_cipher_key_length|mysqli_execute_query|stream_context_set_options|http_get_last_response_headers'
-	. '|request_parse_body|bcround|bcceil|bcfloor|grapheme_str_split)\s*\(|(?<![\'"\w])(CURLOPT_XFERINFOFUNCTION|CURLOPT_AWS_SIGV4|CURLOPT_PREREQFUNCTION|CURLOPT_DEBUGFUNCTION'
-	. '|CURLOPT_SERVER_RESPONSE_TIMEOUT|CURLINFO_CAINFO|CURLINFO_CAPATH|CURLINFO_CONN_ID|CURLINFO_QUEUE_TIME_T|CURLINFO_USED_PROXY|CURLINFO_HTTPAUTH_USED|CURLINFO_POSTTRANSFER_TIME_T)\b'
-	. '|\breadonly\s+class\b|#\[\\?Override\]/';
+// PHP 8.3 is the minimum (NU_PHP_MIN): functions and constants of PHP 8.4+ only behind a check – PHPStan's phpVersion does not know constants. Quoted names (defined('…'), constant('…')) and comments are fine.
+$newer = '/(?<![\'"\w$>:])(mb_trim|mb_ltrim|mb_rtrim|mb_ucfirst|mb_lcfirst|array_find|array_find_key|array_any|array_all'
+	. '|http_get_last_response_headers|http_clear_last_response_headers|array_first|array_last|get_error_handler|get_exception_handler'
+	. '|request_parse_body|bcround|bcceil|bcfloor|grapheme_str_split)\s*\(|(?<![\'"\w])(CURLOPT_PREREQFUNCTION|CURLOPT_DEBUGFUNCTION|CURLOPT_TCP_KEEPCNT|CURLINFO_POSTTRANSFER_TIME_T)\b'
+	. '|#\[\\?(Deprecated|NoDiscard)\b/';
 $hits = [];
 $files = array_merge(glob(NU_ROOT . '/{core,core/form,pages,install}/*.php', GLOB_BRACE) ?: [], array_map(static fn($f) => NU_ROOT . '/' . $f, ['index.php', 'api.php', 'nucron.php', 'nudbadmin.php']));
 foreach ($files as $f) {
@@ -742,8 +750,8 @@ foreach ($files as $f) {
 		if (preg_match($newer, (string)preg_replace('~//.*$~', '', $line), $m)) $hits[] = basename($f) . ':' . ($no + 1) . ' ' . trim($m[0]);
 	}
 }
-check('PHP 8.1: no PHP 8.2+ functions / constants without a check', !$hits, implode(', ', array_slice($hits, 0, 5)));
-check('PHP 8.1: cURL progress option', nu_curl_progress_opt() === (defined('CURLOPT_XFERINFOFUNCTION') ? constant('CURLOPT_XFERINFOFUNCTION') : CURLOPT_PROGRESSFUNCTION));
+check('PHP 8.3: no PHP 8.4+ functions / constants without a check', !$hits, implode(', ', array_slice($hits, 0, 5)));
+check('PHP minimum: the package asks for the same version', (json_decode((string)file_get_contents(NU_ROOT . '/nunext-manifest.json'), true)['requires']['php'] ?? '') === NU_PHP_MIN);
 
 // browse search terms as nuBuilder reads them (0.8.427): words, "phrases", -exclusions
 $bt = NuBrowse::terms('  Alpen  "Mont Blanc" -GmbH -"Lago Verde" - x x "" "open');

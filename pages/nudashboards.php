@@ -260,7 +260,7 @@ nu_layout_start(t('dash_title'), 'home');
 						title="<?= h(t('dash_access_count', $nAcc, count($accessLevels))) ?>"><?= $nAcc ?> / <?= count($accessLevels) ?></span></button></li>
 			</ul>
 			<div class="tab-content">
-			<div class="tab-pane fade<?= $dTab === '' ? ' show active' : '' ?>" id="dashTabGeneral" role="tabpanel" aria-labelledby="dashTabGeneralBtn" tabindex="0">
+			<div class="tab-pane fade<?= $dTab === '' ? ' show active' : '' ?>" id="dashTabGeneral" role="tabpanel" aria-labelledby="dashTabGeneralBtn">
 			<div class="row g-3">
 				<div class="col-md-3">
 					<label class="form-label" for="dCode"><?= h(t('dash_code')) ?><?= nu_unique_mark() ?></label><?= $tip(t('dash_code_tip')) ?>
@@ -296,7 +296,7 @@ nu_layout_start(t('dash_title'), 'home');
 				</div>
 			</div>
 			</div>
-			<div class="tab-pane fade<?= $dTab === 'access' ? ' show active' : '' ?>" id="dashTabAccess" role="tabpanel" aria-labelledby="dashTabAccessBtn" tabindex="0">
+			<div class="tab-pane fade<?= $dTab === 'access' ? ' show active' : '' ?>" id="dashTabAccess" role="tabpanel" aria-labelledby="dashTabAccessBtn">
 				<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span class="fw-semibold"><?= h(t('dash_access')) ?></span><?= $tip(t('dash_access_tip')) ?>
 					<?php $accGroups = array_values(array_unique(array_map(fn($a) => trim((string)($a['sal_group'] ?? '')), $accessLevels))); sort($accGroups, SORT_NATURAL | SORT_FLAG_CASE);
 					if (count($accGroups) > 1): // group filter: hides the other levels, their ticks stay and are saved ?>

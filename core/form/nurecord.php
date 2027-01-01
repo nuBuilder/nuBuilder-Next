@@ -808,10 +808,14 @@ final class NuRecord
 		return NuFieldAccess::hidden($o);
 	}
 
+	/** false while the values come from the server itself (calendar: the whole stored record with a new start / end) – nobody tried to write a locked field. */
+	public static bool $reportDropped = true;
+
 	/** A posted value the user may not write was left out (once per field and request, in Debug results – nuBuilder JavaScript often fills such fields). */
 	private static function dropped(NuFormMeta $meta, string $field): void
 	{
 		static $seen = [];
+		if (!self::$reportDropped) return;
 		$k = $meta->id . '.' . $field;
 		if (isset($seen[$k]) || !NuFieldAccess::rulesOfForm($meta->id)) return;
 		$seen[$k] = true;

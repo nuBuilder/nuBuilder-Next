@@ -26,7 +26,6 @@
     "3c04c88d82aa": "Mude o tema para escuro e volte ao anterior.",
     "65de811bf6da": "<a1>Navegação, idioma e tema</a1> · <a2>Página inicial do globeadmin</a2> · <a3>Lista de verificação Primeiros passos</a3>",
     "626aeef19c2c": "Dados de exemplo para praticar",
-    "f1f2cc2fc65b": "A melhor forma de aprender é com uma pequena aplicação para experimentar. Os <a1>Dados de exemplo</a1> instalam duas – no formato do nuBuilder Forte, pelo que também abrem no nuBuilder Forte. O <strong>exemplo de vendas</strong>:",
     "56d3d582ee26": "<strong>Formulários</strong>: clientes, produtos, encomendas com linhas de encomenda, um formulário inicial e <em>All objects</em> (`sample_all`) – um formulário que mostra todos os tipos de objeto que o nuBuilder Forte conhece.",
     "9d002316ef0c": "<strong>Utilizadores</strong> `sample_anna` … `sample_eva` com diferentes <strong>níveis de acesso</strong>: só ver, adicionar e alterar, tudo, só encomendas, com início de sessão de dois fatores.",
     "873cbcd04079": "Formatos, procedimentos, um modelo de e-mail, dois relatórios e painéis.",
@@ -39,7 +38,6 @@
     "3593aa7eaa7e": "Todos os formulários do sistema de tickets foram feitos no <a1>modo de design</a1>: abra um com <em>Desenhar</em> para ver como estão construídas as suas listas, regras e acessos.",
     "a4b73561d9ca": "As palavras-passe dos utilizadores de exemplo são aleatórias e mostradas <strong>uma única vez</strong> após a instalação – copie-as. <em>Novas palavras-passe</em>, na mesma página, cria outras em qualquer altura. <em>Remover</em> elimina tudo o que os dados de exemplo instalaram.",
     "097cfcd9d2cb": "Abra os <a1>Dados de exemplo</a1> e instale o exemplo de vendas (ou verifique se está instalado). Anote um utilizador de exemplo e a sua palavra-passe – vai usá-los na lição sobre atuar como outro utilizador. Instale também o sistema de tickets, inicie sessão como `tkt_clara` numa janela privada, comunique um problema, depois abra-o como `tkt_alex` e responda.",
-    "cbd55a2f6437": "<a1>Dados de exemplo na documentação</a1> · <a2>O sistema de tickets</a2>",
     "23d261a96520": "Trabalhar com formulários e listas",
     "e9b16722c7f7": "Tudo o que os seus utilizadores fazem acontece em <strong>formulários</strong>: uma <em>lista</em> (o nuBuilder Forte chama-lhe <em>browse</em>) e um <em>formulário de edição</em> para um registo. As páginas próprias do nuBuilder Next (utilizadores, níveis de acesso …) funcionam da mesma forma.",
     "308d5a0903f2": "Listas",
@@ -613,5 +611,8 @@
     "a1c5b7f68167": "<strong>Objetos em todos os separadores</strong>: um campo, um botão ou uma caixa de conteúdo inteira pode ficar à vista seja qual for o separador aberto – selecione-o e depois <em>Disposição → Mostrar em → Todos os separadores</em>. Ver <a1>Objetos em todos os separadores</a1>.",
     "d4a63407ff39": "O nuBuilder Next usa as <strong>mesmas tabelas</strong> que o nuBuilder Forte (4.x): os mesmos formulários, objetos, utilizadores, níveis de acesso, procedimentos, relatórios e consultas do construtor SQL – guardados nas mesmas tabelas `zzzzsys_` e nos mesmos formatos. Ambos podem funcionar lado a lado: o que cria ou altera num abre no outro.",
     "743ac1164a50": "Uma <a1>API REST</a1> com clientes, âmbitos e tokens: os registos dos seus formulários, utilizadores, níveis de acesso, itens de permissão, relatórios em PDF, notificações, exportações de dados e atualizações – e o <a2>ambiente de testes da API</a2> para a experimentar no navegador.",
-    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (ou a lupa na barra superior) abre a mesma pesquisa em <em>todas</em> as páginas – os utilizadores encontram assim os seus próprios mosaicos."
+    "b8b806ca9c78": "<kbd>Ctrl</kbd>+<kbd>K</kbd> (ou a lupa na barra superior) abre a mesma pesquisa em <em>todas</em> as páginas – os utilizadores encontram assim os seus próprios mosaicos.",
+    "ec0c6aa74fa3": "A melhor forma de aprender é ter uma pequena aplicação para experimentar. <a1>Dados de exemplo</a1> instala três – no formato do nuBuilder Forte, pelo que também abrem no nuBuilder Forte. O <strong>exemplo de vendas</strong>:",
+    "fb1549c9d446": "O <strong>aluguer de equipamento</strong> (tudo começa por `rnt_`) mostra como as funcionalidades trabalham em conjunto: contratos com um calendário, uma aprovação no sino, a entrega com o telemóvel, uma oficina, faturas em PDF. Os seus papéis são balcão (`rnt_carl`), armazém (`rnt_wanda`), oficina (`rnt_theo`), gerência (`rnt_mona`) e clientes (`rnt_bella`, `rnt_oscar`).",
+    "bb34386f3df5": "<a1>Os dados de exemplo na documentação</a1> · <a2>O sistema de tickets</a2> · <a3>O aluguer de equipamento</a3>"
 }

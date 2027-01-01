@@ -3557,3 +3557,37 @@ T.wizard_wrong_value = async (s) => {
 	await Promise.all([p.waitForNavigation(), p.click('#wizNext')]);
 	expect(/step=look/.test(p.url()), 'right value: ' + p.url());
 };
+
+// $nuConfigLocalLogin (nuconfig.php): globeadmin without a password on the developer's own computer – refused with a proxy's header or another host
+T.login_local = async (s) => {
+	if (!SITE) { s.skip = 'SITE needed (nuconfig.php is changed for the test)'; return; }
+	const cfg = path.join(SITE, 'nuconfig.php'), orig = fs.readFileSync(cfg, 'utf8'), body = orig.replace(/\?>\s*$/, '');
+	const put = async (t) => { fs.writeFileSync(cfg, t); await new Promise(r => setTimeout(r, 3500)); };          // OPcache checks the file every 2 s
+	const fresh = async (opt = {}) => { const c = await s.ga.context().browser().newContext(opt); return [c, await c.newPage()]; };
+	let [c, q] = await fresh();
+	try {
+		await q.goto(BASE + 'index.php?p=login');
+		expect(await q.locator('#nuLocalLogin').count() === 0, 'button without the variable');
+		// a request by hand is refused too
+		const csrf = await q.getAttribute('meta[name=nu-csrf], [data-csrf]', 'content').catch(() => null) || await q.inputValue('input[name=_csrf]').catch(() => '');
+		const r0 = await q.request.post(BASE + 'index.php?p=login', { form: { action: 'local', _csrf: csrf }, maxRedirects: 0 });
+		expect(r0.status() !== 302, 'without the variable: ' + r0.status());
+		await put(body + '\n$nuConfigLocalLogin = true;\n');
+		await q.goto(BASE + 'index.php?p=login'); await q.click('#nuLocalLogin'); await q.waitForLoadState('load');
+		expect(!/p=(login|twofa)/.test(q.url()), 'signed in: ' + q.url());
+		await q.goto(BASE + 'index.php?p=configfile'); expect(!/p=reauth/.test(q.url()), 'counts as a confirmed password: ' + q.url());
+		await q.goto(BASE + 'index.php?p=securitycheck'); expect((await q.content()).includes('$nuConfigLocalLogin'), 'Security check names it');
+		expect(Number(sql("SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'login' AND login = 'globeadmin' AND details LIKE '%localhost%'")) > 0, 'log entry');
+		await c.close();
+		[c, q] = await fresh({ extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.7' } });                          // behind a proxy
+		await q.goto(BASE + 'index.php?p=login'); expect(await q.locator('#nuLocalLogin').count() === 0, 'button behind a proxy');
+		await c.close();
+		await put(body + '\n$nuConfigLocalLogin = true; $nuConfig2FAAdmin = true; $nuConfigGlobeadminEmail = "admin@example.com";\n');
+		[c, q] = await fresh();
+		await q.goto(BASE + 'index.php?p=login'); await q.click('#nuLocalLogin'); await q.waitForLoadState('load');
+		expect(/p=twofa/.test(q.url()), 'two-factor sign-in still asked: ' + q.url());
+	} finally {
+		await c.close().catch(() => {});
+		await put(orig);
+	}
+};

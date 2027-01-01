@@ -88,6 +88,11 @@
 	$(document).on('click', 'tr.nuBrowseRow', function (e) {
 		// the form takes over row clicks – with the clicked cell as element, as nuBuilder (not an element inside it)
 		if (window.nuSelectBrowse) { window.nuSelectBrowse(e, (e.target.closest && e.target.closest('div.nuCell')) || this); return; }
+		if (phoneSelOn()) {                                                    // phones, "Select rows": a tap anywhere ticks the row
+			var tick = this.querySelector('.nuRowSel');
+			if (tick && e.target !== tick && !(e.target.closest && e.target.closest('a, button'))) { tick.checked = !tick.checked; $(tick).trigger('change'); }
+			return;
+		}
 		if (e.target.closest && e.target.closest('.nuSelCol')) return;        // the row's checkbox (totals of selected rows)
 		if (window.getSelection && String(window.getSelection()).length) return;
 		openRow(this, e.ctrlKey || e.metaKey);
@@ -129,13 +134,49 @@
 				}
 				cell.textContent = out;
 			});
+			phoneSelBar(sel.length);
 		}
-		$(document).on('change', '#nuRECORD .nuRowSel', selTotals);
+		$(document).on('change', '#nuRECORD .nuRowSel', function () {
+			selTotals();
+			if (window.nuAnnounce) window.nuAnnounce(String(M.ph_sel_n || '%d').replace('%d', String(document.querySelectorAll('#nuRECORD .nuRowSel:checked').length)));
+		});
 		$(document).on('change', '#nuRowSelAll',
 			function () { var on = this.checked; document.querySelectorAll('#nuRECORD tr.nuBrowseRow .nuRowSel').forEach(function (b) { b.checked = on; }); selTotals(); });
 		$(document).on('click', '#nuSelClear', function () { document.querySelectorAll('#nuRECORD .nuRowSel').forEach(function (b) { b.checked = false; }); selTotals(); });
 		N.selectedTotals = selTotals;
+		document.addEventListener('nu:listrefresh', function () { if (document.documentElement.classList.contains('nuPhoneSel')) selTotals(); });
 	})();
+	// phones: the cards show no ticks until ⋮ → Select rows (phoneSel); then the bar at the bottom (in the sticky list footer) tells how many
+	// rows are ticked and their totals. × clears the ticks, without ticks it ends the selection
+	function phoneSelOn() { var c = document.documentElement.classList; return c.contains('nuPhoneSel') && c.contains('nuPhoneCards'); }
+	function phoneSel(on) {
+		document.documentElement.classList.toggle('nuPhoneSel', on);
+		if (!on) document.querySelectorAll('#nuRECORD .nuRowSel').forEach(function (b) { b.checked = false; });
+		N.selectedTotals();
+		$('.nuOptSel span').text(on ? M.ph_sel_end : M.ph_sel);
+	}
+	function phoneSelBar(n) {
+		var bar = g('nuPhoneSelBar'), foot = g('nuBrowseTotals'), on = document.documentElement.classList.contains('nuPhoneSel'), lf = document.querySelector('.nuBrowseCard .nuListFooter');
+		if (!on || !foot || !lf) { if (bar) bar.remove(); return; }
+		if (!bar) {
+			bar = $('<div id="nuPhoneSelBar"><div role="status"></div><button type="button" class="btn-close"></button></div>')[0];
+			$(bar).find('button').on('click', function () {
+				if (!document.querySelector('#nuRECORD .nuRowSel:checked')) { phoneSel(false); return; }
+				document.querySelectorAll('#nuRECORD .nuRowSel').forEach(function (b) { b.checked = false; });
+				N.selectedTotals();
+			});
+		}
+		if (bar.parentNode !== lf) lf.prepend(bar);                            // a refreshed list has a new footer
+		var parts = [];
+		if (n) foot.querySelectorAll('td[data-nu-total]').forEach(function (td) {
+			if (td.style.display === 'none') return;
+			var fn = td.getAttribute('data-nu-total') === 'sum' ? '' : td.querySelector('.nuTotalFn').textContent.trim() + ' ';
+			parts.push($('<span></span>').text(td.getAttribute('data-nu-label') + ' ').append($('<b></b>').text(fn + td.querySelector('.nuTotalVal').textContent.trim()))[0]);
+		});
+		$(bar).children('div').empty().append($('<span></span>').text(n ? String(M.ph_sel_n || '%d').replace('%d', String(n)) : M.ph_sel_hint)).append(parts);
+		var t = n ? M.ph_sel_clear : M.ph_sel_end;
+		$(bar).children('button').attr({ 'aria-label': t, title: t });
+	}
 	$(document).on('keydown', 'tr.nuBrowseRow', function (e) { if (e.key === 'Enter' && !e.target.closest('.nuRowDel, .nuCellAct')) openRow(this, e.ctrlKey || e.metaKey); });
 	// row details (core/form/nurowdetails.php): the ▸ of a row folds a strip open below it – the row's hidden (width 0)
 	// columns and cut texts (read from the row itself), content of the form's code (nuNextRowDetails), and as tabs: a detail form shown

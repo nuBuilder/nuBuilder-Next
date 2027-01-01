@@ -43,6 +43,16 @@ final class NuLoginPage
 		return NuSso::ready() && strtolower((string)nu_cfg('nuConfigLogonMode')) === 'sso';
 	}
 
+	/** Globeadmin without a password on the developer's own computer (core/nulocallogin.php); empty everywhere else. */
+	public static function localBlock(string $action, ?string $next): string
+	{
+		if (!NuLocalLogin::ready()) return '';
+		return '<div class="nuLoginLocal"><div class="nuLoginOr"><span>' . h(t('login_or')) . '</span></div>'
+			. '<form method="post" action="' . h($action) . '" class="mt-2">' . nu_csrf_field() . ($next !== null ? '<input type="hidden" name="next" value="' . h($next) . '">' : '')
+			. '<input type="hidden" name="action" value="local"><button class="btn nuAddBtn w-100 py-2" type="submit" id="nuLocalLogin"><i class="bi bi-pc-display me-2"></i>'
+			. h(t('local_login_btn')) . '</button></form><p class="small text-body-secondary text-center mt-2 mb-0">' . h(t('local_login_hint')) . '</p></div>';
+	}
+
 	/** "Try the demo" (core/nudemo.php): one button per demo user that can log in; empty without $nuConfigDemoUser. */
 	public static function demoBlock(string $action, ?string $next): string
 	{
@@ -93,6 +103,10 @@ final class NuLoginPage
 		if (nu_is_post() && nu_post('action') === 'demo') {
 			$error = NuAuth::loginDemo(nu_post('demo_user'));
 			if ($error === null) nu_redirect(NuAuth::takeNext());
+		} elseif (nu_is_post() && nu_post('action') === 'local') {
+			$error = NuAuth::loginLocal();
+			if ($error === null) nu_redirect(NuAuth::takeNext());
+			if ($error === '2fa') nu_redirect(nu_url('twofa'));
 		} elseif (nu_is_post()) {
 			$login    = nu_post('username');
 			$password = (string)($_POST['password'] ?? '');

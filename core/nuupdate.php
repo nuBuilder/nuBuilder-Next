@@ -291,7 +291,7 @@ final class NuUpdate
 		$free = function_exists('disk_free_space') ? @disk_free_space(NU_ROOT) : false;   // may be disabled (disable_functions)
 		$bdir = self::backupDir();
 		return [
-			['PHP ≥ 8.1', PHP_VERSION_ID >= 80100, PHP_VERSION],
+			['PHP ≥ ' . NU_PHP_MIN, version_compare(PHP_VERSION, NU_PHP_MIN, '>='), PHP_VERSION],
 			['ZipArchive', class_exists('ZipArchive'), class_exists('ZipArchive') ? 'ok' : t('upd_req_zip')],
 			[t('upd_req_writable'), !$notWritable, $notWritable ? self::dirsText($notWritable) : 'ok'],
 			[t('upd_req_backup'), is_dir($bdir) && is_writable($bdir), $bdir],
@@ -408,7 +408,7 @@ final class NuUpdate
 			}
 			if ($bytes > self::MAX_BYTES) $out['errors'][] = t('upd_err_size');
 			foreach (['index.php', 'core/nuapp.php'] as $must) if (!isset($m['files'][$must])) $out['errors'][] = t('upd_err_missing', $must);
-			if (version_compare(PHP_VERSION, (string)($m['requires']['php'] ?? '8.1'), '<')) $out['errors'][] = t('upd_err_php', (string)$m['requires']['php']);
+			if (version_compare(PHP_VERSION, (string)($m['requires']['php'] ?? NU_PHP_MIN), '<')) $out['errors'][] = t('upd_err_php', (string)($m['requires']['php'] ?? NU_PHP_MIN));
 			$out['signature'] = self::signatureState($m);
 			if ($out['signature'] === 'invalid') $out['errors'][] = t('upd_err_signature');
 			$out['errors'] = array_values(array_unique($out['errors']));

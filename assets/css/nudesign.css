@@ -487,3 +487,4 @@ html.nuDsWorkOpen body { overflow: hidden; }
 .nuDsOpenGrp > select, .nuDsOpenGrp > .ts-wrapper { flex: 1 1 auto; width: 1%; min-width: 0; }
 .nuDsOpenGrp > .ts-wrapper .ts-control { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .nuDsOpenGrp > .btn { padding-inline: .45rem; }
+.btn.dropdown-toggle-split.btn-sm { min-width: 24px; }      /* WCAG 2.5.8 */

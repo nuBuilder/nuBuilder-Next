@@ -26,7 +26,6 @@
     "3c04c88d82aa": "Die Darstellung auf dunkel und wieder zurück stellen.",
     "65de811bf6da": "<a1>Navigation, Sprache und Darstellung</a1> · <a2>Startseite des Globeadmins</a2> · <a3>Checkliste „Startklar“</a3>",
     "626aeef19c2c": "Beispieldaten zum Üben",
-    "f1f2cc2fc65b": "Am besten lernt man mit einer kleinen Anwendung zum Ausprobieren. <a1>Beispieldaten</a1> installiert zwei davon – im Format von nuBuilder Forte, sie lassen sich also auch dort öffnen. Das <strong>Verkaufsbeispiel</strong>:",
     "56d3d582ee26": "<strong>Formulare</strong>: Kunden, Produkte, Bestellungen mit Bestellpositionen, ein Startformular und <em>All objects</em> (`sample_all`) – ein Formular, das jeden Objekttyp zeigt, den nuBuilder Forte kennt.",
     "9d002316ef0c": "<strong>Benutzer</strong> `sample_anna` … `sample_eva` mit verschiedenen <strong>Zugriffsstufen</strong>: nur ansehen, hinzufügen und ändern, alles, nur Bestellungen, mit Zwei-Faktor-Anmeldung.",
     "873cbcd04079": "Formate, Prozeduren, eine E-Mail-Vorlage, zwei Berichte und Dashboards.",
@@ -39,7 +38,6 @@
     "3593aa7eaa7e": "Jedes Formular des Ticketsystems ist im <a1>Gestaltungsmodus</a1> entstanden: Eines davon mit <em>Gestalten</em> öffnen, um zu sehen, wie seine Listen, Regeln und Zugriffsrechte aufgebaut sind.",
     "a4b73561d9ca": "Die Passwörter der Beispielbenutzer sind zufällig und werden nach der Installation <strong>nur einmal</strong> angezeigt – also gleich kopieren. <em>Neue Passwörter</em> auf derselben Seite erzeugt jederzeit neue. <em>Entfernen</em> löscht alles, was die Beispieldaten installiert haben.",
     "097cfcd9d2cb": "<a1>Beispieldaten</a1> öffnen und das Verkaufsbeispiel installieren (oder prüfen, ob es installiert ist). Einen Beispielbenutzer und sein Passwort notieren – sie werden in der Lektion über das Arbeiten als anderer Benutzer gebraucht. Auch das Ticketsystem installieren, in einem privaten Fenster als `tkt_clara` anmelden, ein Ticket melden, es dann als `tkt_alex` öffnen und beantworten.",
-    "cbd55a2f6437": "<a1>Beispieldaten in der Dokumentation</a1> · <a2>Das Ticketsystem</a2>",
     "23d261a96520": "Mit Formularen und Listen arbeiten",
     "e9b16722c7f7": "Alles, was Benutzer tun, geschieht in <strong>Formularen</strong>: einer <em>Liste</em> (in nuBuilder Forte <em>Browse</em>) und einem <em>Bearbeitungsformular</em> für einen einzelnen Datensatz. Die eigenen Seiten von nuBuilder Next (Benutzer, Zugriffsstufen …) funktionieren genauso.",
     "308d5a0903f2": "Listen",
@@ -613,5 +611,8 @@
     "a1c5b7f68167": "<strong>Objekte auf allen Registern</strong>: Ein Feld, eine Schaltfläche oder eine ganze Inhaltsbox kann sichtbar bleiben, egal welches Register geöffnet ist – das Objekt auswählen, dann <em>Layout → Anzeigen auf → Alle Register</em>. Siehe <a1>Objekte auf allen Registern</a1>.",
     "d4a63407ff39": "nuBuilder Next verwendet <strong>dieselben Tabellen</strong> wie nuBuilder Forte (4.x): dieselben Formulare, Objekte, Benutzer, Zugriffsstufen, Prozeduren, Berichte und Abfragen des SQL-Builders – in denselben `zzzzsys_`-Tabellen und Formaten gespeichert. Beide können nebeneinander laufen: Was man in einem erstellt oder ändert, lässt sich im anderen öffnen.",
     "743ac1164a50": "Eine <a1>REST-API</a1> mit Clients, Scopes und Tokens: die Datensätze der eigenen Formulare, Benutzer, Zugriffsstufen, Berechtigungen, Berichte als PDF, Benachrichtigungen, Datenexporte und Updates – dazu die <a2>API-Testkonsole</a2>, um sie im Browser auszuprobieren.",
-    "b8b806ca9c78": "<kbd>Strg</kbd>+<kbd>K</kbd> (oder die Lupe in der oberen Leiste) öffnet dieselbe Suche auf <em>jeder</em> Seite – Benutzer finden damit ihre eigenen Kacheln."
+    "b8b806ca9c78": "<kbd>Strg</kbd>+<kbd>K</kbd> (oder die Lupe in der oberen Leiste) öffnet dieselbe Suche auf <em>jeder</em> Seite – Benutzer finden damit ihre eigenen Kacheln.",
+    "ec0c6aa74fa3": "Am besten lernt man mit einer kleinen Anwendung zum Ausprobieren. <a1>Beispieldaten</a1> installiert drei – im Format von nuBuilder Forte, sie lassen sich also auch in nuBuilder Forte öffnen. Das <strong>Verkaufsbeispiel</strong>:",
+    "fb1549c9d446": "Die <strong>Gerätevermietung</strong> (alles beginnt mit `rnt_`) zeigt, wie die Funktionen zusammenspielen: Verträge mit einem Kalender, eine Freigabe in der Glocke, Übergabe mit dem Handy, eine Werkstatt, Rechnungen als PDF. Ihre Rollen sind Theke (`rnt_carl`), Lager (`rnt_wanda`), Werkstatt (`rnt_theo`), Leitung (`rnt_mona`) und Kunden (`rnt_bella`, `rnt_oscar`).",
+    "bb34386f3df5": "<a1>Beispieldaten in der Dokumentation</a1> · <a2>Das Ticketsystem</a2> · <a3>Die Gerätevermietung</a3>"
 }

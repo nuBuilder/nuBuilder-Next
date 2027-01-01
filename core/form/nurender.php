@@ -694,10 +694,10 @@ final class NuRender
 				. ($flow ? ($descW === 0 ? '' : ' style="flex:' . max(1, $codeW) . ' 1 0;min-width:70px"') : ' style="width:' . $codeW . 'px;flex:none"') . ($ro ? ' readonly' : '') . ' value="'
 				. h($code) . '">'
 			. '<button type="button" class="btn btn-outline-secondary nuLookupButton" id="' . h($id) . 'button"' . $attrs . ($ro ? ' disabled' : '')
-				. ' aria-label="' . h(t('form_lookup_search')) . '"><i class="bi bi-search"></i></button>'
+				. ' aria-label="' . h(t('form_lookup_search') . (trim(strip_tags((string)($o['sob_all_label'] ?? ''))) !== '' ? ': ' . html_entity_decode(trim(strip_tags((string)$o['sob_all_label']))) : '')) . '"><i class="bi bi-search"></i></button>'
 			. '<input type="text" class="form-control nuLookupDescription nuReadonly' . ($descW === 0 ? ' d-none' : '') . '" id="' . h($id)
 				. 'description" data-nu-field="' . h($o['sob_all_id']) . 'description"' . $attrs
-			. ' readonly tabindex="-1"' . ($descW === 0 ? '' : ($flow ? ' style="flex:' . $descW . ' 1 0"' : ' style="width:' . $descW . 'px;flex:none"')) . ' value="' . h($desc) . '">'
+			. ' readonly tabindex="-1" placeholder=" "' . ($descW === 0 ? '' : ($flow ? ' style="flex:' . $descW . ' 1 0"' : ' style="width:' . $descW . 'px;flex:none"')) . ' value="' . h($desc) . '">'
 			. '</div>';
 	}
 
