@@ -3,6 +3,9 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1746 – Build script for the rental sample: remaining notes of the code analysis
+- Development: remaining notes of the code analysis in the build script of the rental sample are dealt with. The sample itself is unchanged.
+
 ## 0.8.1745 – Tidier build script for the rental sample
 - Development: the script that builds the equipment rental sample consists of proper Python modules now, so code analysis tools can check it. The sample itself is unchanged.
 

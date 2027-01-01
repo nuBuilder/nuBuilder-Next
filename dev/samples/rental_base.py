@@ -14,7 +14,7 @@ CHANGES = {'1': 'First version: equipment, contracts with calendar and approval,
                 'for a web shop (both switched off), and a guided tour for every role.',
            '3': 'The tile "Guided tour" also starts the tour where code of the application changes the address of the page.'}
 TODAY = dt.date(2027, 1, 1)              # the sample's dates are moved by the days between this date and the day it is installed
-rows = []
+rows: list[list] = []                  # [table, {column: value}]
 
 
 def d(days):
@@ -77,8 +77,8 @@ def rec(table, rid, row, created=None, by='rnt_carl'):
 
 # ================================================================== forms
 N2, N0, DT, DTT = 'N|1,000.00', 'N|1,000', 'D|dd.mm.yyyy', 'D|dd.mm.yyyy hh:nn'
-OID = {}                                # (form code, object id) → zzzzsys_object_id
-BID = {}                                # (form code, column title) → zzzzsys_browse_id
+OID: dict[tuple[str, str], str] = {}                                # (form code, object id) → zzzzsys_object_id
+BID: dict[tuple[str, str], str] = {}                                # (form code, column title) → zzzzsys_browse_id
 READONLY = ('rnt_eq_rental', 'rnt_eq_service', 'rnt_cus_contract', 'rnt_con_handover', 'rnt_con_invoice', 'rnt_invoice_item')   # sub-forms that only show what other forms wrote
 counter = {'o': 0, 'tab': 0, 'br': 0, 'ev': 0}
 
@@ -101,7 +101,7 @@ def php_row(pid, code, desc, text, system=True, **more):
 def form(code, desc, typ='browseedit', table=None, sql=None, title=None, nunext=None, css=None, edit_js=None, browse_js=None, tabs=(), columns=(), hooks=None, per=20):
     f = fid(code)
     n = {'layout': 'grid', **(nunext or {})}
-    form_row = ['zzzzsys_form', None]
+    form_row: list = ['zzzzsys_form', None]
     rows.append(form_row)
     for i, (ctitle, display, width, more) in enumerate(columns, 1):
         bid = f"rnt_br_{nxt('br'):03d}"
@@ -114,7 +114,8 @@ def form(code, desc, typ='browseedit', table=None, sql=None, title=None, nunext=
         tid = f"rnt_tab_{nxt('tab'):03d}"
         OID[code, 'tab:' + ttitle] = tid
         add('zzzzsys_tab', {'zzzzsys_tab_id': tid, 'syt_zzzzsys_form_id': f, 'syt_title': ttitle, 'syt_order': ti * 10, 'syt_access': '0'})
-        top, boxes = 20, {}
+        top = 20
+        boxes: dict[str, dict] = {}
         for oi, o in enumerate(objects, 1):
             o = dict(o)
             oid = f"rnto{nxt('o'):03d}"

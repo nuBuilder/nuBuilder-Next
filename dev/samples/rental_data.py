@@ -25,10 +25,11 @@ CUS = [('Bauwerk Hoffmann', 'Bella Hoffmann', 'Mill Street 4', 'Northfield', 5, 
        ('Kowalski Tiefbau', 'Adam Kowalski', 'Quarry Road 21', 'Highgate', 10, None), ('Santos Painting', 'Rita Santos', 'Bridge Street 15', 'Westbridge', 0, None),
        ('Meadow Farm', 'George Hill', 'Meadow Lane 1', 'Northfield', 0, None), ('School of Riverton', 'Anna Weiss', 'School Street 5', 'Riverton', 5, None)]
 SITES = ['New warehouse, gate 2', 'Old town, pedestrian area', 'School extension', 'Motorway bridge', 'Riverside park', 'Housing estate, block C', 'Town hall roof', 'Industrial area, hall 7']
-eqp = []
+eqp: list[dict] = []
 DAMAGE = ['Hydraulic hose leaks at the boom.', 'Left rear tyre cut, needs a new one.', 'Starter cord torn, housing cracked.']
 numbers = {'con': 1000, 'inv': 5000, 'wor': 300}          # the last contract / invoice / work order
-workorders, handovers = [], []
+workorders: list[int] = []
+handovers: list[str] = []
 
 
 def free(e, a, b):
@@ -92,7 +93,7 @@ def workorder(e, typ, prio, status, due, title, text, hid=None, made=None):
     rec('rnt_workorder', f'rnt_wor_{wor_no}', {'wor_number': str(wor_no), 'wor_rnt_equipment_id': e['id'], 'wor_rnt_handover_id': hid, 'wor_type': typ, 'wor_priority': prio, 'wor_status': status,
         'wor_due': d(due), 'wor_technician_id': 'rnt_theo' if status != 'open' or prio == 'high' else None, 'wor_title': title, 'wor_description': text,
         'wor_result': ('Repaired and tested.' if typ == 'repair' else 'Oil and filters changed, safety check passed.') if done else None, 'wor_hours': hours,
-        'wor_cost': round(hours * 75 + random.choice([0, 40, 120, 260]), 2) if done else None, 'wor_done_at': d(due) + ' 15:10:00' if done else None}, d(made if made is not None else due - 6), 'rnt_theo')
+        'wor_cost': round(hours * 75 + random.choice([0, 40, 120, 260]), 2) if hours else None, 'wor_done_at': d(due) + ' 15:10:00' if done else None}, d(made if made is not None else due - 6), 'rnt_theo')
 
 
 def invoice(c, day):
@@ -131,10 +132,10 @@ def base_rows():
     eqp[15]['status'] = 'service'
     eqp[22]['status'] = 'service'
     eqp[35]['status'] = 'retired'
-    for i, (n, c, s, t, disc, u) in enumerate(CUS, 1):
-        dom = re.sub(r'[^a-z]', '', n.lower())
-        rec('rnt_customer', f'rnt_cus_{i:02d}', {'cus_number': str(200 + i), 'cus_name': n, 'cus_contact': c, 'cus_email': c.split()[0].lower() + '@' + dom + '.example.com',
-            'cus_phone': f'+1 555 {100 + i * 7} {2000 + i * 131}', 'cus_street': s, 'cus_city': t, 'cus_discount': disc, 'cus_user_id': u, 'cus_active': 1,
+    for i, (company, person, street, city, disc, user) in enumerate(CUS, 1):
+        dom = re.sub(r'[^a-z]', '', company.lower())
+        rec('rnt_customer', f'rnt_cus_{i:02d}', {'cus_number': str(200 + i), 'cus_name': company, 'cus_contact': person, 'cus_email': person.split()[0].lower() + '@' + dom + '.example.com',
+            'cus_phone': f'+1 555 {100 + i * 7} {2000 + i * 131}', 'cus_street': street, 'cus_city': city, 'cus_discount': disc, 'cus_user_id': user, 'cus_active': 1,
             'cus_notes': 'Pays on time. Calls before every delivery.' if i % 4 == 1 else None}, d(-400 + i * 9))
 
 

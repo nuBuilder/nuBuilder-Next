@@ -796,3 +796,4 @@ Last gate 0.8.1744 (smoke, e2e, compat, installer wizard, ZAP; pushed). Publishe
 Since the gate 0.8.1744 (fast releases, not pushed unless noted):
 - 0.8.1745 the builder of the rental sample as modules with imports instead of exec() (DeepSource: 400 findings): rental.py writes, rental_base.py (VERSION, CHANGES, tables, helpers), rental_data.py, rental_forms.py,
   rental_rest.py; `python3 -B dev/samples/rental.py`, the JSON stayed the same byte for byte. Before a push with new Python files: `pylint --disable=C,R <files>` (pip, in a venv) – DeepSource checks file by file.
+- 0.8.1746 the rest of DeepSource's findings there: types (`mypy --check-untyped-defs dev/samples/rental.py` is clean), `# skipcq: BAN-B608` with the reason on lines that only write SQL text into the sample.

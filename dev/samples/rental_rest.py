@@ -36,12 +36,13 @@ if (function_exists('nuNextNotify')) {
     }
 }
 nuAddJavascript("if (window.nuRecordId && nuRecordId() === " . json_encode($id) . ") nuGetBreadcrumb(); else if (window.nuNextDashboardRefresh) nuNextDashboardRefresh();");"""
-proc('approve', 'approve', 'Rental: approve the discount of a contract', 'rntcontract', APPROVE % 'the discount is fine' + """
+APPROVE_YES = """
 nuRunQuery("UPDATE rnt_contract SET con_status = 'reserved', con_approved_by = ?, con_approved_at = ?, con_approved_discount = ?, con_approval_note = ? WHERE rnt_contract_id = ?",
     ['#USER_ID#', date('Y-m-d H:i:s'), $off, $note, $id]);
 $title = 'Approved: contract ' . $c->con_number;
-$level = 'success';""" + TELL)
-proc('refuse', 'refuse', 'Rental: refuse the discount of a contract (it goes back to 10 %)', 'rntcontract', APPROVE % 'no – list prices and a discount of 10 %' + """
+$level = 'success';"""
+proc('approve', 'approve', 'Rental: approve the discount of a contract', 'rntcontract', APPROVE % 'the discount is fine' + APPROVE_YES + TELL)
+APPROVE_NO = """
 $q = nuRunQuery('SELECT i.rnt_contract_item_id, e.eqp_day_rate FROM rnt_contract_item i JOIN rnt_equipment e ON e.rnt_equipment_id = i.cit_rnt_equipment_id WHERE i.cit_rnt_contract_id = ?', [$id]);
 foreach ($q->fetchAll(PDO::FETCH_OBJ) as $i) {
     nuRunQuery('UPDATE rnt_contract_item SET cit_rate = ?, cit_amount = ? WHERE rnt_contract_item_id = ?', [$i->eqp_day_rate, (float) $i->eqp_day_rate * (int) $c->con_days, $i->rnt_contract_item_id]);
@@ -50,7 +51,8 @@ $total = round($list * 0.9, 2);
 nuRunQuery("UPDATE rnt_contract SET con_status = 'reserved', con_discount = 10, con_subtotal = ?, con_total = ?, con_approved_by = NULL, con_approved_at = NULL, con_approved_discount = NULL, con_approval_note = ? WHERE rnt_contract_id = ?",
     [$list, $total, $note, $id]);
 $title = 'Refused: contract ' . $c->con_number . ' now has 10 % discount';
-$level = 'danger';""" + TELL)
+$level = 'danger';"""
+proc('refuse', 'refuse', 'Rental: refuse the discount of a contract (it goes back to 10 %)', 'rntcontract', APPROVE % 'no – list prices and a discount of 10 %' + APPROVE_NO + TELL)
 proc('cancel', 'cancel', 'Rental: cancel a contract that is not out yet', 'rntcontract', """
 // Button "Cancel contract": its machines are free again
 $n = nuRunQuery("UPDATE rnt_contract SET con_status = 'cancelled' WHERE rnt_contract_id = ? AND con_status IN ('reserved', 'approval')", ['#RECORD_ID#'])->rowCount();
@@ -219,8 +221,8 @@ RULES = [
     ('rnt_customer', 'cus_notes', 'access', 'rnt_warehouse', 'wh', None),
     *[('rnt_invoice', f, 'default', '', 'prot', 'Comes from the contract') for f in ('inv_rnt_customer_id', 'inv_rnt_contract_id', 'inv_net', 'inv_tax_rate', 'inv_tax', 'inv_total')],
     ('rnt_invoice', 'inv_due', 'access', 'rnt_counter', 'prot', 'Only the manager gives more time')]
-for i, (c, o, st, sj, m, note) in enumerate(RULES, 1):
-    add('zzzzsys_nunext_object_access', {'zzzzsys_nunext_object_access_id': f'rnt_fa_{i:03d}', 'noa_object_id': OID[c, o], 'noa_form_id': fid(c), 'noa_subject_type': st, 'noa_subject': sj, 'noa_mode': m, 'noa_note': note, 'updated_by': 'sample'})
+for i, (form_code, object_name, st, sj, mode, note) in enumerate(RULES, 1):
+    add('zzzzsys_nunext_object_access', {'zzzzsys_nunext_object_access_id': f'rnt_fa_{i:03d}', 'noa_object_id': OID[form_code, object_name], 'noa_form_id': fid(form_code), 'noa_subject_type': st, 'noa_subject': sj, 'noa_mode': mode, 'noa_note': note, 'updated_by': 'sample'})
 
 # ------------------------------------------------------------------ start pages
 
@@ -286,10 +288,10 @@ BACK = ('table', 'Coming back', CONROW + f"c.con_status = 'out' AND c.con_end <=
 
 
 def COUNT(w, what):
-    return f"SELECT COUNT(*), NULL, '{what}' FROM rnt_contract c WHERE {w} AND {BR}"
+    return f"SELECT COUNT(*), NULL, '{what}' FROM rnt_contract c WHERE {w} AND {BR}"  # skipcq: BAN-B608 – fixed text of the sample, written to a file and never run here
 
 
-CAL = ('calendar', 'Contracts', "SELECT c.rnt_contract_id AS nu_record_id, c.con_start AS start, c.con_end AS " + '"end"' + ", CONCAT(c.con_number, ' ', k.cus_name) AS title, " + case('c.con_status', ST_CON) + ' AS "group", '
+CAL = ('calendar', 'Contracts', "SELECT c.rnt_contract_id AS nu_record_id, c.con_start AS start, c.con_end AS " + '"end"' + ", CONCAT(c.con_number, ' ', k.cus_name) AS title, " + case('c.con_status', ST_CON) + ' AS "group", '  # skipcq: BAN-B608 – fixed text of the sample, written to a file and never run here
        "CASE c.con_status WHEN 'out' THEN '#c2410c' WHEN 'reserved' THEN '#2563eb' ELSE '#a16207' END AS color, 1 AS allday"
        " FROM rnt_contract c JOIN rnt_customer k ON k.rnt_customer_id = c.con_rnt_customer_id WHERE c.con_status IN ('approval', 'reserved', 'out')", LK('rntcontract', width=12, height=0, cache=60))
 dash('rnt_counter', 'Counter', 'Rental sample: the day at the counter', '30d', [
@@ -302,11 +304,11 @@ dash('rnt_warehouse', 'Yard', 'Rental sample: what goes out and comes back today
 dash('rnt_technician', 'Workshop', 'Rental sample: work orders and services', '90d', [
     ('kpi', 'Open', "SELECT COUNT(*), NULL, 'not taken yet' FROM rnt_workorder WHERE wor_status = 'open'", LK('rntworkorder', width=3)),
     ('kpi', 'I am working on', "SELECT COUNT(*) FROM rnt_workorder WHERE wor_status = 'progress' AND wor_technician_id = '#USER_ID#'", LK('rntworkorder', width=3)),
-    ('kpi', 'Overdue', f"SELECT COUNT(*) FROM rnt_workorder WHERE wor_status <> 'done' AND wor_due < {TOD}", LK('rntworkorder', width=3, low=1, high=3, higher_better=False)),
+    ('kpi', 'Overdue', f"SELECT COUNT(*) FROM rnt_workorder WHERE wor_status <> 'done' AND wor_due < {TOD}", LK('rntworkorder', width=3, low=1, high=3, higher_better=False)),  # skipcq: BAN-B608 – fixed text of the sample, written to a file and never run here
     ('kpi', 'Machines in service', "SELECT COUNT(*) FROM rnt_equipment WHERE eqp_status = 'service'", LK('rntequipment', width=3)),
-    ('table', 'Next work orders', "SELECT w.rnt_workorder_id AS nu_record_id, w.wor_due AS Due, CONCAT(e.eqp_number, ' ', e.eqp_name) AS Machine, w.wor_title AS Work, " + case('w.wor_priority', PRIO) + " AS Priority FROM rnt_workorder w"
+    ('table', 'Next work orders', "SELECT w.rnt_workorder_id AS nu_record_id, w.wor_due AS Due, CONCAT(e.eqp_number, ' ', e.eqp_name) AS Machine, w.wor_title AS Work, " + case('w.wor_priority', PRIO) + " AS Priority FROM rnt_workorder w"  # skipcq: BAN-B608 – fixed text of the sample, written to a file and never run here
         " JOIN rnt_equipment e ON e.rnt_equipment_id = w.wor_rnt_equipment_id WHERE w.wor_status <> 'done' ORDER BY w.wor_due", LK('rntworkorder', width=7, rows=8)),
-    ('chart', 'Cost of the last months by type', "SELECT " + case('wor_type', TYPE_WOR) + " AS Type, SUM(wor_cost) AS Cost FROM rnt_workorder WHERE wor_status = 'done' AND wor_due BETWEEN '#DATE_FROM#' AND '#DATE_TO#' GROUP BY wor_type ORDER BY 2 DESC",
+    ('chart', 'Cost of the last months by type', "SELECT " + case('wor_type', TYPE_WOR) + " AS Type, SUM(wor_cost) AS Cost FROM rnt_workorder WHERE wor_status = 'done' AND wor_due BETWEEN '#DATE_FROM#' AND '#DATE_TO#' GROUP BY wor_type ORDER BY 2 DESC",  # skipcq: BAN-B608 – fixed text of the sample, written to a file and never run here
         {'width': 5, 'chart': 'donut', 'height': 260})], 33)
 MON = 'SUBSTRING(CAST(inv_date AS CHAR(10)), 1, 7)'
 dash('rnt_manager', 'Rental business', 'Rental sample: revenue, utilisation and what needs a decision', 'all', [
@@ -314,8 +316,8 @@ dash('rnt_manager', 'Rental business', 'Rental sample: revenue, utilisation and 
     ('kpi', 'Out now', "SELECT 100.0 * SUM(CASE WHEN eqp_status = 'rented' THEN 1 ELSE 0 END) / COUNT(*), NULL, 'of all machines' FROM rnt_equipment WHERE eqp_status <> 'retired'", LK('rntequipment', width=3, decimals=0, suffix=' %', low=20, high=45)),
     ('kpi', 'Overdue invoices', "SELECT SUM(inv_total), NULL, 'past the due date' FROM rnt_invoice WHERE inv_status = 'overdue'", LK('rntinvoice', width=3, decimals=0)),
     ('kpi', 'Waiting for approval', "SELECT COUNT(*), NULL, 'discounts over 10 %' FROM rnt_contract WHERE con_status = 'approval'", LK('rntcontract', width=3, low=1, high=5, higher_better=False)),
-    ('chart', 'Revenue per month', f"SELECT {MON} AS Month, SUM(inv_net) AS Revenue FROM rnt_invoice WHERE inv_date BETWEEN '#DATE_FROM#' AND '#DATE_TO#' GROUP BY {MON} ORDER BY 1", {'width': 8, 'chart': 'bar', 'height': 280}),
-    ('chart', 'Machines now', "SELECT " + case('eqp_status', ST_EQ) + " AS Status, COUNT(*) AS Machines FROM rnt_equipment GROUP BY eqp_status ORDER BY 2 DESC", {'width': 4, 'chart': 'donut', 'height': 280}),
+    ('chart', 'Revenue per month', f"SELECT {MON} AS Month, SUM(inv_net) AS Revenue FROM rnt_invoice WHERE inv_date BETWEEN '#DATE_FROM#' AND '#DATE_TO#' GROUP BY {MON} ORDER BY 1", {'width': 8, 'chart': 'bar', 'height': 280}),  # skipcq: BAN-B608 – fixed text of the sample, written to a file and never run here
+    ('chart', 'Machines now', "SELECT " + case('eqp_status', ST_EQ) + " AS Status, COUNT(*) AS Machines FROM rnt_equipment GROUP BY eqp_status ORDER BY 2 DESC", {'width': 4, 'chart': 'donut', 'height': 280}),  # skipcq: BAN-B608 – fixed text of the sample, written to a file and never run here
     ('chart', 'Rental days by category', "SELECT g.cat_name AS Category, SUM(c.con_days) AS Days FROM rnt_contract_item i JOIN rnt_contract c ON c.rnt_contract_id = i.cit_rnt_contract_id JOIN rnt_equipment e ON e.rnt_equipment_id = i.cit_rnt_equipment_id"
         " JOIN rnt_category g ON g.rnt_category_id = e.eqp_rnt_category_id WHERE c.con_status <> 'cancelled' AND c.con_start BETWEEN '#DATE_FROM#' AND '#DATE_TO#' GROUP BY g.cat_name ORDER BY 2 DESC", {'width': 6, 'chart': 'barh', 'height': 300}),
     ('table', 'Waiting for your approval', "SELECT c.rnt_contract_id AS nu_record_id, c.con_number AS Contract, k.cus_name AS Customer, c.con_discount AS Discount, c.con_total AS Total FROM rnt_contract c JOIN rnt_customer k ON k.rnt_customer_id = c.con_rnt_customer_id"

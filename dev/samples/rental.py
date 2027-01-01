@@ -23,7 +23,8 @@ out = {'key': 'rental', 'version': VERSION, 'prefix': 'rnt_', 'home': 'rnthome',
        'tables': {t: {'columns': cols(s), 'audit': a} for t, (s, a) in TABLES.items()}, 'indexes': {k: v for k, v in indexes.items() if v},
        'user_fields': USER_FIELDS, 'webhooks': WEBHOOKS, 'api_clients': API_CLIENTS, 'rows': rows, 'users': USERS}
 ids = [(t, r[t + '_id']) for t, r in rows]
-assert len(ids) == len(set(ids)), 'ids are not unique'
+if len(ids) != len(set(ids)):
+    raise SystemExit('ids are not unique')
 path = os.path.join(ROOT, 'install', 'samples', 'rental.json')
 with open(path, 'w', encoding='utf-8') as fh:
     fh.write(json.dumps(out, ensure_ascii=False, indent=1) + '\n')
