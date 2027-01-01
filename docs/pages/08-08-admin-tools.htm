@@ -31,6 +31,10 @@
 <li><strong>Size or date on phones</strong>: the list shows one of the two columns – the button <i class="bi bi-clock"></i> left of <i class="bi bi-arrow-clockwise"></i> switches between the size and the modified date; the choice is kept in this browser.</li>
 <li><strong>Editing on phones</strong>: a file opened in the editor does not take the focus by itself, so the on-screen keyboard only comes up when you tap into the text.</li>
 <li><strong>Permissions</strong> (globeadmin): <em>Permissions …</em> in that menu sets the Unix rights of a file or folder – owner, group and others × read, write, execute, or the number (644, 755 …); for a folder also for everything inside (sub-folders the same, files without execute). It asks for the password, refuses special bits and an owner without read, never changes links and is logged. The web server can only change files that belong to its own account; not available on Windows servers.</li>
+<li><strong>Deleting</strong>: the question names the share, the folder and the files. When the recycle bin cannot be used (folder missing, no write access), nothing is deleted and nothing is replaced by an upload; the File Manager says so. Only where a share has no recycle bin are files deleted for good – the question says that too.</li>
+<li><strong>Several files at once</strong>: when some cannot be moved, copied or deleted, the others still are, and a list shows which ones were left out and why. One action takes up to 5,000 entries.</li>
+<li data-level="detail"><strong>ZIP</strong>: files with the same name from different folders (e.g. search results) are put into the archive with their folders.</li>
+<li data-level="detail"><strong>Uploads</strong> go into the folder that was open when they were started, also when you open another one meanwhile; the panel shows the folder. An interrupted connection is picked up again.</li>
 <li>Recycle bin entries older than <code>trash_days</code> are purged when the page is opened (at most once an hour).</li>
 </ul>
 	<p class="doc-see">See also: <a href="#copy-files">Libraries (library packs)</a></p>

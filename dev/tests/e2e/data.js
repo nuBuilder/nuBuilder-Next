@@ -260,7 +260,8 @@ T.sample_ticket_calendar = async (s) => {
 	const due = sql("SELECT DATE_FORMAT(MAX(tic_due), '%Y-%m-%d') FROM tkt_ticket");
 	await p.evaluate((d) => document.getElementById('nuCalListHost')._nuCal.gotoDate(d), due);
 	await p.waitForSelector('#nuCalDlg .nuCalEv', {timeout: 8000});
-	expect(await p.locator('#nuCalDlg .nuCalChip').count() > 2, 'status chips');
+	// the month of today may show a few tickets of one status already: wait for the month asked for
+	await p.waitForFunction(() => document.querySelectorAll('#nuCalDlg .nuCalChip').length > 2, null, {timeout: 8000}).catch(() => { throw new Error('status chips'); });
 	const cat = sql('SELECT tic_tkt_category_id FROM tkt_ticket GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1');
 	await open(p, 'index.php?p=form&f=tktcategory&r=' + cat);
 	await p.waitForSelector('.nuCalObj .nuCalRoot', {timeout: 8000});
@@ -820,6 +821,14 @@ T.sample_rental_board = async (s) => {
 		await f.locator('#freeFrom').fill(day(70)); await f.locator('#freeTo').fill(day(72)); await f.locator('#freeForm button[type=submit]').click();
 		await f.locator('a:text-is("Reserve")').first().waitFor();
 		expect(/35 machines are free/.test(await f.locator('#count').textContent()), 'free machines: ' + await f.locator('#count').textContent());
+		// another week on the board: still the answer for the days asked for
+		for (const i of [1, 2]) { await f.locator('#next').click(); await c.waitForTimeout(600); expect(/35 machines are free/.test(await f.locator('#count').textContent()), i + ' week(s) on: ' + await f.locator('#count').textContent()); }
+		// more than 8 weeks: said, not cut
+		await f.locator('#freeTo').fill(day(70 + 56)); await f.locator('#freeForm button[type=submit]').click();
+		expect(/At most 56 days/.test(await f.locator('#freeTo').evaluate((e) => e.validationMessage)) && await f.locator('#freeTo').inputValue() === day(126), 'long period: ' + await f.locator('#freeTo').inputValue());
+		await f.locator('#freeTo').fill(day(70 + 55)); await f.locator('#freeForm button[type=submit]').click(); await c.waitForTimeout(700);
+		expect((await f.locator('#count').textContent()).includes(day(125).split('-').reverse().join('.')), '8 weeks: ' + await f.locator('#count').textContent());
+		await f.locator('#freeTo').fill(day(72)); await f.locator('#freeForm button[type=submit]').click(); await c.waitForTimeout(700);
 		await Promise.all([c.waitForURL(/rnt_machine=/), f.locator('tr[data-id=rnt_eqp_01] a:text-is("Reserve")').click()]); await ready(c);
 		await c.waitForFunction(() => nuGetValue('con_items000cit_rnt_equipment_id') === 'rnt_eqp_01' && nuGetValue('con_total') !== '');
 		expect(await c.inputValue('#con_start') === day(70).split('-').reverse().join('.') && await c.inputValue('#con_total') === '435.00', 'prefilled contract: ' + await c.inputValue('#con_start') + ' ' + await c.inputValue('#con_total'));
@@ -1028,7 +1037,7 @@ T.api_records = async (s) => {
 		// list: filters, sort, fields, expand
 		const cust = sql("SELECT ord_sample_customer_id FROM sample_order WHERE ord_sample_customer_id IS NOT NULL GROUP BY ord_sample_customer_id ORDER BY COUNT(*) DESC LIMIT 1");
 		const n = parseInt(sql("SELECT COUNT(*) FROM sample_order WHERE ord_sample_customer_id = '" + cust + "'"), 10);
-		r = await call(tok, 'GET', '/forms/sample_order/records?ord_sample_customer_id=' + cust + '&sort=-ord_number&limit=2&fields=ord_number,ord_sample_customer_id&expand=ord_sample_customer_id');
+		r = await call(tok, 'GET', '/forms/sample_order/records?ord_sample_customer_id=' + cust + '&sort=-ord_number&limit=2&fields=ord_number,ord_sample_customer_id&expand=ord_sample_customer_id,ord_sample_customer_id');     // named twice = once
 		expect(r.s === 200 && r.j.meta.total === n && r.j.data.length === Math.min(2, n), 'filtered list: ' + JSON.stringify(r.j).slice(0, 300));
 		expect(r.j.data[0].ord_sample_customer_id && r.j.data[0].ord_sample_customer_id.id === cust && r.j.data[0].ord_sample_customer_id.description !== undefined && r.j.data[0].ord_date === undefined, 'fields + expanded lookup');
 		if (r.j.data.length === 2) expect(String(r.j.data[0].ord_number) >= String(r.j.data[1].ord_number), 'sorted descending');

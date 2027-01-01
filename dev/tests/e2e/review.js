@@ -1419,6 +1419,11 @@ T.a11y_keyboard = async (s) => {
 	expect(await p.evaluate(() => { const m = document.getElementById('nuMessageDiv'), l = document.getElementById(m.getAttribute('aria-labelledby')); return !!l && l.textContent.length > 3; }), 'message box has a name');
 	await p.fill('#cus_name', 'A'); await p.keyboard.press('Tab'); expect(await inv() === ',false,false', 'field fine again: ' + await inv());
 	await p.evaluate(() => { nuNext.edited = false; }); await p.evaluate(() => nuSetSaved(true)).catch(() => {});
+	await p.keyboard.press('Control+k'); await p.waitForSelector('#nuPaletteInput', { state: 'visible' }); await p.waitForTimeout(700);
+	const act = () => p.evaluate(() => { const a = document.getElementById('nuPaletteInput').getAttribute('aria-activedescendant'); return a ? !!document.getElementById(a) : a; });
+	await p.fill('#nuPaletteInput', 'sample'); await p.waitForTimeout(400); expect(await act() === true, 'palette: active entry ' + await act());
+	await p.fill('#nuPaletteInput', 'zzqqxx'); await p.waitForTimeout(400); expect(await act() === null, 'palette without a hit still names an entry');
+	await p.keyboard.press('Escape'); await p.waitForTimeout(500);
 	await p.evaluate(() => nuAnnounce('e2e spoken')); await p.waitForTimeout(200); expect(await p.textContent('#nuLive') === 'e2e spoken', 'nuAnnounce in form code');
 	// lists: focus stays on the sort title, the result is announced, no row hidden below the footer, focus visible
 	await open(p, 'index.php?p=users');

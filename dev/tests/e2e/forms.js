@@ -3392,3 +3392,46 @@ T.save_deleted_record = async (s) => {
 		sql("DELETE FROM sample_product WHERE sample_product_id = 'e2e_gone' OR pro_code LIKE 'E2E%'");
 	}
 };
+
+// One save at a time: a second Save while the first is under way adds no second record; the form takes no input meanwhile, so nothing
+// typed then gets lost; after a refusal or a lost connection it can be edited again, and Save & Close asked for meanwhile still counts
+T.save_one_at_a_time = async (s) => {
+	const p = s.ga; const errs0 = p.errors.length; const ctx = p.context();
+	const n = (c) => +sql(`SELECT COUNT(*) FROM sample_customer WHERE cus_name LIKE '${c}%'`);
+	const was = sql("SELECT sob_all_validate FROM zzzzsys_object WHERE sob_all_id = 'cus_code' AND sob_all_zzzzsys_form_id = 'samplecustomer'");
+	let sent = 0;
+	const fresh = async (name) => { await open(p, 'index.php?p=form&f=samplecustomer&r=-1'); await p.waitForTimeout(500); sent = 0; await p.fill('#cus_code', 'E2E1'); await p.fill('#cus_name', name); };
+	try {
+		sql("UPDATE zzzzsys_object SET sob_all_validate = '1' WHERE sob_all_id = 'cus_code' AND sob_all_zzzzsys_form_id = 'samplecustomer'");     // not unique: a second save would add a record
+		await p.route(/p=formapi/, async (r) => {
+			if (r.request().postDataJSON().action !== 'save') return r.continue();
+			sent++; const a = await r.fetch(); await new Promise((x) => setTimeout(x, 1500)); return r.fulfill({ response: a });
+		});
+		await fresh('E2E ONE A'); await p.focus('#cus_name');
+		await p.keyboard.press('Control+Shift+S'); await p.waitForTimeout(150); await p.keyboard.press('Control+Shift+S'); await p.evaluate(() => nuSaveAction());
+		await p.keyboard.type('LOST'); await p.waitForTimeout(500);
+		expect(await p.isVisible('#nuSavingNote') && await p.evaluate(() => document.getElementById('nuEditForm').inert) && await p.isDisabled('#nuSaveButton'), 'the form takes input while it saves');
+		expect(await p.inputValue('#cus_name') === 'E2E ONE A', 'typed into a form that saves: ' + await p.inputValue('#cus_name'));
+		await p.waitForURL(/saved=1/); await p.waitForTimeout(600);
+		expect(sent === 1 && n('E2E ONE A') === 1, 'requests ' + sent + ', records ' + n('E2E ONE A'));
+		expect(!await p.evaluate(() => document.getElementById('nuEditForm').inert), 'locked after the save');
+		// the field's own change counts for the save that leaves it (the value is taken over when the field loses the focus)
+		await p.evaluate(() => { document.getElementById('cus_name').addEventListener('change', () => { nuSetValue('cus_notes', 'set by change'); }); });
+		await p.fill('#cus_name', ''); await p.type('#cus_name', 'E2E ONE B'); await Promise.all([p.waitForNavigation(), p.evaluate(() => nuSaveAction())]); await p.waitForTimeout(600);
+		expect(sql("SELECT cus_notes FROM sample_customer WHERE cus_name = 'E2E ONE B'") === 'set by change', 'change of the focused field came after the save');
+		// refused: editable again, the focus is back
+		await p.fill('#cus_name', ''); await p.evaluate(() => nuSaveAction()); await p.waitForSelector('#nuMessageDiv');
+		expect(await p.evaluate(() => !document.getElementById('nuEditForm').inert && !nuNext.saving) && await p.isEnabled('#nuSaveButton') && await p.locator('#nuSavingNote').count() === 0, 'locked after a refusal');
+		await p.evaluate(() => { nuMessageRemove(); nuNext.edited = false; });
+		// Save, then Save & Close while it runs: saved once, then closed
+		await open(p, 'index.php?p=form&f=samplecustomer'); await fresh('E2E ONE C');
+		await p.evaluate(() => { nuSaveAction(); nuSaveAction(true); }); await p.waitForURL((u) => !/[?&]r=/.test(u.search), { timeout: 15000 });
+		expect(sent === 1 && n('E2E ONE C') === 1, 'Save & Close while saving: ' + sent + ' / ' + n('E2E ONE C'));
+	} finally {
+		await p.unroute(/p=formapi/).catch(() => {});
+		await p.evaluate(() => { nuNext.edited = false; }).catch(() => {});
+		sql("DELETE FROM sample_customer WHERE cus_name LIKE 'E2E ONE%'");
+		sql(`UPDATE zzzzsys_object SET sob_all_validate = '${was}' WHERE sob_all_id = 'cus_code' AND sob_all_zzzzsys_form_id = 'samplecustomer'`);
+	}
+	expect(p.errors.length === errs0, p.errors.slice(errs0, errs0 + 2).join(' | '));
+};

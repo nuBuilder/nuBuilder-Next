@@ -46,7 +46,7 @@ final class NuListExport
 	/**
 	 * Writes the export and ends the request when one is asked for; does nothing otherwise.
 	 * @param array<string, callable(array): (string|int|float|null)> $columns
-	 * @param callable(int): array $rows  query with the page's search / filters / sort, at most $limit rows
+	 * @param callable(int): iterable<array<string, mixed>> $rows  query with the page's search / filters / sort, at most $limit rows
 	 */
 	public static function handle(string $formId, string $title, array $columns, callable $rows, string $filter = ''): void
 	{
@@ -55,21 +55,26 @@ final class NuListExport
 		NuAcl::require($formId, 'print');
 		$limit = $format === 'print' ? self::MAX_PRINT : self::MAX_CSV;
 		if ($format !== 'print') nu_session_release();   // a download of up to 50,000 rows: the user's other pages do not wait for it
-		$data  = $rows($limit);
-		$lines = [];
-		foreach ($data as $r) {
-			$line = [];
-			foreach ($columns as $fn) $line[] = (string)($fn($r) ?? '');
-			$lines[] = $line;
-		}
-		NuLog::write('browse_exported', (string)($_GET['p'] ?? $formId), '', ['format' => $format, 'rows' => count($lines)]);
 		$base = (string)($_GET['p'] ?? 'list');
 		$head = array_keys($columns);
+		if ($format !== 'print') nu_ignore_abort();        // written row by row, logged at the end – also when the browser stops the download
+		$data  = $rows($limit);
+		$lines = (static function () use ($data, $columns, $format, $formId): Generator {
+			$n = 0;
+			foreach ($data as $r) {
+				$line = [];
+				foreach ($columns as $fn) $line[] = (string)($fn($r) ?? '');
+				$n++;
+				yield $line;
+			}
+			NuLog::write('browse_exported', (string)($_GET['p'] ?? $formId), '', ['format' => $format, 'rows' => $n]);
+		})();
 		if ($format !== 'print') [$head, $lines] = self::onlyColumns($head, $lines);   // columns hidden in the print view
 		if ($format === 'csv') self::writeCsv($base, $head, $lines);
 		if ($format === 'xlsx') self::writeXlsx($base, $title, $head, $lines, $filter);
 		$params = array_diff_key($_GET, ['export' => 1, 'sep' => 1, 'head' => 1, 'bom' => 1, 'name' => 1, 'cols' => 1]);
-		self::printPage($title, $head, $lines, $filter, count($data) >= $limit, self::csvDialog($params + ['export' => 'csv'], $base) . self::xlsxButton($params + ['export' => 'xlsx']));
+		$lines = iterator_to_array($lines, false);
+		self::printPage($title, $head, $lines, $filter, count($lines) >= $limit, self::csvDialog($params + ['export' => 'csv'], $base) . self::xlsxButton($params + ['export' => 'xlsx']));
 	}
 
 	/**
@@ -151,14 +156,15 @@ final class NuListExport
 	}
 
 	/** ?cols=0,2,5 (the visible columns of the print view): only these columns, in this order. Without it: all. */
-	public static function onlyColumns(array $head, array $lines): array
+	public static function onlyColumns(array $head, iterable $lines): array
 	{
 		$raw = $_GET['cols'] ?? null;
 		if (!is_string($raw) || !preg_match('/^\d{1,3}(,\d{1,3})*$/', $raw)) return [$head, $lines];
 		$keep = array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)), static fn($i) => $i < count($head))));
 		if (!$keep) return [$head, $lines];
 		$pick = static fn(array $a) => array_map(static fn($i) => $a[$i] ?? '', $keep);
-		return [$pick(array_values($head)), array_map(static fn($l) => $pick(array_values($l)), $lines)];
+		if (is_array($lines)) return [$pick(array_values($head)), array_map(static fn($l) => $pick(array_values($l)), $lines)];
+		return [$pick(array_values($head)), (static function () use ($lines, $pick): Generator { foreach ($lines as $l) yield $pick(array_values($l)); })()];
 	}
 
 	/** "Export Excel" button (a link: the download starts at once – bold header row, frozen, autofilter, numbers as numbers). */
@@ -169,13 +175,14 @@ final class NuListExport
 	}
 
 	/**
-	 * Sends the rows as an Excel file (NuXlsx) and ends the request: sheet = the title, header row bold and frozen with an autofilter,
+	 * Sends the rows as an Excel file (NuXlsxStream: written row by row) and ends the request: sheet = the title, header row bold and frozen with an autofilter,
 	 * text that is a plain number becomes a number; the search / filter text in the file properties.
 	 */
-	public static function writeXlsx(string $base, string $title, array $head, array $lines, string $filter = ''): never
+	public static function writeXlsx(string $base, string $title, array $head, iterable $lines, string $filter = ''): never
 	{
-		$x = NuXlsx::create($title)->subject($filter)->company(nu_app_title());
-		$x->sheet($title !== '' ? $title : 'Export')->numbersFromText()->header($head)->rows($lines);
+		$x = (new NuXlsxStream($title))->asList($filter, nu_app_title());
+		$x->sheet($title !== '' ? $title : 'Export', $head);
+		foreach ($lines as $line) $x->row($line);
 		$x->download(self::fileBase($base) . '.xlsx');
 	}
 
@@ -183,11 +190,13 @@ final class NuListExport
 	 * Sends a CSV download with the options of the request (sep, head, bom, name – see the class comment) and ends the request.
 	 * Cells starting with = + - @ (not numbers) get a leading ' so that Excel does not run them as formulas.
 	 */
-	public static function writeCsv(string $base, array $head, array $lines): never
+	public static function writeCsv(string $base, array $head, iterable $lines): never
 	{
 		$sep  = self::SEPARATORS[(string)($_GET['sep'] ?? '')] ?? self::SEPARATORS[self::defaultSep()];
 		$name = trim((string)preg_replace('/[^A-Za-z0-9_. -]+/', '_', (string)preg_replace('/\.csv$/i', '', trim((string)($_GET['name'] ?? '')))), ' ._');
 		$name = ($name !== '' ? mb_substr($name, 0, 100) : self::fileBase($base)) . '.csv';
+		while (ob_get_level() > 0) ob_end_clean();
+		ob_start(null, 65536);                                                // sent in pieces of 64 KB, not collected as a whole
 		header('Content-Type: text/csv; charset=utf-8');
 		header('Content-Disposition: attachment; filename="' . $name . '"');
 		header('Cache-Control: no-store');

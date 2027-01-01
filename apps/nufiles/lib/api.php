@@ -12,9 +12,12 @@ final class NufApi
 	private const GET = ['boot', 'list', 'search', 'info', 'read', 'versions', 'version', 'trash', 'download', 'raw', 'thumb', 'logview', 'reauth_done'];
 	private const POST = ['save', 'newfile', 'mkdir', 'rename', 'move', 'copy', 'delete', 'restore', 'purge', 'upload_init', 'upload_chunk', 'zip', 'unzip', 'chmod'];
 
+	private static string $lang = 'en';
+
 	public static function handle(NuPageContext $nu, array $S): never
 	{
 		$a = $nu->action();
+		self::$lang = $nu->lang();
 		try {
 			if (!in_array($a, self::GET, true) && !in_array($a, self::POST, true)) throw new NufError('err_bad_request', 404);
 			if (in_array($a, self::POST, true) && !$nu->isPost()) throw new NufError('err_bad_request', 405);
@@ -66,11 +69,15 @@ final class NufApi
 		return (string)($nu->param($name, $default) ?? $default);
 	}
 
+	/** Entries one action takes (the browser says so before it asks). */
+	public const MAX_PATHS = 5000;
+
 	/** JSON list parameter (paths=["a","b"]). */
 	private static function names(NuPageContext $nu, string $name): array
 	{
 		$v = json_decode(self::p($nu, $name, '[]'), true);
-		if (!is_array($v) || count($v) > 5000) throw new NufError('err_bad_request');
+		if (!is_array($v)) throw new NufError('err_bad_request');
+		if (count($v) > self::MAX_PATHS) throw new NufError('err_too_many_sel', 400, [self::MAX_PATHS]);
 		$v = array_values(array_filter($v, 'is_string'));
 		if (!$v) throw new NufError('err_bad_request');
 		return $v;
@@ -145,7 +152,7 @@ final class NufApi
 			'shares' => NufConfig::publicShares($ga),
 			'user' => ['display' => $u['display'] !== '' ? $u['display'] : $u['login'], 'login' => $u['login'], 'globeadmin' => $ga],
 			'limits' => ['chunk' => NufConfig::$limits['chunk_mb'] * 1048576, 'editor_max' => NufConfig::$limits['editor_max_kb'] * 1024,
-				'search_max' => NufConfig::$limits['search_max']],
+				'search_max' => NufConfig::$limits['search_max'], 'paths' => self::MAX_PATHS],
 			'readonly' => $nu->readOnly(),
 			'problems' => $ga ? NufConfig::$problems : [],
 			'features' => ['zip' => class_exists('ZipArchive'), 'trash' => NufConfig::$dataDir !== '', 'thumbs' => NufFs::thumbsAvailable(), 'log' => $ga, 'chmod' => $ga && NufFs::chmodAvailable()],
@@ -269,22 +276,28 @@ final class NufApi
 		$same = $fromId === $toId;
 		$from = $copy ? self::read_($nu, $fromId) : self::write($nu, $fromId, $same ? 'rename' : 'delete');
 		$to = self::write($nu, $toId, $same ? ($copy ? 'copy' : 'rename') : 'upload');
-		$done = NufFs::transfer($from, self::names($nu, 'paths'), $to, self::p($nu, 'to_path'), $copy, NufConfig::$limits);
-		foreach ($done as [$s, $t]) NufLog::write($nu, $copy ? 'copy' : 'move', $from['id'], $s, ($same ? '' : $to['id'] . ':') . $t);
-		return ['done' => count($done)];
+		return self::result(NufFs::transfer($from, self::names($nu, 'paths'), $to, self::p($nu, 'to_path'), $copy, NufConfig::$limits,
+			static fn(string $s, string $t) => NufLog::write($nu, $copy ? 'copy' : 'move', $from['id'], $s, ($same ? '' : $to['id'] . ':') . $t)));
+	}
+
+	/** done = how many; failed = the entries that were not processed, each with the reason. */
+	private static function result(array $r): array
+	{
+		$S = NufI18n::strings(self::$lang);
+		return ['done' => $r['done'], 'failed' => array_map(static fn($f) => ['path' => $f[0], 'message' => NufI18n::t($S, $f[1]->key, $f[1]->args)], $r['failed'])];
 	}
 
 	private static function delete(NuPageContext $nu): array
 	{
 		$share = self::write($nu, self::p($nu, 'share'), 'delete');
-		$n = 0;
 		$user = $nu->user();
-		foreach (self::names($nu, 'paths') as $rel) {
-			$id = NufFs::delete($share, $rel, $user);
+		$final = self::p($nu, 'final') === '1';                                 // the question said that there is no way back
+		$r = NufFs::each(self::names($nu, 'paths'), static function (string $rel) use ($nu, $share, $user, $final): bool {
+			$id = NufFs::delete($share, $rel, $user, $final);
 			NufLog::write($nu, $id !== '' ? 'trash' : 'delete', $share['id'], $rel, $id);
-			$n++;
-		}
-		return ['done' => $n, 'trash' => $share['trash'] && NufConfig::$dataDir !== ''];
+			return true;
+		});
+		return self::result($r) + ['trash' => $share['trash'] && NufConfig::$dataDir !== ''];
 	}
 
 	/** The recycle bin: the globeadmin sees everything, users the entries of shares where they may delete. */
@@ -337,10 +350,14 @@ final class NufApi
 	private static function uploadChunk(NuPageContext $nu): array
 	{
 		$token = self::p($nu, 'token');
+		if ($was = NufFs::receipt($token, $nu->user())) return $was;             // finished before, only the answer got lost
 		$ticket = NufFs::ticket($token, $nu->user());
 		$share = self::write($nu, (string)$ticket['share'], 'upload');
 		$nu->releaseSession();                                                  // chunks of several files may run side by side
+		$lock = NufFs::lock('upload:' . $token);                                // a repeated chunk waits for the first one
+		if ($lock && ($was = NufFs::receipt($token, $nu->user()))) return $was;
 		$res = NufFs::uploadChunk($share, $token, (int)self::p($nu, 'offset', '-1'), $_FILES['chunk'] ?? [], $ticket, NufConfig::$limits['chunk_mb'] * 1048576);
+		if (!empty($res['done'])) NufFs::receipt($token, $nu->user(), $res);
 		if (!empty($res['done'])) NufLog::write($nu, 'upload', $share['id'], (string)$res['path'], '', (int)$ticket['size'], true, !empty($res['replaced']) ? 'replaced' : '');
 		return $res;
 	}

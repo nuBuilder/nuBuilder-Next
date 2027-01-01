@@ -121,39 +121,86 @@ final class NufFs
 	}
 
 	/**
-	 * Moves or copies $rels (relative to $from) into the folder $toRel of share $to. Existing names get " (2)".
-	 * @return list<array{0:string,1:string}> [source rel, target rel]
+	 * Moves or copies $rels (relative to $from) into the folder $toRel of share $to. Existing names get " (2)". One entry after the
+	 * other: $done is told of each one at once (the log is right also when a later one fails), a failed one leaves nothing half copied.
+	 * @param callable(string, string): void $done source rel, target rel
+	 * @return array{done: int, failed: list<array{0: string, 1: NufError}>}
 	 */
-	public static function transfer(array $from, array $rels, array $to, string $toRel, bool $copy, array $limits): array
+	public static function transfer(array $from, array $rels, array $to, string $toRel, bool $copy, array $limits, callable $done): array
 	{
 		$target = NufGuard::folder($to, $toRel);
-		$done = [];
 		$budget = ['files' => 0, 'bytes' => 0, 'max_files' => $limits['zip_max_entries'] * 10, 'max_bytes' => $limits['copy_max_mb'] * 1048576];
 		$cross = $from['id'] !== $to['id'];                                           // into another share: its content rules apply too
-		foreach ($rels as $rel) {
-			$src = NufGuard::existing($from, (string)$rel, false);
+		return self::each($rels, static function (string $rel) use ($from, $to, $target, $copy, $cross, &$budget, $done): bool {
+			$src = NufGuard::existing($from, $rel, false);
 			$name = basename($src);
 			$isDir = is_dir($src) && !is_link($src);
 			NufGuard::checkName($name, $to, $isDir);
 			if ($isDir && NufGuard::inside($src, $target)) throw new NufError('err_into_self');
-			if (!$copy && dirname($src) === $target) continue;                         // already there
+			if (!$copy && dirname($src) === $target) return false;                     // already there
 			$dstName = NufGuard::unique($target, $name);
 			$dst = $target . '/' . $dstName;
 			if (!$isDir && $cross) NufGuard::checkContent($src, $to);
 			if ($copy) {
 				if ($isDir) self::checkTree($src, $to, $budget, $cross);
-				self::copyAny($src, $dst, $budget);
+				self::copyWhole($src, $dst, $budget);
 			} else {
 				$free = ['files' => 0, 'bytes' => 0, 'max_files' => PHP_INT_MAX, 'max_bytes' => PHP_INT_MAX];
 				if ($isDir) self::checkTree($src, $to, $free, $cross);
 				if (!@rename($src, $dst)) {                                             // other file system: copy, then delete
-					self::copyAny($src, $dst, $budget);
+					self::copyWhole($src, $dst, $budget);
 					self::removeTree($src);
 				}
 			}
-			$done[] = [NufGuard::rel($from, $src), NufGuard::rel($to, $dst)];
+			$done(NufGuard::rel($from, $src), NufGuard::rel($to, $dst));
+			return true;
+		});
+	}
+
+	/** Errors that would hit every further entry too: the rest is not tried. */
+	private const STOP = ['err_write', 'err_too_big', 'err_too_many', 'err_disk_full', 'err_trash_gone'];
+
+	/**
+	 * Runs $fn for each entry; what fails does not stop the others. When nothing at all worked, the error is thrown as before.
+	 * @param callable(string): bool $fn true = counted as done
+	 * @return array{done: int, failed: list<array{0: string, 1: NufError}>}
+	 */
+	public static function each(array $rels, callable $fn): array
+	{
+		$n = 0; $failed = []; $stop = null;
+		foreach ($rels as $rel) {
+			if ($stop) { $failed[] = [(string)$rel, $stop]; continue; }
+			try {
+				if ($fn((string)$rel)) $n++;
+			} catch (NufError $e) {
+				$failed[] = [(string)$rel, $e];
+				if (in_array($e->key, self::STOP, true)) $stop = $e;
+			}
 		}
-		return $done;
+		if ($failed && $n === 0 && count($failed) === count($rels)) throw $failed[0][1];
+		return ['done' => $n, 'failed' => $failed];
+	}
+
+	/** A copy that is complete or not there at all ($dst is a new name). */
+	private static function copyWhole(string $src, string $dst, array &$budget): void
+	{
+		try {
+			self::copyAny($src, $dst, $budget);
+		} catch (Throwable $e) {
+			if (file_exists($dst)) { try { self::removeTree($dst); } catch (Throwable) { /* the first error counts */ } }
+			throw $e;
+		}
+	}
+
+	/** Waits for its turn: one request at a time per $name (files being saved, uploads). Ends with the returned handle. @return resource|null */
+	public static function lock(string $name)
+	{
+		$f = (NufConfig::$dataDir !== '' ? NufConfig::$dataDir . '/tmp' : sys_get_temp_dir()) . '/nuf-' . sha1($name) . '.lock';
+		$h = @fopen($f, 'c');
+		if (!$h) return null;
+		@touch($f);                                                                    // in use: not for the housekeeping
+		flock($h, LOCK_EX);
+		return $h;
 	}
 
 	/** Every name inside a folder that goes to another share must pass that share's rules (no .php smuggled in via a folder). */
@@ -267,27 +314,50 @@ final class NufFs
 
 	/**
 	 * Deletes: into the trash (data folder) when the share has trash on, else for good.
+	 * $final: the user was told that there is no way back. Without it nothing is deleted for good – not even when the recycle bin
+	 * of the share cannot be used (any more).
 	 * @return string the trash id ('' when deleted for good)
 	 */
-	public static function delete(array $share, string $rel, array $user): string
+	public static function delete(array $share, string $rel, array $user, bool $final = false): string
 	{
 		$src = NufGuard::existing($share, $rel, false);
-		if (!$share['trash'] || NufConfig::$dataDir === '') { self::removeTree($src); return ''; }
-		$id = date('Ymd-His') . '-' . bin2hex(random_bytes(6));
-		$box = NufConfig::$dataDir . '/trash/' . $id;
-		if (!@mkdir($box, 0770)) throw new NufError('err_write', 500);
+		if (!$share['trash'] || NufConfig::$dataDir === '') {
+			if (!$final) throw new NufError('err_trash_gone', 409);
+			self::removeTree($src);
+			return '';
+		}
 		$size = self::treeSize($src);
-		$meta = ['id' => $id, 'share' => $share['id'], 'path' => NufGuard::rel($share, $src), 'name' => basename($src),
-			'type' => is_dir($src) && !is_link($src) ? 'dir' : 'file', 'deleted_at' => time(), 'user' => $user['login'] ?: $user['id'],
-			'files' => $size['files'], 'bytes' => $size['bytes']];
-		$dst = $box . '/item';
+		$id = self::trashBox(['share' => $share['id'], 'path' => NufGuard::rel($share, $src), 'name' => basename($src),
+			'type' => is_dir($src) && !is_link($src) ? 'dir' : 'file', 'user' => $user['login'] ?: $user['id'],
+			'files' => $size['files'], 'bytes' => $size['bytes']]);
+		$dst = NufConfig::$dataDir . '/trash/' . $id . '/item';
 		if (!@rename($src, $dst)) {
 			$b = ['files' => 0, 'bytes' => 0, 'max_files' => PHP_INT_MAX, 'max_bytes' => PHP_INT_MAX];
-			self::copyAny($src, $dst, $b);
+			try {
+				self::copyAny($src, $dst, $b);
+			} catch (Throwable $e) {
+				self::dropBox($id);                                                    // the original was not touched
+				throw $e;
+			}
 			self::removeTree($src);
 		}
-		file_put_contents($box . '/meta.json', json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 		return $id;
+	}
+
+	/** A new box in the recycle bin with its description written first: what lies in it can always be found and restored. */
+	private static function trashBox(array $meta): string
+	{
+		$id = date('Ymd-His') . '-' . bin2hex(random_bytes(6));
+		$box = NufConfig::$dataDir . '/trash/' . $id;
+		if (!@mkdir($box, 0770)) throw new NufError('err_trash_gone', 409);
+		$json = (string)json_encode(['id' => $id, 'deleted_at' => time()] + $meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+		if (@file_put_contents($box . '/meta.json', $json) !== strlen($json)) { self::dropBox($id); throw new NufError('err_trash_gone', 409); }
+		return $id;
+	}
+
+	private static function dropBox(string $id): void
+	{
+		try { self::removeTree(NufConfig::$dataDir . '/trash/' . $id); } catch (Throwable) { /* an empty box stays */ }
 	}
 
 	/** Trash entries of the given share ids (null = all). */
@@ -297,7 +367,7 @@ final class NufFs
 		if (NufConfig::$dataDir === '') return $out;
 		foreach (glob(NufConfig::$dataDir . '/trash/*/meta.json') ?: [] as $m) {
 			$meta = json_decode((string)@file_get_contents($m), true);
-			if (!is_array($meta)) continue;
+			if (!is_array($meta) || !(file_exists(dirname($m) . '/item') || is_link(dirname($m) . '/item'))) continue;
 			if ($shareIds !== null && !in_array($meta['share'] ?? '', $shareIds, true)) continue;
 			$out[] = $meta;
 		}
@@ -467,33 +537,46 @@ final class NufFs
 	 */
 	public static function save(array $share, string $abs, string $content, string $expectSha, bool $force, int $keep): array
 	{
+		$lock = self::lock('save:' . $abs);                                            // two people at the same moment: the second one sees the first one's text
+		try {
+			return self::saveLocked($share, $abs, $content, $expectSha, $force, $keep);
+		} finally {
+			if ($lock) fclose($lock);
+		}
+	}
+
+	private static function saveLocked(array $share, string $abs, string $content, string $expectSha, bool $force, int $keep): array
+	{
+		$kept = true;
 		clearstatcache(true, $abs);
 		$exists = is_file($abs);
 		if ($exists) {
 			$current = (string)file_get_contents($abs);
 			if (!$force && $expectSha !== '' && sha1($current) !== $expectSha) throw new NufError('err_conflict', 409);
-			if ($keep > 0) self::keepVersion($share, $abs, $current, $keep);
+			if ($keep > 0) $kept = self::keepVersion($share, $abs, $current, $keep);
 		}
 		$dir = dirname($abs);
 		$tmp = $dir . '/.nufiles-' . bin2hex(random_bytes(6)) . '.tmp';
-		if (@file_put_contents($tmp, $content, LOCK_EX) === false) throw new NufError('err_write', 500);
+		if (@file_put_contents($tmp, $content, LOCK_EX) !== strlen($content)) { @unlink($tmp); throw new NufError('err_write', 500); }
 		if ($exists) @chmod($tmp, fileperms($abs) & 0777);
 		if (!@rename($tmp, $abs)) { @unlink($tmp); throw new NufError('err_write', 500); }
 		clearstatcache(true, $abs);
-		return ['sha' => sha1($content), 'size' => strlen($content), 'mtime' => (int)filemtime($abs)];
+		return ['sha' => sha1($content), 'size' => strlen($content), 'mtime' => (int)filemtime($abs), 'version_kept' => $kept];
 	}
 
-	private static function keepVersion(array $share, string $abs, string $current, int $keep): void
+	private static function keepVersion(array $share, string $abs, string $current, int $keep): bool
 	{
-		if (NufConfig::$dataDir === '') return;
+		if (NufConfig::$dataDir === '') return false;
 		$dir = NufConfig::$dataDir . '/versions/' . $share['id'] . '/' . sha1(NufGuard::rel($share, $abs));
-		if (!is_dir($dir) && !@mkdir($dir, 0770, true)) return;
+		if (!is_dir($dir) && !@mkdir($dir, 0770, true)) return false;
 		$us = sprintf('%06d', (int)(fmod(microtime(true), 1) * 1000000));      // two saves in one second keep their order
-		@file_put_contents($dir . '/' . date('Ymd-His') . '-' . $us . '-' . substr(sha1($current), 0, 8) . '.bak', $current);
+		$bak = $dir . '/' . date('Ymd-His') . '-' . $us . '-' . substr(sha1($current), 0, 8) . '.bak';
+		if (@file_put_contents($bak, $current) !== strlen($current)) { @unlink($bak); return false; }   // no room: the older versions stay
 		@file_put_contents($dir . '/path.txt', NufGuard::rel($share, $abs));
 		$all = glob($dir . '/*.bak') ?: [];
 		sort($all);
 		while (count($all) > $keep) @unlink(array_shift($all));
+		return true;
 	}
 
 	public static function versions(array $share, string $abs): array
@@ -563,6 +646,7 @@ final class NufFs
 		$part = NufConfig::$dataDir . '/tmp/' . $token . '.part';
 		clearstatcache(true, $part);
 		if (!is_file($part)) throw new NufError('err_upload_ticket');
+		if ($offset === (int)$ticket['size'] && $offset === (int)filesize($part)) return self::uploadFinish($share, $token, $ticket);   // all there, only the end is missing
 		if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$file['tmp_name'])) throw new NufError('err_upload_php', 400, [(int)($file['error'] ?? -1)]);
 		$len = (int)$file['size'];
 		if ($len <= 0 || $len > $chunkMax) throw new NufError('err_upload_chunk');
@@ -571,8 +655,9 @@ final class NufFs
 		$in = fopen((string)$file['tmp_name'], 'rb');
 		$out = fopen($part, 'ab');
 		if (!$in || !$out) throw new NufError('err_write', 500);
-		stream_copy_to_stream($in, $out);
+		$wrote = stream_copy_to_stream($in, $out);
 		fclose($in); fclose($out);
+		if ($wrote !== $len) { $fh = fopen($part, 'r+b'); if ($fh) { ftruncate($fh, $offset); fclose($fh); } throw new NufError('err_disk_full', 507); }
 		clearstatcache(true, $part);
 		$received = (int)filesize($part);
 		if ($received < (int)$ticket['size']) return ['done' => false, 'received' => $received];
@@ -583,11 +668,14 @@ final class NufFs
 	public static function uploadFinish(array $share, string $token, array $ticket): array
 	{
 		$part = NufConfig::$dataDir . '/tmp/' . $token . '.part';
+		$again = false; $lock = null;
 		try {
 			NufGuard::checkContent($part, $share);
 			$dir = NufGuard::folder($share, (string)$ticket['dir']);                      // again: the folder may be gone / moved
 			NufGuard::checkName((string)$ticket['name'], $share, false);
 			$name = (string)$ticket['name'];
+			$lock = self::lock('name:' . $dir);                                           // two uploads of one name: the second one gets the next free name
+			clearstatcache();
 			$replaced = false;
 			$dst = $dir . '/' . $name;
 			if (file_exists($dst) || is_link($dst)) {
@@ -598,32 +686,49 @@ final class NufFs
 					$dst = $dir . '/' . $name;
 				}
 			}
-			if ($replaced && $share['trash'] && NufConfig::$dataDir !== '') {
-				$tmpCopy = $dst . '.nufiles-old';
-				@copy($dst, $tmpCopy);
+			// the replaced file goes into the recycle bin first; when that does not work, it is not replaced
+			$box = $replaced && $share['trash'] ? self::trashCopy($share, $dst) : '';
+			if (!@rename($part, $dst)) {
+				// another file system: copied next to the target under a name of its own, then renamed – never half a file under the real name
+				$tmp = $dir . '/.nufiles-' . bin2hex(random_bytes(6)) . '.tmp';
+				if (!@copy($part, $tmp) || filesize($tmp) !== filesize($part) || !@rename($tmp, $dst)) {
+					@unlink($tmp);
+					if ($box !== '') self::dropBox($box);
+					throw new NufError('err_write', 500);
+				}
 			}
-			if (!@rename($part, $dst)) { if (!@copy($part, $dst)) throw new NufError('err_write', 500); @unlink($part); }
 			@chmod($dst, 0664);
-			if (isset($tmpCopy) && is_file($tmpCopy)) {
-				// keep the replaced file in the trash
-				try { self::trashFile($share, $tmpCopy, NufGuard::rel($share, $dst)); } catch (Throwable) { @unlink($tmpCopy); }
-			}
 			return ['done' => true, 'received' => (int)$ticket['size'], 'path' => NufGuard::rel($share, $dst), 'name' => $name, 'replaced' => $replaced];
+		} catch (NufError $e) {
+			$again = $e->key === 'err_write';                                             // the data is complete: the browser may ask once more
+			throw $e;
 		} finally {
-			@unlink(NufConfig::$dataDir . '/tmp/' . $token . '.json');
-			if (is_file($part)) @unlink($part);
+			if ($lock) fclose($lock);
+			if (!$again) {
+				@unlink(NufConfig::$dataDir . '/tmp/' . $token . '.json');
+				if (is_file($part)) @unlink($part);
+			}
 		}
 	}
 
-	/** A loose file (the old version of an overwritten upload) into the trash under the path it had. */
-	private static function trashFile(array $share, string $file, string $rel): void
+	/** A copy of a file that an upload is going to replace, in the recycle bin under the path it has. */
+	private static function trashCopy(array $share, string $file): string
 	{
-		$id = date('Ymd-His') . '-' . bin2hex(random_bytes(6));
-		$box = NufConfig::$dataDir . '/trash/' . $id;
-		mkdir($box, 0770);
-		rename($file, $box . '/item');
-		file_put_contents($box . '/meta.json', json_encode(['id' => $id, 'share' => $share['id'], 'path' => $rel, 'name' => basename($rel),
-			'type' => 'file', 'deleted_at' => time(), 'user' => 'upload (replaced)', 'files' => 1, 'bytes' => (int)filesize($box . '/item')]));
+		$id = self::trashBox(['share' => $share['id'], 'path' => NufGuard::rel($share, $file), 'name' => basename($file),
+			'type' => 'file', 'user' => 'upload (replaced)', 'files' => 1, 'bytes' => (int)filesize($file)]);
+		$item = NufConfig::$dataDir . '/trash/' . $id . '/item';
+		if (!@copy($file, $item) || filesize($item) !== filesize($file)) { self::dropBox($id); throw new NufError('err_trash_gone', 409); }
+		return $id;
+	}
+
+	/** The result of a finished upload, kept for a day: an answer that got lost is given again instead of "expired". */
+	public static function receipt(string $token, array $user, ?array $res = null): ?array
+	{
+		if (!preg_match('/^[0-9a-f]{32}$/', $token)) throw new NufError('err_upload_ticket', 400);
+		$f = NufConfig::$dataDir . '/tmp/' . $token . '.done';
+		if ($res !== null) { @file_put_contents($f, json_encode(['user' => $user['id'], 'res' => $res])); return $res; }
+		$r = is_file($f) ? json_decode((string)@file_get_contents($f), true) : null;
+		return is_array($r) && ($r['user'] ?? null) === $user['id'] && is_array($r['res'] ?? null) ? $r['res'] : null;
 	}
 
 	// ============================================================ zip
@@ -640,13 +745,21 @@ final class NufFs
 		return $dst;
 	}
 
+	private static function numbered(string $path, int $i): string
+	{
+		$dir = str_contains($path, '/') ? substr($path, 0, (int)strrpos($path, '/') + 1) : '';
+		$name = substr($path, strlen($dir));
+		$dot = strpos($name, '.', 1);
+		return $dir . ($dot === false ? $name . ' (' . $i . ')' : substr($name, 0, $dot) . ' (' . $i . ')' . substr($name, $dot));
+	}
+
 	/** Builds a zip file at $dst from share entries (skips symlinks and denied entries). */
 	public static function zipTo(array $share, array $rels, string $dst, array $limits): void
 	{
 		$zip = new ZipArchive();
 		if ($zip->open($dst, ZipArchive::CREATE | ZipArchive::EXCL) !== true) throw new NufError('err_write', 500);
-		$files = 0; $bytes = 0;
-		$add = function (string $abs, string $inZip, array $seg) use (&$add, $zip, $share, &$files, &$bytes, $limits): void {
+		$files = 0; $bytes = 0; $used = [];
+		$add = function (string $abs, string $inZip, array $seg) use (&$add, &$used, $zip, $share, &$files, &$bytes, $limits): void {
 			if (is_link($abs) || NufGuard::denied($share, $seg, $abs)) return;
 			if (++$files > $limits['zip_max_entries']) throw new NufError('err_too_many');
 			if (is_dir($abs)) {
@@ -657,14 +770,20 @@ final class NufFs
 				}
 				return;
 			}
+			if (($used[mb_strtolower($inZip)] ?? '') === $abs) return;                     // chosen twice: itself and its folder
+			for ($i = 2, $n = $inZip; isset($used[mb_strtolower($inZip)]); $i++) $inZip = self::numbered($n, $i);
+			$used[mb_strtolower($inZip)] = $abs;
 			$bytes += (int)filesize($abs);
 			if ($bytes > $limits['zip_max_mb'] * 1048576) throw new NufError('err_too_big');
-			$zip->addFile($abs, $inZip);
+			if (!is_readable($abs) || !$zip->addFile($abs, $inZip)) throw new NufError('err_zip_read', 500, [basename($abs)]);
 		};
 		try {
-			foreach ($rels as $rel) {
+			// entries of several folders (search results) with the same name: with their folders, so that each one is in the archive
+			$same = array_count_values(array_map(static fn($r) => mb_strtolower(basename((string)$r)), array_unique($rels)));
+			foreach (array_unique($rels) as $rel) {
 				$abs = NufGuard::existing($share, (string)$rel, false);
-				$add($abs, basename($abs), NufGuard::segments((string)$rel));
+				$seg = NufGuard::segments((string)$rel);
+				$add($abs, ($same[mb_strtolower(basename((string)$rel))] ?? 1) > 1 ? NufGuard::join($seg) : basename($abs), $seg);
 			}
 		} catch (Throwable $e) {
 			$zip->close();

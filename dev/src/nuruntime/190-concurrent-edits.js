@@ -130,6 +130,7 @@
 	}
 
 	api('nuCloneAction', function () {
+		if (N.saving) return;
 		if (!N.cloning && N.record_id && N.record_id !== '-1') N.cloneFrom = N.record_id;   // field data access: locked values come from the server
 		N.record_id = '-1';
 		N.is_new = true;

@@ -130,7 +130,7 @@ final class NuPwa
 		return <<<JS
 /* nuBuilder Next service worker – installs the app and shows the offline page; online everything comes from the server and the browser's cache */
 'use strict';
-var C = {$cfg}, ON = {$on}, NAME = 'nunext-' + C.v, BASE = self.registration.scope;
+var C = {$cfg}, ON = {$on}, BASE = self.registration.scope, OWN = 'nunext:' + new URL(BASE).pathname + ':', NAME = OWN + C.v;
 function abs(u) { return new URL(u, BASE).href; }
 self.addEventListener('install', function (e) {
 	if (!ON) { self.skipWaiting(); return; }
@@ -138,7 +138,14 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
 	e.waitUntil(caches.keys().then(function (ks) {
-		return Promise.all(ks.filter(function (k) { return k.indexOf('nunext-') === 0 && (k !== NAME || !ON); }).map(function (k) { return caches.delete(k); }));
+		return Promise.all(ks.map(function (k) {
+			if (k.indexOf(OWN) === 0) return k !== NAME || !ON ? caches.delete(k) : null;
+			if (k.indexOf('nunext-') !== 0) return null;
+			// a cache of earlier versions, named without the folder: whose it is shows the offline page in it – other installations of this server keep theirs
+			return caches.open(k).then(function (c) { return c.keys(); }).then(function (rs) {
+				return rs.some(function (r) { return r.url.indexOf(BASE + 'index.php?') === 0; }) ? caches.delete(k) : null;
+			});
+		}));
 	}).then(function () { return ON ? self.clients.claim() : self.registration.unregister(); }));
 });
 // A notification from the server (core/nupush.php). Every message must show something – browsers end the subscription otherwise.

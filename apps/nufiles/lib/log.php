@@ -39,7 +39,7 @@ final class NufLog
 		}
 	}
 
-	public static function write(NuPageContext $nu, string $action, string $share, string $path, string $target = '', ?int $bytes = null, bool $ok = true, string $detail = ''): void
+	public static function write(NuPageContext $nu, string $action, string $share, string $path, string $target = '', ?int $bytes = null, bool $ok = true, string $detail = '', bool $again = true): void
 	{
 		try {
 			if (!self::ensure($nu)) return;
@@ -53,6 +53,12 @@ final class NufLog
 				'detail' => $detail !== '' ? mb_substr($detail, 0, 1000) : null, 'ip' => mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64),
 			]);
 		} catch (Throwable $e) {
+			$s = &$nu->session();
+			if ($again && ($s['nuf_log_ok'] ?? '') !== '') {                    // the table was there when this session looked: removed since?
+				unset($s['nuf_log_ok']);
+				self::write($nu, $action, $share, $path, $target, $bytes, $ok, $detail, false);
+				return;
+			}
 			$nu->log('nuFiles: log write failed: ' . $e->getMessage());
 		}
 	}

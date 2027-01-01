@@ -114,6 +114,12 @@
    "url": "[?&]p=notifications(&|$)",
    "param": "^(confirm|state)$",
    "reason": "notifications list: confirm (yes / no) and state are filters of the list, compared with fixed values in SQL and never used as a file path. ZAP saw a difference because the page shows the filter's value as text (escaped). Checked by hand: confirm='', zzz, \\index.php, index.php and ../../../../etc/passwd give the same page apart from that text, and no file content"
+  },
+  {
+   "id": "6-5",
+   "url": "[?&]p=formexport&",
+   "param": "^sort$",
+   "reason": "false positive (confidence low, no evidence): sort of a list export is the number of a column – nu_browse_request() casts it to int and NuBrowse::query only uses it when that column exists; no file name is built from it. The same list comes back for every text, only in another order"
   }
  ]
 }

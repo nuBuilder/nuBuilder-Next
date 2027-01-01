@@ -52,7 +52,7 @@ NuListExport::handle(NuAcl::FORM_DEBUG, t('debug_title'), [
 	t('debug_flag')    => static fn($r) => $hasFlag ? $r['deb_flag'] : '',
 	t('user')          => static fn($r) => $hasUser ? ((string)($r['sus_login_name'] ?? '') ?: (string)($r['deb_user_id'] ?? '')) : '',
 	t('log_details')   => static fn($r) => NuDebugPage::text((string)$r['deb_message']),
-], static fn(int $limit) => $db->page('SELECT d.*' . ($userJoin ? ', u.sus_login_name, u.sus_name' : '') . $sqlFrom, $params, 'd.deb_added DESC, d.zzzzsys_debug_id DESC', $limit, 0),
+], static fn(int $limit) => $db->pageRows('SELECT d.*' . ($userJoin ? ', u.sus_login_name, u.sus_name' : '') . $sqlFrom, $params, 'd.deb_added DESC, d.zzzzsys_debug_id DESC', $limit),
 	NuListExport::filterText([t('search') => $q, t('debug_flag') => $flag, t('user') => $user, t('log_from') => $from, t('log_to') => $to]));
 
 nu_layout_start(t('debug_title'), 'log');

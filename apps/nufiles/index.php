@@ -145,7 +145,7 @@ $v = static function (string $c, string $fallback, string $file) use ($nu): stri
 <!-- uploads -->
 <div class="nuf-uploads card shadow d-none" id="nufUploads">
 	<div class="card-header d-flex align-items-center gap-2 py-1">
-		<i class="bi bi-upload"></i><strong class="me-auto" id="nufUploadsTitle"><?= $t('uploading') ?></strong>
+		<i class="bi bi-upload"></i><strong class="me-auto" id="nufUploadsTitle" role="status"><?= $t('uploading') ?></strong>
 		<button type="button" class="btn-close btn-sm" id="nufUploadsClose" aria-label="<?= $t('close') ?>"></button>
 	</div>
 	<ul class="list-group list-group-flush" id="nufUploadList"></ul>

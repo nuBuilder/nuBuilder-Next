@@ -21,7 +21,9 @@
 		sel: new Set(),
 		sort: {key: 'name', dir: 1},
 		query: '',
-		listing: null
+		listing: null,
+		seq: 0,                 // number of the last listing / search asked for: only its answer counts
+		shown: null             // place the items belong to ('' while another one is loading)
 	};
 
 	// ================================================================== small helpers
@@ -498,23 +500,39 @@
 
 	// ================================================================== the list
 
+	/** Nothing of the last place is left while the next one loads: no row, no tile, no selection a button could still use. */
+	function clearList() {
+		state.sel.clear();
+		state.items = [];
+		state.listing = null;
+		state.shown = null;
+		$('nufRows').textContent = '';
+		$('nufGrid').textContent = '';
+	}
+
 	function load(keepSel) {
 		if (!state.share) return Promise.resolve();
-		var share = state.share, path = state.path;
+		var share = state.share, path = state.path, seq = ++state.seq, place = share.id + ':' + path;
+		if (!keepSel || state.view !== 'files' || state.shown !== place) clearList();
 		state.view = 'files';
 		renderShares();
 		crumbs();
+		toolbar();
+		status();
 		message(t('loading'));
 		$('nufRows').textContent = '';
 		return api('list', {share: share.id, path: path}).then(function (d) {
-			if (state.share !== share || state.path !== path || state.view !== 'files') return;
+			if (seq !== state.seq) return;
 			state.path = d.path;
 			state.items = d.items;
 			state.listing = d;
-			if (!keepSel) state.sel.clear();
-			else state.sel.forEach(function (n) { if (!d.items.some(function (i) { return i.name === n; })) state.sel.delete(n); });
+			state.shown = share.id + ':' + d.path;
+			var names = new Set(d.items.map(function (i) { return i.name; }));
+			state.sel.forEach(function (n) { if (!names.has(n)) state.sel.delete(n); });
 			render();
 		}).catch(function (e) {
+			if (seq !== state.seq) return;
+			clearList();
 			message(e.message || t('unknown_error'));
 			if (e instanceof ApiError && (e.key === 'err_not_found' || e.key === 'err_not_folder') && path !== '') { toast(e.message, 'warning'); go(share.id, parent(path)); return; }
 			if (!(e instanceof ApiError)) fail(e);
@@ -792,67 +810,97 @@
 		e.preventDefault();
 		var q = $('nufSearch').value.trim();
 		if (!q) { go(state.share.id, state.path); return; }
-		var share = state.share, path = state.path;
+		var share = state.share, path = state.path, seq = ++state.seq;
 		state.view = 'search';
 		state.query = q;
-		state.sel.clear();
-		state.items = [];
+		clearList();
 		crumbs();
+		toolbar();
+		status();
 		message(t('loading'));
-		$('nufRows').textContent = '';
 		api('search', {share: share.id, path: path, q: q}).then(function (d) {
-			if (state.view !== 'search' || state.query !== q) return;
+			if (seq !== state.seq) return;
 			state.items = d.items;
 			state.listing = d;
 			render();
-		}).catch(function (e) { message(''); fail(e); });
+		}).catch(function (e) { if (seq !== state.seq) return; message(''); fail(e); });
 	});
 	$('nufSearch').addEventListener('search', function () { if (this.value === '' && state.view === 'search') go(state.share.id, state.path); });
 
 	// ================================================================== actions
 
+	/** More entries than one action takes: said before anything is asked. */
+	function tooMany(paths) {
+		var max = (boot.limits && boot.limits.paths) || 5000;
+		if (paths.length <= max) return false;
+		toast(t('err_too_many_sel', max), 'warning');
+		return true;
+	}
+
+	/** Some entries went through, others did not: which ones, and why. */
+	function partly(d) {
+		if (!d.failed || !d.failed.length) return;
+		var ul = el('ul', {'class': 'small mb-0 nuf-skipped'});
+		d.failed.slice(0, 200).forEach(function (f) { ul.appendChild(el('li', {}, [el('code', {text: f.path}), ' – ' + f.message])); });
+		if (d.failed.length > 200) ul.appendChild(el('li', {text: t('and_more', d.failed.length - 200)}));
+		dialog({title: t('partly_failed', d.failed.length), node: ul});
+	}
+
 	function after(promise, okText) {
 		// the selection is cleared afterwards: a later Delete must not hit what was just copied or moved
-		return promise.then(function (d) { if (okText) toast(typeof okText === 'function' ? okText(d) : okText, 'success'); return load().then(function () { return d; }); })
+		return promise.then(function (d) { if (okText && d.done !== 0) toast(typeof okText === 'function' ? okText(d) : okText, 'success'); partly(d); return load().then(function () { return d; }); })
 			.catch(function (e) { fail(e); load(true); });
 	}
 
+	// every action keeps the share and folder it was started in – the page may show another place when the answer to a question comes
 	function mkdir() {
+		var share = state.share, path = state.path;
 		prompt(t('prompt_folder'), '').then(function (name) {
 			if (!name) return;
-			after(api('mkdir', {share: state.share.id, path: state.path, name: name}, true));
+			after(api('mkdir', {share: share.id, path: path, name: name}, true));
 		});
 	}
 
 	function newFile() {
+		var share = state.share, path = state.path;
 		prompt(t('prompt_file'), '.txt', true).then(function (name) {
 			if (!name) return;
-			var share = state.share;
-			api('newfile', {share: share.id, path: state.path, name: name}, true).then(function (d) {
+			api('newfile', {share: share.id, path: path, name: name}, true).then(function (d) {
 				return load(true).then(function () { editor(share, d.path); });
 			}).catch(fail);
 		});
 	}
 
 	function rename(it, p) {
+		var share = state.share;
 		prompt(t('prompt_rename'), it.name, it.type !== 'dir').then(function (name) {
 			if (!name || name === it.name) return;
-			after(api('rename', {share: state.share.id, path: p, name: name}, true));
+			after(api('rename', {share: share.id, path: p, name: name}, true));
 		});
 	}
 
 	function remove(paths) {
 		if (!paths.length) { toast(t('nothing_selected'), 'warning'); return; }
-		var trash = state.share.trash && boot.features.trash;
-		var names = paths.slice(0, 8).map(base).join(', ') + (paths.length > 8 ? ' …' : '');
-		confirmBox(t('confirm_delete_n', paths.length), names + '\n\n' + t(trash ? 'confirm_delete_trash' : 'confirm_delete_final'), t('delete'), true).then(function (ok) {
-			if (!ok) return;
-			after(api('delete', {share: state.share.id, paths: paths}, true), function (d) { return t('deleted_n', d.done); });
+		if (tooMany(paths)) return;
+		var share = state.share, trash = share.trash && boot.features.trash;
+		// where the entries are, and every one of them: the folder in front of a name when they come from several (search results)
+		var dir = parent(paths[0]);
+		if (paths.some(function (p) { return parent(p) !== dir; })) dir = null;
+		var list = el('ul', {'class': 'nuf-dellist', tabindex: paths.length > 6 ? '0' : null});
+		paths.slice(0, 500).forEach(function (p) { list.appendChild(el('li', {text: dir === null ? p : base(p)})); });
+		if (paths.length > 500) list.appendChild(el('li', {text: t('and_more', paths.length - 500)}));
+		var node = el('div', {}, [
+			el('p', {'class': 'mb-1'}, [t('in_place') + ' ', el('strong', {'class': 'text-break', text: share.label + ' / ' + (dir || '')})]),
+			list, el('p', {'class': 'mb-0' + (trash ? '' : ' text-danger-emphasis fw-semibold'), text: t(trash ? 'confirm_delete_trash' : 'confirm_delete_final')})]);
+		dialog({title: t('confirm_delete_n', paths.length), node: node, buttons: [{label: t('cancel'), value: false}, {label: t('delete'), value: true, cls: 'btn-danger'}]}).then(function (ok) {
+			if (ok !== true) return;
+			after(api('delete', {share: share.id, paths: paths, final: trash ? null : '1'}, true), function (d) { return t('deleted_n', d.done); });
 		});
 	}
 
 	function transfer(paths, copy) {
 		if (!paths.length) { toast(t('nothing_selected'), 'warning'); return; }
+		if (tooMany(paths)) return;
 		var from = state.share;
 		pickFolder(copy ? t('copy') : t('move'), function (s) {
 			if (s.id === from.id) return can(copy ? 'copy' : 'rename', s);
@@ -866,15 +914,17 @@
 
 	function zip(paths) {
 		if (!paths.length) { toast(t('nothing_selected'), 'warning'); return; }
+		if (tooMany(paths)) return;
+		var share = state.share, path = state.view === 'search' ? '' : state.path;
 		var def = paths.length === 1 ? base(paths[0]).replace(/\.[^.]*$/, '') + '.zip' : (state.path ? base(state.path) : state.share.id) + '.zip';
 		prompt(t('prompt_zip'), def, true).then(function (name) {
 			if (!name) return;
-			after(api('zip', {share: state.share.id, path: state.view === 'search' ? '' : state.path, paths: paths, name: name}, true), function (d) { return t('zip_done', d.name); });
+			after(api('zip', {share: share.id, path: path, paths: paths, name: name}, true), function (d) { return t('zip_done', d.name); });
 		});
 	}
 
-	function unzip(p) {
-		api('unzip', {share: state.share.id, path: p}, true).then(function (d) {
+	function unzip(p, share) {
+		api('unzip', {share: (share || state.share).id, path: p}, true).then(function (d) {
 			toast(t('unzip_done', d.files, d.folder), 'success');
 			if (d.skipped && d.skipped.length) {
 				var ul = el('ul', {'class': 'small mb-0 nuf-skipped'});
@@ -887,6 +937,7 @@
 
 	function download(paths) {
 		if (!paths.length) { toast(t('nothing_selected'), 'warning'); return; }
+		if (tooMany(paths)) return;
 		var share = state.share;
 		var single = paths.length === 1 && state.items.some(function (i) { return pathOf(i) === paths[0] && i.type !== 'dir'; });
 		// first a cheap call: it asks for the password confirmation if the share needs one (a plain link could not)
@@ -925,7 +976,8 @@
 
 	/** Unix permissions (globeadmin): owner / group / others × read / write / execute, the number, "also inside" for folders. */
 	function chmodDlg(it, p) {
-		api('info', {share: state.share.id, path: p}).then(function (d) {
+		var share = state.share;
+		api('info', {share: share.id, path: p}).then(function (d) {
 			var i = d.info, dir = i.type === 'dir';
 			var mode = String(i.mode || (i.perms || '').slice(-3) || (dir ? '755' : '644'));
 			var who = [['owner', 6], ['group', 3], ['others', 0]], bits = [['read', 4], ['write', 2], ['exec', 1]];
@@ -968,7 +1020,7 @@
 				if (ok !== true) return;
 				var v = val();
 				if (v === null || (v & 256) === 0 || (dir && (v & 64) === 0)) { toast(t('err_chmod_mode'), 'danger'); return; }
-				after(api('chmod', {share: state.share.id, path: p, mode: num.value, recursive: rec && rec.checked ? '1' : '0'}, true), function (r) {
+				after(api('chmod', {share: share.id, path: p, mode: num.value, recursive: rec && rec.checked ? '1' : '0'}, true), function (r) {
 					return (r.failed ? t('chmod_partly', r.done, r.failed) : t('chmod_done', num.value)) + (r.links ? ' ' + t('chmod_links', r.links) : '');
 				});
 			});
@@ -1070,7 +1122,8 @@
 		if (k === 'text') editor(state.share, p);
 		else if (['image', 'pdf', 'video', 'audio'].indexOf(k) >= 0) preview(p);
 		else if (k === 'zip' && can('zip')) {
-			confirmBox(t('unzip'), it.name, t('unzip')).then(function (ok) { if (ok) unzip(p); });
+			var share = state.share;
+			confirmBox(t('unzip'), it.name, t('unzip')).then(function (ok) { if (ok) unzip(p, share); });
 		} else download([p]);
 	}
 
@@ -1099,7 +1152,8 @@
 
 	// ================================================================== editor
 
-	var ed = {modal: null, cm: null, share: null, path: '', sha: '', clean: 0, readOnly: false};
+	var ed = {modal: null, cm: null, share: null, path: '', sha: '', clean: 0, readOnly: false,
+		asked: 0, doc: 0, saving: false, again: null};   // asked: the last file asked for, doc: the text in the editor – an answer for another one does not touch it
 
 	function cmMode(name) {
 		var e = ext(name);
@@ -1125,7 +1179,9 @@
 	}
 
 	function editor(share, p) {
+		var ask = ++ed.asked;
 		api('read', {share: share.id, path: p}).then(function (d) {
+			if (ask !== ed.asked) return;                               // another file was opened meanwhile
 			if (!d.text) {
 				var why = {too_big: 'text_too_big', binary: 'binary_file', encoding: 'encoding_file'}[d.reason] || 'err_not_text';
 				dialog({title: base(p), text: t(why), buttons: [{label: t('close'), value: false}, {label: t('download'), value: true, cls: 'btn-primary'}]})
@@ -1148,6 +1204,8 @@
 				try { $('nufWrap').checked = localStorage.getItem('nufWrap') === '1'; } catch (e) { /* none */ }
 				ed.cm.setOption('lineWrapping', $('nufWrap').checked);
 			}
+			ed.doc++;
+			ed.again = null;
 			ed.share = share;
 			ed.path = p;
 			ed.sha = d.sha;
@@ -1196,19 +1254,34 @@
 
 	function save(force, forceLint) {
 		if (ed.readOnly || !ed.cm) return;
+		if (ed.saving) { ed.again = [force, forceLint]; return; }      // one after the other: the next one needs the checksum of this one
+		ed.saving = true;
 		var text = ed.cm.getValue();
 		var gen = ed.cm.changeGeneration();
+		var doc = ed.doc, name = base(ed.path);
+		var done = function () {
+			ed.saving = false;
+			var next = ed.again; ed.again = null;
+			return next;
+		};
 		$('nufSaveBtn').disabled = true;
 		// the text goes as a file: nuBuilder Next rewrites CRLF in posted fields, files arrive byte for byte
 		api('save', {share: ed.share.id, path: ed.path, sha: ed.sha, force: force ? '1' : null, force_lint: forceLint ? '1' : null,
 			content: new Blob([text], {type: 'text/plain'})}, true).then(function (d) {
-			ed.sha = d.sha;
-			ed.clean = gen;
+			var next = done();
+			if (doc === ed.doc) { ed.sha = d.sha; ed.clean = gen; }        // else another file is open by now
 			editorState();
-			toast(t('saved') + ' – ' + base(ed.path), 'success');
+			if (d.version_kept === false) toast(t('saved_no_version') + ' – ' + name, 'warning'); else toast(t('saved') + ' – ' + name, 'success');
 			if (state.view === 'files') load(true);
+			if (next && dirty()) save(next[0], next[1]);
 		}).catch(function (e) {
+			var next = done();
 			editorState();
+			if (doc !== ed.doc) {                                         // not saved, and its editor is closed: say which file
+				toast(name + ': ' + ((e && e.message) || t('unknown_error')), 'danger');
+				if (next && dirty()) save(next[0], next[1]);
+				return;
+			}
 			if (e instanceof ApiError && e.key === 'err_conflict') {
 				dialog({title: t('conflict_title'), text: t('conflict_text'), buttons: [{label: t('cancel'), value: null}, {label: t('reload'), value: 'reload', cls: 'btn-outline-secondary'},
 					{label: t('overwrite'), value: 'overwrite', cls: 'btn-danger'}]}).then(function (v) {
@@ -1239,15 +1312,17 @@
 		try { localStorage.setItem('nufWrap', this.checked ? '1' : '0'); } catch (e) { /* none */ }
 	});
 	$('nufVersionsBtn').addEventListener('show.bs.dropdown', function () {
-		var ul = $('nufVersions');
+		var ul = $('nufVersions'), doc = ed.doc;
 		ul.textContent = '';
 		ul.appendChild(el('li', {}, [el('span', {'class': 'dropdown-item-text small text-body-secondary', text: t('loading')})]));
 		api('versions', {share: ed.share.id, path: ed.path}).then(function (d) {
+			if (doc !== ed.doc) return;
 			ul.textContent = '';
 			if (!d.versions.length) { ul.appendChild(el('li', {}, [el('span', {'class': 'dropdown-item-text small text-body-secondary', text: t('no_versions')})])); return; }
 			d.versions.forEach(function (v) {
 				ul.appendChild(el('li', {}, [el('button', {type: 'button', 'class': 'dropdown-item small', title: t('restore_version'), onclick: function () {
 					api('version', {share: ed.share.id, path: ed.path, id: v.id}).then(function (r) {
+						if (doc !== ed.doc) return;
 						ed.cm.setValue(r.content);   // an unsaved change – Save writes it back (the current text becomes a version itself)
 						toast(t('version_loaded'), 'info');
 					}).catch(fail);
@@ -1269,16 +1344,23 @@
 		enqueue(files.map(function (f) { return {file: f, dir: ''}; }));
 	});
 
-	function enqueue(list) {
-		if (!list.length || !state.share) return;
-		if (!can('upload')) { toast(t('err_right', t('upload')), 'warning'); return; }
-		var share = state.share, path = state.view === 'files' ? state.path : '';
-		var overwrite = $('nufOverwrite').checked && can('delete');
+	/** Share, folder and "replace" of this moment – reading a dropped folder takes a while, and the page may show another place by then. */
+	function destination() {
+		return {share: state.share, path: state.view === 'files' ? state.path : '', overwrite: $('nufOverwrite').checked && can('delete')};
+	}
+
+	function enqueue(list, to) {
+		to = to || destination();
+		if (!list.length || !to.share) return;
+		if (!can('upload', to.share)) { toast(t('err_right', t('upload')), 'warning'); return; }
+		var share = to.share, path = to.path, overwrite = to.overwrite;
+		var head = t('in_place') + ' ' + share.label + ' / ' + path;
+		if (up.head !== head) { up.head = head; $('nufUploadList').appendChild(el('li', {'class': 'list-group-item small text-body-secondary py-1 text-break nuf-up-place', text: head})); }
 		$('nufUploads').classList.remove('d-none');
 		list.forEach(function (x) {
 			var li = el('li', {'class': 'list-group-item small'}, [
 				el('div', {'class': 'd-flex gap-2'}, [el('span', {'class': 'text-truncate me-auto', text: join(x.dir, x.file.name)}), el('span', {'class': 'text-nowrap nuf-up-state', text: size(x.file.size)})]),
-				el('div', {'class': 'progress mt-1', role: 'progressbar', 'aria-label': x.file.name}, [el('div', {'class': 'progress-bar', style: 'width:0%'})])
+				el('div', {'class': 'progress mt-1', role: 'progressbar', 'aria-label': x.file.name, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0'}, [el('div', {'class': 'progress-bar', style: 'width:0%'})])
 			]);
 			$('nufUploadList').appendChild(li);
 			up.queue.push({file: x.file, share: share, dir: join(path, x.dir), sub: x.dir, overwrite: overwrite, li: li});
@@ -1300,8 +1382,9 @@
 				up.running--;
 				uploadTitle();
 				if (!up.running && !up.queue.length) {
+					up.dirs = {};                                        // the next upload looks again: a folder may be gone by then
 					if (state.view === 'files') load(true);
-					if (!up.failed) setTimeout(function () { if (!up.running && !up.queue.length) { $('nufUploads').classList.add('d-none'); $('nufUploadList').textContent = ''; up.total = 0; up.done = 0; } }, 4000);
+					if (!up.failed) setTimeout(function () { if (!up.running && !up.queue.length) { $('nufUploads').classList.add('d-none'); $('nufUploadList').textContent = ''; up.total = 0; up.done = 0; up.head = ''; } }, 4000);
 				}
 				pump();
 			});
@@ -1316,13 +1399,14 @@
 		up.dirs[key] = ensureDir(share, parent(dir)).then(function () {
 			return api('mkdir', {share: share.id, path: parent(dir), name: base(dir)}, true).catch(function (e) { if (!(e instanceof ApiError && e.key === 'err_exists')) throw e; });
 		});
+		up.dirs[key].catch(function () { delete up.dirs[key]; });           // not remembered: the next try asks the server again
 		return up.dirs[key];
 	}
 
 	function uploadOne(job) {
 		var bar = job.li.querySelector('.progress-bar'), st = job.li.querySelector('.nuf-up-state');
 		var chunk = Math.max(65536, boot.limits.chunk || 2097152);
-		function setP(n) { var pc = job.file.size ? Math.round(n * 100 / job.file.size) : 100; bar.style.width = pc + '%'; }
+		function setP(n) { var pc = job.file.size ? Math.round(n * 100 / job.file.size) : 100; bar.style.width = pc + '%'; bar.parentNode.setAttribute('aria-valuenow', String(pc)); }
 		function failed(e) {
 			bar.classList.add('bg-danger');
 			bar.style.width = '100%';
@@ -1355,6 +1439,7 @@
 			}
 			return next();
 		}).then(function (r) {
+			setP(job.file.size);
 			bar.style.width = '100%';
 			bar.classList.add('bg-success');
 			st.textContent = r.replaced ? t('replaced') : (r.name && r.name !== job.file.name ? '→ ' + r.name : '✓');
@@ -1366,7 +1451,7 @@
 		if (up.running || up.queue.length) return;
 		$('nufUploads').classList.add('d-none');
 		$('nufUploadList').textContent = '';
-		up.total = 0; up.done = 0; up.failed = 0; up.dirs = {};
+		up.total = 0; up.done = 0; up.failed = 0; up.dirs = {}; up.head = '';
 	});
 
 	// drag and drop – files and whole folders (webkitGetAsEntry)
@@ -1383,25 +1468,34 @@
 		e.preventDefault();
 		dragDepth = 0;
 		view.classList.remove('nuf-dragging');
+		var to = destination();
 		var items = Array.prototype.slice.call(e.dataTransfer.items || []);
 		var entries = items.map(function (i) { return i.webkitGetAsEntry ? i.webkitGetAsEntry() : null; }).filter(Boolean);
-		if (!entries.length || !can('mkdir')) { enqueue(Array.prototype.slice.call(e.dataTransfer.files || []).map(function (f) { return {file: f, dir: ''}; })); return; }
-		var out = [];
+		if (!entries.length || !can('mkdir')) { enqueue(Array.prototype.slice.call(e.dataTransfer.files || []).map(function (f) { return {file: f, dir: ''}; }), to); return; }
+		var out = [], empty = [], lost = 0;
 		function walk(entry, dir) {
-			if (entry.isFile) return new Promise(function (res) { entry.file(function (f) { out.push({file: f, dir: dir}); res(); }, function () { res(); }); });
+			if (entry.isFile) return new Promise(function (res) { entry.file(function (f) { out.push({file: f, dir: dir}); res(); }, function () { lost++; res(); }); });
 			if (!entry.isDirectory) return Promise.resolve();
 			var reader = entry.createReader(), all = [];
 			return new Promise(function (res) {
 				(function readMore() {
 					reader.readEntries(function (batch) {
+						if (!batch.length && !all.length) empty.push(join(dir, entry.name));
 						if (!batch.length) { Promise.all(all.map(function (c) { return walk(c, join(dir, entry.name)); })).then(res); return; }
 						all = all.concat(Array.prototype.slice.call(batch));
 						readMore();
-					}, function () { res(); });
+					}, function () { lost++; res(); });
 				}());
 			});
 		}
-		Promise.all(entries.map(function (en) { return walk(en, ''); })).then(function () { enqueue(out); });
+		Promise.all(entries.map(function (en) { return walk(en, ''); })).then(function () {
+			if (lost) toast(t('drop_skipped', lost), 'warning');
+			enqueue(out, to);
+			// empty folders have no file that would bring them along
+			if (empty.length) Promise.all(empty.map(function (d) { return ensureDir(to.share, join(to.path, d)); })).catch(fail).then(function () {
+				if (!out.length) { up.dirs = {}; if (state.view === 'files') load(true); }
+			});
+		});
 	});
 	// a file dropped outside the list must not open in the browser
 	window.addEventListener('dragover', function (e) { e.preventDefault(); });
@@ -1410,8 +1504,9 @@
 	// ================================================================== recycle bin
 
 	function showTrash() {
+		state.seq++;
 		state.view = 'trash';
-		state.sel.clear();
+		clearList();
 		renderShares();
 		crumbs();
 		toolbar();
@@ -1468,7 +1563,9 @@
 	// ================================================================== log (globeadmin)
 
 	function showLog() {
+		state.seq++;
 		state.view = 'log';
+		clearList();
 		renderShares();
 		crumbs();
 		toolbar();

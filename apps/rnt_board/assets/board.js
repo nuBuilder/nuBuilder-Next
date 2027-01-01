@@ -4,8 +4,8 @@
 	var boot = JSON.parse(document.body.getAttribute('data-boot'));
 	var $ = function (id) { return document.getElementById(id); };
 	var STATUS = { approval: 'waiting for approval', reserved: 'reserved', out: 'out', returned: 'returned', service: 'in service' };
-	var DAY = 864e5, WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-	var from = monday(boot.today), days = boot.days, data = null, free = null, sel = null, asked = 0;
+	var MAX_FREE = 56, DAY = 864e5, WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+	var from = monday(boot.today), days = boot.days, data = null, free = null, freeIds = {}, sel = null, asked = 0;
 
 	if (document.documentElement.getAttribute('data-theme') === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-bs-theme', 'dark');
 
@@ -22,7 +22,7 @@
 		var n = ++asked;
 		unpick();
 		NuPage.fetch(boot.data + '&from=' + from + '&days=' + days).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || j.error || r.status); return j; }); })
-			.then(function (j) { if (n !== asked) return; data = j; $('error').hidden = true; categories(); draw(); })
+			.then(function (j) { if (n !== asked) return; data = j; $('error').hidden = true; searchFree(); categories(); draw(); })
 			.catch(function (e) { if (n !== asked) return; $('error').textContent = 'The board could not be loaded: ' + e.message; $('error').hidden = false; });
 	}
 	function categories() {
@@ -43,6 +43,13 @@
 	function barsOf(id) { return data.bars.filter(function (b) { return b.machine === id; }); }
 	function isFree(id, a, b) { return barsOf(id).every(function (x) { return x.status === 'returned' || x.end < a || x.from > b; }); }
 
+	// "Who is free?" stays the answer for its days when the board shows other weeks: the contracts of those days are not loaded then
+	function searchFree() {
+		if (!free || num(free[0]) < num(data.from) || num(free[1]) > num(data.from) + data.days - 1) return;
+		freeIds = {};
+		data.machines.forEach(function (m) { if (isFree(m.id, free[0], free[1])) freeIds[m.id] = true; });
+	}
+
 	function draw() {
 		var head = $('board').tHead, body = $('board').tBodies[0], foot = $('board').tFoot, a = num(data.from), cat = $('category').value, br = $('branch') ? $('branch').value : '', q = $('search').value.trim().toLowerCase();
 		var last = add(data.from, data.days - 1), f = data.from;
@@ -54,7 +61,7 @@
 		var list = data.machines.filter(function (m) {
 			if (cat && m.category !== cat || br && m.branch !== br) return false;
 			if (q && (m.number + ' ' + m.name).toLowerCase().indexOf(q) < 0 && !barsOf(m.id).some(function (b) { return (b.customer + ' ' + b.number).toLowerCase().indexOf(q) >= 0; })) return false;
-			return !free || isFree(m.id, free[0], free[1]);
+			return !free || freeIds[m.id];
 		});
 		var group = null;
 		list.forEach(function (m) {
@@ -134,8 +141,11 @@
 	function unpick() { if (sel) sel.box.remove(); sel = null; if ($('pick')) $('pick').hidden = true; }
 
 	// ---------------------------------------------------------------- controls
-	$('days').value = ['14', '28', '56'].indexOf(String(days)) >= 0 ? String(days) : '28';
-	days = +$('days').value;
+	// the period of the page's settings may be another one than 2, 4 or 8 weeks: it gets an entry of its own
+	if (!Array.prototype.some.call($('days').options, function (o) { return +o.value === days; })) {
+		$('days').add(new Option(days % 7 ? days + ' days' : days / 7 + (days === 7 ? ' week' : ' weeks'), days), Array.prototype.filter.call($('days').options, function (o) { return +o.value > days; })[0] || null);
+	}
+	$('days').value = String(days);
 	$('prev').addEventListener('click', function () { from = add(from, -7); load(); });
 	$('next').addEventListener('click', function () { from = add(from, 7); load(); });
 	$('now').addEventListener('click', function () { from = monday(boot.today); load(); });
@@ -144,11 +154,16 @@
 	$('search').addEventListener('input', function () { if (data) { unpick(); draw(); } });
 	$('freeFrom').min = $('freeTo').min = boot.today;
 	$('freeFrom').addEventListener('change', function () { $('freeTo').min = this.value || boot.today; if ($('freeTo').value < this.value) $('freeTo').value = this.value; });
+	['freeFrom', 'freeTo'].forEach(function (i) { $(i).addEventListener('input', function () { $('freeTo').setCustomValidity(''); }); });
 	$('freeForm').addEventListener('submit', function (e) {
 		e.preventDefault();
 		var a = $('freeFrom').value, b = $('freeTo').value;
 		if (b < a) b = $('freeTo').value = a;
-		if (num(b) - num(a) > 50) b = $('freeTo').value = add(a, 50);   // the answer needs every day of the period on the board
+		if (num(b) - num(a) >= MAX_FREE) {                               // the answer needs every day of the period on the board
+			$('freeTo').setCustomValidity('At most ' + MAX_FREE + ' days (8 weeks): until ' + show(add(a, MAX_FREE - 1)) + ' at the latest. For a longer rental, look at the periods one after the other.');
+			$('freeTo').reportValidity();
+			return;
+		}
 		free = [a, b];
 		from = monday(a); days = Math.max(days, num(b) - num(from) + 1);
 		load();

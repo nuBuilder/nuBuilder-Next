@@ -8,9 +8,12 @@
 	if (on) {
 		navigator.serviceWorker.register(sw).catch(function () { /* blocked by the browser: the app works without */ });
 	} else {
-		// switched off in Branding: a worker of earlier days removes itself (its new script answers "off")
-		navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
-		if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf('nunext-') === 0) caches.delete(k); }); });
+		// switched off in Branding: only this installation's worker and cache go – the same address may serve other installations and programs
+		// (caches of earlier versions are named without the folder: the worker sorts them out when it is switched on again)
+		var scope = new URL('.', new URL(sw, document.baseURI)).href, own = 'nunext:' + new URL(scope).pathname + ':';
+		var ignore = function () { /* storage blocked by the browser: nothing to remove */ };
+		navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { if (r.scope === scope) r.unregister(); }); }).catch(ignore);
+		if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf(own) === 0) caches.delete(k); }); }).catch(ignore);
 		return;
 	}
 	var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;

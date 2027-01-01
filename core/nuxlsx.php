@@ -177,6 +177,13 @@ final class NuXlsx
 
 	// ================================================================= helpers (also used by NuXlsxSheet)
 
+	/** Text that is a plain number (no leading zeros, a point as decimal sign) as a number, anything else unchanged. */
+	public static function numberFromText(string $v): string|int|float
+	{
+		if (!preg_match('/^-?(0|[1-9]\d{0,14})(\.\d{1,10})?$/', $v)) return $v;
+		return str_contains($v, '.') ? (float)$v : (int)$v;
+	}
+
 	/** XML text: escaped, invalid XML characters removed. */
 	public static function esc(string $s): string
 	{
@@ -771,8 +778,7 @@ final class NuXlsxSheet
 
 	private function value(mixed $v): mixed
 	{
-		if ($this->numbers && is_string($v) && preg_match('/^-?(0|[1-9]\d{0,14})(\.\d{1,10})?$/', $v)) return str_contains($v, ".") ? (float)$v : (int)$v;
-		return $v;
+		return $this->numbers && is_string($v) ? NuXlsx::numberFromText($v) : $v;
 	}
 
 	private static function kind(mixed $v): string

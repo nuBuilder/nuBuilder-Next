@@ -16,6 +16,7 @@ defined('NU_ROOT') || exit;
 final class NuXlsxStream
 {
 	public const MAX_ROWS = 1048576;
+	private const WRAP = "\0wrap";
 
 	/** @var list<array{name: string, file: string, rows: int, cols: int, widths: array<int, int>}> */
 	private array $sheets = [];
@@ -32,6 +33,10 @@ final class NuXlsxStream
 	private string $title = '';
 	private string $baseName = '';
 	private int $part = 1;
+	/** exports of lists (asList) */
+	private bool $list = false;
+	private string $subject = '';
+	private string $company = '';
 
 	public function __destruct()
 	{
@@ -44,6 +49,15 @@ final class NuXlsxStream
 		if (!class_exists('ZipArchive')) throw new RuntimeException('NuXlsxStream: the PHP extension zip is missing');
 		$this->title = $title;
 		$this->xf[''] = 0;
+	}
+
+	/** For exports of lists: text that is a plain number becomes a number, text with line breaks is wrapped, the header is bold without a fill. */
+	public function asList(string $subject = '', string $company = ''): self
+	{
+		$this->list = true;
+		$this->subject = $subject;
+		$this->company = $company;
+		return $this;
 	}
 
 	/** Starts a sheet: header titles and a number format per column ('' = General, 'text' = @). */
@@ -75,6 +89,10 @@ final class NuXlsxStream
 		foreach ($values as $v) {
 			$c++;
 			$st = $this->colStyles[$c - 1] ?? 0;
+			if ($this->list && is_string($v)) {
+				$v = NuXlsx::numberFromText($v);
+				if ($st === 0 && is_string($v) && str_contains($v, "\n")) $st = $this->styleFor(self::WRAP);
+			}
 			$cell = $this->cell($v, $c, $r, $st, $s['widths']);
 			if ($cell !== '') $xml .= $cell;
 		}
@@ -271,10 +289,11 @@ final class NuXlsxStream
 		$now = gmdate('Y-m-d\TH:i:s\Z');
 		$zip->addFromString('docProps/core.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
 			. '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-			. ($this->title !== '' ? '<dc:title>' . NuXlsx::esc($this->title) . '</dc:title>' : '')
+			. ($this->title !== '' ? '<dc:title>' . NuXlsx::esc($this->title) . '</dc:title>' : '') . ($this->subject !== '' ? '<dc:subject>' . NuXlsx::esc($this->subject) . '</dc:subject>' : '')
 			. '<dcterms:created xsi:type="dcterms:W3CDTF">' . $now . '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' . $now . '</dcterms:modified></cp:coreProperties>');
 		$zip->addFromString('docProps/app.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
-			. '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>nuBuilder Next</Application></Properties>');
+			. '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>nuBuilder Next</Application>'
+			. ($this->company !== '' ? '<Company>' . NuXlsx::esc($this->company) . '</Company>' : '') . '</Properties>');
 		if (!$zip->close()) throw new RuntimeException('NuXlsxStream: cannot write the zip');
 	}
 
@@ -282,10 +301,11 @@ final class NuXlsxStream
 	{
 		$builtin = ['0' => 1, '0.00' => 2, '#,##0' => 3, '#,##0.00' => 4, '0%' => 9, '0.00%' => 10, '@' => 49, 'yyyy-mm-dd' => 0, 'yyyy-mm-dd hh:mm:ss' => 0];
 		$numFmts = '';
-		$xfs = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>';
+		$xfs = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="' . ($this->list ? '0' : '2') . '" borderId="0" xfId="0" applyFont="1" applyFill="1"/>';
 		$custom = 164;
 		$nCustom = 0;
 		foreach ($this->numFmts as $f) {
+			if ($f === self::WRAP) { $xfs .= '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1"/></xf>'; continue; }
 			if (isset($builtin[$f]) && $builtin[$f] > 0) $id = $builtin[$f];
 			else { $id = $custom++; $nCustom++; $numFmts .= '<numFmt numFmtId="' . $id . '" formatCode="' . NuXlsx::esc($f) . '"/>'; }
 			$xfs .= '<xf numFmtId="' . $id . '" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>';

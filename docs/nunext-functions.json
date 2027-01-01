@@ -5023,7 +5023,7 @@
     "g": "form",
     "n": "nuSaveAction",
     "s": "nuSaveAction(close)",
-    "d": "Saves the record; nuSaveAction(true) = save and close.",
+    "d": "Saves the record; nuSaveAction(true) = save and close. While a save is under way another call sends nothing, and the form takes no input until the answer is there.",
     "r": "",
     "o": "nb",
     "e": "nuSaveAction(true);",

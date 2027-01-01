@@ -1577,3 +1577,125 @@ T.project_desc_fill = async (s) => {
 		expect(low.rows > 2.8 && low.rows < 3.3, 'low window keeps three rows: ' + JSON.stringify(low));
 	} finally { await p.setViewportSize({width: 1280, height: 900}); }
 };
+
+// File Manager: an answer that comes late belongs to its own file, not to the one that is open by then; saves go one after the other
+T.file_manager_late_answer = async (s) => {
+	if (!SITE) return 'skip';
+	const ga = s.ga;
+	let made = false, file = ''; const files = [];
+	try {
+		if (!sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'nufiles'")) {
+			await open(ga, 'index.php?p=filemanager');
+			await Promise.all([ga.waitForNavigation(), ga.click('#fmSetup')]);
+			made = true;
+		}
+		const fid = sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'nufiles' AND sfo_type = 'page'");
+		const set = JSON.parse(sql(`SELECT REPLACE(REPLACE(settings, CHAR(10), ' '), CHAR(9), ' ') FROM zzzzsys_nunext_page WHERE zzzzsys_nunext_page_id = '${fid}'`) || '{}');
+		const dir = set.shares.find(x => x.id === 'uploads').path;
+		fs.mkdirSync(dir, { recursive: true });
+		const other = path.join(dir, 'e2e_late_b.txt'); file = path.join(dir, 'e2e_late_a.txt');
+		fs.writeFileSync(file, 'text a\n'); fs.writeFileSync(other, 'text b\n'); files.push(other);
+		await open(ga, 'index.php?p=filemanager'); await ga.waitForSelector('#nufCrumbs', { state: 'attached' });
+		await ga.goto(ga.url().split('#')[0] + '#/uploads/'); await ga.reload(); await ga.waitForLoadState('networkidle');
+		const edit = async (name) => { const row = ga.locator('tbody tr', { hasText: name }).first(); await row.waitFor(); await row.locator('.nuf-c-size').dblclick(); await ga.waitForSelector('#nufEditor.show'); await ga.waitForFunction((n) => document.getElementById('nufEditorTitle').textContent.includes(n), name); await ga.waitForTimeout(500); };
+		const set1 = (v) => ga.evaluate((v) => document.querySelector('#nufEditor .CodeMirror').CodeMirror.setValue(v), v);
+		let hold = null, sends = 0;
+		await ga.route(/action=save/, async (r) => { sends++; const a = await r.fetch(); if (hold) await hold; await r.fulfill({ response: a }); });
+		// file a is saved, its answer comes when file b is open
+		let go; hold = new Promise((x) => { go = x; });
+		await edit('e2e_late_a'); await set1('changed a\n'); await ga.click('#nufSaveBtn'); await ga.waitForTimeout(300);
+		await ga.click('#nufEditorClose'); await ga.waitForSelector('.modal.show .btn-danger'); await ga.click('.modal.show .btn-danger'); await ga.waitForSelector('#nufEditor.show', { state: 'hidden' });
+		await ga.waitForTimeout(500); await edit('e2e_late_b'); await set1('changed b\n'); go(); hold = null; await ga.waitForTimeout(900);
+		expect(fs.readFileSync(file, 'utf8') === 'changed a\n' && await ga.isEnabled('#nufSaveBtn'), 'b counts as saved after the answer for a');
+		expect((await ga.evaluate(() => document.body.textContent)).includes('e2e_late_a.txt'), 'the message names another file');
+		// and b can be saved: its own checksum, no conflict; two saves one after the other
+		hold = new Promise((x) => setTimeout(x, 700)); sends = 0;
+		await ga.click('#nufSaveBtn'); await ga.waitForTimeout(100); await set1('changed b twice\n'); await ga.click('#nufSaveBtn'); await ga.waitForTimeout(2600);
+		expect(fs.readFileSync(other, 'utf8') === 'changed b twice\n' && sends === 2 && await ga.isDisabled('#nufSaveBtn'), 'two saves: ' + sends + ' ' + fs.readFileSync(other, 'utf8'));
+	} finally {
+		await ga.unroute(/action=save/).catch(() => {});
+		for (const x of files) fs.rmSync(x, { force: true });
+		if (file) fs.rmSync(file, { force: true });
+		if (made) {
+			const id = sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'nufiles'");
+			if (id) sql(`DELETE FROM zzzzsys_nunext_page WHERE zzzzsys_nunext_page_id = '${id}'; DELETE FROM zzzzsys_form WHERE zzzzsys_form_id = '${id}'; DROP TABLE IF EXISTS nufiles_log`);
+			fs.rmSync(path.join(SITE, 'custom/pages/nufiles/_data'), { recursive: true, force: true });
+		}
+	}
+};
+
+// File Manager: late, lost and partial answers – always the folder on the screen, nothing lost, and the user is told
+T.file_manager_slow_net = async (s) => {
+	if (!SITE) return 'skip';
+	const ga = s.ga;
+	let made = false, R = '', ph = null;
+	try {
+		if (!sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'nufiles'")) {
+			await open(ga, 'index.php?p=filemanager');
+			await Promise.all([ga.waitForNavigation(), ga.click('#fmSetup')]);
+			made = true;
+		}
+		const fid = sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'nufiles' AND sfo_type = 'page'");
+		const set = JSON.parse(sql(`SELECT REPLACE(REPLACE(settings, CHAR(10), ' '), CHAR(9), ' ') FROM zzzzsys_nunext_page WHERE zzzzsys_nunext_page_id = '${fid}'`) || '{}');
+		R = path.join(set.shares.find(x => x.id === 'uploads').path, 'e2e_slow');
+		fs.rmSync(R, { recursive: true, force: true });
+		for (const d of ['old', 'new']) fs.mkdirSync(path.join(R, d), { recursive: true });
+		const w = (f, v) => fs.writeFileSync(path.join(R, f), v), ex = (f) => fs.existsSync(path.join(R, f));
+		await open(ga, 'index.php?p=filemanager'); await ga.waitForSelector('#nufCrumbs', { state: 'attached' });
+		const at = async (d) => { await ga.goto(ga.url().split('#')[0] + '#/uploads/e2e_slow/' + d); await ga.reload(); await ga.waitForLoadState('networkidle'); await ga.waitForTimeout(300); };
+		const hash = (d) => ga.evaluate((d) => { location.hash = '#/uploads/e2e_slow/' + d; }, d);
+		const row = (n) => ga.locator('#nufRows tr', { hasText: n });
+		// the next folder loads slowly: nothing of the last one can be deleted
+		for (const d of ['old', 'new']) w(d + '/report.txt', d);
+		await at('old'); await row('report.txt').locator('input[type=checkbox]').check();
+		let hold = true;
+		await ga.route(/action=list/, async (r) => { if (hold) await new Promise((x) => setTimeout(x, 1500)); await r.continue(); });
+		await hash('new'); await ga.waitForTimeout(300);
+		expect(await row('report.txt').count() === 0 && !(await ga.isVisible('#nufDeleteBtn') && await ga.isEnabled('#nufDeleteBtn')), 'the old selection can be used while the new folder loads');
+		await row('report.txt').waitFor();
+		// a dialogue that stays open while the folder changes: the folder it names counts
+		hold = false; await row('report.txt').locator('input[type=checkbox]').check(); await ga.click('#nufDeleteBtn'); await ga.waitForSelector('.modal.show .nuf-dellist');
+		expect(/e2e_slow\/new/.test(await ga.textContent('.modal.show .modal-body')), 'the delete question does not name the folder');
+		await hash('old'); await ga.waitForTimeout(500); await ga.click('.modal.show .btn-danger'); await ga.waitForTimeout(900);
+		expect(ex('old/report.txt') && !ex('new/report.txt'), 'deleted in the other folder');
+		await ga.unroute(/action=list/);
+		// the answer of an old search comes after the one of a new search
+		w('old/find_me_old.txt', '1'); w('new/find_me_new.txt', '1'); await at('old'); let first = true;
+		await ga.route(/action=search/, async (r) => { const f = first; first = false; const a = await r.fetch(); if (f) await new Promise((x) => setTimeout(x, 1500)); await r.fulfill({ response: a }); });
+		const find = async () => { await ga.fill('#nufSearch', 'find_me'); await ga.press('#nufSearch', 'Enter'); };
+		await find(); await ga.waitForTimeout(200); await hash('new'); await ga.waitForTimeout(600); await find(); await ga.waitForTimeout(2000);
+		expect(/find_me_new/.test(await ga.textContent('#nufRows')) && !/find_me_old/.test(await ga.textContent('#nufRows')), 'results of the old search');
+		await ga.unroute(/action=search/);
+		// the last answer of an upload is lost: the file is there once and shown as done
+		await at('new'); let k = 0;
+		await ga.route(/action=upload_chunk/, async (r) => { if (++k === 1) { await r.fetch(); return r.abort('connectionreset'); } return r.continue(); });
+		await ga.setInputFiles('#nufFileInput', { name: 'lost.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+		await ga.waitForSelector('#nufUploadList .bg-success');
+		expect(k === 2 && ex('new/lost.txt') && !ex('new/lost (2).txt') && await ga.locator('#nufUploadList .bg-danger').count() === 0, 'lost answer: ' + k);
+		expect(/e2e_slow\/new/.test(await ga.textContent('#nufUploadList .nuf-up-place')), 'the uploads do not name their folder');
+		await ga.unroute(/action=upload_chunk/);
+		// one of two files is gone by the time of the move: the other one is moved and logged, the user is told
+		for (const f of ['m1.txt', 'm2.txt']) w('new/' + f, f);
+		await at('new'); for (const f of ['m1.txt', 'm2.txt']) await row(f).locator('input[type=checkbox]').check();
+		await ga.click('#nufDeleteBtn'); await ga.waitForSelector('.modal.show .nuf-dellist'); fs.rmSync(path.join(R, 'new/m1.txt')); await ga.click('.modal.show .btn-danger');
+		await ga.waitForSelector('.modal.show .nuf-skipped'); expect(/m1\.txt/.test(await ga.textContent('.modal.show .nuf-skipped')) && !ex('new/m2.txt'), 'partly done');
+		expect(sql("SELECT COUNT(*) FROM nufiles_log WHERE path LIKE '%e2e_slow/new/m2.txt'") === '1', 'not logged');
+		await ga.keyboard.press('Escape'); await ga.waitForSelector('.modal.show', { state: 'hidden' });
+		// phone: every button has a name, the closed side bar takes no focus
+		ph = await ga.context().browser().newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, storageState: await ga.context().storageState() });
+		const q = await ph.newPage(); await q.goto(ga.url()); await q.waitForLoadState('networkidle'); await q.waitForTimeout(500);
+		const bad = await q.evaluate(() => [...document.querySelectorAll('.nuf-app button')].filter(b => getComputedStyle(b).visibility === 'visible' && b.offsetWidth && !(b.getAttribute('aria-label') || b.title || b.innerText.trim())).map(b => b.id || b.className));
+		expect(!bad.length, 'no name: ' + bad.join(', '));
+		expect(await q.evaluate(() => getComputedStyle(document.getElementById('nufSide')).visibility) === 'hidden', 'the closed side bar can be reached');
+	} finally {
+		if (ph) await ph.close().catch(() => {});
+		for (const r of [/action=list/, /action=search/, /action=upload_chunk/]) await ga.unroute(r).catch(() => {});
+		if (R) fs.rmSync(R, { recursive: true, force: true });
+		if (!made && SITE) sql("DELETE FROM nufiles_log WHERE path LIKE '%e2e_slow%'");
+		if (made) {
+			const id = sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'nufiles'");
+			if (id) sql(`DELETE FROM zzzzsys_nunext_page WHERE zzzzsys_nunext_page_id = '${id}'; DELETE FROM zzzzsys_form WHERE zzzzsys_form_id = '${id}'; DROP TABLE IF EXISTS nufiles_log`);
+			fs.rmSync(path.join(SITE, 'custom/pages/nufiles/_data'), { recursive: true, force: true });
+		}
+	}
+};

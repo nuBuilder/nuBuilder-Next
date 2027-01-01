@@ -2622,7 +2622,6 @@
     "e7a2beaa827f": "<strong>Ikona</strong>: logo na białym kwadracie, gdy włączone jest <em>Użyj logo jako ikony przeglądarki</em>; w przeciwnym razie ikona nuBuilder Next.",
     "6d41b7e63990": "<strong>Skróty</strong>: długie przytrzymanie ikony wyświetla pierwsze ulubione użytkownika ze strony startowej.",
     "2afa1a40c825": "<strong>Offline</strong>: strony i dane zawsze pochodzą z serwera – nic nie jest przechowywane na urządzeniu do odczytu. Bez połączenia aplikacja zamiast błędu przeglądarki pokazuje krótką stronę z przyciskiem <em>Spróbuj ponownie</em>.",
-    "6409e1a7a84f": "<strong>Przełącznik</strong>: <em>Aplikacja do zainstalowania</em> na tej stronie (domyślnie włączone). Po wyłączeniu przeglądarki nie oferują już instalacji, a zainstalowana wcześniej aplikacja usuwa przechowywane pliki przy następnym otwarciu.",
     "a9064bad224a": "Instalacja wymaga HTTPS (lub własnego komputera serwera). Każda instalacja we własnym folderze instaluje się jako osobna aplikacja. Aktualizacje nie wymagają niczego: nowa wersja przynosi nowe pliki, a stare są usuwane.",
     "52b0a38f2394": "Zobacz też: <a1>Motywy</a1> · <a2>Motywy i CSS</a2>",
     "c3bb487b05fe": "Wygląd przycisków, pól, kart, list i formularzy – pięć wbudowanych motywów, własne, dla poziomu dostępu lub wybierane przez użytkowników.",
@@ -3775,7 +3774,6 @@
     "8ecbf192f249": "<b>Wydanie i zwrot</b> (`rnt_handover`), przygotowane z myślą o telefonie: lista kontrolna, stan, zdjęcia. Uszkodzona maszyna dostaje zlecenie robocze, a warsztat jest powiadamiany.",
     "06c2ff8ad952": "<b>Sprzęt</b>: zwijane ramki, obraz, kod QR otwierający rekord na telefonie, dokumenty oraz umowy i zlecenia robocze maszyny.",
     "d46c48a60be7": "<b>Faktury</b>: tworzone z umowy po zwrocie, pogrupowane według statusu z sumami częściowymi, PDF o jedno kliknięcie, dwie udostępnione <a1>tabele przestawne</a1>.",
-    "93a02f0b3cca": "<b>Tablica dostępności</b> (`rnt_board`), <a1>własna strona</a1>: jeden wiersz na maszynę, dni w poziomie. <em>Who is free?</em> pokazuje maszyny wolne w danym okresie; przeciągnięcie po wolnych dniach otwiera nową umowę z wypełnioną maszyną i dniami.",
     "ab341b5145fc": "<b>Przewodnik</b>: ma go każda rola (przycisk na stronie startowej przykładu, kafelek <em>Guided tour</em>). To lista kroków dla `nuNextTour()` w kodzie `rnt_home` – ta sama funkcja tworzy <a1>przewodnik po własnej aplikacji</a1>.",
     "7b1b58c5d740": "<b>Więcej</b>: <a1>reguły walidacji</a1>, <a2>dostęp do pól</a2>, podpowiedzi podczas pisania, <a3>kosz</a3>, <a4>własne pole użytkownika</a4> (oddział: magazyn widzi tylko własny), zapisany <a5>eksport danych</a5>, dwa raporty, pięć <a6>stron pomocy</a6> i <a7>projekt</a7> z notatkami.",
     "400a6694727e": "<b>Spacer po przykładzie</b>:",
@@ -3798,5 +3796,12 @@
     "32dfeed9f04e": "`page`: gdzie jest krok, jako zapytanie tego nuBuilder Next: `p=form&amp;f=orders` (lista) lub `p=form&amp;f=orders&amp;r=`identyfikator rekordu. Pominięte = strona poprzedniego kroku.",
     "08ec5b8109d8": "`tab`: tytuł karty formularza do otwarcia najpierw. `click`: selektor przycisku do naciśnięcia, gdy elementu jeszcze nie ma.",
     "8b697c493719": "Przewodnik kończy się przyciskiem <em>Zakończ</em>, przyciskiem <em>Zakończ przewodnik</em>, klawiszem <kbd>Esc</kbd> lub wylogowaniem. Użytkownik, który zejdzie z jego ścieżki, może go kontynuować z karty w rogu. Dobieraj kroki według poziomu dostępu i wymieniaj tylko strony, które użytkownicy tego poziomu mogą otworzyć.",
-    "c75bd16a0712": "Na stronach, które nie są formularzami, ta sama funkcja nazywa się `nuTourStart()`. W nuBuilder Forte nie ma żadnej z nich – sprawdź za pomocą `typeof nuNextTour === 'function'`."
+    "c75bd16a0712": "Na stronach, które nie są formularzami, ta sama funkcja nazywa się `nuTourStart()`. W nuBuilder Forte nie ma żadnej z nich – sprawdź za pomocą `typeof nuNextTour === 'function'`.",
+    "b5cc473c42f0": "<strong>Podczas zapisywania rekordu</strong> formularz nie przyjmuje danych, a drugie <em>Zapisz</em> nie jest wysyłane. Gdy trwa to dłużej, u góry pojawia się <em>Zapisywanie…</em>. Jeśli rekord zostanie odrzucony lub połączenie zostanie przerwane, formularz można od razu znowu edytować. ### 08-08-admin-tools.htm",
+    "8931f4ff32f4": "<strong>Usuwanie</strong>: pytanie podaje udział, folder i pliki. Gdy nie można użyć kosza (brak folderu, brak prawa zapisu), nic nie zostaje usunięte ani zastąpione przesłanym plikiem; menedżer plików o tym informuje. Tylko tam, gdzie udział nie ma kosza, pliki są usuwane trwale – pytanie także o tym mówi.",
+    "4522ec9f3d08": "<strong>Kilka plików naraz</strong>: gdy niektórych nie można przenieść, skopiować lub usunąć, pozostałe i tak są przetwarzane, a lista pokazuje, które pominięto i dlaczego. Jedna akcja przyjmuje do 5000 pozycji.",
+    "b42b719a824b": "<strong>ZIP</strong>: pliki o tej samej nazwie z różnych folderów (np. wyniki wyszukiwania) trafiają do archiwum razem ze swoimi folderami.",
+    "9f5e6c4c4758": "<strong>Przesyłane pliki</strong> trafiają do folderu, który był otwarty w chwili rozpoczęcia, także gdy w międzyczasie otworzysz inny; panel pokazuje ten folder. Po przerwaniu połączenia przesyłanie jest kontynuowane. ### 08-11-sample-data.htm",
+    "754c7d1b0170": "<b>Tablica dostępności</b> (`rnt_board`), <a1>własna strona</a1>: jeden wiersz na maszynę, dni w poziomie. <em>Who is free?</em> pokazuje maszyny wolne w okresie do 8 tygodni; przeciągnięcie po wolnych dniach otwiera nową umowę z wypełnioną maszyną i dniami. ### 09-08-branding.htm",
+    "6c0bcea25237": "<strong>Przełącznik</strong>: <em>Aplikacja do zainstalowania</em> na tej stronie (domyślnie włączone). Po wyłączeniu przeglądarki nie oferują już instalacji, a zainstalowana wcześniej aplikacja usuwa przechowywane pliki przy następnym otwarciu. Inne instalacje i programy pod tym samym adresem pozostają bez zmian."
 }

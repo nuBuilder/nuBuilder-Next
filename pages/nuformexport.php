@@ -33,15 +33,10 @@ nu_session_release();
 NuLog::write('browse_exported', $meta->code(), '', ['rows' => count($data['rows'])]);
 
 $cols  = array_values(NuPrintView::columns($data['columns'], $hash));   // nuPrintIncludeColumns() / ExcludeColumns() / IncludeHiddenColumns()
-$lines = [];
-foreach ($data['rows'] as $r) {
-	$line = [];
-	foreach ($cols as $c) $line[] = NuHtmlClean::cellText((string)$r['cells'][$c['index']]);   // text of HTML cells
-	$lines[] = $line;
-}
+$last  = null;
 $head = array_map(static fn($c) => NuHtmlClean::cellText((string)$c['title']), $cols);
 // Excel: ?fmt=xlsx from the print view's "Export Excel"
-if (($_GET['fmt'] ?? '') === 'xlsx' && !empty($data['totals']) && $lines) {
+if (($_GET['fmt'] ?? '') === 'xlsx' && !empty($data['totals']) && $data['rows']) {
 	// the row of totals as the last line (not in CSV: it would come back as a record on a re-import); a sum is the bare number, others carry their name
 	$line = []; $any = false;
 	foreach ($cols as $c) {
@@ -49,8 +44,19 @@ if (($_GET['fmt'] ?? '') === 'xlsx' && !empty($data['totals']) && $lines) {
 		$line[] = $tt ? ($tt['fn'] === 'sum' ? $tt['text'] : $tt['label'] . ': ' . $tt['text']) : '';
 		$any = $any || $tt;
 	}
-	if ($any) $lines[] = $line;
+	if ($any) $last = $line;
 }
+// one line at a time, and each row is given back once it is written: no second copy of a large list
+$lines = (static function () use (&$data, $cols, $last): Generator {
+	foreach (array_keys($data['rows']) as $i) {
+		$r = $data['rows'][$i];
+		unset($data['rows'][$i]);
+		$line = [];
+		foreach ($cols as $c) $line[] = NuHtmlClean::cellText((string)$r['cells'][$c['index']]);   // text of HTML cells
+		yield $line;
+	}
+	if ($last !== null) yield $last;
+})();
 [$head, $lines] = NuListExport::onlyColumns($head, $lines);   // ?cols= – the columns left in the print view (× hides one)
 if (($_GET['fmt'] ?? '') === 'xlsx') NuListExport::writeXlsx($meta->code() ?: 'export', $meta->description() ?: $meta->code(), $head, $lines,
 	$state['q'] !== '' ? t('search') . ': ' . $state['q'] : '');

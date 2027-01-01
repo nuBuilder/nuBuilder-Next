@@ -76,6 +76,30 @@
 			boxWidth: Math.min(480, window.innerWidth - 24) + 'px', type: 'orange', buttons: {open: {text: M.net_open, btnClass: 'btn-orange', action: open}, cancel: {text: M.cancel}}});
 	}
 
+	// One save at a time: until the answer is there the form takes no input (inert) – what is typed then would be neither in this save nor
+	// on the page that opens after it – and another Save is not sent: it would add a new record a second time. Save & Close and a page
+	// to go to, asked for meanwhile, count for the running save.
+	function lockForm(at) {
+		var f = g('nuEditForm');
+		N.saving = {close: false, then: null, at: at || null, timer: setTimeout(function () {
+			if ($('#nuSavingNote').length) return;
+			$('<div id="nuSavingNote" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span></div>').append($('<span>').text(M.saving)).appendTo('body');
+		}, 400)};
+		if (f) f.inert = true;
+		$('#nuSaveButton').prop('disabled', true);
+	}
+	function unlockForm() {
+		var s = N.saving, f = g('nuEditForm');
+		if (!s) return;
+		N.saving = null;
+		clearTimeout(s.timer);
+		$('#nuSavingNote').remove();
+		if (f) f.inert = false;
+		$('#nuSaveButton').prop('disabled', false);
+		if (s.at && s.at.isConnected && (!document.activeElement || document.activeElement === document.body)) { try { s.at.focus({preventScroll: true}); } catch (x) { /* not focusable any more */ } }
+	}
+	window.addEventListener('pageshow', function (e) { if (e.persisted) unlockForm(); });      // back to this page from the browser's memory
+
 	/** Messages of After Save / After Delete, shown by the next page (370-start.js). */
 	function keepErrors(res) {
 		if (!res.errors || !res.errors.length) return false;
@@ -84,8 +108,9 @@
 	}
 
 	api('nuSaveAction', function (close) {      // nuBuilder: nuSaveAction(true) = Save & Close (back to the previous breadcrumb)
-		syncEditors();
 		var then = N.afterSave; N.afterSave = null;       // set by the leave dialog: where to go after a successful save
+		if (N.saving) { if (close === true) N.saving.close = true; if (then) N.saving.then = then; return; }
+		syncEditors();
 		var incomplete = $('#nuEditForm input[data-nu-format^="T|"]').filter(function () {
 			if (this.closest('.nuSubformRow.nuRowDeleted')) return false;
 			applyFormat(this, false);
@@ -100,6 +125,10 @@
 			try { el0.focus(); } catch (x) { /* ignore */ }
 			return;
 		}
+		// leave the field: its change is taken over before the values are read (the locked form would do it after that)
+		var at = document.activeElement;
+		if (at && at !== document.body && g('nuEditForm') && g('nuEditForm').contains(at)) at.blur(); else at = null;
+		if (N.saving) return;                                               // code of the field saved by itself
 		if (window.nuBeforeSaveGlobal) {                                    // nuBuilder: the global hook (Setup → header) first, false cancels
 			var okG;
 			try { okG = window.nuBeforeSaveGlobal(); } catch (x) { reportError(x.message, 'nuBeforeSaveGlobal'); return; }
@@ -134,14 +163,16 @@
 			if (pre.errors.length) { btn.prop('disabled', false); nuDisplayError({errors: pre.errors}); return; }
 		}
 		var ticket = null;
-		var send = function () { ticket = saveTicket(payload); call('save', payload).then(function (res) {
-			btn.prop('disabled', false);
+		var send = function () { ticket = saveTicket(payload); lockForm(at); call('save', payload).then(function (res) {
+			var s = N.saving || {};
+			if (s.close) close = true;
+			if (s.then) then = s.then;
+			if (!res.ok) unlockForm();                                         // saved: locked until the next page is there
 			if (!res.ok && res.saved_before) { savedBefore(res.saved_before); return; }
 			if (!res.ok && res.conflict) { N.afterSave = then; showConflict(res.conflict, close); return; }
 			if (!res.ok && res.rules_warn && res.rules_warn.length && !(res.errors || []).length && window.nuNextRules) {   // warnings: save anyway?
 				window.nuNextRules.askWarnings(res.rules_warn, function () {
 					payload.rules_ok = (payload.rules_ok || []).concat(res.rules_warn.map(function (w) { return w.id; }));
-					btn.prop('disabled', true);
 					send();
 				});
 				return;
@@ -165,16 +196,17 @@
 			};
 			if (N.lookup && N.is_new && window.parent !== window && window.parent.nuNextLookupChosen) {   // added from a lookup: choose it
 				afterSaveNow();
+				unlockForm();
 				try { window.parent.nuNextLookupChosen(N.lookup, res.record_id); return; } catch (x) { reportError(x.message, 'lookup'); }
 			}
-			if (then) { afterSaveNow(); if (typeof then === 'function') then(); else window.location.href = then; return; }
+			if (then) { afterSaveNow(); unlockForm(); if (typeof then === 'function') then(); else window.location.href = then; return; }
 			if (close === true) {
 				afterSaveNow();
 				var stay = false;                                              // nuBuilder: nuCloseAfterSaveGlobal() returning false keeps the form open
 				if (typeof window.nuCloseAfterSaveGlobal === 'function') { try { stay = window.nuCloseAfterSaveGlobal(true) === false; } catch (x) { reportError(x.message, 'nuCloseAfterSaveGlobal'); } }
 				var bc = N.breadcrumbs || [];
 				if (!stay) for (var bi = bc.length - 2; bi >= 0; bi--) if (bc[bi].url) { window.location.replace(bc[bi].url); return; }
-				if (stay) return;
+				if (stay) { unlockForm(); return; }
 			}
 			// nuBuilder runs nuAfterSaveGlobal / nuAfterSave on the rebuilt form: the reloaded page calls them after nuOnLoad
 			var openId = res.open_id !== undefined && res.open_id !== null ? String(res.open_id) : res.record_id;   // nuReturnNewRecord() in After Save
@@ -185,11 +217,11 @@
 			u.searchParams.set('saved', '1');
 			window.location.replace(u.toString());
 		}, function (err) {
-			btn.prop('disabled', false);
+			unlockForm();
 			if (!err.nuNet) { nuMessage([esc(err.message)]); return; }
 			if (!lostSaves.some(function (l) { return l.id === ticket.id; })) lostSaves.push(ticket);
-			noConnection(function () { btn.prop('disabled', true); send(); });
-		}); };
+			noConnection(send);
+		}).catch(function (x) { unlockForm(); throw x; }); };
 		send();
 	});
 
@@ -233,6 +265,7 @@
 	}
 
 	api('nuDeleteAction', function () {
+		if (N.saving) return;
 		$.confirm || typeof window.nuConfirmAsk === 'function' ? confirmDelete() : (window.confirm(M.delete_confirm) && doDelete());
 	});
 	function confirmDelete() {

@@ -191,7 +191,7 @@ final class NuApiRecords
 		if ($s === '') return $default ? array_keys($subs) : [];
 		if ($s === 'none') return [];
 		if ($s === 'all' || $s === 'subforms') return array_keys($subs);
-		$want = array_values(array_filter(array_map('trim', explode(',', $s))));
+		$want = array_values(array_unique(array_filter(array_map('trim', explode(',', $s)))));
 		$bad = array_diff($want, array_keys($subs));
 		if ($bad) throw new NuApiError(422, 'Unknown sub-form(s).', array_fill_keys($bad, 'not a sub-form of this form'));
 		return $want;
@@ -204,7 +204,7 @@ final class NuApiRecords
 		if ($s === '') return [];
 		$lookups = array_keys(array_filter(self::fields($meta), static fn($f) => $f[0]['sob_all_type'] === 'lookup' && !NuFieldAccess::masked($f[0])));
 		if ($s === 'all') return $lookups;
-		$want = array_values(array_filter(array_map('trim', explode(',', $s))));
+		$want = array_values(array_unique(array_filter(array_map('trim', explode(',', $s)))));
 		$bad = array_diff($want, $lookups);
 		if ($bad) throw new NuApiError(422, 'Not a lookup field.', array_fill_keys($bad, 'not a lookup field of this form'));
 		return $want;

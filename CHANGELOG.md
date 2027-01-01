@@ -3,6 +3,32 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1749 – Release gate
+- Full test suite for everything since 0.8.1744: saving a record once at a time, offline copies per installation, large exports with little memory, and the File Manager (always the right file, nothing lost, clear messages for partly finished actions).
+- Help: the new passages in all ten languages.
+
+## 0.8.1748 – File Manager: always the right file, nothing lost
+- File Manager: while the next folder loads, nothing of the last one stays selected or on the screen, and every action works on the share and folder it was started in – also when the page shows another one meanwhile. Before, a quick Delete could hit a file of the same name in the other folder. Late answers of an older search or listing are ignored.
+- File Manager: the question before deleting names the share, the folder and all files.
+- File Manager: when the recycle bin cannot be used, nothing is deleted or replaced, and a message says so. Before, files were deleted for good in that case.
+- File Manager: two people saving the same file at the same moment: the second one gets the conflict message. When an older version cannot be kept, the user is told.
+- File Manager: an upload that replaces a file puts the old one into the recycle bin first and no longer touches other files next to it.
+- File Manager: files with the same name from different folders are all put into a ZIP (with their folders).
+- File Manager: an upload whose last answer got lost is shown as done; folders that could not be created are tried again; empty folders are uploaded too; the panel shows the target folder.
+- File Manager: when some of several files cannot be moved, copied or deleted, the others are, each one is logged at once, and a list shows what was left out and why. A copy that is stopped leaves nothing half done.
+- File Manager: a clear message above 5,000 entries; the phone buttons have names for screen readers; the closed side bar is skipped by the keyboard; large folders refresh faster.
+- Development notes: a list of checks for reviews (late, lost, simultaneous and half done requests).
+
+## 0.8.1747 – One save at a time, separate installations, exports with less memory
+- **Saving forms:** one save at a time. Save pressed twice on a slow connection no longer adds a second record, and the form takes no input until the answer is there – entries typed meanwhile were lost
+  without a warning before. *Saving…* is shown when it takes longer; after a refusal or a lost connection the form can be edited again at once.
+- **Installable app:** several installations at the same address keep their own offline page and notifications when one of them is updated or has the app switched off.
+- **Exports of lists** (CSV and Excel) are written row by row: 50,000 rows need far less memory; an Excel export of that size ran out of memory with PHP's usual limit before.
+- File Manager: the answer to a save that comes late belongs to its own file, also when another one is open by then; saves go one after the other.
+- Rental sample, availability board: *Who is free?* stays right when other weeks are shown, periods over 8 weeks are refused with an explanation instead of being cut, and a default period of any length is used.
+- REST API: a lookup or sub-form named twice in `expand` / `include` gives the same answer as once.
+- Ctrl+K: screen readers no longer hear of an entry that is gone when nothing is found.
+
 ## 0.8.1746 – Build script for the rental sample: remaining notes of the code analysis
 - Development: remaining notes of the code analysis in the build script of the rental sample are dealt with. The sample itself is unchanged.
 

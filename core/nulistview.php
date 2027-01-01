@@ -610,7 +610,7 @@ final class NuListView
 		if ($advChips) $filterText[t('as_title')] = implode(' · ', $advChips);
 		$exportRoute = $_GET['p'] ?? $L['route'];
 		NuListExport::handle($L['form'], $L['title'], $exportCols,
-			static fn(int $limit) => $db->page($selSql . $from, array_merge($selParams, $params), $order, $limit, 0), NuListExport::filterText($filterText));
+			static fn(int $limit) => $db->pageRows($selSql . $from, array_merge($selParams, $params), $order, $limit), NuListExport::filterText($filterText));
 
 		$total = (int)$db->value('SELECT COUNT(*)' . $from, $params);
 		$pages = (int)max(1, ceil($total / $per));

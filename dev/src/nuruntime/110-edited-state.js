@@ -6,7 +6,7 @@
 		if (el.id) fieldError(el, '');
 		if (!N.edited) callHook('nuOnSetSaved', false);                     // nuBuilder: nuSetSaved(false) when the record gets edited
 		N.edited = true;
-		$('#nuSaveButton').addClass('nuSaveEdited').prop('disabled', false);   // a change makes the record saveable again
+		$('#nuSaveButton').addClass('nuSaveEdited').prop('disabled', !!N.saving);   // a change makes the record saveable again
 		var row = el.closest ? el.closest('.nuSubformRow') : null;
 		if (row) {
 			row.classList.add('nuRowEdited');

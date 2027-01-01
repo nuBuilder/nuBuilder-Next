@@ -98,6 +98,18 @@ run again; the runner itself repeats a test once, and says so, when only the bro
 8. `php dev/inspect.php <site> ../nunext.zip`, then send **both** `../nunext.zip` and `../nunext-dev.zip`; answer with a short
    summary of what changed (no step-by-step recap).
 
+### Reviewing code and testing (the owner, 1 Jan 2027)
+Green tests only show that things work when everything goes well, one step after the other. A review ("thorough review", before a gate of a new area) and
+the tests of every feature that saves, deletes, moves or loads data also go through this list – in the running program, not only in the code:
+1. **Late answer**: hold a request back (`page.route` + a pause) and go on working: other record, folder, search, file. The old answer must not touch the new place.
+2. **Changed place**: a dialogue stays open while the page below changes – the action must hit what the dialogue named.
+3. **Lost answer**: the server did the work, the browser never heard of it (`r.fetch()` then `r.abort()`) – the repeat must not do it twice nor report a failure.
+4. **Two at once**: double click, two tabs, two users at the same moment (two processes with a common start time).
+5. **Half done**: entry 2 of 3 fails; the disk is full; a folder is missing or read only – what is left, what is logged, what is the user told? Never delete for good
+   because the safe way is not available.
+6. **Same names and large numbers**: duplicates from different folders, upper / lower case, one more than the limit.
+Every finding gets a test of its own that fails on the old code. Examples: e2e save_one_at_a_time, file_manager_late_answer, file_manager_slow_net; "File Manager" in dev/tests/run.php.
+
 ### A new feature usually touches
 own tables → `NuSchema::TABLES` in core/nuinfra.php (bump `NuSchema::VERSION`; missing columns are added automatically) · a database
 step → `NuMigrate::steps()` + `NuMigrate::CHANGES` in core/nuupdate.php · a class-only file → `NU_AUTOLOAD` in core/nuapp.php · a page →
@@ -783,17 +795,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (January 2027, 0.8.1744)
+## Where things stand (January 2027, 0.8.1749)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1744 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1744 (tag, zip and signature checked 1 Jan 2027).
+Last gate 0.8.1749 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1744 (tag, zip and signature checked 1 Jan 2027).
 
 **Open with the owner** (27 Dec 2026):
 - nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1744 (fast releases, not pushed unless noted):
-- 0.8.1745 the builder of the rental sample as modules with imports instead of exec() (DeepSource: 400 findings): rental.py writes, rental_base.py (VERSION, CHANGES, tables, helpers), rental_data.py, rental_forms.py,
-  rental_rest.py; `python3 -B dev/samples/rental.py`, the JSON stayed the same byte for byte. Before a push with new Python files: `pylint --disable=C,R <files>` (pip, in a venv) – DeepSource checks file by file.
-- 0.8.1746 the rest of DeepSource's findings there: types (`mypy --check-untyped-defs dev/samples/rental.py` is clean), `# skipcq: BAN-B608` with the reason on lines that only write SQL text into the sample.
+Since the gate 0.8.1749: nothing yet.

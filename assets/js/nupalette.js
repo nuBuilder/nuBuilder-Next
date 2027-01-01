@@ -102,6 +102,7 @@
 		});
 	}
 	function mark() {
+		input.removeAttribute('aria-activedescendant');              // no hit: nothing is active
 		Array.prototype.forEach.call(list.querySelectorAll('[data-i]'), function (a) {
 			var on = Number(a.getAttribute('data-i')) === active;
 			a.classList.toggle('active', on);

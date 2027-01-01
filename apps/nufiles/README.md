@@ -14,6 +14,8 @@ Version 1.0.0 · page API 1 · part of nuBuilder Next since 0.8.479 (tested with
 - Preview of images, PDF, audio and video. Download of files, and of folders or a selection as a zip.
 - Zip and unzip, protected against zip-slip and zip bombs.
 - Log table of all changes (globeadmin view), recycle bin with automatic purge.
+- Nothing is lost half way: no usable recycle bin = nothing is deleted or replaced; entries of a batch succeed or fail one by one (the answer
+  holds `done` and `failed`); two saves at the same moment give the conflict message; a repeated last chunk of an upload gets the same answer again.
 - English and German ("du"; de-CH writes ss), light, dark and auto themes, small screens.
 
 ## Install

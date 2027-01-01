@@ -2,6 +2,21 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
+Up to the gate 0.8.1749, newest first:
+- 0.8.1749 release gate; help translations
+- 0.8.1748 nuFiles, second external review (A–D): client – `state.seq` / `clearList()` (only the last listing / search counts, nothing of the old folder stays), every action and drop keeps its share and folder
+  (`destination()`), delete question = node with share, folder, all names, `final=1` only when it said "for good"; `partly()` shows `failed`, `tooMany()` (boot.limits.paths = NufApi::MAX_PATHS). Server – `NufFs::each()`
+  (one entry after the other, STOP errors end the batch), `lock()` (flock in data/tmp: saves, upload tokens, names of a folder), `trashBox()` / `trashCopy()` (description first, err_trash_gone instead of
+  deleting), `receipt()` (`<token>.done`, one day), ZIP with folders for equal names. The log makes its table again when it was removed during a session. dev/forte builds from the same files.
+- 0.8.1747 findings of an external code review, checked in the browser first: one save at a time (180-save-delete-clone.js `lockForm()` / `unlockForm()`, `N.saving` {close, then, at, timer}: #nuEditForm inert
+  until the answer / the next page, the focused field is left before the values are read; #nuSavingNote after 400 ms), service worker caches named `nunext:<folder>:<version>` and only the own registration
+  removed (nupwa.js, core/nupwa.php), list exports row by row (`NuDB::pageRows()`, `NuListExport::handle` with a generator, `NuXlsxStream::asList()`), nuFiles editor: answers belong to their document
+  (`ed.doc` / `ed.asked`), rental board: free machines stay for other weeks, 8 weeks at most, own default period, REST: include / expand named twice. e2e save_one_at_a_time, pwa_neighbours, file_manager_late_answer.
+  Not done on purpose: batching sub-form reads of the REST API (37 ms for 200 records), an index for the board's bars.
+- 0.8.1746 the rest of DeepSource's findings there: types (`mypy --check-untyped-defs dev/samples/rental.py` is clean), `# skipcq: BAN-B608` with the reason on lines that only write SQL text into the sample.
+- 0.8.1745 the builder of the rental sample as modules with imports instead of exec() (DeepSource: 400 findings): rental.py writes, rental_base.py (VERSION, CHANGES, tables, helpers), rental_data.py, rental_forms.py,
+  rental_rest.py; `python3 -B dev/samples/rental.py`, the JSON stayed the same byte for byte. Before a push with new Python files: `pylint --disable=C,R <files>` (pip, in a venv) – DeepSource checks file by file.
+
 Up to the gate 0.8.1744, newest first:
 - 0.8.1744 release gate; `nuAnnounce()` in form code too (api() in 350-…js calls the one of nuapp.js) and in the function reference; help translations
 - 0.8.1743 accessibility audit (WCAG 2.2 AA): a11y.js runs the 2.2 rules (BEST=1 = best practices too). Rules for new code: keyboard focus = `outline: 2px solid var(--nu-kb)` (3:1; NuTheme adapts it), never outline: 0 without another

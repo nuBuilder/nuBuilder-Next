@@ -819,7 +819,7 @@ T.pwa_install = async (s) => {
 		const ctl = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return [!!navigator.serviceWorker.controller, r ? r.scope : '']; });
 		expect(ctl[0] && ctl[1].endsWith(new URL(BASE).pathname), 'worker controls the page, scope = folder: ' + ctl);
 		const cached = await p.evaluate(async () => { const ks = await caches.keys(); const urls = []; for (const k of ks) for (const r of await (await caches.open(k)).keys()) urls.push(r.url); return [ks, urls]; });
-		expect(cached[0].length === 1 && /^nunext-/.test(cached[0][0]), 'one cache: ' + cached[0]);
+		expect(cached[0].length === 1 && cached[0][0].startsWith('nunext:' + new URL(BASE).pathname + ':'), 'one cache: ' + cached[0]);
 		expect(cached[1].some(u => /p=pwa&a=offline/.test(u)) && !cached[1].some(u => /assets\/js\//.test(u)), 'only the offline page and its files cached: ' + cached[1]);
 		expect(!cached[1].some(u => /p=home|p=form|p=users/.test(u)), 'no page cached: ' + cached[1].filter(u => /index\.php/.test(u)).join(' '));
 		// offline: a page gives the offline page, not the browser's error
@@ -3146,4 +3146,32 @@ T.nav_toggler_small = async (s) => {
 		const r = await q.evaluate(() => { const b = document.querySelector('.navbar-toggler'); if (!b) return null; const x = b.getBoundingClientRect(); return { w: Math.round(x.width), h: Math.round(x.height) }; });
 		expect(r && r.w <= 46 && r.h <= 38 && r.w >= 32 && r.h >= 32, 'toggler size: ' + JSON.stringify(r));
 	} finally { await ctx.close(); }
+};
+
+// Several installations (and other programs) on one address: switching the app off removes only the own worker and cache, and a new
+// version of the worker leaves the caches of the others alone; a cache of earlier versions goes when it is the installation's own
+T.pwa_neighbours = async (s) => {
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const p = await login(GA[0], GA[1]); const sw = path.join(SITE, 'e2e_neighbour_sw.js');
+	try {
+		fs.writeFileSync(sw, "self.addEventListener('push', function () {});\n");
+		await p.evaluate(() => navigator.serviceWorker.ready);
+		const own = 'nunext:' + new URL(BASE).pathname + ':';
+		const state = () => p.evaluate(async () => [(await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname).sort(), (await caches.keys()).sort()]);
+		// a neighbour: a worker with a scope of its own, a cache of a current and one of an earlier version
+		await p.evaluate(async () => {
+			await navigator.serviceWorker.register('e2e_neighbour_sw.js', { scope: './neighbour/' });
+			for (const k of ['nunext:/neighbour/:abc', 'nunext-neighbour', 'other-app']) await (await caches.open(k)).put(new Request('/neighbour/index.php?p=pwa&a=offline'), new Response('x'));
+			await (await caches.open('nunext-mine')).put(new Request('index.php?p=pwa&a=offline&v=1'), new Response('x'));
+		});
+		await p.evaluate(async () => { const r = (await navigator.serviceWorker.getRegistrations()).find((x) => !/neighbour/.test(x.scope)); await r.unregister(); });
+		await open(p, 'index.php?p=home'); await p.waitForTimeout(1500);                // registered again: the activation tidies up
+		let st = await state();
+		expect(st[0].length === 2 && st[1].some((k) => k.startsWith(own)), 'own worker / cache: ' + JSON.stringify(st));
+		expect(['nunext:/neighbour/:abc', 'nunext-neighbour', 'other-app'].every((k) => st[1].includes(k)) && !st[1].includes('nunext-mine'), 'activation: ' + JSON.stringify(st[1]));
+		await p.route(/p=help/, async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace('name="nu-pwa" content="on"', 'name="nu-pwa" content="off"') }); });
+		await open(p, 'index.php?p=help'); await p.waitForTimeout(1200); st = await state();
+		expect(st[0].length === 1 && /neighbour/.test(st[0][0]), 'switched off: workers ' + st[0]);
+		expect(st[1].length === 3 && !st[1].some((k) => k.startsWith(own)), 'switched off: caches ' + st[1]);
+	} finally { await p.context().close(); fs.rmSync(sw, { force: true }); }
 };

@@ -216,13 +216,29 @@ final class NuDB
 	/** Appends ORDER BY + paging in the dialect of the current driver. */
 	public function page(string $sql, array $params, string $orderBy, int $limit, int $offset): array
 	{
+		return $this->all($this->pageSql($sql, $orderBy, $limit, $offset), $params);
+	}
+
+	/**
+	 * The same rows one after the other – for exports: PHP holds one row at a time, not an array of all. The query has run when this
+	 * returns. SQL Server allows no other query on the connection meanwhile: there the rows are read at once.
+	 * @return iterable<array<string, mixed>>
+	 */
+	public function pageRows(string $sql, array $params, string $orderBy, int $limit): iterable
+	{
+		$sql = $this->pageSql($sql, $orderBy, $limit, 0);
+		return $this->type === 'sqlsrv' ? $this->all($sql, $params) : $this->run($sql, $params);
+	}
+
+	private function pageSql(string $sql, string $orderBy, int $limit, int $offset): string
+	{
 		$limit  = max(1, $limit);
 		$offset = max(0, $offset);
 		if (trim($orderBy) !== '') $sql .= ' ORDER BY ' . self::uniqueOrder($orderBy);   // '' = no order (MySQL only – NuBrowse)
 		$sql   .= $this->type === 'sqlsrv'
 			? " OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY"
 			: " LIMIT $limit OFFSET $offset";
-		return $this->all($sql, $params);
+		return $sql;
 	}
 
 	/**

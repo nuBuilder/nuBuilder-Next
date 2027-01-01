@@ -179,6 +179,7 @@ page) for how to use it.
   password; *Act as user* to see the application as a user does, and *Test role* to try an admin role on a chosen user before handing it out; optionally administrators hand out only the access levels they hold themselves (on by default in new installations).
 - **Security** – login rate limit, password policy with a leaked-password check, sign-in only from allowed networks, field
   access per user group, records reachable only through a form's list (switchable per form), and a built-in Security check.
+- **One save at a time** – the form takes no input while it saves, and a second Save never adds a second record.
 - **Saving without a connection** – the entries stay in the open form, *Try again* sends them; a save whose answer got lost is not
   carried out twice; when the session ended meanwhile, sign in in another tab and save again.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).

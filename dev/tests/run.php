@@ -792,6 +792,18 @@ check('xlsx: numbers, dates, booleans typed', (bool)preg_match('/<c r="B2"[^>]*>
 	&& (bool)preg_match('/<c r="D2"[^>]*t="b"><v>1<\/v>/', $s1) && (bool)preg_match('/<c r="C3"[^>]*><v>46082\.427083/', $s1));
 $ss = $parts['xl/sharedStrings.xml'] ?? '';
 check('xlsx: text escaped, control characters removed', str_contains($ss, '&lt;b&gt;&amp;' . "\n" . 'x') && !str_contains($ss, "\x01"));
+// exports of lists, written row by row: numbers as numbers, text with line breaks wrapped, subject / company, header without a fill
+$xs = (new NuXlsxStream('List'))->asList('Search: x', 'E2E Ltd');
+$xs->sheet('List', ['Code', 'Number', 'Text']);
+$xs->row(['007', '12.5', "two\nlines"]);
+$xsf = (string)tempnam(sys_get_temp_dir(), 'nut');
+$xs->save($xsf);
+$xz = new ZipArchive(); $xz->open($xsf);
+$xsheet = (string)$xz->getFromName('xl/worksheets/sheet1.xml'); $xstyle = (string)$xz->getFromName('xl/styles.xml');
+check('xlsx list export: text stays text, numbers are numbers', str_contains($xsheet, '>007</t>') && str_contains($xsheet, '<c r="B2"><v>12.5</v>') && (bool)preg_match('/<c r="C2" s="(\d+)" t="inlineStr">/', $xsheet, $xm)
+	&& substr_count(explode('</cellXfs>', explode('<cellXfs', $xstyle)[1])[0], '<xf ') === (int)$xm[1] + 1 && str_contains($xstyle, 'wrapText="1"'), $xsheet);
+check('xlsx list export: subject and company', str_contains((string)$xz->getFromName('docProps/core.xml'), '<dc:subject>Search: x<') && str_contains((string)$xz->getFromName('docProps/app.xml'), '<Company>E2E Ltd<'));
+$xz->close(); unlink($xsf);
 check('xlsx: header frozen with autofilter', str_contains($s1, 'state="frozen"') && str_contains($s1, '<autoFilter ref="A1:D4"/>') && str_contains($wb, '_xlnm._FilterDatabase'));
 // 0.8.416: revised writer – _x escaping, 15 significant digits, recalculation, _xlfn., old dates as text, false removes a row style, merges
 $x2 = NuXlsx::create('T');
@@ -2088,6 +2100,67 @@ check('nucron.php update --status <job>', NuAutoUpdate::arguments(['--status', '
 // As nuBuilder Forte: text in front of a list query's SELECT is ignored, older names of time zones are accepted
 check('list query with a note in front of SELECT', NuBrowse::splitSelect('orders: SELECT a, b FROM t WHERE x = 1 ORDER BY b') == NuBrowse::splitSelect('SELECT a, b FROM t WHERE x = 1 ORDER BY b'));
 check('older time zone names', nu_timezone_ok('Asia/Calcutta') && nu_timezone_ok('US/Eastern') && nu_timezone_ok('Europe/Zurich') && !nu_timezone_ok('Nowhere/Town') && !nu_timezone_ok(''));
+
+// File Manager: nothing is lost when something goes wrong half way (its classes on throwaway folders)
+if (!defined('NU_PAGE')) define('NU_PAGE', true);
+foreach (['fs', 'config', 'guard', 'i18n'] as $l) require_once NU_ROOT . '/apps/nufiles/lib/' . $l . '.php';
+$T = sys_get_temp_dir() . '/nuf-' . bin2hex(random_bytes(5));
+foreach (['data/trash', 'data/versions', 'data/tmp', 's/north', 's/south', 's/to'] as $d) mkdir($T . '/' . $d, 0777, true);
+NufConfig::$dataDir = $T . '/data';
+$share = ['id' => 'x', 'root' => $T . '/s', 'trash' => true, 'type' => 'files', 'extensions' => [], 'deny' => [], 'hidden' => true, 'max_upload' => 1e9];
+$lim = ['zip_max_entries' => 5000, 'zip_max_mb' => 500, 'copy_max_mb' => 2000];
+$me = ['id' => '1', 'login' => 'me'];
+$put = static fn(string $f, string $v) => file_put_contents($T . '/s/' . $f, $v);
+$err = static function (callable $f): string { try { $f(); return ''; } catch (NufError $e) { return $e->key; } };
+foreach (['north', 'south'] as $d) { $put("$d/report.csv", $d); $put("$d/REPORT.csv", $d . '2'); }
+NufFs::zipTo($share, ['north/report.csv', 'south/report.csv', 'south/REPORT.csv', 'north/report.csv'], $T . '/z.zip', $lim);
+$z = new ZipArchive(); $z->open($T . '/z.zip'); $in = [];
+for ($i = 0; $i < $z->numFiles; $i++) $in[(string)$z->getNameIndex($i)] = $z->getFromIndex($i);
+$z->close();
+check('files: the same name from several folders, all in the ZIP', $in === ['north/report.csv' => 'north', 'south/report.csv' => 'south', 'south/REPORT (2).csv' => 'south2'], json_encode($in));
+$put('a.txt', 'a'); $put('b.txt', 'b'); $log = [];
+$r = NufFs::transfer($share, ['a.txt', 'missing.txt', 'b.txt'], $share, 'to', false, $lim, static function (string $s, string $t) use (&$log): void { $log[] = "$s>$t"; });
+check('files: one entry fails, the others are moved and logged', $r['done'] === 2 && $r['failed'][0][0] === 'missing.txt' && count($r['failed']) === 1 && $log === ['a.txt>to/a.txt', 'b.txt>to/b.txt'], json_encode($log));
+check('files: everything fails = an error', $err(static fn() => NufFs::transfer($share, ['missing.txt'], $share, 'to', false, $lim, static fn() => null)) !== '');
+mkdir($T . '/s/big'); $put('big/1', str_repeat('x', 700000)); $put('big/2', str_repeat('x', 700000));
+check('files: a copy that is stopped leaves nothing behind', $err(static fn() => NufFs::transfer($share, ['big'], $share, 'to', true, ['copy_max_mb' => 1] + $lim, static fn() => null)) === 'err_too_big' && !file_exists($T . '/s/to/big'));
+// recycle bin
+$put('gone.txt', 'x'); $id = NufFs::delete($share, 'gone.txt', $me);
+check('files: the recycle bin holds the file and its description', is_file("$T/data/trash/$id/item") && array_column(NufFs::trashList(null), 'path') === ['gone.txt']);
+rename("$T/data/trash", "$T/data/trash-away"); $put('keep.txt', 'x');
+check('files: no recycle bin, nothing is deleted', $err(static fn() => NufFs::delete($share, 'keep.txt', $me)) === 'err_trash_gone' && is_file($T . '/s/keep.txt'));
+NufConfig::$dataDir = '';
+check('files: no data folder, nothing is deleted for good unasked', $err(static fn() => NufFs::delete($share, 'keep.txt', $me)) === 'err_trash_gone' && is_file($T . '/s/keep.txt'));
+NufFs::delete($share, 'keep.txt', $me, true);
+check('files: deleted for good when the question said so', !file_exists($T . '/s/keep.txt'));
+NufConfig::$dataDir = $T . '/data';
+// an upload that replaces a file
+$upload = static function (string $name, string $v) use ($share, $me, $T): array {
+	$tok = NufFs::uploadInit($share, '', $name, strlen($v), true, $me)['token'];
+	file_put_contents("$T/data/tmp/$tok.part", $v);                       // all the data is there, only the end is missing
+	return [$tok, static fn() => NufFs::uploadChunk($share, $tok, strlen($v), [], NufFs::ticket($tok, $me), 1000)];
+};
+$put('rep.txt', 'v1'); $put('rep.txt.nufiles-old', 'mine');
+[, $end] = $upload('rep.txt', 'v2');
+check('files: no recycle bin, nothing is replaced', $err($end) === 'err_trash_gone' && file_get_contents($T . '/s/rep.txt') === 'v1');
+rename("$T/data/trash-away", "$T/data/trash");
+[$tok, $end] = $upload('rep.txt', 'v2'); $r = $end();
+check('files: an upload whose last answer was lost is finished', $r['done'] && $r['replaced'] && file_get_contents($T . '/s/rep.txt') === 'v2');
+check('files: the old version is in the recycle bin, other files are not touched', file_get_contents($T . '/s/rep.txt.nufiles-old') === 'mine' && in_array('rep.txt', array_column(NufFs::trashList(null), 'path'), true));
+NufFs::receipt($tok, $me, $r);
+check('files: the receipt of an upload belongs to its user', NufFs::receipt($tok, $me) === $r && NufFs::receipt($tok, ['id' => '2']) === null);
+// two people save at the same moment
+file_put_contents($T . '/race.php', '<?php define("NU_ROOT", 1); define("NU_PAGE", true); foreach (["fs", "config", "guard"] as $l) require ' . var_export(NU_ROOT . '/apps/nufiles/lib/', true) . ' . $l . ".php";
+NufConfig::$dataDir = ' . var_export($T . '/data', true) . '; while (microtime(true) < (float)$argv[1]);
+try { NufFs::save(' . var_export($share, true) . ', ' . var_export($T . '/s/race.txt', true) . ', str_repeat($argv[2], 200000), sha1("start"), false, 10); echo "ok"; } catch (NufError $e) { echo $e->key; }');
+$got = [];
+for ($i = 0; $i < 6; $i++) {
+	$put('race.txt', 'start'); $at = (string)(microtime(true) + 0.25); $h = [];
+	foreach (['A', 'B'] as $w) $h[] = popen(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($T . '/race.php') . " $at $w", 'r');
+	$two = array_map(static fn($x) => trim((string)stream_get_contents($x)), $h); array_map('pclose', $h); sort($two); $got[] = implode(' ', $two);
+}
+check('files: two saves at the same moment, one is told of the conflict', array_unique($got) === ['err_conflict ok'], json_encode($got));
+exec('rm -rf ' . escapeshellarg($T));
 
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);
