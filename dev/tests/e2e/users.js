@@ -3708,7 +3708,8 @@ T.confirm_keeps_edits = async (s) => {
 	// a confirmed action of the page while the form has unsaved changes: asked first; the button that was pressed is the one that is sent, once
 	const p = s.ga, id = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
 	const token = () => /LOGIN_TOKEN/.test(sql("SELECT COALESCE(sus_json, '') FROM zzzzsys_user WHERE zzzzsys_user_id = '" + id + "'"));
-	let sent = 0; const count = (r) => { if (r.method() === 'POST' && /logintoken_clear/.test(r.postData() || '')) sent++; };
+	let sent = 0;                                                     // Firefox reports the page after the redirect as a POST too
+	const count = (r) => { if (r.method() === 'POST' && !r.redirectedFrom() && /logintoken_clear/.test(r.postData() || '')) sent++; };
 	const json = sql("SELECT HEX(COALESCE(sus_json, '')) FROM zzzzsys_user WHERE zzzzsys_user_id = '" + id + "'");
 	const clear = async () => {
 		await p.evaluate(() => { let b = document.getElementById('e2eTok'); if (!b) { b = document.createElement('button'); b.id = 'e2eTok'; b.setAttribute('form', 'loginTokenClearForm'); document.body.appendChild(b); } b.click(); });
