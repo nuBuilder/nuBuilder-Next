@@ -254,6 +254,19 @@ final class NuAdmin
 		return isset($all[$id]) ? self::row($all[$id]) : null;
 	}
 
+	/** What is stored, as a short signature – the page sends it back with Save. */
+	public static function rev(array $row): string
+	{
+		$r = json_decode((string)($row['rights'] ?? ''), true);
+		return substr(md5(json_encode([(string)($row['code'] ?? ''), (string)($row['name'] ?? ''), (string)($row['description'] ?? ''), $r, (string)($row['updated_at'] ?? '')]) ?: ''), 0, 16);
+	}
+
+	public static function revOf(string $id): string
+	{
+		$r = $id !== '' ? nu_db()->one('SELECT * FROM ' . self::ROLE_TABLE . ' WHERE ' . self::ROLE_TABLE . '_id = ?', [$id]) : null;
+		return $r ? self::rev($r) : '';
+	}
+
 	/** Users with this role: [id, login, name]. */
 	public static function usersOf(string $roleId): array
 	{
@@ -322,7 +335,15 @@ final class NuAdmin
 		$row = ['code' => $code, 'name' => mb_substr(trim((string)($in['name'] ?? '')), 0, 100), 'description' => mb_substr(trim((string)($in['description'] ?? '')), 0, 1000),
 			'rights' => json_encode($rights), 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => mb_substr((string)(NuAuth::user()['login'] ?? ''), 0, 50)];
 		if ($old) {
-			$db->update(self::ROLE_TABLE, $row, self::ROLE_TABLE . '_id', $id);
+			// somebody else saved the role since the page was opened: nothing is overwritten unseen
+			$err = $db->transaction(static function (NuDB $db) use ($id, $in, $row): string {
+				$now = $db->lockRow(self::ROLE_TABLE, self::ROLE_TABLE . '_id', $id);
+				if ($now === null) return t('err_not_found');
+				if (($in['rev'] ?? '') !== '' && self::rev($now) !== $in['rev']) return t('err_changed_meanwhile', (string)$now['updated_by'] ?: '?');
+				$db->update(self::ROLE_TABLE, $row, self::ROLE_TABLE . '_id', $id);
+				return '';
+			});
+			if ($err !== '') return [null, ['rev' => $err]];
 			NuLog::write('admin_role_saved', self::ROLE_TABLE, $id, ['code' => $code, 'rights' => NuLog::diff($old['rights'], $rights)]);
 		} else {
 			$id = nu_id();
@@ -346,23 +367,35 @@ final class NuAdmin
 		return '';
 	}
 
-	/** Gives a user a role ('' = none). @return string error ('' = done) */
-	public static function assign(string $userId, string $roleId): string
+	/** Why the signed-in user cannot give $userId ('' = a new user) this role ('' = it is fine). */
+	public static function assignError(string $userId, string $roleId): string
 	{
-		self::ensure();
 		$u = NuAuth::user();
 		if (!self::canManage()) return t('err_forbidden');
 		if ($u && !$u['globeadmin'] && (string)$u['id'] === $userId) return t('adm_err_own_role');
-		$old = self::roleOfUser($userId);
+		$old = $userId !== '' ? self::roleOfUser($userId) : null;
 		if (($old['id'] ?? '') === $roleId) return '';
 		$new = $roleId !== '' ? self::get($roleId) : null;
 		if ($roleId !== '' && !$new) return t('err_not_found');
 		// neither the new nor the old role may hold more than the assigning user has (taking a role away counts too)
 		foreach ([$new, $old] as $r) if ($r && self::overGrant($r['rights'])) return t('adm_err_over', $r['name']);
-		$db = nu_db();
-		$db->run('DELETE FROM ' . self::USER_TABLE . ' WHERE ' . self::USER_TABLE . '_id = ?', [$userId]);
-		if ($new) $db->insert(self::USER_TABLE, [self::USER_TABLE . '_id' => $userId, 'role_id' => $roleId, 'updated_at' => date('Y-m-d H:i:s'),
-			'updated_by' => mb_substr((string)($u['login'] ?? ''), 0, 50)]);
+		return '';
+	}
+
+	/** Gives a user a role ('' = none). @return string error ('' = done) */
+	public static function assign(string $userId, string $roleId): string
+	{
+		self::ensure();
+		if (($err = self::assignError($userId, $roleId)) !== '') return $err;
+		$u = NuAuth::user();
+		$old = self::roleOfUser($userId);
+		if (($old['id'] ?? '') === $roleId) return '';
+		$new = $roleId !== '' ? self::get($roleId) : null;
+		nu_db()->atomic(static function (NuDB $db) use ($userId, $roleId, $new, $u): void {          // the new role is there, or the old one still is
+			$db->run('DELETE FROM ' . self::USER_TABLE . ' WHERE ' . self::USER_TABLE . '_id = ?', [$userId]);
+			if ($new) $db->insert(self::USER_TABLE, [self::USER_TABLE . '_id' => $userId, 'role_id' => $roleId, 'updated_at' => date('Y-m-d H:i:s'),
+				'updated_by' => mb_substr((string)($u['login'] ?? ''), 0, 50)]);
+		});
 		NuLog::write('admin_role_assigned', 'zzzzsys_user', $userId, ['from' => $old['code'] ?? '', 'to' => $new['code'] ?? '']);
 		return '';
 	}

@@ -1711,3 +1711,133 @@ T.update_folders_writable = async (s) => {
 		execSync(`chmod -R u+rwX '${dir}'`); fs.rmSync(dir, { recursive: true, force: true });
 	}
 };
+
+// Reset database: nothing is deleted without a way back; procedures and events go too; a cut-off file needs a tick; texts arrive unchanged
+T.db_reset_safe = async (s) => {
+	const p = s.ga;
+	if (SQLITE || !SITE) { s.skip = 'MySQL only'; return; }
+	const r = await open(p, 'index.php?p=dbreset');
+	if (r.status() === 404) { s.skip = 'not available'; return; }
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nudbs-')), dump = path.join(tmp, 'e2e-full.sql'), keep = path.join(tmp, 'keep.sql'), cut = path.join(tmp, 'e2e-cut.sql');
+	execSync('mysqldump ' + DB + ' > ' + keep);
+	const backups = fs.existsSync(path.join(SITE, '_backup')) ? fs.readdirSync(path.join(SITE, '_backup')) : [];
+	const reset = () => sql("DROP TRIGGER IF EXISTS e2e_trg; DROP PROCEDURE IF EXISTS e2e_proc; DROP PROCEDURE IF EXISTS e2e_old; DROP EVENT IF EXISTS e2e_ev; DROP TABLE IF EXISTS e2e_txt");
+	const count = () => +sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()");
+	const cli = (args) => { try { return { code: 0, out: execSync('php nucron.php ' + args + ' 2>&1', { cwd: SITE }).toString() }; } catch (e) { return { code: e.status, out: String(e.stdout) }; } };
+	const check = async (f, backup) => {
+		await open(p, 'index.php?p=dbreset'); await p.setInputFiles('#dbrUpload', f);
+		if (!backup) await p.uncheck('#dbrBackup0');
+		await Promise.all([p.waitForNavigation(), p.click('#dbrCheckBtn')]);
+	};
+	const cancel = () => Promise.all([p.waitForNavigation(), p.click('button[form="dbrCancel"]')]);
+	const run = async () => {
+		await p.fill('#dbrConfirm', dbNameForReset());
+		await Promise.all([p.waitForNavigation({ timeout: 120000 }), p.click('#dbrRun')]);
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); return false; }
+		await p.waitForSelector('#dbrDone, .alert-danger:not(#dbrWarn)', { timeout: 180000 });
+		return true;
+	};
+	try {
+		reset();
+		sql("CREATE TABLE e2e_txt (a VARCHAR(60) DEFAULT 'DEFINER=u@h', b TEXT); INSERT INTO e2e_txt (b) VALUES ('CREATE TABLE x (a int) ENGINE=MyISAM'); CREATE PROCEDURE e2e_proc() SELECT 'DEFINER=`a`@`b` x' AS t");
+		execSync('mysqldump --routines ' + DB + ' > ' + dump);
+		// without DROP PROCEDURE, as some programs write it: one of the same name stopped the import after the tables were gone
+		const text = fs.readFileSync(dump, 'utf8').replace(/^.*DROP PROCEDURE IF EXISTS.*$/gm, '');
+		fs.writeFileSync(dump, text); fs.writeFileSync(cut, text.replace(/-- Dump completed.*\s*$/, ''));
+		sql("CREATE PROCEDURE e2e_old() SELECT 1; CREATE EVENT e2e_ev ON SCHEDULE EVERY 1 DAY DO SELECT 1");
+		// 1. a table that cannot be read: the backup is not complete, nothing is deleted (a view on a missing table stops no dump – a wrong one does)
+		const before = count();
+		sql("CREATE TABLE e2e_bad (a INT, b VARCHAR(200)) ENGINE=MyISAM; INSERT INTO e2e_bad SELECT 1, REPEAT('x', 200) FROM information_schema.COLUMNS LIMIT 500; FLUSH TABLES");
+		const dir = sql('SELECT @@datadir'), myd = dir ? path.join(dir, sql('SELECT DATABASE()'), 'e2e_bad.MYD') : '';
+		let broken = false; try { fs.truncateSync(myd, 1000); broken = true; } catch (e) { /* server elsewhere */ }
+		if (broken) {
+			const c = cli('reset --clean --backup --yes');
+			expect(c.code === 1 && count() === before + 1, 'deleted without a complete backup: ' + c.code + ' ' + count() + ' ' + c.out.slice(-300));
+			await check(dump, true);
+			if (!await run()) { await open(p, 'index.php?p=dbreset'); await run(); }
+			expect(count() === before + 1 && await p.locator('.alert-danger').count() > 0, 'page: deleted without a complete backup: ' + count());
+		}
+		sql('DROP TABLE e2e_bad');
+		// 2. a file without its last line: only with the tick, on the command line with a switch
+		const c2 = cli('reset --sql=' + cut + ' --yes');
+		expect(c2.code === 2 && count() === before, 'cut file taken: ' + c2.code + ' ' + c2.out.slice(-200));
+		await check(cut, false); expect(await p.locator('#dbrUnfinished').count() === 1 && await p.locator('#dbrUnfinishedAck[required]').count() === 1, 'no notice of the missing last line'); await cancel();
+		// 3. the real one: old procedure and event are named and gone, the one in the file is there, texts as they were
+		await check(dump, false);
+		expect(await p.locator('#dbrUnfinished').count() === 0 && await p.locator('#dbrTables code', { hasText: 'e2e_ev' }).count() === 1 && /3/.test(await p.textContent('#dbrWarn')), 'procedures / events not named');
+		if (!await run()) { await open(p, 'index.php?p=dbreset'); await run(); }
+		expect(await p.locator('#dbrDone').count() === 1, 'no result: ' + (await p.locator('.alert').allTextContents()).join(' | '));
+		expect(sql("SELECT GROUP_CONCAT(ROUTINE_NAME) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME LIKE 'e2e%'") === 'e2e_proc', 'old procedure still there');
+		expect(sql("SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() AND EVENT_NAME = 'e2e_ev'") === '0', 'old event still there');
+		expect(sql('SELECT b FROM e2e_txt') === 'CREATE TABLE x (a int) ENGINE=MyISAM' && /DEFINER=u@h/.test(sql("SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'e2e_txt' AND COLUMN_NAME = 'a'"))
+			&& /DEFINER=`a`@`b` x/.test(sql("SELECT ROUTINE_DEFINITION FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'e2e_proc'")), 'texts changed');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		try { sql('DROP TABLE IF EXISTS e2e_bad'); reset(); } catch (e) { /* put back below */ }
+		execSync('mysql ' + DB, { input: fs.readFileSync(keep) });
+		for (const f of fs.readdirSync(path.join(SITE, '_update'))) if (/^dbreset-/.test(f)) fs.unlinkSync(path.join(SITE, '_update', f));
+		if (fs.existsSync(path.join(SITE, '_backup'))) for (const f of fs.readdirSync(path.join(SITE, '_backup'))) if (!backups.includes(f) && /^nunext-.*\.zip$/.test(f)) fs.unlinkSync(path.join(SITE, '_backup', f));
+		fs.rmSync(tmp, { recursive: true, force: true });
+	}
+};
+
+// App cloner: the page says how the download ended, the file ends with its end line
+T.cloner_export_result = async (s) => {
+	const p = s.ga;
+	await open(p, 'index.php?p=appcloner&id=new');
+	if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=appcloner&id=new'); }
+	expect(await p.locator('#acExport').count() === 1, 'no download button');
+	const [d] = await Promise.all([p.waitForEvent('download'), p.click('#acExport')]);
+	const f = await d.path(), t = fs.readFileSync(f, 'utf8');
+	expect(/-- nuBuilder Next SQL dump completed [^\n]+\n$/.test(t), 'no end line: ' + t.slice(-120));
+	await p.waitForSelector('#nuToastStack .alert-success', { timeout: 15000 });
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// After a failed database step users wait until the steps are through; a backup that is not complete, or a file that cannot be written, changes nothing
+T.update_half_done = async (s) => {
+	if (!SITE) { s.skip = 'SITE not set'; return; }
+	const p = s.ga, dir = path.join(SITE, '_backup'), flag = path.join(dir, 'maintenance.json');
+	const php = (code) => execSync('php', { cwd: SITE, input: "<?php require 'core/nuapp.php'; nu_config(); " + code }).toString().trim();
+	const made = [], blocked = path.join(SITE, 'docs', 'zz_e2e_dir'), readme = path.join(SITE, 'README.md'), text = fs.readFileSync(readme, 'utf8');
+	const step = sql('SELECT zzzzsys_nunext_migration_id FROM zzzzsys_nunext_migration ORDER BY zzzzsys_nunext_migration_id LIMIT 1').trim();
+	const row = sql(`SELECT CONCAT(version, '|', description) FROM zzzzsys_nunext_migration WHERE zzzzsys_nunext_migration_id = '${step}'`).trim();
+	let ben;
+	try {
+		ben = await login('sample_ben', UPW);             // signed in before: a new session runs the steps again by itself
+		// the flag: kept by "finish" after a failure, also after its time; gone once the steps are through
+		php("NuUpdate::maintenanceOn('update 0.0.1 → ' . NU_VERSION); NuUpdate::hold('0099-e2e', 'E2E boom'); NuUpdate::maintenanceOff();");
+		const d = JSON.parse(fs.readFileSync(flag, 'utf8')); d.until = 1; fs.writeFileSync(flag, JSON.stringify(d));
+		const shown = (await ben.goto(BASE + 'index.php?p=home')).status();
+		expect(shown === 503 || /maintenance/i.test(await ben.textContent('body')), 'users wait: ' + shown);
+		sql(`DELETE FROM zzzzsys_nunext_migration WHERE zzzzsys_nunext_migration_id = '${step}'`);
+		await open(p, 'index.php?p=update');
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=update'); }
+		expect(/E2E boom/.test(await p.textContent('.alert-warning')), 'the error is shown');
+		await Promise.all([p.waitForNavigation(), p.click('#updMigrate button')]);
+		expect(!fs.existsSync(flag) && sql(`SELECT COUNT(*) FROM zzzzsys_nunext_migration WHERE zzzzsys_nunext_migration_id = '${step}'`).trim() === '1', 'steps run again, maintenance over');
+		// outside an update nobody is locked out
+		php("NuUpdate::hold('0099-e2e', 'E2E boom');");
+		expect(!fs.existsSync(flag), 'no lock without an update');
+
+		// roll back
+		const back = (change) => php(`$n = 'nunext-0.0.1-20260101-000000-' . bin2hex(random_bytes(8)) . '.zip'; $z = new ZipArchive(); $z->open(NuUpdate::backupDir() . '/' . $n, ZipArchive::CREATE);
+			$f = ['README.md' => 'E2E old', 'index.php' => file_get_contents('index.php')]; $meta = ['README.md', 'index.php']; ${change}
+			foreach ($f as $k => $v) $z->addFromString('files/' . $k, $v); $z->addFromString('backup.json', json_encode(['product' => 'nuNext', 'version' => '0.0.1', 'files' => $meta])); $z->close(); echo $n;`);
+		const tryIt = (n) => { made.push(n); return php(`try { NuUpdate::restoreFiles(NuUpdate::backupDir() . '/${n}', ['files' => []]); echo 'done'; } catch (Throwable $e) { echo $e->getCode() . ' ' . $e->getMessage(); }`); };
+		let r = tryIt(back("$meta[] = 'docs/zz_missing.htm';"));
+		expect(/zz_missing/.test(r) && fs.readFileSync(readme, 'utf8') === text, 'incomplete backup: nothing changed: ' + r);
+		fs.mkdirSync(path.join(blocked, 'x'), { recursive: true });
+		r = tryIt(back("$meta[] = 'docs/zz_e2e_dir'; $f['docs/zz_e2e_dir'] = 'x';"));
+		expect(/^0 /.test(r) && /zz_e2e_dir/.test(r) && fs.readFileSync(readme, 'utf8') === text, 'a file that cannot be written: the others are put back: ' + r);
+		r = tryIt(back(''));
+		expect(r === 'done' && fs.readFileSync(readme, 'utf8') === 'E2E old', 'complete backup: ' + r);
+	} finally {
+		if (ben) await ben.context().close();
+		fs.writeFileSync(readme, text);
+		fs.rmSync(blocked, { recursive: true, force: true });
+		if (fs.existsSync(flag)) fs.unlinkSync(flag);
+		made.forEach((n) => fs.rmSync(path.join(dir, n), { force: true }));
+		if (sql(`SELECT COUNT(*) FROM zzzzsys_nunext_migration WHERE zzzzsys_nunext_migration_id = '${step}'`).trim() === '0') sql(`INSERT INTO zzzzsys_nunext_migration (zzzzsys_nunext_migration_id, applied_at, version, description) VALUES ('${step}', NOW(), '${row.split('|')[0]}', 'e2e')`);
+	}
+};

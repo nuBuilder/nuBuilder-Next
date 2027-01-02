@@ -198,6 +198,12 @@ final class NuConflict
 		return self::result([], $meta->table(), $recordId, $row) + ['delete' => true];
 	}
 
+	/** The record as a whole was changed – or is gone ($row null). @return array<string, mixed> */
+	public static function changed(NuFormMeta $meta, string $recordId, ?array $row): array
+	{
+		return self::result([], $meta->table(), $recordId, $row, null, $row === null);
+	}
+
 	private static function result(array $fields, string $table, string $id, ?array $row, ?string $column = null, bool $gone = false): array
 	{
 		[$by, $at] = self::who($table, $id, $row, $fields);

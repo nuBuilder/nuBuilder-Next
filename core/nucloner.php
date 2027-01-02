@@ -37,6 +37,14 @@ final class NuCloner
 		'zzzzsys_object' => ['sob_html_code', 'sob_html_javascript', 'sob_input_javascript', 'sob_lookup_javascript'], 'zzzzsys_php' => ['sph_php', 'sph_javascript'],
 	];
 
+	/** Columns that name a form, procedure or report: [table, column]. */
+	private const POINTERS = [
+		'form' => [['zzzzsys_object', 'sob_subform_zzzzsys_form_id'], ['zzzzsys_object', 'sob_lookup_zzzzsys_form_id'], ['zzzzsys_object', 'sob_run_zzzzsys_form_id'], ['zzzzsys_access', 'sal_zzzzsys_form_id'],
+			['zzzzsys_php', 'sph_zzzzsys_form_id'], ['zzzzsys_report', 'sre_zzzzsys_form_id'], ['zzzzsys_access_form', 'slf_zzzzsys_form_id']],
+		'procedure' => [['zzzzsys_object', 'sob_run_zzzzsys_form_id'], ['zzzzsys_object', 'sob_lookup_php'], ['zzzzsys_access_php', 'slp_zzzzsys_php_id']],
+		'report' => [['zzzzsys_object', 'sob_run_zzzzsys_form_id'], ['zzzzsys_access_report', 'sre_zzzzsys_report_id']],
+	];
+
 	private NuDB $db;
 	private array $o;
 	private array $sql = [];
@@ -47,6 +55,7 @@ final class NuCloner
 	private bool $hasSelect;
 	private string $lastTable = '';
 	private array $refs;                 // the choices for tables and items (NuClonerRefs::options)
+	private array $made = [];            // tables this job really created: only these go again after an error
 	private array $tableMap = [];        // this database: old table => its copy
 	private array $itemIds = [];         // kind => source id => id of the copy
 	private array $itemCodes = [];       // procedures and reports in code: old id / code => new code
@@ -62,13 +71,13 @@ final class NuCloner
 
 	/**
 	 * Options: source, dest ('' = new form), code, description, tabs (tab ids, [] = all), objects, subforms (bool), subform_ids
-	 * (object ids, [] = all), iframes (bool), iframe_ids, access (copy rights), dump, new_pks, replace, notes.
+	 * (object ids, [] = all), iframes (bool), iframe_ids, access (copy rights), deep (sub-forms and iframe forms of the copied ones too), dump, new_pks, replace, notes.
 	 */
 	public function __construct(NuDB $db, array $options)
 	{
 		$this->db = $db;
 		$this->o  = $options + ['dest' => '', 'code' => '', 'description' => '', 'tabs' => [], 'objects' => true, 'subforms' => false, 'subform_ids' => [],
-			'iframes' => false, 'iframe_ids' => [], 'access' => false, 'dump' => false, 'new_pks' => true, 'replace' => false, 'notes' => '', 'target' => '', 'refs' => []];
+			'iframes' => false, 'iframe_ids' => [], 'access' => false, 'deep' => false, 'dump' => false, 'new_pks' => true, 'replace' => false, 'notes' => '', 'target' => '', 'refs' => []];
 		$this->refs = NuClonerRefs::options($this->o['refs']);
 		if (!$this->o['dump']) { $this->o['new_pks'] = true; $this->o['replace'] = false; }   // keeping keys would collide with the source
 		// SQL of the dump: for MySQL / MariaDB or for SQL Server – default the database this runs on
@@ -171,6 +180,7 @@ final class NuCloner
 				$objMap = $this->cloneObjects($src, $f2, $tabMap, $dest !== '');
 				$this->followForms($objMap, 'subform', 'sob_subform_zzzzsys_form_id', (bool)$this->o['subforms'], (array)$this->o['subform_ids']);
 				$this->followForms($objMap, 'run', 'sob_run_zzzzsys_form_id', (bool)$this->o['iframes'], (array)$this->o['iframe_ids']);
+				if ($dest !== '') $this->renamedInCode($f2, array_map('strval', array_keys($objMap)));
 			}
 			$this->cloneItems();
 			if ($this->o['access']) $this->cloneAccess();
@@ -276,9 +286,23 @@ final class NuCloner
 		return $f2;
 	}
 
+	/** @var array<string, array<string, true>> */
+	private array $hookIds = [];
+
+	/** Has a form / object rows <id>_<EV> in the table? All ids are read once: most objects have none, and a form may have hundreds of objects. */
+	private function hasHooks(string $table, string $id): bool
+	{
+		if (!isset($this->hookIds[$table])) {
+			$this->hookIds[$table] = [];
+			foreach ($this->db->all("SELECT {$table}_id AS i FROM $table") as $r) if (preg_match('/^(.+)_[A-Z]{2,3}$/', (string)$r['i'], $m)) $this->hookIds[$table][strtolower($m[1])] = true;
+		}
+		return isset($this->hookIds[$table][strtolower($id)]);
+	}
+
 	/** zzzzsys_php rows <old>_<EV> → <new>_<EV> (form hooks, object PHP such as lookup After Browse). */
 	private function cloneHooks(string $old, string $new): void
 	{
+		if (!$this->hasHooks('zzzzsys_php', $old)) return;
 		foreach ($this->db->all('SELECT * FROM zzzzsys_php WHERE zzzzsys_php_id LIKE ? ESCAPE \'!\'', [self::prefix($old)]) as $p) {
 			$ev = substr((string)$p['zzzzsys_php_id'], strlen($old) + 1);
 			if (!preg_match(self::HOOK_RE, $ev)) continue;
@@ -291,7 +315,7 @@ final class NuCloner
 	/** nuBuilder's SQL builder (zzzzsys_select / _clause) of a form or object: ids <old>_<EV>. Not in every nuBuilder version. */
 	private function cloneSelects(string $old, string $new): void
 	{
-		if (!$this->hasSelect) return;
+		if (!$this->hasSelect || !$this->hasHooks('zzzzsys_select', $old)) return;
 		foreach ($this->db->all('SELECT * FROM zzzzsys_select WHERE zzzzsys_select_id LIKE ? ESCAPE \'!\'', [self::prefix($old)]) as $s) {
 			$oldId = (string)$s['zzzzsys_select_id'];
 			$ev = substr($oldId, strlen($old) + 1);
@@ -330,8 +354,9 @@ final class NuCloner
 	private function cloneObjects(string $f1, string $f2, array $tabMap, bool $intoExisting): array
 	{
 		$taken = $intoExisting ? array_fill_keys(array_map('strtolower', array_column($this->db->all('SELECT sob_all_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ?', [$f2]), 'sob_all_id')), true) : [];
-		$out = [];
+		$out = []; $events = [];
 		$skipped = 0;
+		foreach ($this->db->all('SELECT * FROM zzzzsys_event WHERE sev_zzzzsys_object_id IN (SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ?)', [$f1]) as $e) $events[(string)$e['sev_zzzzsys_object_id']][] = $e;
 		foreach ($this->db->all('SELECT * FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ? ORDER BY sob_all_order', [$f1]) as $o) {
 			$oldId = (string)$o['zzzzsys_object_id'];
 			if (!isset($tabMap[(string)$o['sob_all_zzzzsys_tab_id']])) { $skipped++; continue; }
@@ -349,7 +374,7 @@ final class NuCloner
 			$taken[strtolower((string)$o['sob_all_id'])] = true;
 			$this->place[1] = $field;
 			$this->write('zzzzsys_object', $o);
-			foreach ($this->db->all('SELECT * FROM zzzzsys_event WHERE sev_zzzzsys_object_id = ?', [$oldId]) as $e) {
+			foreach ($events[$oldId] ?? [] as $e) {
 				$e['zzzzsys_event_id'] = $this->pk((string)$e['zzzzsys_event_id']);
 				$e['sev_zzzzsys_object_id'] = $new;
 				$this->write('zzzzsys_event', $e);
@@ -377,10 +402,13 @@ final class NuCloner
 			$form = (string)$src[$col];
 			if (!$this->db->value('SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$form])) continue;
 			$isNew = !isset($this->cloned[$form]);
-			$copy = $this->cloneForm($form, null, null);
+			// a link back to the source, copied into an existing form: that form is its copy
+			if ($form === (string)$this->o['source'] && (string)$this->o['dest'] !== '') { $isNew = false; $copy = (string)$this->o['dest']; }
+			else $copy = $this->cloneForm($form, null, null);
 			if ($isNew) {
 				$tabs = $this->cloneTabs($form, $copy, [], '', 0);
-				$this->cloneObjects($form, $copy, $tabs, false);
+				$inner = $this->cloneObjects($form, $copy, $tabs, false);
+				$this->deeper($form, $inner);
 			}
 			if (!$this->o['new_pks']) continue;                     // same ids: the reference stays right
 			if ($this->o['dump']) {
@@ -390,6 +418,102 @@ final class NuCloner
 				$this->db->update('zzzzsys_object', [$col => $copy], 'zzzzsys_object_id', (string)$newObj);
 			}
 		}
+	}
+
+	/** Sub-forms and iframe forms inside a copied form: copied too ("deep", each form once – also when they lead back), else named as shared. */
+	private function deeper(string $form, array $objMap): void
+	{
+		foreach ([['subforms', 'subform', 'sob_subform_zzzzsys_form_id'], ['iframes', 'run', 'sob_run_zzzzsys_form_id']] as [$on, $type, $col]) {
+			if (!$this->o[$on]) continue;
+			if ($this->o['deep']) { $this->followForms($objMap, $type, $col, true, []); continue; }
+			foreach ($objMap as $src) {
+				if ($src['sob_all_type'] !== $type || (string)$src[$col] === '' || ($type === 'run' && $src['sob_run_method'] !== 'i')) continue;
+				$w = t('cl_warn_deep', nu_form_label($form) . ' · ' . $src['sob_all_id'], nu_form_label((string)$src[$col]));
+				if (!in_array($w, $this->warnings, true)) $this->warnings[] = $w;
+			}
+		}
+	}
+
+	/** The forms a sub-form or iframe object of $forms shows, and theirs (each once, the given ones first). @param list<string> $forms @return list<string> */
+	public static function descend(NuDB $db, array $forms, bool $sub, bool $ifr): array
+	{
+		$out = array_values(array_unique($forms));
+		for ($i = 0; $i < count($out) && $i < 300; $i++) {
+			foreach ($db->all("SELECT sob_all_type, sob_subform_zzzzsys_form_id AS s, sob_run_zzzzsys_form_id AS r FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ?
+				AND (sob_all_type = 'subform' OR (sob_all_type = 'run' AND sob_run_method = 'i'))", [$out[$i]]) as $o) {
+				$f = $o['sob_all_type'] === 'subform' ? ($sub ? (string)$o['s'] : '') : ($ifr ? (string)$o['r'] : '');
+				if ($f !== '' && !in_array($f, $out, true) && $db->value('SELECT COUNT(*) FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$f])) $out[] = $f;
+			}
+		}
+		return $out;
+	}
+
+	/** Fields of $src that $dest has too: the names the copies get. @return list<array{field: string, new: string, tab: string}> */
+	public static function clashes(NuDB $db, string $src, string $dest): array
+	{
+		$of = static fn(string $f): array => $db->all('SELECT sob_all_id AS n, sob_all_zzzzsys_tab_id AS t FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ? ORDER BY sob_all_order', [$f]);
+		$taken = array_fill_keys(array_map('strtolower', array_column($of($dest), 'n')), true);
+		$out = [];
+		foreach ($of($src) as $o) {
+			$n = (string)$o['n'];
+			if (!isset($taken[strtolower($n)])) continue;
+			for ($i = 2; isset($taken[strtolower($n . '_' . $i)]); $i++);
+			$out[] = ['field' => $n, 'new' => $n . '_' . $i, 'tab' => (string)$o['t']];
+		}
+		return $out;
+	}
+
+	/**
+	 * Copied into an existing form, some fields have a new name now: references to them inside the copied objects follow – calls such as
+	 * nuGetValue('amount'), $('#amount') and the hash variable #amount#. Where the old name is still in the code, the place is named, and so
+	 * are fields the destination's table has no column for.
+	 */
+	private function renamedInCode(string $form, array $objects): void
+	{
+		if ($this->o['dump'] || !$objects) return;
+		$map = [];
+		foreach ($this->renamed as [$a, $b]) $map[$a] = $b;
+		$table = (string)$this->db->value('SELECT sfo_table FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$form]);
+		$cols = $table !== '' ? array_change_key_case($this->db->columns($table), CASE_LOWER) : [];
+		$left = $none = [];
+		foreach (array_chunk($objects, 200) as $ids) {
+			$in = implode(', ', array_fill(0, count($ids), '?'));
+			$hooks = [];
+			foreach ($ids as $id) foreach (array_keys(self::EVENTS) as $ev) $hooks[] = $id . '_' . $ev;
+			$rows = [];
+			foreach ($this->db->all("SELECT * FROM zzzzsys_object WHERE zzzzsys_object_id IN ($in)", $ids) as $o) {
+				if ($cols && in_array((string)$o['sob_all_type'], ['input', 'textarea', 'select', 'lookup', 'editor'], true) && !isset($cols[strtolower((string)$o['sob_all_id'])])
+					&& !in_array((string)($o['sob_input_type'] ?? ''), ['button', 'file'], true)) $none[] = (string)$o['sob_all_id'];
+				$rows[] = ['zzzzsys_object', $o, (string)$o['sob_all_id']];
+			}
+			if (!$map) continue;
+			foreach ($this->db->all("SELECT e.*, o.sob_all_id AS nu_field FROM zzzzsys_event e JOIN zzzzsys_object o ON o.zzzzsys_object_id = e.sev_zzzzsys_object_id WHERE e.sev_zzzzsys_object_id IN ($in)", $ids) as $e) {
+				$rows[] = ['zzzzsys_event', $e, $e['nu_field'] . ' · ' . ($e['sev_event'] ?? '')];
+			}
+			foreach ($this->db->all('SELECT * FROM zzzzsys_php WHERE zzzzsys_php_id IN (' . implode(', ', array_fill(0, count($hooks), '?')) . ')', $hooks) as $p) $rows[] = ['zzzzsys_php', $p, (string)$p['sph_code']];
+			foreach ($rows as [$tb, $r, $where]) {
+				$set = [];
+				foreach ($r as $c => $v) {
+					if (!is_string($v) || $v === '' || str_ends_with((string)$c, '_id') || in_array($c, ['sob_all_id', 'sob_all_label', 'nu_field', 'sph_code'], true)) continue;
+					$new = self::refield($v, $map);
+					if ($new !== $v) $set[$c] = $new;
+					foreach (array_keys($map) as $f) if (preg_match('/(?<![\w$])' . preg_quote((string)$f, '/') . '(?![\w$])/', $new)) $left[(string)$f][$where] = true;
+				}
+				if ($set) $this->db->update($tb, $set, $tb . '_id', (string)$r[$tb . '_id']);
+			}
+		}
+		foreach ($left as $f => $w) $this->warnings[] = t('cl_warn_field', $f, $map[$f], implode(', ', array_slice(array_keys($w), 0, 12)) . (count($w) > 12 ? ' …' : ''));
+		if ($none) $this->warnings[] = t('cl_warn_columns', $table, implode(', ', array_slice($none, 0, 20)) . (count($none) > 20 ? ' …' : ''));
+	}
+
+	/** Field names of $map in code and SQL, only where it is certain that a field is meant. Public for the tests. @param array<string, string> $map */
+	public static function refield(string $code, array $map): string
+	{
+		if (!$map) return $code;
+		$any = implode('|', array_map(static fn($f) => preg_quote((string)$f, '~'), array_keys($map)));
+		$code = (string)preg_replace_callback('~#(' . $any . ')#~', static fn($m) => '#' . $map[$m[1]] . '#', $code);
+		return (string)preg_replace_callback('~(\b(?:nu(?:Get|Set)\w*|nuHide|nuShow|nuEnable|nuDisable|nuReadonly|nuTotal|nuHasNoDefault)\s*\(\s*([\'"]))(' . $any . ')(?=\2)|(\$\(\s*([\'"])#)(' . $any . ')(?=\5)~',
+			static fn($m) => ($m[3] ?? '') !== '' ? $m[1] . $map[$m[3]] : $m[4] . $map[$m[6]], $code);
 	}
 
 	/** Rights of the access levels: every level that may use a source form may use its copy (same buttons). */
@@ -459,7 +583,7 @@ final class NuCloner
 		try {
 			foreach ($plan as $old => [$new, $data]) {
 				$this->tableMap[$old] = $new;
-				$this->tableRows[$new] = NuClonerRefs::copyTable($this->db, (string)$old, $new, $data);
+				$this->tableRows[$new] = NuClonerRefs::copyTable($this->db, (string)$old, $new, $data, function () use ($new): void { $this->made[] = $new; });
 			}
 		} catch (Throwable $e) {
 			$this->dropCopies();
@@ -479,16 +603,17 @@ final class NuCloner
 				if (!$this->o[$ids] || in_array($o['id'], $this->o[$ids], true)) $out[] = $o['form'];
 			}
 		}
-		return array_values(array_unique($out));
+		$out = array_values(array_unique($out));
+		return $this->o['deep'] && $info ? array_values(array_diff(self::descend($this->db, $out, (bool)$this->o['subforms'], (bool)$this->o['iframes']), $dest !== '' ? [$src] : [])) : $out;
 	}
 
-	/** After an error: the tables made for this copy go again (only ones that did not exist before). */
+	/** After an error: the tables made for this copy go again – never one that somebody else created under the same name meanwhile. */
 	private function dropCopies(): void
 	{
-		foreach ($this->tableMap as $new) {
-			try { $this->db->exec($this->db->dropTableSql($new)); } catch (Throwable $ig) { nu_ignored($ig, 'table of a failed copy'); }
+		foreach ($this->made as $new) {
+			try { $this->db->exec($this->db->dropTableSql($new)); } catch (Throwable $e) { error_log('nuBuilder Next cloner: table ' . $new . ' of a failed copy is still there: ' . $e->getMessage()); }
 		}
-		$this->tableMap = [];
+		$this->made = $this->tableMap = [];
 	}
 
 	private function dumpTables(): void
@@ -546,11 +671,20 @@ final class NuCloner
 		$this->lastTable = '';
 		$this->sql[] = "\n-- " . $kind . ' ' . $c . ' – ' . ($this->refs['overwrite'] ? 'REPLACES an existing one' : 'only where it is missing');
 		if ($this->refs['overwrite']) {
+			// one with this code under another id: everything that points to it points to the new one, and nothing of it is left behind
+			$ids = "(SELECT $pk FROM $tb WHERE $same)";
 			if ($kind === 'form') {
-				$this->sql[] = 'DELETE FROM zzzzsys_event WHERE sev_zzzzsys_object_id IN (SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ' . $lit($id) . ');';
-				foreach (['zzzzsys_object' => 'sob_all_zzzzsys_form_id', 'zzzzsys_tab' => 'syt_zzzzsys_form_id', 'zzzzsys_browse' => 'sbr_zzzzsys_form_id'] as $t => $col) {
-					$this->sql[] = 'DELETE FROM ' . $t . ' WHERE ' . $col . ' = ' . $lit($id) . ';';
+				$objs = "(SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id IN $ids)";
+				foreach (array_keys(self::EVENTS) as $ev) {
+					$this->sql[] = "DELETE FROM zzzzsys_php WHERE zzzzsys_php_id IN (SELECT x FROM (SELECT CONCAT(zzzzsys_object_id, '_$ev') AS x FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id IN $ids) t) OR zzzzsys_php_id IN (SELECT x FROM (SELECT CONCAT($pk, '_$ev') AS x FROM $tb WHERE $same) t);";
 				}
+				$this->sql[] = "DELETE FROM zzzzsys_event WHERE sev_zzzzsys_object_id IN $objs;";
+				foreach (['zzzzsys_object' => 'sob_all_zzzzsys_form_id', 'zzzzsys_tab' => 'syt_zzzzsys_form_id', 'zzzzsys_browse' => 'sbr_zzzzsys_form_id'] as $t => $col) $this->sql[] = "DELETE FROM $t WHERE $col IN $ids;";
+			}
+			foreach (self::POINTERS[$kind] ?? [] as [$t, $col]) {
+				if (!isset($this->db->columns($t)[$col])) continue;
+				$rights = str_starts_with($t, 'zzzzsys_access_');
+				$this->sql[] = $rights && $this->o['access'] ? "DELETE FROM $t WHERE $col IN $ids;" : "UPDATE $t SET $col = " . $lit($id) . " WHERE $col IN $ids;";
 			}
 			$this->sql[] = 'DELETE FROM ' . $tb . ' WHERE ' . $same . ';';
 		} else {

@@ -640,9 +640,10 @@ final class NuAuth
 	}
 
 	/** Session of another login without password (globeadmin acting as a user, and back) – NuImpersonate only. */
-	public static function startAs(array $data): void
+	public static function startAs(array $data, int $since = 0): void
 	{
 		unset($data['since'], $data['last']);
+		if ($since > 0) $data['since'] = $since;              // back to a sign-in of before
 		self::start($data);
 		self::$user = null;
 	}
@@ -719,6 +720,7 @@ final class NuAuth
 	/** $timeout: nuBuilder Next's session ran out by itself – external PHP programs may go on for their own time (NuExternalApps::carry). */
 	public static function logout(bool $timeout = false): void
 	{
+		NuImpersonate::ended($timeout ? 'timeout' : 'sign-out');
 		$external = $timeout ? NuExternalApps::carry() : null;
 		if ($external === null) NuExternalApps::end();
 		NuSessions::forget();
@@ -818,7 +820,6 @@ final class NuAuth
 		}
 
 		if (time() - (int)$s['last'] > nu_session_timeout(!empty($s['globeadmin']))) {
-			if (NuImpersonate::active()) NuLog::write('impersonate_end', 'zzzzsys_user', (string)$s['id'], ['reason' => 'timeout']);
 			self::logout(true);
 			nu_flash('warning', t('login_session_timeout'));
 			return null;
@@ -891,13 +892,14 @@ final class NuAuth
 
 		$user['via'] = (string)($s['via'] ?? '');
 		if (!NuIpAccess::allowsRequest($user, $user['via'])) {   // IP access: a session from an address its levels do not allow ends
-			if (NuImpersonate::active()) NuLog::write('impersonate_end', 'zzzzsys_user', (string)$s['id'], ['reason' => 'ip']);
+			NuImpersonate::ended('ip');
 			self::logout();
 			nu_flash('warning', t('login_err_ip'));
 			return null;
 		}
 		if (!NuSessions::touch($user)) {                 // ended by the globeadmin (Log → Sessions)
 			NuLog::write('session_ended', '', '', [], ['id' => $user['id'], 'login' => $user['login']]);
+			NuImpersonate::ended('session ended');
 			self::logout();
 			nu_flash('warning', t('login_session_ended'));
 			return null;

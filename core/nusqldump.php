@@ -79,7 +79,7 @@ final class NuSqlDump
 			$st = $r['stats'];
 			$res = ['tables' => (int)$st['tables'], 'views' => (int)$st['views'], 'rows' => (int)$st['rows'],
 				'routines' => (int)$st['functions'] + (int)$st['procedures'] + (int)$st['triggers'] + (int)$st['events'],
-				'missing' => (array)($r['missing'] ?? []), 'max_statement' => (int)($r['max_statement'] ?? 0),   // not in the dump; compared with max_allowed_packet
+				'missing' => (array)($r['missing'] ?? []), 'loose' => (array)($r['loose'] ?? []), 'max_statement' => (int)($r['max_statement'] ?? 0),   // not in the dump; compared with max_allowed_packet
 				'counts' => (array)($r['counts'] ?? [])] + $res;   // rows per table: compared after a restore
 			gzwrite($gz, "\n" . self::MARKER . ' ' . date('Y-m-d H:i:s') . "\n");
 		} catch (Throwable $e) {
@@ -439,7 +439,7 @@ final class NuSqlDump
 	}
 
 	/** The statements of a dump, noting the length of the longest one. @return Generator<int, string> */
-	private static function measured(string $file, int &$longest): Generator
+	public static function measured(string $file, int &$longest): Generator
 	{
 		foreach (NuSqlImport::statements($file) as $st) {
 			$longest = max($longest, strlen($st));
@@ -451,11 +451,11 @@ final class NuSqlDump
 	 * MySQL refuses a statement longer than max_allowed_packet and closes the connection: found out here, not after the tables are gone.
 	 * Null when everything fits.
 	 */
-	private static function packetProblem(int $longest): ?string
+	public static function packetProblem(int $longest, string $text = 'rst_err_packet'): ?string
 	{
 		if (nu_db()->type !== 'mysql') return null;
 		$max = (int)nu_db()->value('SELECT @@max_allowed_packet');
-		return $max > 0 && $longest + 64 >= $max ? t('rst_err_packet', NuFile::size($longest), NuFile::size($max)) : null;
+		return $max > 0 && $longest + 64 >= $max ? t($text, NuFile::size($longest), NuFile::size($max)) : null;
 	}
 
 	/** Tables / views the restore drops first: the dump's scope ('all': everything, also routines and events). @return list<array{0: string, 1: string}> [name, TABLE|VIEW|PROCEDURE|FUNCTION|EVENT] */
@@ -535,8 +535,7 @@ final class NuSqlDump
 			if (!$chk['ok']) throw new RuntimeException($chk['error']);
 			if ($p = self::packetProblem($longest)) throw new RuntimeException($p);      // before anything is dropped
 			if ($backupFirst) {
-				$out['safety'] = NuUpdate::backup('before restore', $scope, false);
-				if (!(NuUpdate::$lastSql['complete'] ?? false)) throw new RuntimeException(t('rst_err_safety', (string)(NuUpdate::$lastSql['error'] ?? '?')));
+				$out['safety'] = NuUpdate::safetyBackup('before restore', $scope, 'rst_err_safety');
 			}
 			error_log('nuBuilder Next: restore database ' . $dbName . ' from backup ' . basename($zip) . ' (' . $via . ')');
 			NuUpdate::maintenanceOn('restore');
@@ -552,10 +551,13 @@ final class NuSqlDump
 					$back = '';
 					if ($fileTmp !== '') throw $e;                       // from the database file: nothing was changed (one transaction)
 					if ($out['safety'] !== '' && ($sf = NuUpdate::backupPath($out['safety']))) {
-						$st = '';
+						$st = $note = '';
 						try {
 							$st = self::extract($sf);
 							self::load($db, $st, $scope, null);
+							$left = self::differs($db, (array)(NuUpdate::$lastSql['counts'] ?? []));             // said, not assumed: is everything back?
+							if ($left) $note = ' ' . t('rst_verify_diff', count($left), self::diffText($left));
+							if (NuSqlImport::$skipped) $note .= ' ' . t('rst_skipped', count(NuSqlImport::$skipped), implode(', ', NuSqlImport::$skipped));
 						} catch (Throwable $e2) {
 							$back = $e2->getMessage();
 						} finally {
@@ -564,17 +566,15 @@ final class NuSqlDump
 						NuDB::forgetColumns('');
 						self::stayIn();
 						NuLog::write('database_restore_failed', $dbName, '', ['backup' => basename($zip), 'error' => $e->getMessage(), 'safety' => $out['safety'],
-							'put_back' => $back === '' ? 'ok' : $back, 'via' => $via]);
-						throw new RuntimeException($back === '' ? t('rst_err_rolled_back', $out['safety'], $e->getMessage()) : t('rst_err_rollback_failed', $e->getMessage(), $out['safety'], $back), 0, $e);
+							'put_back' => $back === '' ? 'ok' . $note : $back, 'via' => $via]);
+						throw new RuntimeException($back === '' ? t('rst_err_rolled_back', $out['safety'], $e->getMessage()) . $note : t('rst_err_rollback_failed', $e->getMessage(), $out['safety'], $back), 0, $e);
 					}
 					throw $e;
 				}
 				// row counts as in the backup? (before nuBuilder Next's steps, which may add rows)
-				foreach ((array)($sql['counts'] ?? []) as $t => $n) {
-					try { $now = (int)$db->value('SELECT COUNT(*) FROM `' . str_replace('`', '``', (string)$t) . '`'); } catch (Throwable) { $now = -1; }
-					$out['checked']++;
-					if ($now !== (int)$n) $out['mismatch'][(string)$t] = [(int)$n, $now];
-				}
+				$counts = (array)(($out['from_file'] ? $sql['file_counts'] ?? null : null) ?? $sql['counts'] ?? []);   // those of the copy that was restored
+				$out['checked'] = count($counts);
+				$out['mismatch'] = self::differs($db, $counts);
 				NuDB::forgetColumns('');
 				NuSchema::allow();
 				NuSchema::create();
@@ -591,6 +591,34 @@ final class NuSqlDump
 			'statements' => $out['statements'], 'safety' => $out['safety'], 'checked' => $out['checked'], 'mismatch' => $out['mismatch'], 'via' => $via]
 			+ ($out['skipped'] ? ['skipped' => $out['skipped'], 'skipped_sql' => $out['skipped_sql']] : []) + ($out['changed'] ? ['changed' => $out['changed']] : []));
 		return $out;
+	}
+
+	/** Tables whose number of rows is not the one expected. @param array<string, int> $counts @return array<string, array{0: int, 1: int}> table => [expected, now (-1: no such table)] */
+	private static function differs(NuDB $db, array $counts): array
+	{
+		$out = [];
+		foreach ($counts as $t => $n) {
+			try { $now = (int)$db->value('SELECT COUNT(*) FROM `' . str_replace('`', '``', (string)$t) . '`'); } catch (Throwable) { $now = -1; }
+			if ($now !== (int)$n) $out[(string)$t] = [(int)$n, $now];
+		}
+		return $out;
+	}
+
+	/** @param array<string, array{0: int, 1: int}> $diff */
+	public static function diffText(array $diff): string
+	{
+		return implode(', ', array_map(static fn($t, $c) => $t . ' ' . $c[0] . ' → ' . $c[1], array_keys($diff), $diff));
+	}
+
+	/** SQLite: rows per table in a copy of the database file. @return array<string, int> */
+	public static function fileCounts(string $path): array
+	{
+		$p = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		$out = [];
+		foreach (self::sqliteObjects($p, 'main', 'all') as $o) {
+			if ($o['type'] === 'table' && $o['kind'] === '') $out[$o['name']] = (int)$p->query('SELECT COUNT(*) FROM "' . str_replace('"', '""', $o['name']) . '"')->fetchColumn();
+		}
+		return array_diff_key($out, array_flip(array_merge(NuAppCloner::SESSION_TABLES, ['sqlite_sequence'])));
 	}
 
 	/** The signed-in user stays signed in: the sessions table comes back empty from a dump. */

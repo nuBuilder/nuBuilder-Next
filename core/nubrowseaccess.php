@@ -45,12 +45,9 @@ final class NuBrowseAccess
 		return $rules || $default === 'hide' ? ['default' => $default, 'rules' => $rules] : null;
 	}
 
-	/** Saves the rules of a column into its sbr_json (nunext.access); empty rules + default show = removed. */
-	public static function save(string $browseId, string $default, array $rules): void
+	/** @param list<array> $rules @return array{default: string, rules: list<array<string, string>>} */
+	public static function clean(string $default, array $rules): array
 	{
-		$db = nu_db();
-		$row = $db->one('SELECT zzzzsys_browse_id, sbr_zzzzsys_form_id, sbr_json FROM zzzzsys_browse WHERE zzzzsys_browse_id = ?', [$browseId]);
-		if (!$row) return;
 		$clean = [];
 		$seen = [];
 		foreach ($rules as $r) {
@@ -63,7 +60,31 @@ final class NuBrowseAccess
 			$seen[$k] = true;
 			$clean[] = ['type' => $type, 'subject' => $subject, 'mode' => $mode];
 		}
-		$default = $default === 'hide' ? 'hide' : 'show';
+		return ['default' => $default === 'hide' ? 'hide' : 'show', 'rules' => $clean];
+	}
+
+	/** Short signature of the rules of a column (see NuFieldAccess::sig). */
+	public static function sig(string $default, array $rules): string
+	{
+		$c = self::clean($default, $rules);
+		$l = array_map('json_encode', $c['rules']);
+		sort($l);
+		return substr(md5($c['default'] . implode("\n", $l)), 0, 12);
+	}
+
+	/** The rules of a column as stored now. */
+	public static function stored(string $browseId): array
+	{
+		return self::rules(nu_db()->lockRow('zzzzsys_browse', 'zzzzsys_browse_id', $browseId) ?? []) ?? ['default' => 'show', 'rules' => []];
+	}
+
+	/** Saves the rules of a column into its sbr_json (nunext.access); empty rules + default show = removed. */
+	public static function save(string $browseId, string $default, array $rules): void
+	{
+		$db = nu_db();
+		$row = $db->one('SELECT zzzzsys_browse_id, sbr_zzzzsys_form_id, sbr_json FROM zzzzsys_browse WHERE zzzzsys_browse_id = ?', [$browseId]);
+		if (!$row) return;
+		['default' => $default, 'rules' => $clean] = self::clean($default, $rules);
 		$access = $clean || $default === 'hide' ? ['default' => $default, 'rules' => $clean] : null;
 		$old = NuFormMeta::nunextJson($row['sbr_json'] ?? null)['access'] ?? null;
 		$json = NuFormMeta::mergeNunextJson($row['sbr_json'] ?? null, ['access' => $access]);

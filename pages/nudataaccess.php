@@ -46,8 +46,7 @@ $posted = static function (array $rows, bool $columns = false): array {
 	return $out;
 };
 
-['canSave' => $canSave, 'oid' => $oid, 'fields' => $fields, 'bid' => $bid, 'browse' => $browse, 'levels' => $levels, 'o' => $o, 'r' => $r, 'b' => $b, 'cur' => $cur, 'meta' => $meta]
-	= NuDataaccessPage::post(get_defined_vars());   // the POST actions (code review R7, nudataaccesspage.php)
+NuDataaccessPage::post(get_defined_vars());   // the POST actions (code review R7, nudataaccesspage.php)
 
 NuFieldAccess::reset();
 $cat = NuSubject::catalog();
@@ -142,7 +141,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 								<span class="badge <?= in_array($r['mode'], ['wh', 'mask', 'prot'], true) ? 'text-bg-warning' : 'text-bg-secondary' ?>"><?= h(($r['type'] === 'default' ? t('da_type_default') : t('da_type_' . $r['type']) . ' ' . $subjectName($r['type'], $r['subject'])) . ': ' . $modeLabel($r['mode'])) ?></span>
 							<?php endforeach; ?>
 						</summary>
-						<div class="px-3 pb-3">
+						<div class="px-3 pb-3"><input type="hidden" name="was[<?= h($oid) ?>]" value="<?= h(NuFieldAccess::sig($rules)) ?>">
 							<div class="table-responsive"><table class="table table-sm align-middle mb-2 daRules" data-nu-phcards>
 								<thead><tr><th><?= h(t('da_type')) ?></th><th><?= h(t('da_subject')) ?></th><th><?= h(t('da_mode')) ?></th><th><?= h(t('da_mask')) ?><?= $tip(t('da_mask_tip')) ?></th>
 									<th><?= h(t('da_condition')) ?><?= $tip(t('da_condition_tip')) ?></th><th><?= h(t('da_note')) ?></th><th class="text-center"><?= h(t('da_remove')) ?></th></tr></thead>
@@ -176,7 +175,7 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 						<?php foreach ($acc['rules'] ?? [] as $r): ?><span class="badge text-bg-secondary"><?= h(t('da_type_' . $r['type']) . ' ' . $subjectName($r['type'], $r['subject']) . ': ' . t($r['mode'] === 'hide' ? 'da_hide' : 'da_show')) ?></span><?php endforeach; ?>
 						<?php if ($fo !== null && NuFieldAccess::rulesOf($fo)): ?><span class="badge text-bg-info"><?= h(t('da_col_field', (string)$fo['sob_all_id'])) ?></span><?php endif; ?>
 					</summary>
-					<div class="px-3 pb-3">
+					<div class="px-3 pb-3"><input type="hidden" name="was[<?= h($bid) ?>]" value="<?= h(NuBrowseAccess::sig($acc['default'] ?? 'show', $acc['rules'] ?? [])) ?>">
 						<div class="d-flex align-items-center gap-2 mb-2"><label class="small" for="da_cd_<?= h($bid) ?>"><?= h(t('da_col_default')) ?></label>
 							<?= $sel('cols[' . $bid . '][default]', ['show' => t('da_show'), 'hide' => t('da_hide')], $acc['default'] ?? 'show', 'form-select form-select-sm w-auto', ' id="da_cd_' . h($bid) . '"' . $ro) ?></div>
 						<div class="table-responsive"><table class="table table-sm align-middle mb-2 daRules" data-nu-phcards>
@@ -217,7 +216,8 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 					foreach ($rules as $r) { if ($r['type'] === 'access' && $r['subject'] === $lvl) $mine = $r['mode']; else $other[] = ($r['type'] === 'default' ? t('da_type_default') : t('da_type_' . $r['type']) . ' ' . $subjectName($r['type'], $r['subject'])) . ': ' . $modeLabel($r['mode']); } ?>
 					<tr><td><code><?= h((string)$o['sob_all_id']) ?></code> <span class="small text-body-secondary"><?= h($label($o)) ?></span></td>
 						<td class="small"><?= h($nubAccess($o)) ?></td>
-						<td><?= $sel('lf[' . $oid . ']', ['' => t('da_no_rule')] + $modes, $mine, 'form-select form-select-sm', ' aria-label="' . h((string)$o['sob_all_id']) . '"' . $ro) ?></td>
+						<td><?= $sel('lf[' . $oid . ']', ['' => t('da_no_rule')] + $modes, $mine, 'form-select form-select-sm', ' aria-label="' . h((string)$o['sob_all_id']) . '"' . $ro) ?><input
+							type="hidden" name="was[<?= h($oid) ?>]" value="<?= h($mine) ?>"></td>
 						<td class="small text-body-secondary"><?= h(implode(' · ', $other)) ?></td></tr>
 				<?php endforeach; ?>
 				<?php foreach ($browse as $bid => $b):
@@ -226,7 +226,8 @@ nu_layout_start(t('da_title_form', $meta->description()), 'forms');
 					<tr><td><i class="bi bi-layout-three-columns me-1"
 						aria-hidden="true"></i><?= h(trim(strip_tags((string)$b['sbr_title'])) ?: (string)$b['sbr_display']) ?> <span class="small text-body-secondary"><?= h(t('da_column')) ?></span></td>
 						<td class="small"><?= h($acc ? t('da_col_default') . ': ' . t($acc['default'] === 'hide' ? 'da_hide' : 'da_show') : t('da_show')) ?></td>
-						<td><?= $sel('lc[' . $bid . ']', ['' => t('da_no_rule'), 'show' => t('da_show'), 'hide' => t('da_hide')], $mine, 'form-select form-select-sm', ' aria-label="' . h((string)$b['sbr_title']) . '"' . $ro) ?></td>
+						<td><?= $sel('lc[' . $bid . ']', ['' => t('da_no_rule'), 'show' => t('da_show'), 'hide' => t('da_hide')], $mine, 'form-select form-select-sm', ' aria-label="' . h((string)$b['sbr_title']) . '"' . $ro) ?><input
+							type="hidden" name="was[<?= h($bid) ?>]" value="<?= h($mine) ?>"></td>
 						<td></td></tr>
 				<?php endforeach; ?>
 				</tbody>

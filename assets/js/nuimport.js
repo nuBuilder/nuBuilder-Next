@@ -26,7 +26,8 @@
 	var tx = function (k) { var a = Array.prototype.slice.call(arguments, 1), s = T[k] || k, i = 0; return s.replace(/%[sd]/g, function () { return a[i++]; }); };
 	var esc = NuUtil.esc;
 
-	var S = {headers: [], rows: [], count: 0, dates: [], columns: [], mapping: {}, table: '', config: null, lastResult: null, step: 1, sheet: null};
+	var S = {headers: [], rows: [], count: 0, dates: [], columns: [], mapping: {}, table: '', config: null, lastResult: null, step: 1, sheet: null, file: null, name: '', enc: '', profile: false};
+	var PROFILE = 'nunext-reimport-1';                // heading of the last column of a file made by Data export for re-import
 
 	// ------------------------------------------------------------------ helpers
 	function msg(text, type) {
@@ -39,22 +40,42 @@
 		$$('button',
 			app).forEach(function (b) { if (on) { b.dataset.wasDisabled = b.disabled ? '1' : ''; b.disabled = true; } else if (b.dataset.wasDisabled !== undefined) { b.disabled = b.dataset.wasDisabled === '1'; delete b.dataset.wasDisabled; } });
 	}
+	// ------------------------------------------------------------------ headings that occur more than once: known by name and place
+	function places(h) { var a = []; S.headers.forEach(function (x, i) { if (x === h) a.push(i); }); return a; }
+	function headLabel(i) { var p = places(S.headers[i]); return S.headers[i] + (p.length > 1 ? ' (' + (p.indexOf(i) + 1) + ')' : ''); }
+	/** Column of a stored mapping in this file: -1 = not there, or the heading occurs another number of times (then the user decides). */
+	function findHeader(m, oldHeaders) {
+		var now = places(m.header), of = m.of || 1, nth = m.nth || 1;
+		if (!m.of && oldHeaders && oldHeaders.length) { var was = []; oldHeaders.forEach(function (x, i) { if (x === m.header) was.push(i); }); of = was.length || 1; nth = Math.max(0, was.indexOf(m.idx)) + 1; }
+		else if (!m.of && now.length > 1) return now.indexOf(m.idx) >= 0 ? m.idx : -1;
+		return now.length === of ? now[nth - 1] : -1;
+	}
+	// the columns that find an existing record, together
+	var keySel = null;
+	function keys() { return Array.prototype.filter.call($('#impKey').options, function (o) { return o.selected; }).map(function (o) { return o.value; }); }
+	function setKeys(list) {
+		if (keySel) { keySel.destroy(); keySel = null; }
+		$('#impKey').innerHTML = S.columns.map(function (c) { return '<option value="' + esc(c.name) + '"' + (list.indexOf(c.name) >= 0 ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+		if (window.TomSelect) keySel = new TomSelect('#impKey', {plugins: ['remove_button'], maxOptions: 1000, create: false, hideSelected: true});
+	}
+	function profileOn() { return S.profile && $('#impProfile').checked && !isUsers(); }
 	function read() {
 		var d = $('#impDelimiter').value;
 		return {delimiter: d === 'custom' ? $('#impDelimiterCustom').value : d, quote: $('#impQuote').value, header: $('#impHeader').checked ? '1' : '0'};
 	}
 	function options() {
-		return {mode: $('#impMode').value, key: $('#impKey').value, decimal: $('#impDecimal').value, empty: $('#impEmpty').value,
+		return {mode: $('#impMode').value, key: keys().join(','), profile: profileOn() ? '1' : '0', nulltext: $('#impNulltext').value, decimal: $('#impDecimal').value, empty: $('#impEmpty').value,
 			on_error: $('#impOnError').value, trim: $('#impTrim').checked ? '1' : '0', audit: $('#impAudit').checked ? '1' : '0', welcome: $('#impWelcome').checked ? '1' : '0'};
 	}
 	function call(action, data, file) {
 		var fd = new FormData();
 		fd.append('action', action);
 		Object.keys(data || {}).forEach(function (k) { fd.append(k, typeof data[k] === 'object' ? JSON.stringify(data[k]) : data[k]); });
-		if (file) fd.append('file', file);
+		if (file) { fd.append('file', file); if (S.file) fd.append('replaces', S.file.id); }
+		else if (S.file && action !== 'columns') { fd.append('file_id', S.file.id); fd.append('file_rev', S.file.rev); }   // this tab's file, as it is shown here
 		return NuUtil.post('index.php?p=import', fd, {csrf: csrf, strict: true})
 			.catch(function () { throw new Error(tx('imp_err_network')); })
-			.then(function (j) { if (!j.ok) throw new Error(j.error || tx('imp_err_network')); return j; });
+			.then(function (j) { if (!j.ok) throw new Error(j.error || tx('imp_err_network')); if (j.file_id) S.file = {id: j.file_id, rev: j.file_rev}; return j; });
 	}
 	function step(n) {
 		S.step = n;
@@ -66,10 +87,16 @@
 
 	// ------------------------------------------------------------------ step 1: file
 	function showPreview(j) {
-		S.headers = j.headers; S.rows = j.rows; S.count = j.count; S.dates = j.dates;
+		S.headers = j.headers; S.rows = j.rows; S.count = j.count; S.dates = j.dates; S.profile = !!j.profile;
+		$('#impProfileWrap').classList.toggle('d-none', !S.profile || isUsers());
+		$('#impProfile').checked = S.profile;
+		applyProfile();
+		var notes = $('#impNotes');
+		notes.innerHTML = (j.notes || []).map(function (n) { return '<div><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' + esc(n) + '</div>'; }).join('');
+		notes.classList.toggle('d-none', !(j.notes || []).length);
 		if (j.decimal && !(S.config && S.config.options && S.config.options.decimal)) $('#impDecimal').value = j.decimal;   // from the numbers of the file
 		var t = $('#impPreview');
-		var head = '<thead><tr><th class="text-body-secondary">#</th>' + S.headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead>';
+		var head = '<thead><tr><th class="text-body-secondary">#</th>' + S.headers.map(function (h, i) { return '<th>' + esc(headLabel(i)) + '</th>'; }).join('') + '</tr></thead>';
 		var body = '<tbody>' + S.rows.map(function (r, i) {
 			return '<tr><td class="text-body-secondary">' + (i + 1) + '</td>' + S.headers.map(function (_, c) { return '<td>' + esc(r[c] !== undefined ? r[c] : '') + '</td>'; }).join('') + '</tr>';
 		}).join('') + '</tbody>';
@@ -80,11 +107,13 @@
 		if (!file) return;
 		msg('');
 		busy(true);
+		previewSeq++;
 		call('upload', {header: $('#impHeader').checked ? '1' : '0', quote: $('#impQuote').value}, file).then(function (j) {
 			$('#impDelimiter').value = j.delimiter;
 			$('#impDelimiterCustom').classList.add('d-none');
 			showSheets(j);
-			$('#impFileInfo').innerHTML = '<i class="bi bi-file-earmark-text me-1"></i>' + esc(j.file.name) + ' <span class="small text-body-secondary fw-normal">· ' + fmtBytes(j.file.size) + ' · ' + esc(j.file.encoding) + '</span>';
+			S.name = j.file.name; S.enc = j.enc || ''; $('#impEncoding').value = S.enc;
+			$('#impFileInfo').innerHTML = '<i class="bi bi-file-earmark-text me-1"></i>' + esc(j.file.name) + ' <span class="small text-body-secondary fw-normal">· ' + fmtBytes(j.file.size) + ' · <span id="impEncInfo">' + esc(j.file.encoding) + '</span></span>';
 			showPreview(j);
 			$('#impFileCard').classList.remove('d-none');
 			if (S.config) applyReadConfig();
@@ -100,17 +129,28 @@
 		sel.disabled = sheets.length < 2;
 	}
 	$('#impSheet').addEventListener('change', function () {
-		busy(true);
-		call('sheet', {sheet: this.value, header: $('#impHeader').checked ? '1' : '0'}).then(function (j) { showSheets(j); showPreview(j); })
-			.catch(function (e) { msg(e.message, 'danger'); }).finally(function () { busy(false); });
+		var sel = this;
+		busy(true); msg('');
+		previewSeq++;
+		call('sheet', {sheet: sel.value, header: $('#impHeader').checked ? '1' : '0'}).then(function (j) { showSheets(j); showPreview(j); })
+			.catch(function (e) { sel.value = S.sheet; msg(e.message, 'danger'); })       // the sheet shown before is still the one that is imported
+			.finally(function () { busy(false); });
 	});
-	var previewTimer = null;
+	function changeEncoding(enc) {
+		busy(true); msg('');
+		previewSeq++;
+		call('encoding', Object.assign(read(), {enc: enc})).then(function (j) { S.enc = j.enc; $('#impEncoding').value = S.enc; $('#impEncInfo').textContent = j.encoding; showPreview(j); })
+			.catch(function (e) { $('#impEncoding').value = S.enc; msg(e.message, 'danger'); }).finally(function () { busy(false); });
+	}
+	$('#impEncoding').addEventListener('change', function () { changeEncoding(this.value); });
+	var previewTimer = null, previewSeq = 0;
 	function reloadPreview() {
+		var my = ++previewSeq;
 		clearTimeout(previewTimer);
 		previewTimer = setTimeout(function () {
 			var r = read();
-			if (r.delimiter === '') return;
-			call('preview', r).then(showPreview).catch(function (e) { msg(e.message, 'danger'); });
+			if (r.delimiter === '' || my !== previewSeq) return;
+			call('preview', r).then(function (j) { if (my === previewSeq) { msg(''); showPreview(j); } }).catch(function (e) { msg(e.message, 'danger'); });
 		}, 150);
 	}
 	$('#impFile').addEventListener('change', function () { upload(this.files[0]); });
@@ -133,10 +173,13 @@
 	if (!tableSel) TABLES.forEach(function (t) { $('#impTable').insertAdjacentHTML('beforeend', '<option value="' + esc(t) + '">' + esc(t === USERS ? tx('imp_u_target') : t) + '</option>'); });
 	function setTable(t) { if (tableSel) tableSel.setValue(t, true); else $('#impTable').value = t; }
 
+	var colSeq = 0;
 	function loadColumns(table, then) {
 		if (!table) return;
+		var my = ++colSeq;
 		busy(true);
 		call('columns', {table: table}).then(function (j) {
+			if (my !== colSeq) return;                       // another table was chosen meanwhile
 			S.table = table; S.columns = j.columns; S.mapping = {};
 			$$('.impTableOnly', app).forEach(function (el) { el.classList.toggle('d-none', isUsers()); });
 			$$('.impUsersOnly', app).forEach(function (el) { el.classList.toggle('d-none', !isUsers()); });
@@ -151,7 +194,7 @@
 
 	function sourceOptions(c) {
 		var o = '<option value="">' + esc(tx('imp_none')) + '</option>';
-		S.headers.forEach(function (h, i) { o += '<option value="csv:' + i + '">' + esc(h) + '</option>'; });
+		S.headers.forEach(function (h, i) { if (h !== PROFILE) o += '<option value="csv:' + i + '">' + esc(headLabel(i)) + '</option>'; });
 		o += '<option value="const">' + esc(tx('imp_const')) + '</option>';
 		if (c.nuid) o += '<option value="nuid">' + esc(tx('imp_nuid')) + '</option>';
 		return o;
@@ -167,10 +210,12 @@
 	function buildMapping() {
 		S.builtFor = JSON.stringify(S.headers);            // mapping rows belong to these CSV columns
 		var body = $('#impMapBody'), fopts = formatOptions();
+		var nopts = '<option value="">' + esc(tx('imp_same_as')) + '</option><option value=".">1,234.50</option><option value=",">1.234,50</option>';
 		body.innerHTML = S.columns.map(function (c) {
 			var badges = (c.pk ? '<span class="badge nuFormType nuFormType-launch me-1">' + esc(tx('imp_pk')) + '</span>' : '')
 				+ (c.auto ? '<span class="badge nuFormType nuFormType-browse me-1">' + esc(tx('imp_auto')) + '</span>' : '')
 				+ (c.required ? '<span class="badge bg-danger-subtle text-danger-emphasis me-1">' + esc(tx('imp_required')) + '</span>' : '');
+			var num = c.kind === 'int' || c.kind === 'decimal';
 			var date = c.kind === 'date' || c.kind === 'datetime' || c.kind === 'time';
 			return '<tr data-col="' + esc(c.name) + '">'
 				+ '<td><div class="fw-semibold">' + esc(c.name) + '</div><div class="small text-body-secondary">' + esc(c.type) + '</div>' + badges + '</td>'
@@ -178,11 +223,11 @@
 				+ (c.choices ? '<select class="form-select form-select-sm mt-1 impConst d-none" aria-label="' + esc(tx('imp_const')) + '"><option value="">' + esc(tx('imp_u_choose_level')) + '</option>'
 					+ c.choices.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '</select>'
 					: '<input type="text" class="form-control form-control-sm mt-1 impConst d-none" aria-label="' + esc(tx('imp_const')) + '">') + '</td>'
-				+ '<td>' + (date ? '<select class="form-select form-select-sm impFmt" aria-label="' + esc(c.name) + '">' + fopts + '</select><div class="small text-success impFmtInfo"></div>' : '<span class="text-body-secondary small">–</span>') + '</td>'
+				+ '<td>' + (num ? '<select class="form-select form-select-sm impFmt impNumFmt" aria-label="' + esc(c.name) + '">' + nopts + '</select>'
+					: date ? '<select class="form-select form-select-sm impFmt" aria-label="' + esc(c.name) + '">' + fopts + '</select><div class="small text-success impFmtInfo"></div>' : '<span class="text-body-secondary small">–</span>') + '</td>'
 				+ '<td class="impPrev small"></td></tr>';
 		}).join('');
-		var key = $('#impKey');
-		key.innerHTML = S.columns.map(function (c) { return '<option value="' + esc(c.name) + '"' + (c.pk ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+		setKeys(S.columns.filter(function (c) { return c.pk; }).map(function (c) { return c.name; }));
 	}
 	function rowOf(col) { return $('#impMapBody tr[data-col="' + CSS.escape(col) + '"]'); }
 	function setSource(col, src, value, fmt, auto) {
@@ -195,6 +240,7 @@
 		sel.classList.toggle('impAutoMapped', !!auto && !!src);
 		if (f) {
 			if (fmt !== undefined) f.value = fmt;
+			if (f.classList.contains('impNumFmt')) { collect(); return; }
 			var m = /^csv:(\d+)$/.exec(sel.value), det = m ? S.dates[+m[1]] : '';
 			if (m && fmt === undefined && det && !f.value) f.value = det;
 			$('.impFmtInfo', tr).textContent = m && det && f.value === det ? tx('imp_detected') : '';
@@ -205,9 +251,13 @@
 		S.mapping = {};
 		$$('#impMapBody tr').forEach(function (tr) {
 			var v = $('.impSrc', tr).value, f = $('.impFmt', tr), m = /^csv:(\d+)$/.exec(v);
-			if (m) S.mapping[tr.dataset.col] = {src: 'csv', idx: +m[1], header: S.headers[+m[1]], fmt: f ? f.value : ''};
+			if (m) {
+				var p = places(S.headers[+m[1]]);
+				S.mapping[tr.dataset.col] = {src: 'csv', idx: +m[1], header: S.headers[+m[1]], nth: p.indexOf(+m[1]) + 1, of: p.length, fmt: f ? f.value : ''};
+			}
 			else if (v === 'const') S.mapping[tr.dataset.col] = {src: 'const', value: $('.impConst', tr).value, fmt: f ? f.value : ''};
 			else if (v === 'nuid') S.mapping[tr.dataset.col] = {src: 'nuid'};
+			if (S.mapping[tr.dataset.col] && $('.impSrc', tr).classList.contains('impAutoMapped')) S.mapping[tr.dataset.col].auto = 1;
 		});
 		refreshSample();
 	}
@@ -217,8 +267,30 @@
 		else collect();
 	});
 	$('#impMapBody').addEventListener('input', function (e) { if (e.target.classList.contains('impConst')) collect(); });
-	['#impDecimal', '#impEmpty', '#impTrim'].forEach(function (s) { $(s).addEventListener('change', refreshSample); });
-	$('#impMode').addEventListener('change', function () { $('#impKeyGroup').classList.toggle('d-none', this.value === 'insert'); });
+	['#impDecimal', '#impEmpty', '#impTrim', '#impNulltext'].forEach(function (s) { $(s).addEventListener('change', refreshSample); });
+	$('#impMode').addEventListener('change', function () { $('#impKeyGroup').classList.toggle('d-none', this.value === 'insert'); mapCounters(); });
+	$('#impProfile').addEventListener('change', function () { applyProfile(); refreshSample(); });
+	/** A file made for re-import is read by fixed rules: the settings they replace are switched off, existing records are updated by their key. */
+	function applyProfile() {
+		var on = profileOn();
+		['#impDecimal', '#impEmpty', '#impTrim', '#impNulltext'].forEach(function (s) { $(s).disabled = on; });
+		$$('#impMapBody .impFmt').forEach(function (f) { f.disabled = on; });
+		if (on && S.table && $('#impMode').value === 'insert' && (!MODES[S.table] || MODES[S.table].indexOf('update') >= 0)) {
+			$('#impMode').value = 'update';
+			$('#impKeyGroup').classList.remove('d-none');
+			mapCounters();
+		}
+	}
+	/** A column the database counts itself: mapped to the heading of the same name while existing records are updated, never when adding. */
+	function mapCounters() {
+		var insert = $('#impMode').value === 'insert';
+		S.columns.forEach(function (c) {
+			if (!c.auto) return;
+			var i = S.headers.indexOf(c.name), m = S.mapping[c.name];
+			if (insert && m && m.auto) setSource(c.name, '', undefined, undefined, false);
+			else if (!insert && !m && i >= 0) { setSource(c.name, 'csv:' + i, undefined, undefined, true); }
+		});
+	}
 
 	var sampleTimer = null, sampleSeq = 0;
 	function refreshSample() {
@@ -301,7 +373,7 @@
 		if (!S.columns.length) return;
 		var pre = prefix(S.columns), used = {}, pairs = [];
 		S.columns.forEach(function (c) { if (!c.auto) S.headers.forEach(function (h,
-			i) { var s = Math.max(score(c.name, pre, h, c.label), c.alias ? score(c.name, pre, h, c.alias) : 0); if (s >= 0.6) pairs.push([s, c, i]); }); });
+			i) { if (h === PROFILE) return; var s = S.profile ? (h === c.name ? 1 : 0) : Math.max(score(c.name, pre, h, c.label), c.alias ? score(c.name, pre, h, c.alias) : 0); if (s >= 0.6) pairs.push([s, c, i]); }); });
 		pairs.sort(function (a, b) { return b[0] - a[0]; });                       // best pairs first, each CSV column once
 		var done = {}, n = 0;
 		pairs.forEach(function (p) {
@@ -311,12 +383,14 @@
 		});
 		S.columns.forEach(function (c) { if (!done[c.name] && c.nuid && c.pk) { setSource(c.name, 'nuid', undefined, undefined, true); n++; } });   // nuBuilder ids
 		collect();
-		if (!quiet || n) msg(n ? tx('imp_auto_mapped', n) : tx('imp_nothing_mapped'), n ? 'success' : 'warning');
+		applyProfile();
+		mapCounters();
+		if (!quiet || n) msg(S.profile && !isUsers() ? tx('imp_profile_hint', Object.keys(S.mapping).length) :n ? tx('imp_auto_mapped', n) : tx('imp_nothing_mapped'), n ? 'success' : 'warning');
 	}
 
 	// ------------------------------------------------------------------ configuration (JSON)
 	function configObject() {
-		return {nunextImport: 2, created: new Date().toISOString(), table: S.table, read: read(), options: options(), mapping: S.mapping, headers: S.headers};
+		return {nunextImport: 2, created: new Date().toISOString(), table: S.table, read: Object.assign(read(), {enc: S.enc}), options: options(), mapping: S.mapping, headers: S.headers};
 	}
 	function applyReadConfig() {
 		var r = S.config.read || {};
@@ -328,21 +402,23 @@
 		}
 		if (r.quote && S.sheet === null) $('#impQuote').value = r.quote;
 		if (r.header !== undefined) $('#impHeader').checked = r.header !== '0';
-		reloadPreview();
+		if (r.enc && S.sheet === null && r.enc !== S.enc) changeEncoding(r.enc); else reloadPreview();
 	}
 	function applyMapConfig() {
-		var c = S.config, o = c.options || {}, n = 0;
+		var c = S.config, o = c.options || {}, n = 0, ask = [];
 		Object.keys(c.mapping || {}).forEach(function (col) {
 			var m = c.mapping[col];
 			if (!rowOf(col)) return;
 			if (m.src === 'csv') {
-				var idx = m.header !== undefined ? S.headers.indexOf(m.header) : -1;   // by header name, else by position
+				var idx = m.header !== undefined ? findHeader(m, c.headers) : -1;      // by header name and its place, else by position
+				if (idx < 0 && places(m.header).length) ask.push(m.header);
 				if (idx < 0 && m.idx < S.headers.length && !(c.headers && c.headers.length)) idx = m.idx;
 				if (idx >= 0) { setSource(col, 'csv:' + idx, undefined, m.fmt || '', false); n++; }
 			} else if (m.src === 'const') { setSource(col, 'const', m.value || '', m.fmt || '', false); n++; }
 			else if (m.src === 'nuid') { setSource(col, 'nuid', undefined, undefined, false); n++; }
 		});
-		['mode', 'key', 'decimal',
+		if (o.key) setKeys(String(o.key).split(','));
+		['mode', 'decimal', 'nulltext',
 			'empty'].forEach(function (k) { if (o[k] !== undefined && $('#imp' + k.charAt(0).toUpperCase() + k.slice(1))) $('#imp' + k.charAt(0).toUpperCase() + k.slice(1)).value = o[k]; });
 		if (o.on_error) $('#impOnError').value = o.on_error;
 		if (o.trim !== undefined) $('#impTrim').checked = o.trim !== '0';
@@ -350,7 +426,8 @@
 		if (isUsers()) $('#impMode').value = 'insert'; else limitModes(S.table);   // a loaded configuration cannot pick a mode the items forbid
 		$('#impKeyGroup').classList.toggle('d-none', $('#impMode').value === 'insert');
 		collect();
-		msg(tx('imp_config_applied', n), 'success');
+		applyProfile();
+		msg(tx('imp_config_applied', n) + (ask.length ? ' ' + tx('imp_dup_ask', ask.join(', ')) : ''), ask.length ? 'warning' : 'success');
 	}
 	$('#impConfigFile').addEventListener('change', function () {
 		var f = this.files[0], input = this;
@@ -407,7 +484,7 @@
 	function runImport(action) {
 		if (!S.table) { msg(tx('imp_choose_table'), 'warning'); return; }
 		if (!Object.keys(S.mapping).length) { msg(tx('imp_nothing_mapped'), 'warning'); return; }
-		if ($('#impMode').value !== 'insert' && !S.mapping[$('#impKey').value]) { msg(tx('imp_key_needed'), 'warning'); return; }
+		if ($('#impMode').value !== 'insert' && !isUsers() && (!keys().length || keys().some(function (k) { return !S.mapping[k]; }))) { msg(tx('imp_key_needed'), 'warning'); return; }
 		msg(tx('imp_working'), 'info');
 		busy(true);
 		call(action, Object.assign({table: S.table, mapping: S.mapping}, read(), options())).then(function (j) {
@@ -430,27 +507,30 @@
 			if (!S.table && S.config && S.config.table && TABLES.indexOf(S.config.table) !== -1) { setTable(S.config.table); loadColumns(S.config.table); }
 			else if (!S.table && TARGET && TABLES.indexOf(TARGET) !== -1) { setTable(TARGET); loadColumns(TARGET); }   // users list → Import…
 			else if (S.table && S.builtFor !== JSON.stringify(S.headers)) {   // other columns (separator, header row): rebuild, keep what still fits
-				var keep = S.mapping, key = $('#impKey').value;
+				var keep = S.mapping, key = keys(), ask = [];
 				buildMapping();
 				Object.keys(keep).forEach(function (c) { var m = keep[c],
-					i = m.src === 'csv' ? S.headers.indexOf(m.header) : -1; setSource(c, m.src === 'csv' ? (i >= 0 ? 'csv:' + i : '') : m.src, m.value, m.fmt, false); });
-				if (key) $('#impKey').value = key;
+					i = m.src === 'csv' ? findHeader(m) : -1; if (m.src === 'csv' && i < 0 && places(m.header).length) ask.push(m.header); setSource(c, m.src === 'csv' ? (i >= 0 ? 'csv:' + i : '') : m.src, m.value, m.fmt, false); });
+				if (key.length) setKeys(key);
+				applyProfile();
+				if (ask.length) msg(tx('imp_dup_ask', ask.join(', ')), 'warning');
 			}
 		}
 		else if (a === 'automap') autoMap(false);
 		else if (a === 'clear') { $$('#impMapBody tr').forEach(function (tr) { setSource(tr.dataset.col, '', '', '', false); }); msg(tx('imp_cleared'), 'info'); }
 		else if (a === 'check') runImport('check');
-		else if (a === 'import') { if (window.confirm(b.textContent.trim() + '?')) runImport('import'); }
+		else if (a === 'import') { if (window.confirm(tx('imp_confirm', S.name, isUsers() ? tx('imp_u_target') : S.table))) runImport('import'); }
 		else if (a === 'saveconfig') download('csv-import-' + (S.table || 'config') + '.json', JSON.stringify(configObject(), null, 2), 'application/json');
 		else if (a === 'errcsv' && S.lastResult) {
-			var q = function (v) { v = String(v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+			var q = function (v) { v = String(v); if (/^\s*[=+\-@]/.test(v) && !/^\s*[+-]?[\d.,]+\s*$/.test(v)) v = "'" + v;      // never run as a formula
+				 return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 			var lines = [[tx('imp_line'), tx('imp_column'), tx('imp_value'), tx('imp_message')].map(q).join(';')]
 				.concat(S.lastResult.errors.map(function (er) { return [er.line, er.column, er.value, er.message].map(q).join(';'); }));
 			download('csv-import-errors.csv', '﻿' + lines.join('\r\n'), 'text/csv');
 		}
 		else if (a === 'restart') {
-			call('discard', {}).catch(function () {});
-			S.headers = []; S.rows = []; S.table = ''; S.mapping = {}; S.columns = [];
+			if (S.file) call('discard', {}).catch(function () {});
+			S.file = null; previewSeq++; S.profile = false; S.headers = []; S.rows = []; S.table = ''; S.mapping = {}; S.columns = [];
 			setTable(''); $('#impMapBody').innerHTML = '';
 			['#impFileCard', '#impMapCard', '#impOptCard'].forEach(function (s) { $(s).classList.add('d-none'); });
 			msg(''); step(1);

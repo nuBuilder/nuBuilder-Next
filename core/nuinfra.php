@@ -339,6 +339,7 @@ final class NuSchema
 
 		self::create();
 		try {
+			NuInstall::applyPending();                     // an installation that stopped before its last part
 			NuMigrate::run();                              // database steps of an update (also after a manual one)
 		} catch (Throwable $e) {
 			error_log('nuBuilder Next migration: ' . $e->getMessage());

@@ -172,13 +172,16 @@ final class NuSpreadsheet
 
 	/**
 	 * Reads one sheet (index or name) as rows of texts. Empty rows at the end are dropped; a row shorter than the widest is not padded.
+	 * $notes (the data import): in ['mark' => text for a formula without a saved result]; out also 'cols' / 'rows' = cells left out because
+	 * of the limits, 'formulas' = how many of those formulas, 'first' = the first one's cell. With it a number shown as 00012 is read so.
 	 * @return array{sheets: list<string>, sheet: int, rows: list<list<string>>, truncated: bool}
 	 */
-	public static function read(string $file, int|string $sheet = 0, string $ext = '', int $maxRows = self::MAX_ROWS): array
+	public static function read(string $file, int|string $sheet = 0, string $ext = '', int $maxRows = self::MAX_ROWS, ?array &$notes = null): array
 	{
 		$ext = $ext !== '' ? $ext : pathinfo($file, PATHINFO_EXTENSION);
 		$names = self::sheets($file, $ext);
 		if (!$names) throw new RuntimeException(t('imp_err_sheet'));
+		if ($notes !== null) $notes['path'] = $file;
 		$idx = is_int($sheet) ? $sheet : array_search($sheet, $names, true);
 		if ($idx === false || !isset($names[$idx])) throw new RuntimeException(t('pss_err_no_sheet', (string)$sheet));
 		self::memoryCheck($file, $ext, (string)$names[$idx], (int)$idx);   // instead of a fixed 10 MB file limit
@@ -188,8 +191,8 @@ final class NuSpreadsheet
 			if (method_exists($r, 'setIncludeCharts')) $r->setIncludeCharts(false);
 			$r->setLoadSheetsOnly([$names[$idx]]);
 			require_once NU_ROOT . '/core/nuspreadsheetfilter.php';    // implements the pack's interface: only after load(), so not in NU_AUTOLOAD
-			$r->setReadFilter(new NuSpreadsheetFilter(
-				$maxRows + 1, self::MAX_COLS));
+			$filter = new NuSpreadsheetFilter($maxRows + 1, self::MAX_COLS);
+			$r->setReadFilter($filter);
 			$book = $r->load($file);
 			$ws = $book->getSheet(0);
 			$lastRow = min($ws->getHighestDataRow(), $maxRows + 1);
@@ -199,7 +202,7 @@ final class NuSpreadsheet
 				$row = [];
 				for ($x = 1; $x <= $lastCol; $x++) {
 					$c = $ws->cellExists([$x, $y]) ? $ws->getCell([$x, $y]) : null;
-					$row[] = $c === null ? '' : self::text($c);
+					$row[] = $c === null ? '' : self::text($c, $notes);
 				}
 				while ($row && end($row) === '') array_pop($row);
 				$rows[] = $row;
@@ -208,6 +211,8 @@ final class NuSpreadsheet
 			$truncated = count($rows) > $maxRows;
 			if ($truncated) $rows = array_slice($rows, 0, $maxRows);
 			$book->disconnectWorksheets();
+			if ($notes !== null) unset($notes['path'], $notes['raw']);
+			if ($notes !== null) $notes = ['cols' => $filter->lostCols, 'rows' => $truncated ? 0 : $filter->lostRows] + $notes;
 			return ['sheets' => $names, 'sheet' => (int)$idx, 'rows' => $rows, 'truncated' => $truncated];
 		} catch (RuntimeException $e) {
 			throw $e;
@@ -217,9 +222,41 @@ final class NuSpreadsheet
 		}
 	}
 
-	/** A cell as text: the saved result of a formula (never calculated), dates as Y-m-d [H:i:s], numbers without float noise. */
-	private static function text(\PhpOffice\PhpSpreadsheet\Cell\Cell $c): string
+	/**
+	 * Was an .xlsx written by a program that does not work formulas out? An empty result may be a real one (Excel then marks it as a text) or
+	 * a missing one (no mark): the reader gives '' for both, so the file itself is asked.
+	 */
+	private static function uncalculated(string $file): bool
 	{
+		$z = new ZipArchive();
+		if ($file === '' || $z->open($file) !== true) return false;      // .xls
+		try {
+			for ($i = 0; $i < $z->numFiles; $i++) {
+				$name = (string)$z->getNameIndex($i);
+				if (!preg_match('#^xl/worksheets/[^/]+\.xml$#', $name) || !($h = $z->getStream($name))) continue;
+				$rest = '';
+				while (!feof($h)) {
+					$rest .= (string)fread($h, 262144);
+					if (preg_match('#<c(?![^>]*\st="str")(?:\s[^>]*)?>\s*<f[^>]*>[^<]*</f>\s*(?:<v\s*/>|<v></v>)?\s*</c>#', $rest)) { fclose($h); return true; }
+					$rest = substr($rest, -20000);                       // a cell may begin in this piece and end in the next
+				}
+				fclose($h);
+			}
+			return false;
+		} finally {
+			$z->close();
+		}
+	}
+
+	/** A cell as text: the saved result of a formula (never calculated), dates as Y-m-d [H:i:s], numbers without float noise. */
+	private static function text(\PhpOffice\PhpSpreadsheet\Cell\Cell $c, ?array &$notes = null): string
+	{
+		if ($notes !== null && $c->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA
+			&& ($c->getOldCalculatedValue() === null || ($c->getOldCalculatedValue() === '' && ($notes['raw'] ??= self::uncalculated((string)($notes['path'] ?? '')))))) {
+			$notes['formulas'] = ($notes['formulas'] ?? 0) + 1;
+			$notes['first'] ??= $c->getCoordinate();
+			return (string)($notes['mark'] ?? '');
+		}
 		$v = $c->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA ? $c->getOldCalculatedValue() : $c->getValue();
 		if ($v instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText) return $v->getPlainText();
 		if ($v === null) return '';
@@ -228,15 +265,16 @@ final class NuSpreadsheet
 			try {
 				$d = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$v);
 				if ((float)$v < 1) return $d->format('H:i:s');                     // a time only
-				return $d->format(fmod((float)$v, 1.0) === 0.0 ? 'Y-m-d' : 'Y-m-d H:i:s');
+				return $d->format(fmod((float)$v, 1.0) === 0.0 ? 'Y-m-d' : 'Y-m-d H:i:s');       // fractions of a second: Excel's own rounding, left out
 			} catch (Throwable) {
 				return (string)$v;
 			}
 		}
-		if (is_float($v)) {
-			if ($v == floor($v) && abs($v) < 1e15) return (string)(int)$v;
-			$s = rtrim(rtrim(sprintf('%.12F', $v), '0'), '.');
-			return $s === '-0' ? '0' : $s;
+		if (is_int($v) || is_float($v)) {
+			$s = NuXlsx::plainNumber((float)$v);
+			if ($notes === null || !preg_match('/^\d+$/', $s)) return $s;
+			$f = $c->getStyle()->getNumberFormat()->getFormatCode();
+			return preg_match('/^0{2,30}$/', $f) ? str_pad($s, strlen($f), '0', STR_PAD_LEFT) : $s;      // a code such as 00012
 		}
 		return (string)$v;
 	}

@@ -24,6 +24,7 @@ $own = $role && $mine && $mine['id'] === $role['id'];       // nobody edits his 
 
 ['role' => $role, 'errors' => $errors]
 	= NuAdminrolesPage::post(get_defined_vars());   // the POST actions (code review R7, nuadminrolespage.php)
+if (isset($errors['rev'])) $stored = NuAdmin::get($id)['rights'] ?? null;   // changed rows compare with what is stored now
 
 $tip = static fn(string $text) => nu_info_tip($text);
 
@@ -57,7 +58,8 @@ nu_layout_start(t('adm_title'), 'home', $canTest ? ['head' => nu_ts_head()] : []
 	<li class="breadcrumb-item active" aria-current="page"><?= h($title) ?></li>
 </ol></nav>
 <form method="post" action="<?= h(nu_url('adminroles', ['id' => $isNew ? 'new' : $role['id']])) ?>" id="admForm" data-nu-focus-first data-nu-guard novalidate>
-	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="rev"
+		value="<?= h(nu_is_post() && !isset($errors['rev']) ? nu_post('rev') : NuAdmin::revOf($role['id'])) ?>">
 	<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 		<h1 class="h3 mb-0 d-flex align-items-center gap-2"><i class="bi bi-person-badge"></i><?= h($title) ?></h1>
 		<div class="d-flex flex-wrap gap-2 align-items-center">

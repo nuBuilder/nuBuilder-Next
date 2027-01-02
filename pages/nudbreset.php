@@ -64,7 +64,7 @@ nu_layout_start(t('dbr_title'), 'dbreset');
 					<h2 class="h5 mb-3" id="dbrProgressTitle"><?= h(t('dbr_progress_title', (string)$job['database'])) ?></h2>
 					<div class="progress mb-2" role="progressbar" aria-labelledby="dbrPhase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
 						id="dbrBar"><div class="progress-bar bg-danger" id="dbrBarFill"></div></div>
-					<p class="small mb-3" id="dbrPhase" aria-live="polite"><?= h(t('dbr_ph_' . ($job['phase'] === 'import' ? 'drop' : $job['phase']))) ?></p>
+					<p class="small mb-3" id="dbrPhase" aria-live="polite"><?= h($job['phase'] === 'import' ? t('dbr_ph_import', number_format((int)($job['st']['n'] ?? 0), 0, '', ' ')) : t('dbr_ph_' . $job['phase'])) ?></p>
 					<div class="alert alert-warning text-start small mb-2 py-2"><i class="bi bi-exclamation-triangle me-1"></i><?= h(t('dbr_progress_keep')) ?></div>
 					<p class="small text-body-secondary text-start mb-0"><?= h(t('dbr_progress_info')) ?></p>
 				</div>
@@ -94,7 +94,9 @@ nu_layout_start(t('dbr_title'), 'dbreset');
 				<li><?= h(t('dbr_done_counts', $done['dropped'], $done['statements'], count($done['steps']))) ?></li>
 				<?php if (!empty($done['skipped'])): ?><li class="text-warning-emphasis" id="dbrSkipped"><?= h(t('dbr_done_skipped', count($done['skipped']), implode(', ', $done['skipped']))) ?></li><?php endif; ?>
 				<?php if (!empty($done['skipped_sql'])): ?><li class="text-warning-emphasis"><?= nu_skipped_views_box((array)$done['skipped_sql'], 'dbr') ?></li><?php endif; ?>
+				<?php if (!empty($done['changed'])): ?><li class="text-warning-emphasis" id="dbrChanged"><?= h(t('rst_changed', implode(' · ', $done['changed']))) ?></li><?php endif; ?>
 				<?php if ($done['backup'] !== ''): ?><li><?= h(t('dbr_done_backup', $done['backup'])) ?></li><?php endif; ?>
+				<?php if (!empty($done['not_saved'])): ?><li class="text-warning-emphasis"><?= h(t('rst_missing', implode(', ', $done['not_saved']))) ?></li><?php endif; ?>
 				<?php if ($done['sample'] === 'ok'): ?><li><?= h(t('dbr_done_sample')) ?></li>
 				<?php elseif ($done['sample'] !== ''): ?><li class="text-danger"><?= h(t('dbr_done_sample_err', $done['sample'])) ?></li><?php endif; ?>
 			</ul>
@@ -105,11 +107,12 @@ nu_layout_start(t('dbr_title'), 'dbreset');
 		</div>
 	<?php elseif ($chk && $chk['ok']):
 		$cur = $chk['current'];
+		[$nTab, $nCode] = NuDbReset::countKinds($cur);
 		$pkg = ($chk['kind'] ?? '') === 'package';
 		$clean = ($chk['kind'] ?? '') === 'clean'; ?>
 		<div class="alert alert-danger" id="dbrWarn">
 			<p class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i><?= h(t('dbr_warn_title', $chk['database'])) ?></p>
-			<p class="mb-0 small"><?= h(t('dbr_warn', count($cur))) ?><?= $pkg ? ' ' . h(t('dbr_fresh_warn', $chk['version'])) : '' ?></p>
+			<p class="mb-0 small"><?= h(t('dbr_warn', $nTab)) ?><?= $nCode ? ' ' . h(t('dbr_warn_code', $nCode)) : '' ?><?= $pkg ? ' ' . h(t('dbr_fresh_warn', $chk['version'])) : '' ?></p>
 		</div>
 		<dl class="row small mb-3" id="dbrCheck"<?= $pkg ? ' data-kind="package"' : ($clean ? ' data-kind="clean"' : '') ?>>
 			<dt class="col-sm-3"><?= h(t('dbr_file')) ?></dt><dd class="col-sm-9 text-break"><?= h($chk['file']) ?><?= $clean ? '' : ' (' . h(number_format($chk['bytes'] / 1048576, 1) . ' MB') . ')' ?></dd>
@@ -125,10 +128,10 @@ nu_layout_start(t('dbr_title'), 'dbreset');
 			<dt class="col-sm-3"><?= h(t('dbr_creates')) ?></dt><dd class="col-sm-9"><?= h(t('dbr_creates_val', $chk['tables'], $chk['app'], $chk['forms'], $chk['users'])) ?></dd>
 			<?php endif; ?>
 			<dt class="col-sm-3"><?= h(t('dbr_deletes')) ?></dt><dd class="col-sm-9">
-				<details><summary><?= h(t('dbr_deletes_val', count($cur))) ?></summary>
+				<details><summary><?= h(t('dbr_deletes_val', $nTab) . ($nCode ? ' · ' . t('dbr_deletes_code', $nCode) : '')) ?></summary>
 					<div class="table-responsive mt-2 dbrTables"><table class="table table-sm nu-table mb-0" id="dbrTables">
 						<thead><tr><th><?= h(t('dbr_table')) ?></th><th class="text-end"><?= h(t('dbr_rows')) ?></th></tr></thead>
-						<tbody><?php foreach ($cur as [$tn, $kind, $rows]): ?><tr><td><code><?= h($tn) ?></code><?= $kind === 'VIEW' ? ' <span class="badge text-bg-secondary">VIEW</span>' : '' ?></td><td class="text-end"><?= $rows === null ? '' : (int)$rows ?></td></tr><?php endforeach; ?></tbody>
+						<tbody><?php foreach ($cur as [$tn, $kind, $rows]): ?><tr><td><code><?= h($tn) ?></code><?= in_array($kind, ['TABLE', 'BASE TABLE'], true) ? '' : ' <span class="badge text-bg-secondary">' . h($kind) . '</span>' ?></td><td class="text-end"><?= $rows === null ? '' : (int)$rows ?></td></tr><?php endforeach; ?></tbody>
 					</table></div>
 				</details></dd>
 		</dl>
@@ -139,11 +142,18 @@ nu_layout_start(t('dbr_title'), 'dbreset');
 			<p class="mb-0 text-break" id="dbrViewsList"><?= h(implode(', ', $chk['views'])) ?></p>
 		</div>
 		<?php endif; ?>
+		<?php if (!empty($chk['unfinished'])): ?>
+		<div class="alert alert-warning small" id="dbrUnfinished"><i class="bi bi-exclamation-triangle me-1"></i><?= h(t('ins_dump_unfinished')) ?></div>
+		<?php endif; ?>
 		<form method="post" id="dbrRunForm" data-nu-once data-nu-progress="#dbrProgress">
 			<?= nu_csrf_field() ?><input type="hidden" name="action" value="run">
 			<?php if (!empty($chk['views_blocked'])): ?>
 			<div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="skip_views" value="1" id="dbrSkipViews" required>
 				<label class="form-check-label fw-semibold" for="dbrSkipViews"><?= h(t('dbr_views_ack')) ?></label></div>
+			<?php endif; ?>
+			<?php if (!empty($chk['unfinished'])): ?>
+			<div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="unfinished_ack" value="1" id="dbrUnfinishedAck" required>
+				<label class="form-check-label fw-semibold" for="dbrUnfinishedAck"><?= h(t('dbr_unfinished_ack')) ?></label></div>
 			<?php endif; ?>
 			<div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="backup" value="1" id="dbrBackup"<?= !empty($S['backup']) ? ' checked' : '' ?>>
 				<label class="form-check-label" for="dbrBackup"><?= h(t('dbr_opt_backup')) ?></label></div>
@@ -193,7 +203,7 @@ nu_layout_start(t('dbr_title'), 'dbreset');
 				<label class="form-check-label" for="dbrSample0"><?= h(t('dbr_opt_sample')) ?></label></div>
 			<button type="submit" class="btn btn-primary" id="dbrCheckBtn" data-nu-busy="<?= h(t('dbr_checking')) ?>"><i class="bi bi-search me-1"></i><?= h(t('dbr_check')) ?></button>
 		</form>
-		<p class="small text-body-secondary mt-3 mb-0"><?= h(t('dbr_cli')) ?> <code>php nucron.php reset --sql=&lt;file&gt;|--clean [--backup] [--sample] [--skip-views] --yes</code></p>
+		<p class="small text-body-secondary mt-3 mb-0"><?= h(t('dbr_cli')) ?> <code>php nucron.php reset --sql=&lt;file&gt;|--clean [--backup] [--sample] [--skip-views] [--accept-incomplete] --yes</code></p>
 	<?php endif; ?>
 	</div>
 </div>

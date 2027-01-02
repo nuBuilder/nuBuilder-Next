@@ -4,7 +4,7 @@ defined('NU_ROOT') || exit;
 
 /*
  * CSV import (globeadmin) – wizard in assets/js/nuimport.js, logic in core/nuimport.php.
- * POST (CSRF-checked in index.php), JSON answers: action = upload | preview | columns | sample | check | import | discard
+ * POST (CSRF-checked in index.php), JSON answers: action = upload | preview | columns | sample | check | import | sheet | encoding | discard
  */
 
 // admin rights: the globeadmin, or a user whose admin role has the right (core/nuadmin.php);
@@ -36,7 +36,7 @@ foreach (['imp_col_n', 'imp_none', 'imp_const', 'imp_nuid', 'imp_detected', 'imp
 	'imp_pk', 'imp_auto', 'imp_default', 'imp_sum_insert', 'imp_sum_update', 'imp_sum_unchanged', 'imp_sum_failed', 'imp_check_ok', 'imp_check_errors', 'imp_done',
 	'imp_rolled_back', 'imp_config_loaded', 'imp_config_bad', 'imp_config_applied', 'imp_more_errors', 'imp_line', 'imp_column', 'imp_value', 'imp_message',
 	'imp_fmt_auto', 'imp_fmt_timestamp', 'imp_fmt_excel', 'imp_working', 'imp_err_network', 'imp_choose_table', 'imp_key_needed', 'imp_bytes',
-	'imp_u_target', 'imp_sum_skipped', 'imp_u_skipped', 'imp_u_welcome_n', 'imp_u_random_n', 'imp_u_done', 'imp_u_choose_level'] as $k) $texts[$k] = t($k);
+	'imp_same_as', 'imp_confirm', 'imp_dup_ask', 'imp_profile_hint', 'imp_u_target', 'imp_sum_skipped', 'imp_u_skipped', 'imp_u_welcome_n', 'imp_u_random_n', 'imp_u_done', 'imp_u_choose_level'] as $k) $texts[$k] = t($k);
 $canTables = NuImport::canTables();
 $target = ($_GET['target'] ?? '') === 'users' && NuImport::canUsers() ? NuImport::USERS : '';
 $formats = NuImport::dateFormats();
@@ -128,13 +128,19 @@ nu_layout_start(t('imp_title'), 'home', ['head' => '<link rel="stylesheet" href=
 						<label class="form-label small mb-1" for="impQuote"><?= h(t('imp_quote')) ?></label>
 						<select class="form-select" id="impQuote"><option value='"'>" (<?= h(t('imp_quote_double')) ?>)</option><option value="'">' (<?= h(t('imp_quote_single')) ?>)</option></select>
 					</div>
-					<div class="col-lg-6 d-flex align-items-end">
+					<div class="col-sm-6 col-lg-3 impCsvOnly">
+						<label class="form-label small mb-1" for="impEncoding"><?= h(t('imp_encoding')) ?></label><?= nu_info_tip(t('imp_encoding_tip'), 'ms-1', true, '', 'csv-import') ?>
+						<select class="form-select" id="impEncoding"><option value=""><?= h(t('imp_encoding_auto')) ?></option>
+							<?php foreach (NuImport::ENCODINGS as $k => $v): ?><option value="<?= h($k) ?>"><?= h($v) ?></option><?php endforeach; ?></select>
+					</div>
+					<div class="col-sm-6 col-lg-3 d-flex align-items-end">
 						<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="impHeader" checked>
 							<label class="form-check-label" for="impHeader"><?= h(t('imp_header')) ?></label></div>
 					</div>
 				</div>
 				<div class="table-responsive impPreview"><table class="table table-sm table-bordered mb-0" id="impPreview"></table></div>
 				<div class="small text-body-secondary mt-1"><?= h(t('imp_preview_hint')) ?></div>
+				<div class="alert alert-warning small py-2 mt-2 mb-0 d-none" id="impNotes" role="status"></div>
 			</div>
 			<div class="card-footer d-flex gap-2 justify-content-end">
 				<button class="btn btn-outline-secondary" type="button" data-imp="restart"><?= h(t('imp_other_file')) ?></button>
@@ -160,7 +166,7 @@ nu_layout_start(t('imp_title'), 'home', ['head' => '<link rel="stylesheet" href=
 		<div class="card shadow-sm mb-3 d-none" id="impMapCard">
 			<div class="table-responsive">
 				<table class="table align-middle mb-0 nu-table impMap">
-					<thead><tr><th><?= h(t('imp_db_column')) ?></th><th><?= h(t('imp_source')) ?></th><th><?= h(t('imp_format')) ?></th><th><?= h(t('imp_preview')) ?></th></tr></thead>
+					<thead><tr><th><?= h(t('imp_db_column')) ?></th><th><?= h(t('imp_source')) ?></th><th><?= h(t('dxp_format')) ?></th><th><?= h(t('imp_preview')) ?></th></tr></thead>
 					<tbody id="impMapBody"></tbody>
 				</table>
 			</div>
@@ -168,6 +174,8 @@ nu_layout_start(t('imp_title'), 'home', ['head' => '<link rel="stylesheet" href=
 		<div class="card shadow-sm mb-3 d-none" id="impOptCard">
 			<div class="card-header fw-semibold"><i class="bi bi-sliders me-2"></i><?= h(t('imp_options')) ?></div>
 			<div class="card-body">
+				<div class="form-check form-switch mb-3 d-none" id="impProfileWrap"><input class="form-check-input" type="checkbox" role="switch" id="impProfile">
+					<label class="form-check-label" for="impProfile"><?= h(t('imp_profile')) ?></label> <?= nu_info_tip(t('imp_profile_tip'), 'ms-1', true, '', 'csv-import') ?></div>
 				<div class="row g-3">
 					<div class="col-md-6 col-lg-4 impTableOnly">
 						<label class="form-label small mb-1" for="impMode"><?= h(t('imp_mode')) ?></label>
@@ -179,7 +187,8 @@ nu_layout_start(t('imp_title'), 'home', ['head' => '<link rel="stylesheet" href=
 					</div>
 					<div class="col-md-6 col-lg-4 d-none" id="impKeyGroup">
 						<label class="form-label small mb-1" for="impKey"><?= h(t('imp_key')) ?></label>
-						<select class="form-select" id="impKey"></select>
+						<?= nu_info_tip(t('imp_key_tip'), 'ms-1', true, '', 'csv-import') ?>
+						<select class="form-select" id="impKey" multiple></select>
 					</div>
 					<div class="col-md-6 col-lg-4">
 						<label class="form-label small mb-1" for="impDecimal"><?= h(t('imp_decimal')) ?></label>
@@ -187,7 +196,11 @@ nu_layout_start(t('imp_title'), 'home', ['head' => '<link rel="stylesheet" href=
 					</div>
 					<div class="col-md-6 col-lg-4">
 						<label class="form-label small mb-1" for="impEmpty"><?= h(t('imp_empty')) ?></label>
-						<select class="form-select" id="impEmpty"><option value="null"><?= h(t('imp_empty_null')) ?></option><option value="keep"><?= h(t('imp_empty_keep')) ?></option></select>
+						<select class="form-select" id="impEmpty"><option value="null"><?= h(t('imp_empty_null')) ?></option><option value="keep"><?= h(t('imp_empty_keep')) ?></option><option value="leave"><?= h(t('imp_empty_leave')) ?></option></select>
+					</div>
+					<div class="col-md-6 col-lg-4 impTableOnly">
+						<label class="form-label small mb-1" for="impNulltext"><?= h(t('imp_nulltext')) ?></label><?= nu_info_tip(t('imp_nulltext_tip'), 'ms-1', true, '', 'csv-import') ?>
+						<input type="text" class="form-control" id="impNulltext" maxlength="20" placeholder="NULL" autocomplete="off">
 					</div>
 					<div class="col-md-6 col-lg-4">
 						<label class="form-label small mb-1" for="impOnError"><?= h(t('imp_on_error')) ?></label>

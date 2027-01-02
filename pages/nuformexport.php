@@ -30,7 +30,13 @@ $data = NuBrowse::query($meta, $hash,
 	'process' => $process, 'raw' => NuPrintView::raw($hash), 'totals' => ($_GET['fmt'] ?? '') === 'xlsx']);   // as the print view; Excel gets the row of totals
 NuBrowse::dropTempTable();
 nu_session_release();
-NuLog::write('browse_exported', $meta->code(), '', ['rows' => count($data['rows'])]);
+$cut = (int)$data['total'] > count($data['rows']);                        // more rows than one file takes: say so, never leave them out silently
+NuLog::write('browse_exported', $meta->code(), '', ['rows' => count($data['rows'])] + ($cut ? ['of' => (int)$data['total']] : []));
+$base = ($meta->code() ?: 'export') . ($cut ? '_1-' . count($data['rows']) : '');
+if ($cut) {
+	NuListExport::cut(count($data['rows']), (int)$data['total']);
+	if (($_GET['name'] ?? '') !== '') $_GET['name'] = preg_replace('/\.csv$/i', '', nu_scalar($_GET['name'])) . '_1-' . count($data['rows']);
+}
 
 $cols  = array_values(NuPrintView::columns($data['columns'], $hash));   // nuPrintIncludeColumns() / ExcludeColumns() / IncludeHiddenColumns()
 $last  = null;
@@ -58,7 +64,7 @@ $lines = (static function () use (&$data, $cols, $last): Generator {
 	if ($last !== null) yield $last;
 })();
 [$head, $lines] = NuListExport::onlyColumns($head, $lines);   // ?cols= – the columns left in the print view (× hides one)
-if (($_GET['fmt'] ?? '') === 'xlsx') NuListExport::writeXlsx($meta->code() ?: 'export', $meta->description() ?: $meta->code(), $head, $lines,
+if (($_GET['fmt'] ?? '') === 'xlsx') NuListExport::writeXlsx($base, $meta->description() ?: $meta->code(), $head, $lines,
 	$state['q'] !== '' ? t('search') . ': ' . $state['q'] : '');
 // options from the CSV dialog of the print view (sep, head, bom, name) – see core/nulistexport.php
-NuListExport::writeCsv($meta->code() ?: 'export', $head, $lines);
+NuListExport::writeCsv($base, $head, $lines);

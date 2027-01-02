@@ -5,6 +5,7 @@ defined('NU_ROOT') || exit;
 /** Loading, saving and deleting form records incl. subform rows and BS/AS/BD/AD hooks. */
 final class NuRecord
 {
+	private const QUIET = 'record:quiet';      // NuMemo: nothing was written since (afterCode)
 	/** Object types whose value is written to the table column with the same name. */
 	private const SAVED_TYPES = ['input', 'select', 'textarea', 'calc', 'lookup', 'editor'];
 
@@ -184,6 +185,10 @@ final class NuRecord
 		$checkCc = !$isNew && !$ghost && empty($p['cc_force']) && is_array($p['cc'] ?? null);
 		if ($checkCc && ($c = NuConflict::check($meta, $recordId, $p, false))) return ['ok' => false, 'conflict' => $c];
 
+		// "only while it is as it was read" (REST API, If-Match): $p['row_hash'] = the record as the caller checked it
+		$want = !$isNew && !$ghost && is_string($p['row_hash'] ?? null) ? $p['row_hash'] : null;
+		if ($want !== null && NuConflict::rowHash($oldRow) !== $want) return ['ok' => false, 'conflict' => NuConflict::changed($meta, $recordId, $oldRow)];
+
 		NuPhp::reset();
 		NuPhp::$subforms = self::nuSubformObjects($meta, $posted);
 		// fields of a new record left empty are not written, but they are hash variables ('') as in nuBuilder Forte
@@ -211,6 +216,7 @@ final class NuRecord
 		}
 
 		// --------------------------------------------------- before save
+		if ($want !== null) NuMemo::put(self::QUIET, ['*'], true);              // gone with the first statement that writes
 		// global hook nu_before_save, then the form's Before Save (as nuBuilder 4.9)
 		// $nudata = nuBuilder Forte's variable of these hooks (nuEvalSafe($code, $nudata)) – the same objects as #nuFORMdata#
 		if (!NuProcedure::hook('nu_before_save', $hash, ['nudata' => $formData])) return ['ok' => false] + self::hookResult();
@@ -225,6 +231,7 @@ final class NuRecord
 		if ($ghost && !empty($p['stored'])) return self::fail(t('form_deleted_meanwhile'));
 		// opened under an id without a record, on a form that saves nothing but this record: the page says so above the form
 		if ($ghost && $edited && NuFormPage::savesOnlyRecord($meta)) return self::fail(t('form_no_such_record'));
+		if ($want !== null) $want = self::afterCode($meta, $recordId, $want);
 		$jsBefore = NuPhp::$js;
 		$cbBefore = NuPhp::$callbackAt;
 		self::applyFormData($formData, $values, $edited, $posted);   // nuSetNuDataValue() in Before Save changes what is saved
@@ -236,8 +243,9 @@ final class NuRecord
 		// clone: the source record, when the user may see it – for the fields he cannot write
 		$cloneFrom = $isNew && !empty($p['clone']) ? trim((string)($p['clone_from'] ?? '')) : '';
 		$cloneSrc = $cloneFrom !== '' && NuFieldAccess::rulesOfForm($meta->id) && self::visible($meta, $cloneFrom) ? self::load($meta, $cloneFrom) : null;
-		$newId = $db->transaction(function (NuDB $db) use ($meta, $isNew, $ghost, $recordId, $values, $edited, $columns, $table, $pk, $posted, $oldRow, $audit, &$written, $checkCc, $p, $cloneSrc) {
+		$newId = $db->transaction(function (NuDB $db) use ($meta, $isNew, $ghost, $recordId, $values, $edited, $columns, $table, $pk, $posted, $oldRow, $audit, &$written, $checkCc, $p, $cloneSrc, $want) {
 			if ($checkCc && ($c = NuConflict::check($meta, $recordId, $p, true))) throw new NuConflictFound($c);   // again, with the rows locked
+			if ($want !== null) self::stillThere($meta, $recordId, $want);
 			$row = self::rowOf($meta, $edited, $isNew, $columns, $cloneSrc, $values);
 
 			$row = self::serverColumns($table, $columns, $row, $meta, $isNew);
@@ -457,20 +465,26 @@ final class NuRecord
 		$row = self::load($meta, $recordId);
 		if (!$row || !self::visible($meta, $recordId)) return self::fail(t('record_not_found'));
 		if ($c = NuConflict::checkDelete($meta, $recordId, $in)) return ['ok' => false, 'conflict' => $c];   // changed since it was opened
+		// the same again in the transaction, with the record locked: somebody may save it while Before Delete runs
+		$want = is_string($in['row_hash'] ?? null) ? $in['row_hash'] : (is_string($in['cc_h'] ?? null) && $in['cc_h'] !== '' && empty($in['cc_force']) && NuConflict::enabled() ? NuConflict::rowHash($row) : null);
+		if ($want !== null && NuConflict::rowHash($row) !== $want) return ['ok' => false, 'conflict' => NuConflict::changed($meta, $recordId, $row) + ['delete' => true]];
 
 		NuPhp::reset();
 		$hash = NuHash::forForm($meta, $recordId, $row, $props);
+		if ($want !== null) NuMemo::put(self::QUIET, ['*'], true);              // gone with the first statement that writes
 		if (!NuProcedure::hook('nu_before_delete', $hash)) return ['ok' => false] + self::hookResult();   // global hook
 		if (!NuPhp::run($meta->php('BD'), $hash, 'Before Delete')) return ['ok' => false] + NuPhp::result();
 		$plg = NuPlugin::emit('record.before_delete', ['form' => $meta->code(), 'form_id' => $meta->id, 'table' => $meta->table(), 'record_id' => $recordId, 'row' => $row]);
 		if ($plg !== null) return self::fail($plg);                 // a plugin refused the delete
+		if ($want !== null) $want = self::afterCode($meta, $recordId, $want);
 
 		NuAudit::begin();
 		$recycleId = null;
 		$recycle = NuRecycle::days($meta) > 0 && !NuDemo::active();             // recycle bin: a copy of the record + sub-form rows
 		if ($recycle) NuSchema::ensure();                                      // no DDL inside the transaction
 		try {
-		nu_db()->transaction(function (NuDB $db) use ($meta, $recordId, $row, $recycle, &$recycleId) {
+		nu_db()->transaction(function (NuDB $db) use ($meta, $recordId, &$row, $recycle, &$recycleId, $want) {
+			$row = self::stillThere($meta, $recordId, $want) ?? $row;      // what is really deleted: audit trail, recycle bin and webhooks keep this
 			$ctx = ['form_id' => $meta->id, 'form_code' => $meta->code(), 'source' => 'form'];
 			$kept = [];
 			foreach ($meta->objects as $o) {
@@ -496,6 +510,8 @@ final class NuRecord
 			NuAudit::record('delete', $meta->table(), $recordId, $row, [], $ctx);
 			NuWebhook::queue($meta->id, $meta->code(), $meta->table(), 'delete', $recordId, $row);   // webhooks
 		});
+		} catch (NuConflictFound $cf) {
+			return ['ok' => false, 'conflict' => $cf->conflict + ['delete' => true]];
 		} finally {
 			NuAudit::end();
 		}
@@ -509,6 +525,25 @@ final class NuRecord
 		NuPhp::$stoppedAnswer = null;
 		NuPlugin::emit('record.after_delete', ['form' => $meta->code(), 'form_id' => $meta->id, 'table' => $meta->table(), 'record_id' => $recordId]);
 		return ['ok' => true] + ($recycleId !== null ? ['recycle' => $recycleId] : []) + NuPhp::result();
+	}
+
+	/**
+	 * The record's hash after the form's own code ran: a change of that code is not somebody else's. Code that wrote nothing (only checks
+	 * something) leaves it as it was – what was changed while it ran is then somebody else's work and found by stillThere().
+	 */
+	private static function afterCode(NuFormMeta $meta, string $recordId, string $want): string
+	{
+		if (NuMemo::has(self::QUIET)) return $want;
+		$row = self::load($meta, $recordId);
+		return $row === null ? $want : NuConflict::rowHash($row);
+	}
+
+	/** Inside the transaction: the record, locked – a conflict when it is not as expected any more. null: it is gone and nobody expects it. */
+	private static function stillThere(NuFormMeta $meta, string $recordId, ?string $want): ?array
+	{
+		$row = nu_db()->lockRow($meta->table(), $meta->primaryKey(), $recordId);
+		if ($want !== null && ($row === null || NuConflict::rowHash($row) !== $want)) throw new NuConflictFound(NuConflict::changed($meta, $recordId, $row));
+		return $row;
 	}
 
 	// ================================================================= helpers
@@ -773,9 +808,14 @@ final class NuRecord
 				});
 				return $found($hash);
 			} catch (Throwable $second) {
-				// the check genuinely cannot be evaluated: do not lock the user out of the record – logged for the globeadmin
+				// the check cannot be evaluated: the record opens and the error is logged – or it stays closed (Security settings)
 				error_log('nuBuilder Next record check ' . $meta->code() . ': ' . $second->getMessage());
-				return true;
+				$strict = (bool)NuSecurity::get('record_check_strict');
+				if (empty(self::$checkFailed[$meta->id])) {
+					self::$checkFailed[$meta->id] = true;
+					NuLog::write('record_check_failed', $meta->code(), $recordId, ['error' => mb_substr($second->getMessage(), 0, 500), 'opened' => !$strict]);
+				}
+				return !$strict;
 			}
 		}
 	}
@@ -785,6 +825,8 @@ final class NuRecord
 	 * kept in the session (12 hours, at most 200 records) so its Save / Delete pass too. $formRecordCheck = what Before Edit set (null = not called).
 	 */
 	public static ?bool $formRecordCheck = null;
+	/** @var array<string, true> forms whose record check failed in this request (logged once) */
+	private static array $checkFailed = [];
 	private const RC_KEY = NuSess::RECORD_OK, RC_HOURS = 12, RC_MAX = 200;
 
 	public static function allowRecord(string $formId, string $recordId): void

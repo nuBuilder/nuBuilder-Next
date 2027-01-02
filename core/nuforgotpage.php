@@ -34,10 +34,15 @@ final class NuForgotPage
 					$token = NuToken::create('pw_reset', $uid, 3600, '', 'forgot');   // 'forgot': the reset page confirms by e-mail
 					$link  = $base . '/index.php?' . http_build_query(['p' => 'reset', 'u' => $uid, 't' => $token]);
 					$name  = trim((string)$u['sus_first_name']) !== '' ? (string)$u['sus_first_name'] : (string)$u['sus_login_name'];
-					NuMail::send((string)$u['sus_email'], t('reset_mail_subject'), NuMail::layout(t('reset_mail_subject'),
+					$err = NuMail::send((string)$u['sus_email'], t('reset_mail_subject'), NuMail::layout(t('reset_mail_subject'),
 						'<p>' . h(t('reset_mail_hello', $name)) . '</p><p>' . h(t('reset_mail_text', (string)$u['sus_login_name'])) . '</p>'
 						. '<p style="margin:22px 0"><a href="' . h($link) . '" style="background:#2f6fd6;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">'
 						. h(t('reset_mail_button')) . '</a></p><p style="color:#7a8394;font-size:13px">' . h(t('reset_mail_hint')) . '</p>'), 'nunext_reset');
+					if ($err !== null) {             // nobody got this link: it goes, and the try does not count for the user (the limits per address and session do)
+						NuToken::delete(hash('sha256', 'pw_reset|' . $uid . '|' . $token));
+						NuLog::write('password_reset_mail_failed', 'zzzzsys_user', $uid, ['error' => mb_substr(t($err), 0, 200)], ['id' => $uid, 'login' => (string)$u['sus_login_name']]);
+						continue;
+					}
 					NuLog::write('password_reset_requested', 'zzzzsys_user', $uid, [], ['id' => $uid, 'login' => (string)$u['sus_login_name']]);
 				}
 			}

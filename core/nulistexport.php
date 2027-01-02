@@ -5,7 +5,7 @@ defined('NU_ROOT') || exit;
 /**
  * Print and CSV of nuBuilder Next's own lists (users, access levels, forms, log …) – like the Print / CSV buttons of form browse lists.
  * Allowed with the "Print" right (slf_print_button) of the matching nuBuilder form (nuuser, nuaccess …); the globeadmin always.
- * The current search, filters and sort apply; all rows are exported (print: up to MAX_PRINT, CSV: up to MAX_CSV).
+ * The current search, filters and sort apply; all rows are exported (print: up to MAX_PRINT, CSV and Excel: up to MAX_CSV).
  *
  * Like nuBuilder: the list's Print button opens the rows as an HTML table in a new tab; there, Copy puts the table on the clipboard and
  * Export CSV asks for the options (delimiter, column titles, BOM, file name) and downloads the file.
@@ -22,7 +22,7 @@ defined('NU_ROOT') || exit;
 final class NuListExport
 {
 	public const MAX_PRINT = 5000;
-	public const MAX_CSV   = 50000;
+	public const MAX_CSV   = 1000000;                                    // written row by row; what an Excel sheet takes
 	public const SEPARATORS = ['semicolon' => ';', 'comma' => ',', 'tab' => "\t", 'pipe' => '|'];
 
 	public static function format(): ?string
@@ -54,12 +54,12 @@ final class NuListExport
 		if ($format === null) return;
 		NuAcl::require($formId, 'print');
 		$limit = $format === 'print' ? self::MAX_PRINT : self::MAX_CSV;
-		if ($format !== 'print') nu_session_release();   // a download of up to 50,000 rows: the user's other pages do not wait for it
+		if ($format !== 'print') nu_session_release();   // a large download: the user's other pages do not wait for it
 		$base = (string)($_GET['p'] ?? 'list');
 		$head = array_keys($columns);
 		if ($format !== 'print') nu_ignore_abort();        // written row by row, logged at the end – also when the browser stops the download
 		$data  = $rows($limit);
-		$lines = (static function () use ($data, $columns, $format, $formId): Generator {
+		$lines = (static function () use ($data, $columns, $format, $formId, $limit): Generator {
 			$n = 0;
 			foreach ($data as $r) {
 				$line = [];
@@ -67,7 +67,8 @@ final class NuListExport
 				$n++;
 				yield $line;
 			}
-			NuLog::write('browse_exported', (string)($_GET['p'] ?? $formId), '', ['format' => $format, 'rows' => $n]);
+			NuLog::write('browse_exported', (string)($_GET['p'] ?? $formId), '', ['format' => $format, 'rows' => $n] + ($format !== 'print' && $n >= $limit ? ['cut' => true] : []));
+			if ($format !== 'print' && $n >= $limit) self::cut($n);
 		})();
 		if ($format !== 'print') [$head, $lines] = self::onlyColumns($head, $lines);   // columns hidden in the print view
 		if ($format === 'csv') self::writeCsv($base, $head, $lines);
@@ -212,6 +213,12 @@ final class NuListExport
 		}
 		fclose($out);
 		exit;
+	}
+
+	/** Says on the next page that a file does not hold every row (a CSV file is on its way already: only the log says so when it is found out late). */
+	public static function cut(int $rows, int $of = 0): void
+	{
+		if (!headers_sent()) nu_session_write(static fn() => nu_flash('warning', $of > $rows ? t('exp_cut_of', number_format($rows), number_format($of)) : t('exp_cut', number_format($rows))));
 	}
 
 	private static function printPage(string $title, array $head, array $lines, string $filter, bool $cut, string $csv): never

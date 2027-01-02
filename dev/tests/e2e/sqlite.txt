@@ -7,6 +7,10 @@ form_update
 form_clone
 record_clone
 cloner_refs
+cloner_exact
+meanwhile_rights
+impersonate_ends
+record_check_form
 browse_highlight
 browse_cell_action
 hash_bound
@@ -46,3 +50,6 @@ forte_app_details
 review_small_points
 sample_rental
 sample_rental_board
+import_right_record
+import_reading
+export_exact

@@ -23,10 +23,10 @@ final class NuAdminrolesPage
 					$v = (string)($_POST['r'][$k] ?? '');
 					if ($v === 'view' || $v === 'change') $rights[$k] = $v;
 				}
-				[$newId, $errors] = NuAdmin::save($role['id'] ?? null, ['code' => nu_post('code'), 'name' => nu_post('name'), 'description' => nu_post('description'), 'rights' => $rights]);
+				[$newId, $errors] = NuAdmin::save($role['id'] ?? null, ['code' => nu_post('code'), 'name' => nu_post('name'), 'description' => nu_post('description'), 'rights' => $rights, 'rev' => nu_post('rev')]);
 				if (!$errors) { nu_flash('success', t('saved')); nu_redirect(nu_url('adminroles', ['id' => $newId])); }
 				$role = ['id' => $role['id'] ?? '', 'code' => nu_post('code'), 'stored_name' => nu_post('name'), 'name' => nu_post('name'), 'description' => nu_post('description'), 'rights' => $rights];
-				nu_flash('danger', t('err_check_form'));
+				nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 			}
 		}
 		return compact('role', 'errors');

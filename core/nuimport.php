@@ -35,20 +35,79 @@ final class NuImport
 		return $dir;
 	}
 
-	/** The uploaded file of this session (or null). */
-	public static function current(): ?array
+	/** Files a session keeps at the same time: every browser tab works on its own. */
+	private const KEEP = 5;
+	/** Key column => the file this request is about ('' = the one uploaded last). */
+	private static string $id = '';
+	/** Heading of the last, empty column of a file made for re-import (NuDataExport): the values are read by its rules. */
+	public const PROFILE = 'nunext-reimport-1';
+	/** A formula without a saved result (never calculated here): an error of its row instead of an empty value. */
+	public const NO_RESULT = "\x1AFORMULA";
+
+	/** @return array<string, array> id => info, the newest last */
+	private static function files(): array
 	{
 		$s = $_SESSION[self::SESSION] ?? null;
-		return is_array($s) && is_file((string)($s['file'] ?? '')) ? $s : null;
+		return is_array($s) ? array_filter($s, static fn($x) => is_array($x) && isset($x['id'])) : [];
+	}
+
+	/**
+	 * The file and the state of it a request means: every upload has an id, every change of its sheet or encoding a new revision. What was
+	 * checked is what is imported – also with several tabs. Without an id: the file uploaded last. @throws RuntimeException imp_err_stale
+	 */
+	public static function select(string $id, string $rev = ''): void
+	{
+		self::$id = '';
+		if ($id === '') return;
+		$f = self::files()[$id] ?? null;
+		if (!$f) throw new RuntimeException(t('imp_err_nofile'));
+		if ($rev !== '' && $rev !== (string)$f['rev']) throw new RuntimeException(t('imp_err_stale'));
+		self::$id = $id;
+	}
+
+	private static function info(): ?array
+	{
+		$all = self::files();
+		return self::$id !== '' ? ($all[self::$id] ?? null) : (end($all) ?: null);
+	}
+
+	/** Stores a new or changed file of this session. @return array its info */
+	private static function put(array $info): array
+	{
+		$all = self::files();
+		if (!isset($info['id'])) $info = ['id' => bin2hex(random_bytes(8)), 'rev' => 0] + $info;
+		$info['rev']++;
+		$all[$info['id']] = $info;
+		while (count($all) > self::KEEP) self::unlinkAll((array)array_shift($all));
+		$_SESSION[self::SESSION] = $all;
+		self::$id = $info['id'];
+		return $info;
+	}
+
+	private static function unlinkAll(array $info): void
+	{
+		foreach (['file', 'src', 'raw'] as $k) if (($info[$k] ?? '') !== '' && is_file((string)$info[$k])) @unlink((string)$info[$k]);
+	}
+
+	/** The uploaded file (or null). */
+	public static function current(): ?array
+	{
+		$s = self::info();
+		return $s && is_file((string)($s['file'] ?? '')) ? $s : null;
 	}
 
 	public static function discard(): void
 	{
-		$s = $_SESSION[self::SESSION] ?? null;
-		if (is_array($s) && is_file((string)($s['file'] ?? ''))) @unlink((string)$s['file']);
-		if (is_array($s) && is_file((string)($s['src'] ?? ''))) @unlink((string)$s['src']);       // the spreadsheet itself
-		unset($_SESSION[self::SESSION]);
+		$s = self::info();
+		if (!$s) return;
+		self::unlinkAll($s);
+		unset($_SESSION[self::SESSION][$s['id']]);
+		self::$id = '';
 	}
+
+	/** Encodings that can be chosen when the automatic one is wrong: key => iconv name. */
+	public const ENCODINGS = ['utf-8' => 'UTF-8', 'windows-1252' => 'WINDOWS-1252', 'windows-1250' => 'WINDOWS-1250', 'windows-1251' => 'WINDOWS-1251',
+		'iso-8859-15' => 'ISO-8859-15', 'cp850' => 'CP850', 'macintosh' => 'MACINTOSH', 'utf-16le' => 'UTF-16LE', 'utf-16be' => 'UTF-16BE'];
 
 	/** Stores an uploaded file ($_FILES entry) as UTF-8 temp file. @return array session info */
 	public static function upload(array $f): array
@@ -62,59 +121,96 @@ final class NuImport
 		if (!in_array($ext, ['csv', 'txt', 'tsv', 'tab'], true)) throw new RuntimeException(t(NuSpreadsheet::available() ? 'imp_err_type_xlsx' : 'imp_err_type'));
 		$raw = (string)file_get_contents((string)$f['tmp_name']);
 		if (str_contains(substr($raw, 0, 4096), "\0") && !preg_match('/^(\xFF\xFE|\xFE\xFF)/', $raw)) throw new RuntimeException(t('imp_err_type'));
-
-		[$text, $enc] = self::toUtf8($raw);
-		$text = preg_replace("/\r\n?/", "\n", $text);           // Windows and old Mac line ends
-		if (trim($text) === '') throw new RuntimeException(t('imp_err_empty'));
-
-		self::discard();
-		$path = self::dir() . '/' . bin2hex(random_bytes(16)) . '.csv';
-		if (file_put_contents($path, $text) === false) throw new RuntimeException(t('imp_err_upload', 0));
-		@chmod($path, 0600);
-		$info = ['file' => $path, 'name' => mb_substr(basename((string)$f['name']), 0, 200), 'size' => (int)$f['size'], 'encoding' => $enc,
-			'delimiter' => self::detectDelimiter($path)];
-		$_SESSION[self::SESSION] = $info;
-		return $info;
+		return self::store($raw, '', ['name' => mb_substr(basename((string)$f['name']), 0, 200), 'size' => (int)$f['size'], 'ext' => $ext]);
 	}
 
-	/** An Excel / OpenDocument file: kept as it is, its first sheet written as CSV – the rest of the import reads that CSV. */
+	/** The uploaded text file read with another encoding ('' = automatic). @return array session info */
+	public static function recode(string $enc): array
+	{
+		$s = self::info();
+		if (!$s || !is_file((string)($s['raw'] ?? ''))) throw new RuntimeException(t('imp_err_nofile'));
+		return self::store((string)file_get_contents((string)$s['raw']), isset(self::ENCODINGS[$enc]) ? $enc : '', $s);
+	}
+
+	/** Raw bytes → the UTF-8 file the import reads, and the bytes as they came (for another encoding). */
+	private static function store(string $raw, string $enc, array $info): array
+	{
+		if ($enc !== '') {
+			$text = @iconv(self::ENCODINGS[$enc], 'UTF-8', $raw);
+			if ($text === false) throw new RuntimeException(t('imp_err_encoding', self::ENCODINGS[$enc]));
+			$text = (string)preg_replace('/^\x{FEFF}/u', '', $text);
+			$label = self::ENCODINGS[$enc];
+		} else {
+			[$text, $label] = self::toUtf8($raw);
+		}
+		if (!str_contains($text, "\n")) $text = str_replace("\r", "\n", $text);      // old Mac line ends; Windows ones are read as they are (also inside a text)
+		if (trim($text) === '') throw new RuntimeException(t('imp_err_empty'));
+		foreach (['file' => $text, 'raw' => $raw] as $k => $data) {
+			if ($k === 'raw' && isset($info['raw'])) continue;
+			$path = (string)($info[$k] ?? '') ?: self::dir() . '/' . bin2hex(random_bytes(16)) . ($k === 'raw' ? '.raw' : '.csv');
+			if (file_put_contents($path, $data) !== strlen($data)) throw new RuntimeException(t('imp_err_upload', 0));
+			@chmod($path, 0600);
+			$info[$k] = $path;
+		}
+		return self::put(['encoding' => $label, 'enc' => $enc, 'delimiter' => self::detectDelimiter((string)$info['file'], in_array($info['ext'] ?? '', ['tsv', 'tab'], true))] + $info);
+	}
+
+	/** An Excel / OpenDocument file: kept as it is, its first sheet with data written as CSV – the rest of the import reads that CSV. */
 	private static function uploadSheet(array $f, string $ext): array
 	{
 		if (!NuSpreadsheet::available()) throw new RuntimeException(NuSpreadsheet::problem());
 		$max = min(self::maxBytes(), NuSpreadsheet::maxBytes($ext));   // the sheet itself is checked against the memory when it is read
 		if ((int)$f['size'] > $max) throw new RuntimeException(t($max < self::maxBytes() ? 'pss_err_xls_size' : 'imp_err_size', max(1, $max >> 20)));
-		self::discard();
 		$src = self::dir() . '/' . bin2hex(random_bytes(16)) . '.' . $ext;
 		if (!@move_uploaded_file((string)$f['tmp_name'], $src) && !@copy((string)$f['tmp_name'], $src)) throw new RuntimeException(t('imp_err_upload', 0));
 		@chmod($src, 0600);
-		$info = ['file' => '', 'src' => $src, 'ext' => $ext, 'name' => mb_substr(basename((string)$f['name']), 0, 200), 'size' => (int)$f['size'],
-			'encoding' => $ext === 'ods' ? 'OpenDocument' : 'Excel', 'delimiter' => ',', 'sheets' => [], 'sheet' => 0];
-		$_SESSION[self::SESSION] = $info;
+		return self::openBook(['file' => '', 'src' => $src, 'ext' => $ext, 'name' => mb_substr(basename((string)$f['name']), 0, 200), 'size' => (int)$f['size'],
+			'encoding' => $ext === 'ods' ? 'OpenDocument' : 'Excel', 'delimiter' => ',', 'sheets' => [], 'sheet' => 0]);
+	}
+
+	/** A workbook: the first sheet that can be read and holds data (an empty or too large one does not keep the others away). */
+	public static function openBook(array $info): array
+	{
 		try {
-			return self::chooseSheet(0);
+			$n = count(NuSpreadsheet::sheets((string)$info['src'], (string)$info['ext']));
+			$why = null;
+			for ($i = 0; $i < min($n, 20); $i++) {
+				try { return self::readSheet($info, $i); } catch (RuntimeException $e) { $why ??= $e; }
+			}
+			throw $why ?? new RuntimeException(t('imp_err_sheet'));
 		} catch (Throwable $e) {
-			self::discard();
+			self::unlinkAll($info);
 			throw $e;
 		}
 	}
 
-	/** Writes sheet $i of the uploaded spreadsheet as the CSV the import reads. @return array session info */
+	/** Writes sheet $i of the uploaded spreadsheet as the CSV the import reads; when that fails, the sheet chosen before stays. @return array session info */
 	public static function chooseSheet(int $i): array
 	{
-		$s = $_SESSION[self::SESSION] ?? null;
-		if (!is_array($s) || !is_file((string)($s['src'] ?? ''))) throw new RuntimeException(t('imp_err_nofile'));
-		$data = NuSpreadsheet::read((string)$s['src'], $i, (string)$s['ext'], self::MAX_ROWS);
+		$s = self::info();
+		if (!$s || !is_file((string)($s['src'] ?? ''))) throw new RuntimeException(t('imp_err_nofile'));
+		return self::readSheet($s, $i);
+	}
+
+	private static function readSheet(array $s, int $i): array
+	{
+		$notes = ['mark' => self::NO_RESULT];
+		$data = NuSpreadsheet::read((string)$s['src'], $i, (string)$s['ext'], self::MAX_ROWS + 1, $notes);      // + the headings
 		if ($data['truncated']) throw new RuntimeException(t('imp_err_rows', self::MAX_ROWS));
 		if (!array_filter($data['rows'], static fn($r) => implode('', $r) !== '')) throw new RuntimeException(t('imp_err_empty_sheet', $data['sheets'][$data['sheet']] ?? ''));
 		$path = (string)($s['file'] ?? '') !== '' ? (string)$s['file'] : self::dir() . '/' . bin2hex(random_bytes(16)) . '.csv';
-		$h = fopen($path, 'w');
+		$h = fopen($path . '.new', 'w');
 		if ($h === false) throw new RuntimeException(t('imp_err_upload', 0));
-		foreach ($data['rows'] as $r) fputcsv($h, $r ?: [''], ',', '"', '');
-		fclose($h);
+		$width = max(array_map('count', $data['rows']));
+		$ok = true;
+		foreach ($data['rows'] as $r) $ok = $ok && fputcsv($h, array_pad($r, $width, ''), ',', '"', '') !== false;   // an empty cell is an empty value, not a missing one
+		if (!fclose($h) || !$ok || !rename($path . '.new', $path)) { @unlink($path . '.new'); throw new RuntimeException(t('imp_err_upload', 0)); }
 		@chmod($path, 0600);
-		$s = ['file' => $path, 'sheets' => $data['sheets'], 'sheet' => $data['sheet'], 'delimiter' => ','] + $s;
-		$_SESSION[self::SESSION] = $s;
-		return $s;
+		$hints = [];
+		if (!empty($notes['cols'])) $hints[] = t('imp_note_cols', NuSpreadsheet::MAX_COLS);
+		if (!empty($notes['rows'])) $hints[] = t('imp_note_rows', self::MAX_ROWS);
+		if (!empty($notes['formulas'])) $hints[] = t('imp_note_formulas', (int)$notes['formulas'], (string)$notes['first']);
+		return self::put(['file' => $path, 'sheets' => $data['sheets'], 'sheet' => $data['sheet'], 'delimiter' => ',', 'hints' => $hints] + $s);
 	}
 
 	/** @return array{0: string, 1: string} UTF-8 text without BOM, source encoding */
@@ -127,21 +223,21 @@ final class NuImport
 		return [mb_convert_encoding($raw, 'UTF-8', 'Windows-1252'), 'Windows-1252'];   // Excel "CSV" on Windows
 	}
 
-	/** Separator with the most consistent column count over the first lines (quotes respected). */
-	public static function detectDelimiter(string $path): string
+	/** Separator with the most consistent column count over the first records – complete ones: a text may span lines. $tab: a .tsv / .tab file. */
+	public static function detectDelimiter(string $path, bool $tab = false): string
 	{
-		$lines = [];
-		$h = fopen($path, 'r');
-		while ($h && count($lines) < 25 && ($l = fgets($h)) !== false) if (trim($l) !== '') $lines[] = $l;
-		if ($h) fclose($h);
 		$best = ','; $bestScore = -1;
 		foreach (array_keys(self::DELIMITERS) as $d) {
-			$counts = array_map(static fn($l) => count(str_getcsv($l, $d, '"', '')), $lines);
+			$counts = [];
+			$h = fopen($path, 'r');
+			while ($h && count($counts) < 25 && ($r = fgetcsv($h, null, $d, '"', '')) !== false) if ($r !== [null] && trim(implode('', $r)) !== '') $counts[] = count($r);
+			if ($h) fclose($h);
 			if (!$counts) continue;
 			$freq = array_count_values($counts);
 			arsort($freq);
 			$mode = (int)array_key_first($freq);
 			if ($mode < 2) continue;
+			if ($tab && $d === "\t") return $d;
 			$score = $freq[$mode] / count($counts) * 100 + min($mode, 30);   // consistency first, then more columns
 			if ($score > $bestScore) { $bestScore = $score; $best = $d; }
 		}
@@ -151,9 +247,11 @@ final class NuImport
 	/** Normalised reading options from a request. */
 	public static function readOptions(array $in): array
 	{
+		if (!empty(self::current()['src'])) return ['delimiter' => ',', 'quote' => '"', 'header' => (string)($in['header'] ?? '1') !== '0'];      // a sheet: written here
 		$d = (string)($in['delimiter'] ?? '');
 		$d = $d === 'tab' || $d === '\t' ? "\t" : $d;
-		if (mb_strlen($d) !== 1) $d = (string)(self::current()['delimiter'] ?? ',');
+		if ($d !== '' && strlen($d) > 1) throw new RuntimeException(t('imp_err_delimiter', $d));      // one byte: what PHP can read
+		if ($d === '') $d = (string)(self::current()['delimiter'] ?? ',');
 		$q = (string)($in['quote'] ?? '"');
 		$q = in_array($q, ['"', "'"], true) ? $q : '"';
 		return ['delimiter' => $d, 'quote' => $q, 'header' => (string)($in['header'] ?? '1') !== '0'];
@@ -166,12 +264,13 @@ final class NuImport
 		if (!$s) throw new RuntimeException(t('imp_err_nofile'));
 		$h = fopen($s['file'], 'r');
 		$n = 0;
+		$left = self::MAX_ROWS + ($o['header'] ? 1 : 0);                  // records, without the headings and empty lines
 		try {
 			while (($r = fgetcsv($h, null, $o['delimiter'], $o['quote'], '')) !== false) {
 				$n++;
 				if ($r === [null] || implode('', array_map('trim', array_map('strval', $r))) === '') continue;
+				if ($left-- <= 0) throw new RuntimeException(t('imp_err_rows', self::MAX_ROWS));
 				yield [$n, array_map(static fn($v) => (string)$v, $r)];
-				if ($n > self::MAX_ROWS + 1) throw new RuntimeException(t('imp_err_rows', self::MAX_ROWS));
 			}
 		} finally {
 			fclose($h);
@@ -181,12 +280,13 @@ final class NuImport
 	/** Headers, first rows, row count and per CSV column a detected date format. */
 	public static function preview(array $o): array
 	{
-		$headers = null; $rows = []; $count = 0; $width = 0; $samples = [];
+		$headers = null; $rows = []; $count = 0; $width = 0; $samples = []; $short = $long = 0; $line1 = 0;
 		foreach (self::rows($o) as [$line, $r]) {
 			if ($headers === null && $o['header']) { $headers = $r; continue; }
 			$count++;
 			$width = max($width, count($r));
-			if (count($rows) < 10) $rows[] = $r;
+			if ($headers !== null && count($r) !== count($headers)) { count($r) < count($headers) ? $short++ : $long++; $line1 = $line1 ?: $line; }
+			if (count($rows) < 10) $rows[] = array_map(static fn($v) => $v === self::NO_RESULT ? '= ?' : $v, $r);
 			foreach ($r as $i => $v) if (trim($v) !== '' && count($samples[$i] ?? []) < 40) $samples[$i][] = trim($v);
 		}
 		$width = max($width, count($headers ?? []));
@@ -197,7 +297,39 @@ final class NuImport
 		}
 		$dates = [];
 		for ($i = 0; $i < $width; $i++) $dates[] = self::detectDateFormat($samples[$i] ?? []);
-		return ['headers' => $names, 'rows' => $rows, 'count' => $count, 'dates' => $dates, 'decimal' => self::detectDecimal(array_merge([], ...array_values($samples)))];
+		$profile = $headers !== null && in_array(self::PROFILE, $names, true);
+		$notes = (array)(self::current()['hints'] ?? []);
+		if ($short) $notes[] = t('imp_note_short', $short, $line1);
+		if ($long) $notes[] = t('imp_note_long', $long, $line1);
+		$decimal = self::detectDecimal(array_merge([], ...array_values($samples)));
+		if (!$profile) foreach ($samples as $i => $v) {
+			if (($x = self::ambiguousNumber($v)) !== '') $notes[] = t('imp_note_number', $names[$i], $x, $decimal === ',' ? str_replace(',', '.', str_replace('.', '', $x)) : str_replace(',', '', $x));
+			if (($x = self::ambiguousDate($v)) !== '') $notes[] = t('imp_note_date', $names[$i], $x);
+		}
+		return ['headers' => $names, 'rows' => $rows, 'count' => $count, 'dates' => $dates, 'decimal' => $decimal, 'notes' => array_slice($notes, 0, 12), 'profile' => $profile];
+	}
+
+	/** A column whose numbers all look like 1,234: thousands or three decimals? The first one, '' when it is clear. */
+	private static function ambiguousNumber(array $v): string
+	{
+		$hit = '';
+		foreach ($v as $x) {
+			if (preg_match('/^[+-]?\d{1,3}[.,]\d{3}$/', $x) && !preg_match('/^[+-]?0/', $x)) { $hit = $hit ?: $x; continue; }
+			if (preg_match('/^[+-]?\d+$/', $x)) continue;
+			return '';
+		}
+		return $hit;
+	}
+
+	/** A column whose dates fit day/month and month/day: the first one that differs, '' when it is clear. */
+	private static function ambiguousDate(array $v): string
+	{
+		$hit = '';
+		foreach ($v as $x) {
+			if (!preg_match('#^(\d{1,2})/(\d{1,2})/\d{4}\b#', $x, $m) || (int)$m[1] > 12 || (int)$m[2] > 12) return '';
+			if ((int)$m[1] !== (int)$m[2]) $hit = $hit ?: $x;
+		}
+		return $hit;
 	}
 
 	// ------------------------------------------------------------------ tables and columns
@@ -310,6 +442,7 @@ final class NuImport
 		foreach ($rows as $r) {
 			$name = (string)$r['n'];
 			if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) continue;          // only plain names can be written safely
+			if (preg_match('/\b(virtual|stored|persistent)\b/i', (string)$r['x'])) continue;      // worked out by the database
 			$t = strtolower((string)$r['t']); $dt = strtolower((string)$r['dt']);
 			$kind = match (true) {
 				in_array($dt, ['datetime', 'datetime2', 'timestamp', 'smalldatetime', 'datetimeoffset'], true) => 'datetime',
@@ -340,7 +473,7 @@ final class NuImport
 			'Y/m/d' => '2026/12/25', 'Y-m-d H:i:s' => '2026-12-25 14:30:00', 'Y-m-d H:i' => '2026-12-25 14:30', 'Y-m-d\TH:i:s' => '2026-12-25T14:30:00',
 			'd.m.Y H:i:s' => '25.12.2026 14:30:00', 'd.m.Y H:i' => '25.12.2026 14:30', 'd/m/Y H:i' => '25/12/2026 14:30', 'm/d/Y H:i:s' => '12/25/2026 14:30:00',
 			'm/d/Y g:i A' => '12/25/2026 2:30 PM', 'H:i:s' => '14:30:00', 'H:i' => '14:30',
-			'timestamp' => '1798201800', 'excel' => '46381',
+			'Y-m-d H:i:s.u' => '2026-12-25 14:30:00.123456', 'timestamp' => '1798201800', 'excel' => '46381',
 		];
 	}
 
@@ -397,7 +530,12 @@ final class NuImport
 	 */
 	private static function number(string $v, string $dec): ?string
 	{
-		$v = str_replace(["\u{00A0}", "\u{202F}", ' ', "'", '’'], '', $v);
+		$v = str_replace(["\u{00A0}", "\u{202F}", "\u{2009}", ' ', '’'], "'", trim($v));      // 1'234.50, 1 234,50: one kind of group sign
+		$v = (string)preg_replace("/^([+-])'/", '$1', $v);
+		if (str_contains($v, "'")) {
+			if (!preg_match("/^[+-]?\(?\d{1,3}('\d{3})+(" . preg_quote($dec, '/') . '\d+)?\)?$/', $v)) return null;
+			$v = str_replace("'", '', $v);
+		}
 		$thou = $dec === ',' ? '.' : ',';
 		if (str_contains($v, $thou)) {
 			if (!preg_match('/^[+-]?\(?\d{1,3}(' . preg_quote($thou, '/') . '\d{3})+(' . preg_quote($dec, '/') . '\d+)?\)?$/', $v)) return null;
@@ -408,6 +546,29 @@ final class NuImport
 		return preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/', $v) ? $v : null;
 	}
 
+	/** Smallest / largest whole number per type of column. */
+	private const INT_MAX = ['tinyint' => ['128', '127', '255'], 'smallint' => ['32768', '32767', '65535'], 'mediumint' => ['8388608', '8388607', '16777215'],
+		'int' => ['2147483648', '2147483647', '4294967295'], 'integer' => ['2147483648', '2147483647', '4294967295'], 'bigint' => ['9223372036854775808', '9223372036854775807', '18446744073709551615']];
+
+	/** A whole number as PHP integer, or as text when it is larger than that; null: outside what the column takes (some servers store the nearest value without a word). */
+	private static function whole(string $n, string $type): int|string|null
+	{
+		$neg = $n[0] === '-';
+		$d = ltrim((string)preg_replace('/\..*$/', '', ltrim($n, '+-')), '0');
+		if ($d === '') return 0;
+		$kind = (string)preg_replace('/[^a-z].*$/', '', strtolower($type));
+		$lite = nu_db()->type === 'sqlite';
+		if ($lite) $kind = 'bigint';                                 // every whole number there; a larger one would become a rounded one
+		$uns = (!$lite && str_contains(strtolower($type), 'unsigned')) || ($kind === 'tinyint' && nu_db()->type === 'sqlsrv');
+		if (isset(self::INT_MAX[$kind])) {
+			if ($neg && $uns) return null;
+			$max = self::INT_MAX[$kind][$neg ? 0 : ($uns ? 2 : 1)];
+			if (strlen($d) > strlen($max) || (strlen($d) === strlen($max) && strcmp($d, $max) > 0)) return null;
+		}
+		$t = ($neg ? '-' : '') . $d;
+		return (string)(int)$t === $t ? (int)$t : $t;
+	}
+
 	/** convert(): leave the column out of the INSERT so that the database default applies. */
 	public const SKIP = "\0skip";
 
@@ -416,10 +577,21 @@ final class NuImport
 	 */
 	public static function convert(string $v, array $col, array $opt, string $fmt = ''): array
 	{
-		if ($opt['trim']) $v = trim($v);
+		if ($v === self::NO_RESULT) return [null, t('imp_err_formula')];
+		if (!empty($opt['profile'])) {                                          // made for re-import: nothing was lost, nothing is trimmed (NuDataExport::exact)
+			if ($v === '') return $col['nullable'] ? [null, null] : ($col['kind'] === 'text' ? ['', null] : [self::SKIP, null]);
+			if ($col['kind'] === 'text') $v = self::plain($v);
+			if ($v === '') return ['', null];
+			if (in_array($col['kind'], ['date', 'datetime', 'time'], true) && self::isoDate($v, $col['kind'])) return [$v, null];
+			$fmt = '';                                                          // every value shows by itself what it is
+		} elseif (($opt['nulltext'] ?? '') !== '' && trim($v) === $opt['nulltext']) {
+			if ($col['nullable']) return [null, null];
+			return $col['default'] || $col['auto'] ? [self::SKIP, null] : [null, t('imp_err_required')];
+		}
+		if ($opt['trim'] && empty($opt['profile'])) $v = trim($v);
 		if ($v === '') {
-			if ($opt['empty'] === 'null' && $col['nullable']) return [null, null];
-			if ($col['kind'] === 'text' && $opt['empty'] !== 'null') return ['', null];
+			if ($opt['empty'] !== 'keep' && $col['nullable']) return [null, null];
+			if ($col['kind'] === 'text' && $opt['empty'] === 'keep') return ['', null];
 			if ($col['nullable']) return [null, null];
 			if ($col['default'] || $col['auto']) return [self::SKIP, null];  // the database fills it
 			return [null, t('imp_err_required')];
@@ -428,18 +600,20 @@ final class NuImport
 			case 'date': case 'datetime': case 'time':
 				$d = self::parseDate($v, $fmt !== '' ? $fmt : (self::detectDateFormat([$v]) ?: 'Y-m-d'));
 				if (!$d) return [null, t('imp_err_date', $fmt !== '' ? $fmt : '?')];
-				return [$d->format(['date' => 'Y-m-d', 'datetime' => 'Y-m-d H:i:s', 'time' => 'H:i:s'][$col['kind']]), null];
+				$f = ['date' => 'Y-m-d', 'datetime' => 'Y-m-d H:i:s', 'time' => 'H:i:s'][$col['kind']];
+				return [$d->format($col['kind'] !== 'date' && $d->format('u') !== '000000' ? $f . '.u' : $f), null];
 			case 'bool':
 				$l = mb_strtolower($v);
 				if (in_array($l, ['1', 'true', 'yes', 'y', 'ja', 'j', 'x', 'on', 'wahr', 'oui', 'si', 'sì'], true)) return [1, null];
 				if (in_array($l, ['0', 'false', 'no', 'n', 'nein', 'off', 'falsch', 'non', '-'], true)) return [0, null];
 				return [null, t('imp_err_bool')];
 			case 'int':
-				$n = self::number($v, $opt['decimal']);
+				$n = self::number($v, in_array($fmt, ['.', ','], true) ? $fmt : $opt['decimal']);
 				if ($n === null || !preg_match('/^[+-]?\d+(\.0*)?$/', $n)) return [null, t('imp_err_int')];
-				return [(int)$n, null];
+				$n = self::whole($n, (string)($col['type'] ?? ''));
+				return $n === null ? [null, t('imp_err_range')] : [$n, null];
 			case 'decimal':
-				$n = self::number($v, $opt['decimal']);
+				$n = self::number($v, in_array($fmt, ['.', ','], true) ? $fmt : $opt['decimal']);
 				return $n === null ? [null, t('imp_err_number')] : [$n, null];
 			default:
 				if ($col['len'] !== null && mb_strlen($v) > $col['len']) return [null, t('imp_err_long', mb_strlen($v), $col['len'])];
@@ -447,14 +621,31 @@ final class NuImport
 		}
 	}
 
-	/** Import options from a request. */
+	/** A text of a file made for re-import as it was: the sign that keeps Excel from running it, and the sign for an empty text, taken out. */
+	private static function plain(string $v): string
+	{
+		if ($v[0] === "'") return substr($v, 1);
+		return preg_match('/^\\\\+E$/', $v) ? substr($v, 1, -1) . (strlen($v) > 2 ? 'E' : '') : $v;
+	}
+
+	/** A date or time as the database itself writes it, with its fractions of a second: taken as it is. */
+	private static function isoDate(string $v, string $kind): bool
+	{
+		if ($kind === 'time') return (bool)preg_match('/^-?\d{1,3}:[0-5]\d(:[0-5]\d(\.\d{1,7})?)?$/', $v);
+		if (!preg_match('/^(\d{4})-(\d\d)-(\d\d)( ([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,7})?)?)?$/', $v, $m)) return false;
+		return checkdate((int)$m[2], (int)$m[3], (int)$m[1]) && ($kind !== 'date' || empty($m[4]) || (bool)preg_match('/^ 00:00(:00(\.0+)?)?$/', $m[4]));
+	}
+
+	/** Import options from a request. keys: the columns that find an existing record, together. */
 	public static function options(array $in): array
 	{
 		$mode = (string)($in['mode'] ?? 'insert');
+		if ((string)($in['profile'] ?? '0') === '1') $in = ['decimal' => '.', 'trim' => '0', 'nulltext' => '', 'empty' => 'null'] + $in;      // fixed by the file
 		return [
 			'mode' => in_array($mode, ['insert', 'update', 'upsert'], true) ? $mode : 'insert',
-			'key' => (string)($in['key'] ?? ''), 'decimal' => (string)($in['decimal'] ?? '.') === ',' ? ',' : '.',
-			'empty' => (string)($in['empty'] ?? 'null') === 'keep' ? 'keep' : 'null', 'trim' => (string)($in['trim'] ?? '1') !== '0',
+			'keys' => array_values(array_unique(array_filter(array_map('trim', explode(',', nu_scalar($in['key'] ?? ''))), static fn($k) => $k !== ''))),
+			'profile' => (string)($in['profile'] ?? '0') === '1', 'nulltext' => mb_substr(trim(nu_scalar($in['nulltext'] ?? '')), 0, 20), 'decimal' => (string)($in['decimal'] ?? '.') === ',' ? ',' : '.',
+			'empty' => in_array($in['empty'] ?? '', ['keep', 'leave'], true) ? (string)$in['empty'] : 'null', 'trim' => (string)($in['trim'] ?? '1') !== '0',
 			'audit' => (string)($in['audit'] ?? '1') !== '0', 'welcome' => (string)($in['welcome'] ?? '0') === '1', 'on_error' => (string)($in['on_error'] ?? 'stop') === 'skip' ? 'skip' : 'stop',
 		];
 	}
@@ -467,7 +658,8 @@ final class NuImport
 			if (!isset($cols[$col]) || !is_array($m)) continue;
 			$src = (string)($m['src'] ?? '');
 			$fmt = (string)($m['fmt'] ?? '');
-			if ($fmt !== '' && !isset(self::dateFormats()[$fmt])) $fmt = '';
+			$known = in_array($cols[$col]['kind'], ['int', 'decimal'], true) ? ['.' => 1, ',' => 1] : self::dateFormats();
+			if ($fmt !== '' && !isset($known[$fmt])) $fmt = '';
 			if ($src === 'csv' && ctype_digit((string)($m['idx'] ?? '')) && (int)$m['idx'] < $width) $map[$col] = ['src' => 'csv', 'idx' => (int)$m['idx'], 'fmt' => $fmt];
 			elseif ($src === 'const') $map[$col] = ['src' => 'const', 'value' => (string)($m['value'] ?? ''), 'fmt' => $fmt];
 			elseif ($src === 'nuid' && $cols[$col]['nuid']) $map[$col] = ['src' => 'nuid'];
@@ -510,9 +702,9 @@ final class NuImport
 		$prev = self::preview($read);
 		$map = self::mapping($mapIn, $cols, count($prev['headers']));
 		if (!$map) throw new RuntimeException(t('imp_err_nomap'));
-		if ($opt['mode'] !== 'insert') {
-			if (!isset($cols[$opt['key']]) || !isset($map[$opt['key']]) || $map[$opt['key']]['src'] === 'nuid') throw new RuntimeException(t('imp_err_key'));
-		}
+		$keyCols = $opt['mode'] === 'insert' ? [] : $opt['keys'];
+		if ($opt['mode'] !== 'insert' && !$keyCols) throw new RuntimeException(t('imp_err_key'));
+		foreach ($keyCols as $k) if (!isset($cols[$k]) || !isset($map[$k]) || $map[$k]['src'] === 'nuid') throw new RuntimeException(t('imp_err_key'));
 		foreach ($cols as $c) {
 			if ($opt['mode'] !== 'update' && $c['required'] && !isset($map[$c['name']])) throw new RuntimeException(t('imp_err_unmapped', $c['name']));
 		}
@@ -531,35 +723,46 @@ final class NuImport
 
 		// nuBuilder's <table>_nulog: added on insert, edited after a changing update; a mapped value for it is ignored
 		$nlCol = isset($cols[$table . '_nulog']) ? $table . '_nulog' : null;
-		$nulog = static function (array $row, ?string $key) use ($nlCol, $db, $table, $opt): array {
-			if ($nlCol === null) return $row;
-			$row[$nlCol] = $key === null ? NuRecord::nulogAdded()
-				: NuRecord::nulogEdited($db->value('SELECT ' . NuDB::ident($nlCol) . ' FROM ' . NuDB::ident($table) . ' WHERE ' . NuDB::ident($opt['key']) . ' = ?', [$key]));
+		$nulog = static function (array $row) use ($nlCol): array {
+			if ($nlCol !== null) $row[$nlCol] = NuRecord::nulogAdded();
 			return $row;
 		};
 		$res = ['inserted' => 0, 'updated' => 0, 'unchanged' => 0, 'failed' => 0, 'rows' => 0, 'errors' => [], 'rolled_back' => false];
 		$addError = static function (int $line, string $col, string $value, string $msg) use (&$res): void {
 			if (count($res['errors']) < self::MAX_ERRORS) $res['errors'][] = ['line' => $line, 'column' => $col, 'value' => mb_strimwidth($value, 0, 80, '…'), 'message' => $msg];
 		};
-		$keys = [];                                                  // keys already seen in this file (update / upsert)
+		$keys = [];                                                  // keys already seen in this file (update / upsert): as written, and as the record found has them
+		// decimals: 1.5 and 1.50 are the same key
+		$keyText = static fn(array $row): string => implode("\x1f", array_map(static function ($k) use ($row, $cols) {
+			$x = (string)($row[$k] ?? '');
+			return $cols[$k]['kind'] === 'decimal' && str_contains($x, '.') ? rtrim(rtrim($x, '0'), '.') : $x;
+		}, $keyCols));
+		$keyShown = static fn(array $row): string => implode(' / ', array_map(static fn($k) => (string)($row[$k] ?? ''), $keyCols));
 
 		// audit trail: one change for the whole import, rows of a dry run or a rolled back import go with the transaction
-		$pkCol = null;
-		foreach ($cols as $c) if ($c['pk']) { $pkCol = $c['name']; break; }
+		$pks = array_keys(array_filter($cols, static fn($c) => $c['pk']));
+		$pkCol = $pks[0] ?? null;
+		$one = count($pks) === 1;                                    // a key of one column: what the audit trail and webhooks name a record by
 		$auditOn = !$dryRun && NuAudit::on() && NuAudit::audited($table);
 		$actx = ['source' => 'import'];
-		$auditInsert = static function (array $row) use ($auditOn, $pkCol, $cols, $db, $table, $actx): void {
+		$auditInsert = static function (array $row) use ($auditOn, $pkCol, $pks, $one, $cols, $db, $table, $actx): void {
 			if (!$auditOn || $pkCol === null) return;
+			if (!$one) { NuAudit::record('insert', $table, implode(',', array_map(static fn($c) => (string)($row[$c] ?? ''), $pks)), [], $row, $actx); return; }
 			NuAudit::record('insert', $table, (string)($row[$pkCol] ?? ($cols[$pkCol]['auto'] ? $db->lastInsertId() : '')), [], $row, $actx);
 		};
 		if ($auditOn) NuAudit::begin();
 		// webhooks: forms on this table with a webhook – one call per imported / changed row, queued with the row's savepoint
 		$whForms = !$dryRun ? NuWebhook::formsOfTable($table) : [];
-		$whKey = $pkCol ?? $opt['key'];
-		$webhook = static function (string $event, string $k, array $before = []) use ($whForms, $db, $table, $whKey): void {
+		$whKey = $pkCol ?? ($keyCols[0] ?? '');
+		$webhook = static function (string $event, string $k, array $before = [], ?array $now = null) use ($whForms, $db, $table, $whKey): void {
 			if (!$whForms || $whKey === '' || $k === '') return;
-			$now = (array)$db->one('SELECT * FROM ' . NuDB::ident($table) . ' WHERE ' . NuDB::ident($whKey) . ' = ?', [$k]);
+			$now ??= (array)$db->one('SELECT * FROM ' . NuDB::ident($table) . ' WHERE ' . NuDB::ident($whKey) . ' = ?', [$k]);
 			foreach ($whForms as $f) NuWebhook::queue($f['id'], $f['code'], $table, $event, $k, $now, $before, 'import');
+		};
+		$whInsert = static function (array $ins, string $k) use ($webhook, $whForms, $pks, $one, $db, $table): void {
+			if ($one || !$pks || !$whForms || array_diff($pks, array_keys($ins))) { $webhook('insert', $k); return; }
+			[$w, $p] = self::whereKeys($pks, $ins);
+			$webhook('insert', implode(',', array_map('strval', $p)), [], (array)$db->one('SELECT * FROM ' . $db->quoteName($table) . ' WHERE ' . $w, $p));
 		};
 		$insKey = static fn(array $ins): string => $whKey !== '' ? (string)($ins[$whKey] ?? ($pkCol !== null && $cols[$pkCol]['auto'] ? $db->lastInsertId() : '')) : '';
 
@@ -571,18 +774,23 @@ final class NuImport
 				if ($first && $read['header']) { $first = false; continue; }
 				$first = false;
 				$res['rows']++;
-				$row = []; $bad = false;
+				$row = []; $bad = false; $keep = []; $k = '';
 				foreach ($map as $col => $m) {
 					if ($m['src'] === 'nuid') { $row[$col] = nu_new_key($cols[$col] ?? null); continue; }   // UUID for a 36-character key
 					$raw = $m['src'] === 'csv' ? ($r[$m['idx']] ?? '') : $m['value'];
+					// not in the file (the line ends before this column), or empty and "leave": an existing record keeps its value
+					$leave = $opt['mode'] !== 'insert' && !in_array($col, $keyCols, true) && $m['src'] === 'csv'
+						&& (!array_key_exists($m['idx'], $r) || ($opt['empty'] === 'leave' && !$opt['profile'] && trim($raw) === ''));
 					[$v, $e] = self::convert($raw, $cols[$col], $opt, $m['fmt'] ?? '');
-					if ($e !== null) { $addError($line, $col, $raw, $e); $bad = true; continue; }
+					if ($leave) { $keep[$col] = [$v, $e]; continue; }
+					if ($e !== null) { $addError($line, $col, $raw === self::NO_RESULT ? '= ?' : $raw, $e); $bad = true; continue; }
 					if ($v !== self::SKIP) $row[$col] = $v;
 				}
 				if (!$bad && $opt['mode'] !== 'insert') {
-					$k = (string)($row[$opt['key']] ?? '');
-					if ($k === '') { $addError($line, $opt['key'], '', t('imp_err_keyempty')); $bad = true; }
-					elseif (isset($keys[$k])) { $addError($line, $opt['key'], $k, t('imp_err_dupkey', $keys[$k])); $bad = true; }
+					$k = $keyText($row);
+					$empty = array_filter($keyCols, static fn($c) => (string)($row[$c] ?? '') === '');
+					if ($empty) { $addError($line, (string)reset($empty), '', t('imp_err_keyempty')); $bad = true; }
+					elseif (isset($keys[$k])) { $addError($line, implode(', ', $keyCols), $keyShown($row), t('imp_err_dupkey', $keys[$k])); $bad = true; }
 					else $keys[$k] = $line;
 				}
 				if ($bad) {
@@ -593,37 +801,57 @@ final class NuImport
 				try {
 					$pdo->exec($db->savepointSql('nu_row'));   // one failed row does not spoil the others
 					if ($opt['mode'] === 'insert') {
-						$db->insert($table, $ins = $nulog($audit($row, true), null));
+						$db->insert($table, $ins = $nulog($audit($row, true)));
 						$insId = $insKey($ins);
 						$auditInsert($ins);
-						$webhook('insert', $insId);
+						$whInsert($ins, $insId);
 						$res['inserted']++;
 					} else {
-						$k = (string)$row[$opt['key']];
-						$exists = (bool)$db->value('SELECT COUNT(*) FROM ' . NuDB::ident($table) . ' WHERE ' . NuDB::ident($opt['key']) . ' = ?', [$k]);
-						if ($exists) {
-							$set = $row;
-							unset($set[$opt['key']]);
+						// the record itself is looked up: exactly one, or the line is refused – never several changed at once
+						[$where, $wp] = self::whereKeys($keyCols, $row);
+						$found = $db->all($db->firstRows('SELECT * FROM ' . $db->quoteName($table) . ' WHERE ' . $where, 2), $wp);
+						$before = $found[0] ?? null;
+						if (count($found) > 1) {
+							$addError($line, implode(', ', $keyCols), $keyShown($row), t('imp_err_ambiguous'));
+							$res['failed']++;
+						} elseif ($before !== null && ($seen = $keys[$keyText($before)] ?? $line) !== $line) {      // the database takes ABC and abc for the same key
+							$addError($line, implode(', ', $keyCols), $keyShown($row), t('imp_err_dupkey', $seen));
+							$res['failed']++;
+						} elseif ($before !== null) {
+							$keys[$keyText($before)] = $line;
+							$set = array_diff_key($row, array_flip($keyCols));
 							if ($nlCol !== null) unset($set[$nlCol]);
-							$before = $auditOn || $whForms ? $db->one('SELECT * FROM ' . NuDB::ident($table) . ' WHERE ' . NuDB::ident($opt['key']) . ' = ?', [$k]) : null;
 							$upd = $set ? $audit($set, false) : [];
-							$n = $upd ? $db->update($table, $upd, $opt['key'], $k) : 0;
-							if ($n && $before && $auditOn) NuAudit::record('update', $table, $pkCol !== null ? (string)$before[$pkCol] : $k, $before, $upd, $actx);
-							if ($n && $before) $webhook('update', $pkCol !== null ? (string)$before[$pkCol] : $k, (array)$before);
-							if ($n && $nlCol !== null) $db->update($table, $nulog([], $k), $opt['key'], $k);     // nuBuilder's _nulog: only when something changed
+							$target = $pks ? self::whereKeys($pks, $before) : [$where, $wp];
+							$write = static fn(array $x): int => $x ? $db->run('UPDATE ' . $db->quoteName($table) . ' SET ' . implode(', ', array_map(static fn($c) => $db->quoteName((string)$c) . ' = ?', array_keys($x)))
+								. ' WHERE ' . $target[0], [...array_values($x), ...$target[1]])->rowCount() : 0;
+							$n = $write($upd);
+							// MySQL counts the rows that really changed, the others every row found
+							if ($n && $db->type !== 'mysql' && $before === $db->one('SELECT * FROM ' . $db->quoteName($table) . ' WHERE ' . $target[0], $target[1])) $n = 0;
+							$rid = $pks ? implode(',', array_map(static fn($c) => (string)$before[$c], $pks)) : $k;
+							if ($n && $auditOn) NuAudit::record('update', $table, $rid, $before, $upd, $actx);
+							if ($n && $whForms) $webhook('update', $rid, (array)$before, $one ? null : (array)$db->one('SELECT * FROM ' . $db->quoteName($table) . ' WHERE ' . $target[0], $target[1]));
+							if ($n && $nlCol !== null) $write([$nlCol => NuRecord::nulogEdited($before[$nlCol] ?? null)]);     // nuBuilder's _nulog: only when something changed
 							$n ? $res['updated']++ : $res['unchanged']++;
 						} elseif ($opt['mode'] === 'upsert') {
-							$db->insert($table, $ins = $nulog($audit($row, true), null));
-							$insId = $insKey($ins);
-							$auditInsert($ins);
-							$webhook('insert', $insId);
-							$res['inserted']++;
+							foreach ($keep as $col => [$v, $e]) {                     // a new record: what is missing is empty, as when adding
+								if ($e !== null) { $addError($line, $col, '', $e); $bad = true; } elseif ($v !== self::SKIP) $row[$col] = $v;
+							}
+							if ($bad) $res['failed']++;
+							else {
+								$db->insert($table, $ins = $nulog($audit($row, true)));
+								$insId = $insKey($ins);
+								$auditInsert($ins);
+								$whInsert($ins, $insId);
+								$res['inserted']++;
+							}
 						} else {
-							$addError($line, $opt['key'], $k, t('imp_err_notfound'));
+							$addError($line, implode(', ', $keyCols), $keyShown($row), t('imp_err_notfound'));
 							$res['failed']++;
 						}
 					}
 					if ($db->type !== 'sqlsrv') $pdo->exec('RELEASE SAVEPOINT nu_row');
+					if ($res['failed'] && $opt['on_error'] === 'stop' && !$dryRun) break;
 				} catch (PDOException $e) {
 					$pdo->exec($db->rollbackToSql('nu_row'));
 					$addError($line, '', '', self::dbMessage($e));
@@ -646,6 +874,12 @@ final class NuImport
 			NuBrowse::forgetValues();
 		}
 		return $res;
+	}
+
+	/** @param list<string> $cols @return array{0: string, 1: list<mixed>} a = ? AND b = ?, the values */
+	private static function whereKeys(array $cols, array $row): array
+	{
+		return [implode(' AND ', array_map(static fn($c) => nu_db()->quoteName($c) . ' = ?', $cols)), array_map(static fn($c) => $row[$c], $cols)];
 	}
 
 	// ------------------------------------------------------------------ users
@@ -811,6 +1045,8 @@ final class NuImport
 			throw new RuntimeException(t('imp_err_unmapped', 'sus_name'));
 		}
 		$opt['empty'] = 'null';
+		$opt['profile'] = false;
+		$opt['nulltext'] = '';
 		$ctx = self::userContext($opt);
 		$res = ['inserted' => 0, 'updated' => 0, 'unchanged' => 0, 'failed' => 0, 'rows' => 0, 'errors' => [], 'rolled_back' => false,
 			'skipped' => 0, 'skipped_logins' => [], 'welcome' => 0, 'welcome_failed' => 0, 'random' => 0];

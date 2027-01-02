@@ -164,6 +164,15 @@ final class NuWebhook
 		self::atShutdown();
 	}
 
+	/** A test copy of the installation (App cloner): its webhooks are switched off and the calls that still wait are not sent a second time from there. @return int webhooks */
+	public static function markCopy(NuDB $target): int
+	{
+		if (!$target->tableExists(self::T)) return 0;
+		$n = $target->run('UPDATE ' . self::T . " SET active = '0' WHERE active = '1'")->rowCount();
+		if ($target->tableExists(self::CALL)) $target->run('DELETE FROM ' . self::CALL . " WHERE status = 'pending'");
+		return $n;
+	}
+
 	/** Webhooks of the forms on a table (CSV import). @return array<int, array{id: string, code: string}> */
 	public static function formsOfTable(string $table): array
 	{

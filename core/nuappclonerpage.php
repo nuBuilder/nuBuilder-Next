@@ -30,15 +30,17 @@ final class NuAppclonerPage
 				'parts' => array_values(array_intersect(array_keys(NuAppCloner::PARTS), (array)($_POST['parts'] ?? []))),
 				'insert' => !$isMs && in_array(nu_post('insert'), ['INSERT', 'INSERT IGNORE', 'REPLACE'], true) ? nu_post('insert') : 'INSERT',
 				'skip_sessions' => !empty($_POST['skip_sessions']),
-				'tables_all' => !empty($_POST['tables_all']), 'tables' => array_map('strval', (array)($_POST['tables'] ?? [])),
+				'tables_all' => !empty($_POST['tables_all']), 'tables' => array_values(array_map('strval', array_filter(is_array($tj = json_decode(nu_scalar($_POST['tables_json'] ?? ''), true)) ? $tj : (array)($_POST['tables'] ?? []), 'is_scalar'))),
 				'files' => !empty($_POST['files']),
 				'source_path' => nu_post('source_path') ?: $nubPath, 'target_path' => nu_post('target_path') ?: $def['target_path'],
 				'file_mode' => in_array(nu_post('file_mode'), ['fail', 'clear', 'merge'], true) ? nu_post('file_mode') : 'fail',
 				'excludes' => (string)($_POST['excludes'] ?? ''),
 				'stored_password' => ($row ?? $src) && trim((string)($row ?? $src)['cla_target_password']) !== '',
 			];
+			if (nu_db()->type === 'sqlite' && $in['db_mode'] === 'add') $in['db_mode'] = 'fail';      // not offered: the whole database would replace its tables
 		} else {
 			$in = $row || $src ? NuAppClonerConfig::toInput($row ?? $src, $def, $cfg, $defPort) : $def;
+			if (nu_db()->type === 'sqlite' && $in['db_mode'] === 'add') $in['db_mode'] = 'fail';
 			if ($src) $in['code'] = NuAppClonerConfig::cloneCode((string)$src['cla_code']);
 		}
 		return compact('in', 'def', 'isMs', 'row', 'src', 'cfg');

@@ -63,7 +63,7 @@ final class NuAppCloner
 	private array $warnings = [];
 	/** Rows written per table: stored with a backup, compared after a restore. @var array<string, int> */
 	private array $counts = [];
-	private string $srcDb;
+	private string $srcDb = '';
 	/** SQL Server instead of MySQL / MariaDB (source and target are the same kind). */
 	private bool $ms = false;
 	/** SQLite source: the whole database goes into a MySQL / MariaDB database (as its dump) or another SQLite file (a copy). */
@@ -152,9 +152,12 @@ final class NuAppCloner
 		$this->out = $out;
 		$start = microtime(true);
 		$this->validate();
+		$this->checkFolder();                                        // before anything is written: a refused job leaves both targets as they are
 		$parts = array_flip($this->o['parts']);
+		$real = !$this->o['dry'] && !$this->o['export'];
 
-		if ($this->sq) $this->runSqlite();
+		if (!$this->o['parts']) $this->say(t('ac_no_db'));           // files only: no database is opened for writing, emptied or changed
+		elseif ($this->sq) $this->runSqlite();
 		else {
 			if (!$this->o['export']) $this->prepareTarget();
 			else $this->emitHeader();
@@ -166,23 +169,124 @@ final class NuAppCloner
 			}
 		}
 
+		// a test copy reaches nobody: its e-mails go to the test address, no push messages, no webhooks – before the files make it usable, each
+		// on its own, so that one that fails does not stop the others. Not when moving this installation to MySQL (the same installation)
+		if ($real && $this->o['parts'] && empty($this->o['move'])) $this->protectCopy();
 		if ($this->o['files'] && !$this->o['export']) $this->copyFiles();
 		// page forms: their folders are files – without the file copy they must be copied by FTP (secrets.php never goes along)
 		try {
 			if ((!$this->o['files'] || $this->o['export']) && (int)nu_db()->value("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_type = 'page'")) $this->warn(t('ac_page_folders', NuPage::shownFolder('')));
 		} catch (Throwable $ig) { nu_ignored($ig); }
 
-		// a test copy sends no e-mail to real recipients: every e-mail goes to the test address (core/numailredirect.php) – not when
-		// moving this installation to MySQL (the same installation), not for a dry run or an SQL file
-		if (!$this->o['dry'] && !$this->o['export'] && empty($this->o['move'])) {
-			try { NuMailRedirect::markCopy($this->targetDb()); NuPush::markCopy($this->targetDb()); $this->say(t('ac_mail_redirect'), 'info'); }
-			catch (Throwable $e) { $this->warn(t('ac_mail_redirect_failed', $e->getMessage())); }
-		}
+		if ($this->kept) $this->say(t('ac_kept', implode(', ', $this->kept)));
+		$secs = round(microtime(true) - $start, 1);
+		if ($this->unsafe) $this->say(t('ac_not_ready', implode(', ', $this->unsafe)), 'error');
+		elseif ($this->warnings) $this->say(t('ac_done_warn', $secs, count($this->warnings)), 'warn');
+		else $this->say(t('ac_done_in', $secs), 'ok');
+		if ($real) NuLog::write('app_cloned', 'database', $this->o['parts'] ? (string)$this->o['target']['db'] : '',
+			['stats' => $this->stats, 'files' => $this->o['files'] ? $this->o['target_path'] : '', 'warnings' => count($this->warnings)] + ($this->unsafe ? ['not_ready' => $this->unsafe] : []));
+		return ['unsafe' => $this->unsafe, 'stats' => $this->stats, 'warnings' => $this->warnings, 'counts' => $this->counts, 'missing' => array_values(array_unique($this->missing)), 'max_statement' => $this->maxStatement,
+			'loose' => $this->o['export'] && !$this->sq ? $this->loose() : []];
+	}
 
-		$this->say(t('ac_done_in', round(microtime(true) - $start, 1)), 'ok');
-		if (!$this->o['dry'] && !$this->o['export']) NuLog::write('app_cloned', 'database', (string)$this->o['target']['db'],
-			['stats' => $this->stats, 'files' => $this->o['files'] ? $this->o['target_path'] : '']);
-		return ['stats' => $this->stats, 'warnings' => $this->warnings, 'counts' => $this->counts, 'missing' => array_values(array_unique($this->missing)), 'max_statement' => $this->maxStatement];
+	private bool $oneMoment = false;
+	/** "Add to it": things of the target that stay as they are. @var list<string> */
+	private array $kept = [];
+	/** What makes the copy unfit to be opened (wrong database, e-mails to real people …). @var list<string> */
+	private array $unsafe = [];
+	/** Records of a table in the target before the copy ("Add to it"). @var array<string, int> */
+	private array $before = [];
+	/** The target held something before. */
+	private bool $hadObjects = false;
+
+	/** E-mails, push messages and webhooks of a test copy. */
+	private function protectCopy(): void
+	{
+		try {
+			$db = $this->targetDb();
+			if (!array_filter($db->tableNames(), static fn($n) => str_starts_with(strtolower((string)$n), 'zzzzsys_'))) return;      // tables only: no application
+		} catch (Throwable $e) {
+			$this->warn(t('ac_mail_redirect_failed', $e->getMessage()));
+			$this->unsafe[] = t('ac_u_mail');
+			return;
+		}
+		foreach ([['ac_mail_redirect', 'ac_mail_redirect_failed', 'ac_u_mail', static fn() => NuMailRedirect::markCopy($db)], ['ac_push_off', 'ac_push_failed', 'ac_u_push', static fn() => NuPush::markCopy($db)],
+			['ac_webhooks_off', 'ac_webhooks_failed', 'ac_u_webhooks', static fn() => NuWebhook::markCopy($db)]] as [$ok, $failed, $what, $do]) {
+			try {
+				if ($do() !== 0) $this->say(t($ok));
+			} catch (Throwable $e) {
+				$this->warn(t($failed, $e->getMessage()));
+				$this->unsafe[] = t($what);
+			}
+		}
+		if (in_array('events', $this->o['parts'], true) && $this->stats['events'] > 0) $this->say(t('ac_events_run', $this->stats['events']));
+	}
+
+	/** The target folder, looked at before the first step. */
+	private function checkFolder(): void
+	{
+		if (!$this->o['files'] || $this->o['export']) return;
+		$tp = self::normPath((string)$this->o['target_path']);
+		if ($this->o['file_mode'] === 'fail' && is_dir($tp) && (new FilesystemIterator($tp))->valid()) throw new RuntimeException(t('ac_err_folder_not_empty', $tp));
+		if (!$this->o['parts'] || !self::isFileTarget((string)($this->o['target']['db'] ?? ''))) return;
+		$file = self::filePath((string)$this->o['target']['db']);
+		if ($this->o['file_mode'] === 'clear' && str_starts_with($file, rtrim($tp, '/') . '/')) throw new RuntimeException(t('ac_err_sq_in_folder', $file));
+	}
+
+	/** Is the target this installation's own database, whatever its address is called? Asked from the servers themselves. */
+	private function isSource(): bool
+	{
+		if (!$this->t || $this->sq) return false;
+		if ($this->ms) {
+			$id = 'SELECT CONVERT(varchar(200), @@SERVERNAME), DB_ID(), (SELECT CONVERT(varchar(50), service_broker_guid) FROM sys.databases WHERE database_id = DB_ID())';
+			return $this->s->query($id)->fetch(PDO::FETCH_NUM) == $this->t->query($id)->fetch(PDO::FETCH_NUM);
+		}
+		if (strcasecmp((string)$this->t->query('SELECT DATABASE()')->fetchColumn(), $this->srcDb) !== 0) return false;
+		$name = 'nunext-clone-' . bin2hex(random_bytes(8));                  // a named lock is seen by every connection of the same server, and by no other
+		try {
+			if ((string)$this->s->query("SELECT GET_LOCK('$name', 5)")->fetchColumn() === '1') {
+				try { return $this->t->query("SELECT IS_USED_LOCK('$name')")->fetchColumn() !== null; } finally { $this->s->query("SELECT RELEASE_LOCK('$name')")->closeCursor(); }
+			}
+		} catch (PDOException $ig) { nu_ignored($ig, 'a proxy without named locks'); }
+		$id = 'SELECT @@hostname, @@port, @@datadir';
+		return $this->s->query($id)->fetch(PDO::FETCH_NUM) == $this->t->query($id)->fetch(PDO::FETCH_NUM);
+	}
+
+	/** After connecting to an existing target: never the source, and "Add to it" only where nothing can be replaced. @param int $n objects in it */
+	private function guardTarget(int $n): void
+	{
+		if ($this->isSource()) throw new RuntimeException(t('ac_err_same_db'));
+		$this->hadObjects = $n > 0;
+		if ($n > 0 && $this->sq && $this->o['db_mode'] === 'add') throw new RuntimeException(t('ac_err_sq_add', (string)$this->o['target']['db']));
+	}
+
+	/** "Add to it": is the object there already? Then it stays, and is named at the end. */
+	private function keeps(string $type, string $name): bool
+	{
+		if ($this->o['db_mode'] !== 'add' || $this->o['export'] || !$this->hadObjects || !$this->t) return false;
+		if ($this->ms) $there = $this->t->query('SELECT OBJECT_ID(' . self::nq(self::b($name)) . ')')->fetchColumn() !== null;
+		else {
+			[$tb, $sc, $nm, $more] = match ($type) {
+				'VIEW' => ['TABLES', 'TABLE_SCHEMA', 'TABLE_NAME', ''],
+				'TRIGGER' => ['TRIGGERS', 'TRIGGER_SCHEMA', 'TRIGGER_NAME', ''],
+				'EVENT' => ['EVENTS', 'EVENT_SCHEMA', 'EVENT_NAME', ''],
+				default => ['ROUTINES', 'ROUTINE_SCHEMA', 'ROUTINE_NAME', ' AND ROUTINE_TYPE = ' . $this->t->quote($type)],
+			};
+			$there = (int)$this->t->query("SELECT COUNT(*) FROM information_schema.$tb WHERE $sc = DATABASE() AND $nm = " . $this->t->quote($name) . $more)->fetchColumn() > 0;
+		}
+		if ($there) $this->kept[] = $type . ' ' . $name;
+		return $there;
+	}
+
+	/** Tables whose rows may change while they are read: not InnoDB, or all of them without a snapshot. @return list<string> */
+	private function loose(): array
+	{
+		if ($this->ms) return [];
+		try {
+			$eng = $this->s->query('SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchAll(PDO::FETCH_KEY_PAIR);
+		} catch (PDOException) { return []; }
+		return array_values(array_filter(array_map('strval', array_keys($this->counts)),
+			fn($t) => !$this->oneMoment || !in_array(strtolower((string)($eng[$t] ?? 'innodb')), ['innodb', 'rocksdb', 'tokudb'], true)));
 	}
 
 	/**
@@ -195,7 +299,10 @@ final class NuAppCloner
 		try {
 			$this->srcTz = (string)$this->s->query('SELECT @@SESSION.time_zone')->fetchColumn();
 			$this->s->exec("SET SESSION time_zone = '+00:00'");
-		} catch (PDOException) { $this->srcTz = null; }
+		} catch (PDOException $e) {
+			if ($this->o['export']) throw $e;                              // the file says UTC: wrong times would not be noticed
+			$this->srcTz = null;
+		}
 		// everything is read as utf8mb4, whatever character set the installation connects with (utf8: 😀 would come as "?"), and with an
 		// empty sql_mode: ANSI_QUOTES, NO_BACKSLASH_ESCAPES or PAD_CHAR_TO_FULL_LENGTH would change what SHOW CREATE and the values look like
 		try {
@@ -207,7 +314,7 @@ final class NuAppCloner
 		try {
 			$this->s->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
 			$this->s->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
-			$this->snapshot = true;
+			$this->snapshot = $this->oneMoment = true;
 		} catch (PDOException) { $this->snapshot = false; }
 	}
 
@@ -318,11 +425,18 @@ final class NuAppCloner
 		if (!in_array($this->src->type, ['mysql', 'sqlsrv', 'sqlite'], true)) throw new RuntimeException(t('ac_err_mysql'));
 		if (!$this->o['parts'] && !$this->o['files']) throw new RuntimeException(t('ac_err_nothing'));
 		if ($this->o['export']) return;
+		$tableParts = ['sys_struct', 'user_struct', 'sys_rows', 'app_rows', 'user_rows'];
+		if ($this->o['tables'] === [] && array_intersect($this->o['parts'], $tableParts)) throw new RuntimeException(t('ac_err_no_tables'));
 		$t = $this->o['target'];
+		if (!$this->o['parts']) {
+			$this->validateFiles();
+			return;
+		}
 		if ($this->sq && self::isFileTarget((string)($t['db'] ?? ''))) {
 			$tp = self::filePath((string)$t['db']);
 			$sp = self::normPath((string)nu_cfg('nuConfigDBName'));
-			if ($tp === $sp) throw new RuntimeException(t('ac_err_same_db'));
+			$a = @stat($tp); $b = @stat($sp);                     // also through a link to the same file
+			if ($tp === $sp || ($a && $b && $a['ino'] !== 0 && [$a['dev'], $a['ino']] === [$b['dev'], $b['ino']])) throw new RuntimeException(t('ac_err_same_db'));
 			if (!is_dir(dirname($tp))) throw new RuntimeException(t('ac_err_sq_folder', dirname($tp)));
 		} elseif (!preg_match('/^[A-Za-z0-9_$-]{1,64}$/', (string)($t['db'] ?? ''))) throw new RuntimeException(t('ac_err_dbname'));
 		if ($this->sq) {
@@ -334,7 +448,7 @@ final class NuAppCloner
 		$h1 = strtolower((string)$cfg['nuConfigDBHost']); $h2 = strtolower((string)$t['host']);
 		$sameHost = ($h1 === $h2 || (in_array($h1, $local, true) && in_array($h2, $local, true)))
 			&& (int)($cfg['nuConfigDBPort'] ?: ($this->ms ? 1433 : 3306)) === (int)($t['port'] ?: ($this->ms ? 1433 : 3306));
-		if ($this->o['parts'] && $sameHost && strcasecmp((string)$t['db'], $this->srcDb) === 0) throw new RuntimeException(t('ac_err_same_db'));
+		if ($sameHost && strcasecmp((string)$t['db'], $this->srcDb) === 0) throw new RuntimeException(t('ac_err_same_db'));
 		if ($this->o['files']) $this->validateFiles();
 	}
 
@@ -377,12 +491,14 @@ final class NuAppCloner
 			if (is_file($path)) {
 				if ($this->o['db_mode'] !== 'clear') throw new RuntimeException(t('ac_err_sq_exists', $path));
 				$this->say(t('ac_sq_replacing', $path), 'warn');
-				if (!$this->o['dry']) foreach ([$path, $path . '-wal', $path . '-shm'] as $f) if (is_file($f)) @unlink($f);
 			}
 			if ($this->o['dry']) { $this->say(t('ac_sq_would_copy', $path)); return; }
-			$this->s->exec('VACUUM INTO ' . $this->s->quote($path));
-			@chmod($path, 0660);
-			$copy = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+			// made and checked beside it first: the file that is there is replaced only by a whole one
+			$new = $path . '.new-' . bin2hex(random_bytes(4));
+			try {
+			$this->s->exec('VACUUM INTO ' . $this->s->quote($new));
+			@chmod($new, 0660);
+			$copy = new PDO('sqlite:' . $new, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 			$tables = $copy->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'")->fetchAll(PDO::FETCH_COLUMN);
 			foreach ($tables as $tb) {
 				if ($skip && in_array($tb, self::SESSION_TABLES, true)) { $copy->exec('DELETE FROM "' . str_replace('"', '""', $tb) . '"'); continue; }
@@ -390,7 +506,14 @@ final class NuAppCloner
 				$this->counts[$tb] = $n;
 				$this->stats['rows'] += $n;
 			}
+			$ok = (string)$copy->query('PRAGMA quick_check(1)')->fetchColumn();
 			$copy = null;
+			if ($ok !== 'ok') throw new RuntimeException(t('ac_err_sq_dump', $ok));
+			foreach (['-wal', '-shm'] as $x) if (is_file($path . $x)) @unlink($path . $x);
+			if (!@rename($new, $path)) throw new RuntimeException(t('ac_err_sq_replace', $path));
+			} finally {
+				foreach (['', '-wal', '-shm', '-journal'] as $x) if (is_file($new . $x)) @unlink($new . $x);
+			}
 			$this->stats['tables'] = count($tables);
 			$this->stats['views'] = (int)$this->s->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'view'")->fetchColumn();
 			$this->say(t('ac_sq_copied', $path, round(filesize($path) / 1048576, 1)), 'ok');
@@ -456,6 +579,7 @@ final class NuAppCloner
 		if (!@copy($cfgFile, $kept)) throw new RuntimeException(t('ac_err_move_keep', $kept));
 		@chmod($kept, 0600);
 		if (!self::updateConfig($cfgFile, $this->o['target'] + ['type' => 'mysql'])) {
+			@copy($kept, $cfgFile);
 			throw new RuntimeException(t('ac_err_move_config', basename($cfgFile)));
 		}
 		if (function_exists('opcache_invalidate')) @opcache_invalidate($cfgFile, true);
@@ -521,7 +645,9 @@ final class NuAppCloner
 		}
 		if ($exists) {
 			$this->t = $this->connect((string)$t['db']);
-			$n = (int)$this->t->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchColumn();
+			$n = (int)$this->t->query('SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()) + (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE())
+				+ (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE())')->fetchColumn();
+			$this->guardTarget($n);
 			if ($n > 0) {
 				if ($this->o['db_mode'] === 'fail') throw new RuntimeException(t('ac_err_db_not_empty', $t['db'], $n));
 				if ($this->o['db_mode'] === 'clear') $this->clearTarget();
@@ -619,15 +745,16 @@ final class NuAppCloner
 	private function createTables(array $tables): void
 	{
 		if ($this->ms) { $this->createTablesMs($tables); return; }
+		$made = 0;
 		foreach ($tables as $tb) {
 			if (isset($this->sequences[$tb])) { $this->createSequence($tb); continue; }
 			$create = (string)$this->s->query('SHOW CREATE TABLE ' . self::q($tb))->fetch(PDO::FETCH_NUM)[1];
 			if ($this->o['db_mode'] === 'add' && !$this->o['export']) $create = preg_replace('/^CREATE TABLE/i', 'CREATE TABLE IF NOT EXISTS', $create, 1);
 			elseif ($this->o['export']) $create = 'DROP TABLE IF EXISTS ' . self::q($tb) . ";\n" . $create;
 			if (!$this->tryDdl($create, 'table', $tb)) { $this->failed[$tb] = true; continue; }
-			$this->stats['tables']++;
+			$this->stats['tables']++; $made++;
 		}
-		if ($tables) $this->say(t('ac_n_tables', count($tables)), 'ok');
+		if ($made) $this->say(t('ac_n_tables', $made), 'ok');
 	}
 
 	/** One DDL statement; an error is a warning (the object is named) and the clone goes on. */
@@ -662,7 +789,7 @@ final class NuAppCloner
 
 	private static function noDefiner(string $sql): string
 	{
-		return preg_replace('/\s+DEFINER\s*=\s*(`[^`]*`|\'[^\']*\'|\S+?)@(`[^`]*`|\'[^\']*\'|\S+)/i', '', $sql, 1) ?? $sql;   // only its own, not what the code says
+		return NuSqlImport::plainCreate($sql);   // only its own, not what the code says
 	}
 
 	/** Views in dependency order: a view that names another view of the list comes after it. */
@@ -685,15 +812,16 @@ final class NuAppCloner
 			$done[$v] = true; $order[] = $v;
 		};
 		foreach (array_keys($def) as $v) $visit($v, []);
-		$last = '';
+		$last = ''; $made = 0;
 		foreach ($order as $v) {
 			$sql = $def[$v];
-			if ($this->o['db_mode'] === 'add' || $this->o['export']) $sql = preg_replace('/^CREATE\s+/i', 'CREATE OR REPLACE ', $sql, 1);
+			if ($this->keeps('VIEW', $v)) continue;
+			if ($this->o['export']) $sql = preg_replace('/^CREATE\s+/i', 'CREATE OR REPLACE ', $sql, 1);
 			if ($coll[$v] !== $last && preg_match('/^\w+$/', $coll[$v])) { $this->tryDdl("SET SESSION collation_connection = '" . $coll[$v] . "'", 'view', $v); $last = $coll[$v]; }
-			if ($this->tryDdl($sql, 'view', $v)) $this->stats['views']++;
+			if ($this->tryDdl($sql, 'view', $v)) { $this->stats['views']++; $made++; }
 		}
 		if ($last !== '') $this->tryDdl('SET NAMES utf8mb4', 'view', '');
-		$this->say(t('ac_n_views', count($order)), 'ok');
+		if ($made) $this->say(t('ac_n_views', $made), 'ok');
 	}
 
 	// ------------------------------------------------------------------ data
@@ -705,6 +833,7 @@ final class NuAppCloner
 		if (isset($this->sequences[$tb]) || isset($this->failed[$tb])) return;      // sequence: its value comes with CREATE / SETVAL
 		if ($this->o['skip_sessions'] && in_array($tb, self::SESSION_TABLES, true)) { $this->say(t('ac_skip_sessions', $tb)); return; }
 		if (in_array($tb, (array)$this->o['skip_rows'], true)) { if ($this->o['export']) $this->emit("\n-- " . $tb . ": rows left out\n"); return; }
+		if (!$this->o['export'] && !$this->o['dry'] && $this->hadObjects && $this->o['db_mode'] === 'add') $this->before[$tb] = (int)$this->t->query('SELECT COUNT(*) FROM ' . self::q($tb))->fetchColumn();
 		if ($this->ms) { $this->copyRowsMs($tb, $sysRows, $appRows); return; }
 		$cols = $this->s->query('SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '
 			. $this->s->quote($tb) . ' AND ' . NuDB::STORED_COLUMNS . ' ORDER BY ORDINAL_POSITION')->fetchAll(PDO::FETCH_NUM);
@@ -805,6 +934,8 @@ final class NuAppCloner
 			if ($rs) { try { $rs->closeCursor(); } catch (PDOException $ig) { nu_ignored($ig); } }
 			$this->s->setAttribute(nu_pdo_mysql_buffered(), $buffered);
 			if ($export) throw $e;
+			$this->stats['rows'] -= $total;                                  // rolled back: they did not arrive
+			$this->failed[$tb] = true;
 			$this->warn(t('ac_obj_failed', 'rows', $tb, $e->getMessage()));
 			return;
 		}
@@ -847,19 +978,29 @@ final class NuAppCloner
 		return "_binary'" . strtr($x, ['\\' => '\\\\', "'" => "\\'", "\0" => '\\0', "\n" => '\\n', "\r" => '\\r', "\x1A" => '\\Z']) . "'";
 	}
 
+	/**
+	 * After the copy: every table is there and holds the records that were written – the ones chosen, not all of the source (nuBuilder's rows
+	 * alone, structure only, a source that goes on changing). Added to a filled table: what was there plus the new ones; with INSERT IGNORE /
+	 * REPLACE at least the written ones. A table that cannot be counted is named, never passed over.
+	 */
 	private function compare(array $tables): void
 	{
-		$diff = 0;
-		if ($this->o['skip_sessions']) $tables = array_values(array_diff($tables, self::SESSION_TABLES));   // left out on purpose
+		$diff = $same = 0;
+		$open = [];
 		foreach ($tables as $tb) {
+			if (isset($this->failed[$tb])) { $diff++; continue; }                      // said already
+			if (isset($this->sequences[$tb])) continue;
 			try {
-				$a = (int)$this->s->query('SELECT COUNT(*) FROM ' . self::q($tb))->fetchColumn();
 				$b = (int)$this->t->query('SELECT COUNT(*) FROM ' . self::q($tb))->fetchColumn();
-			} catch (Throwable) { continue; }
-			if ($a !== $b) { $diff++; $this->warn(t('ac_count_diff', $tb, $a, $b)); }
+			} catch (Throwable) { $open[] = (string)$tb; continue; }
+			if (!isset($this->counts[$tb])) continue;                                  // its rows were not asked for
+			$a = $this->counts[$tb] + ($this->o['insert'] === 'INSERT' ? (int)($this->before[$tb] ?? 0) : 0);
+			if ($a === $b || ($this->o['insert'] !== 'INSERT' && $b > $a)) $same++;
+			else { $diff++; $this->warn(t('ac_count_diff', $tb, $a, $b)); }
 		}
-		$this->countMismatch = $diff > 0;
-		if (!$diff && $tables) $this->say(t('ac_counts_ok', count($tables)), 'ok');
+		if ($open) $this->warn(t('ac_count_open', count($open), implode(', ', array_slice($open, 0, 20)) . (count($open) > 20 ? ' …' : '')));
+		$this->countMismatch = $diff > 0 || $open !== [];
+		if (!$this->countMismatch && $same) $this->say(t('ac_counts_ok', $same), 'ok');
 	}
 
 	// ------------------------------------------------------------------ functions, procedures, events, triggers
@@ -878,6 +1019,7 @@ final class NuAppCloner
 			try { $row = $this->s->query('SHOW CREATE ' . $type . ' ' . self::q($name))->fetch(PDO::FETCH_ASSOC) ?: []; } catch (PDOException) { $row = []; }
 			$create = (string)($row['Create ' . ucwords(strtolower($type))] ?? '');
 			if ($create === '') { $this->miss($type . ' ' . $name, t('ac_no_rights', strtolower($type), $name)); continue; }
+			if ($this->keeps($type, (string)$name)) continue;
 			if (!$this->routineSql($type, $name, self::noDefiner($create), (string)($row['sql_mode'] ?? ''), (string)($row['time_zone'] ?? ''), (string)($row['collation_connection'] ?? ''))) continue;
 			$this->stats[$stat]++; $n++;
 		}
@@ -898,6 +1040,7 @@ final class NuAppCloner
 			$row = $this->s->query('SHOW CREATE TRIGGER ' . self::q($name))->fetch(PDO::FETCH_ASSOC);
 			$create = (string)($row['SQL Original Statement'] ?? '');
 			if ($create === '') { $this->miss('TRIGGER ' . $name, t('ac_no_rights', 'trigger', $name)); continue; }
+			if ($this->keeps('TRIGGER', (string)$name)) continue;
 			if (!$this->routineSql('TRIGGER', $name, self::noDefiner($create), (string)($row['sql_mode'] ?? ''), '', (string)($row['collation_connection'] ?? ''))) continue;
 			$n++;
 		}
@@ -961,6 +1104,7 @@ final class NuAppCloner
 		if ($exists || !$this->o['dry']) $this->t = $this->connect((string)$t['db']);
 		if ($exists) {
 			$n = (int)$this->t->query("SELECT COUNT(*) FROM sys.objects WHERE type IN ('U', 'V', 'P', 'FN', 'IF', 'TF') AND is_ms_shipped = 0")->fetchColumn();
+			$this->guardTarget($n);
 			if ($n > 0) {
 				if ($this->o['db_mode'] === 'fail') throw new RuntimeException(t('ac_err_db_not_empty', $t['db'], $n));
 				if ($this->o['db_mode'] === 'clear') $this->clearTargetMs();
@@ -1114,11 +1258,13 @@ final class NuAppCloner
 			$done[$v] = true; $order[] = $v;
 		};
 		foreach (array_keys($def) as $v) $visit($v, []);
+		$made = 0;
 		foreach ($order as $v) {
+			if ($this->keeps('VIEW', $v)) continue;
 			$this->msModule('VIEW', $v, $def[$v], ...$sets[$v]);
-			$this->stats['views']++;
+			$this->stats['views']++; $made++;
 		}
-		if ($order) $this->say(t('ac_n_views', count($order)), 'ok');
+		if ($made) $this->say(t('ac_n_views', $made), 'ok');
 	}
 
 	/** Drop (if it exists) and create a view / function / procedure / trigger from its definition, with the two settings SQL Server keeps for it. */
@@ -1155,6 +1301,7 @@ final class NuAppCloner
 			WHERE o.type IN ($types) AND o.schema_id = SCHEMA_ID() AND o.is_ms_shipped = 0 ORDER BY o.create_date, o.name")->fetchAll(PDO::FETCH_NUM);
 		foreach ($list as [$name, $def, $an, $qi]) {
 			if ($def === null || $def === '') { $this->miss($kind . ' ' . $name, t('ac_no_rights', strtolower($kind), $name)); continue; }   // encrypted or no VIEW DEFINITION right
+			if ($this->keeps($kind, (string)$name)) continue;
 			$this->msModule($kind, (string)$name, (string)$def, (int)$an === 1, (int)$qi === 1);
 			$this->stats[$stat]++; $n++;
 		}
@@ -1171,6 +1318,7 @@ final class NuAppCloner
 			WHERE tr.parent_class = 1 AND tr.is_ms_shipped = 0 ORDER BY tr.name')->fetchAll(PDO::FETCH_NUM) as [$name, $tb, $def, $off, $an, $qi]) {
 			if (!isset($tset[(string)$tb])) continue;
 			if ($def === null || $def === '') { $this->miss('TRIGGER ' . $name, t('ac_no_rights', 'trigger', $name)); continue; }
+			if ($this->keeps('TRIGGER', (string)$name)) continue;
 			$this->msModule('TRIGGER', (string)$name, (string)$def, (int)$an === 1, (int)$qi === 1);
 			if ((int)$off === 1) $this->ddl('DISABLE TRIGGER ' . self::b((string)$name) . ' ON ' . self::b((string)$tb), (string)$tb);
 			$n++;
@@ -1457,18 +1605,20 @@ final class NuAppCloner
 		$this->step(t('ac_s_files', $sp, $tp));
 		$ex = array_values(array_filter(array_map(static fn($e) => trim(str_replace('\\', '/', $e), '/ '), (array)$this->o['excludes'])));
 		if (is_dir($tp) && (new FilesystemIterator($tp))->valid()) {
-			if ($this->o['file_mode'] === 'fail') throw new RuntimeException(t('ac_err_folder_not_empty', $tp));
 			if ($this->o['file_mode'] === 'clear') {
 				$this->say(t('ac_folder_clearing', $tp), 'warn');
 				if (!$this->o['dry']) self::clearDir($tp);
 			}
 		}
 		if (!$this->o['dry'] && !is_dir($tp) && !@mkdir($tp, 0775, true)) throw new RuntimeException(t('ac_err_mkdir', $tp));
+		$own = [];
+		if ($this->sq && $this->o['parts'] && ($live = realpath((string)nu_cfg('nuConfigDBName'))) !== false) foreach (['', '-wal', '-shm', '-journal'] as $x) $own[str_replace('\\', '/', $live) . $x] = true;
 		$it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
 			new RecursiveDirectoryIterator($sp, FilesystemIterator::SKIP_DOTS),
-			static function (SplFileInfo $f) use ($sp, $ex): bool {
+			static function (SplFileInfo $f) use ($sp, $ex, $own): bool {
 				$rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($sp))), '/');
 				foreach ($ex as $e) if ($rel === $e || str_starts_with($rel, $e . '/') || $f->getFilename() === $e) return false;
+				if (isset($own[str_replace('\\', '/', $f->getPathname())])) return false;      // the running database: copied as a database, not as a file in use
 				if (preg_match('~(^|/)custom/pages/[^/]+/secrets\.php$~', $rel)) return false;    // secrets of page forms are never copied
 				return !$f->isLink();
 			}), RecursiveIteratorIterator::SELF_FIRST);
@@ -1476,20 +1626,35 @@ final class NuAppCloner
 			$rel = ltrim(str_replace('\\', '/', substr($f->getPathname(), strlen($sp))), '/');
 			$dst = $tp . '/' . $rel;
 			if ($f->isDir()) { if (!$this->o['dry'] && !is_dir($dst)) @mkdir($dst, 0775, true); continue; }
+			$size = (int)$f->getSize();
+			if (!$this->o['dry'] && (!@copy($f->getPathname(), $dst) || (int)@filesize($dst) !== $size)) { $this->warn(t('ac_copy_failed', $rel)); clearstatcache(true, $dst); continue; }
 			$this->stats['files']++;
-			$this->stats['bytes'] += $f->getSize();
-			if (!$this->o['dry'] && !@copy($f->getPathname(), $dst)) $this->warn(t('ac_copy_failed', $rel));
+			$this->stats['bytes'] += $size;
 		}
 		$this->say(t('ac_n_files', $this->stats['files'], round($this->stats['bytes'] / 1048576, 1)), 'ok');
 		if (!$this->o['parts'] && !$this->o['target']['db']) return;
+		$found = false;
 		// database settings of the copy: nuBuilder's nuconfig.php and nuBuilder Next's own (in its folder inside nuBuilder)
 		$rel = ltrim(str_replace('\\', '/', substr(str_replace('\\', '/', NU_ROOT), strlen(str_replace('\\', '/', $sp)))), '/');
 		foreach (array_unique(['nuconfig.php', ($rel !== '' && !str_starts_with($rel, '..') ? $rel . '/nuconfig.php' : 'nuconfig.php')]) as $cfg) {
 			$file = $tp . '/' . $cfg;
 			if ($this->o['dry']) { if (is_file($sp . '/' . $cfg)) $this->say(t('ac_would_config', $cfg)); continue; }
 			if (!is_file($file)) continue;
+			$found = true;
 			$tg = $this->o['target'] + ($this->sq && !self::isFileTarget((string)$this->o['target']['db']) ? ['type' => 'mysql'] : []);
-			if (self::updateConfig($file, $tg)) $this->say(t('ac_config_done', $cfg), 'ok'); else $this->warn(t('ac_config_failed', $cfg));
+			if (self::updateConfig($file, $tg)) $this->say(t('ac_config_done', $cfg), 'ok'); else { $this->warn(t('ac_config_failed', $cfg)); $this->unsafe[] = $cfg; }
+		}
+		if ($this->o['dry']) return;
+		if (!$found) { $this->warn(t('ac_config_none')); $this->unsafe[] = 'nuconfig.php'; }
+		if ($this->o['parts']) return;
+		// files only: the copy uses the database named on the page – is it there, and is it not the one of this installation?
+		try {
+			$this->t = self::isFileTarget((string)$this->o['target']['db']) ? null : $this->connect((string)$this->o['target']['db']);
+			$own = $this->t ? $this->isSource() : realpath(self::filePath((string)$this->o['target']['db'])) === realpath((string)nu_cfg('nuConfigDBName'));
+			if ($own) { $this->warn(t('ac_files_own_db', (string)$this->o['target']['db'])); $this->unsafe[] = t('ac_u_db'); }
+		} catch (Throwable $e) {
+			$this->warn(t('ac_files_no_db', (string)$this->o['target']['db'], $e->getMessage()));
+			$this->unsafe[] = t('ac_u_db');
 		}
 	}
 
@@ -1510,10 +1675,15 @@ final class NuAppCloner
 			'nuConfigDBUser' => (string)$t['user'], 'nuConfigDBPassword' => (string)$t['password'],
 			'nuConfigDBPort' => (int)($t['port'] ?: 3306), 'nuConfigDBCharacterSet' => (string)($t['charset'] ?? ''), 'nuConfigDBCollate' => (string)($t['collation'] ?? '')];
 		$changed = 0;
-		$add = [];
+		$add = []; $last = [];
 		// a setting at the start of a line or behind another one on the same line, not in a comment
 		foreach ($set as $var => $val) {
 			$lit = is_int($val) ? (string)$val : '"' . addcslashes($val, "\"\\\$") . '"';
+			// worked out, or set more than once (a branch per server …): the value is written once more at the end of the file, where it counts
+			if (preg_match_all('/^(?!\s*(?:\/\/|#|\*)).*?\$' . $var . '\s*=(?!=)\s*([^;\n]*)/m', $src, $all) && (count($all[1]) > 1 || !preg_match('/^("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[0-9]+)\s*$/', $all[1][0]))) {
+				$last[] = '$' . $var . ' = ' . $lit . ';';
+				continue;
+			}
 			$n = 0;
 			$src = preg_replace_callback('/^((?!\s*(?:\/\/|#|\*))(?:[^\n]*;)?\s*\$' . $var . '\s*=\s*)("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[0-9]+)(\s*;)/m', static function ($m) use ($lit, &$changed, &$n) {
 				$changed++; $n++; return $m[1] . $lit . $m[3]; }, $src, 1) ?? $src;
@@ -1524,6 +1694,15 @@ final class NuAppCloner
 			$src = (string)preg_replace('/^<\?php[^\n]*\n/', "\$0" . implode("\n", $add) . "\n", $src, 1, $c);
 			if ($c) $changed += count($add);
 		}
-		return $changed > 0 && @file_put_contents($file, $src) !== false;
+		if ($last) {
+			$block = "\n// App cloner: the database of this copy – the settings above are worked out or set several times\n" . implode("\n", $last) . "\n";
+			$tail = '';
+			if (preg_match('/\?>\s*$/', $src, $m, PREG_OFFSET_CAPTURE)) { $tail = (string)$m[0][0]; $src = substr($src, 0, (int)$m[0][1]); }
+			$src = rtrim($src) . "\n" . $block . $tail;
+			$changed += count($last);
+		}
+		try { $parsed = token_get_all($src, TOKEN_PARSE); } catch (Throwable) { return false; }
+		if (!$parsed) return false;
+		return $changed > 0 && @file_put_contents($file, $src) === strlen($src);
 	}
 }

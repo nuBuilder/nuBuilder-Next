@@ -73,9 +73,10 @@ final class NuClonerRefs
 	 * Everything the form and the forms copied with it use.
 	 * @param list<string> $follow sub-forms / iframe forms that are copied too
 	 * @param list<string> $extra  added by hand: table|<name>, procedure|<id> …
+	 * @param list<string> $tabs   the chosen tabs of the form ([] = all): what only the others use is not listed
 	 * @return array{tables: list<array<string, mixed>>, items: array<string, list<array<string, mixed>>>}
 	 */
-	public static function find(NuDB $db, string $form, array $follow = [], array $extra = []): array
+	public static function find(NuDB $db, string $form, array $follow = [], array $extra = [], array $tabs = []): array
 	{
 		$copied = array_values(array_unique(array_merge([$form], $follow)));
 		$tables = []; $items = []; $queue = [];
@@ -88,7 +89,7 @@ final class NuClonerRefs
 			if (!in_array($why, $items[$kind][$id] ?? [], true)) $items[$kind][$id][] = $why;
 		};
 		$own = [];
-		foreach ($copied as $f) self::formUses($db, $f, true, $table, $item, $own);
+		foreach ($copied as $f) self::formUses($db, $f, true, $table, $item, $own, $f === $form ? $tabs : []);
 		foreach ($extra as $k) {
 			$p = self::key((string)$k, true);
 			if ($p && $p[0] === 'table') $table($p[1], t('clr_why_hand')); elseif ($p) $item($p[0], $p[1], t('clr_why_hand'));
@@ -134,7 +135,7 @@ final class NuClonerRefs
 	}
 
 	/** Tables and things of one form. $all false (a lookup form): only its table and the tables of its list. */
-	private static function formUses(NuDB $db, string $form, bool $all, callable $table, callable $item, array &$own): void
+	private static function formUses(NuDB $db, string $form, bool $all, callable $table, callable $item, array &$own, array $tabs = []): void
 	{
 		$f = $db->one('SELECT sfo_code, sfo_table, sfo_browse_sql, sfo_json FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$form]);
 		if (!$f) return;
@@ -145,7 +146,9 @@ final class NuClonerRefs
 		if (!$all) return;
 
 		$objs = $db->all('SELECT zzzzsys_object_id, sob_all_id, sob_all_type, sob_subform_zzzzsys_form_id, sob_lookup_zzzzsys_form_id, sob_run_zzzzsys_form_id, sob_run_type,
-			sob_select_sql, sob_display_sql, sob_all_json FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ? ORDER BY sob_all_order', [$form]);
+			sob_select_sql, sob_display_sql, sob_all_json, sob_all_zzzzsys_tab_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = ? ORDER BY sob_all_order', [$form]);
+		$total = count($objs);
+		if ($tabs) $objs = array_values(array_filter($objs, static fn($o) => in_array((string)$o['sob_all_zzzzsys_tab_id'], $tabs, true)));
 		$owner = [$form => ''];
 		foreach ($objs as $o) {
 			$why = t('clr_why_object', $code, (string)$o['sob_all_id']);
@@ -163,11 +166,30 @@ final class NuClonerRefs
 		foreach (self::hookRows($db, array_map('strval', array_keys($owner))) as [$id, , $php]) {
 			foreach (NuProject::tablesIn($php) as $t) $table($t, $owner[$id] !== '' ? t('clr_why_object', $code, $owner[$id]) : t('clr_why_code', $code));
 		}
+		// a tab is left out: what the chosen ones hold decides whether a procedure or report belongs to the copy
+		$named = null;
+		if (count($objs) < $total) {
+			$text = implode("\n", $db->one('SELECT * FROM zzzzsys_form WHERE zzzzsys_form_id = ?', [$form]) ?? []);
+			foreach (array_chunk(array_map('strval', array_keys($owner)), 200) as $ids) {
+				$in = implode(', ', array_fill(0, count($ids), '?'));
+				foreach (["SELECT * FROM zzzzsys_object WHERE zzzzsys_object_id IN ($in)", "SELECT sev_javascript FROM zzzzsys_event WHERE sev_zzzzsys_object_id IN ($in)"] as $q) {
+					foreach ($db->all($q, $ids) as $r) $text .= "\n" . implode("\n", $r);
+				}
+			}
+			foreach (self::hookRows($db, array_map('strval', array_keys($owner))) as [, , $php]) $text .= "\n" . $php;
+			$named = static function (string $kind, string $id) use ($db, $text, $form): bool {
+				foreach ([$id, self::codeOf($db, $kind, $id)] as $x) if (preg_match('/(?<![\w$])' . preg_quote($x, '/') . '(?![\w$])/i', $text)) return true;
+				[$tb, $pk] = self::SOURCES[$kind];
+				$col = ['procedure' => 'sph_zzzzsys_form_id', 'report' => 'sre_zzzzsys_form_id', 'emailtemplate' => 'emt_form_id'][$kind] ?? '';      // belongs to the form itself
+				return $col !== '' && (string)$db->value("SELECT $col FROM $tb WHERE $pk = ?", [$id]) === $form;
+			};
+		}
 		foreach (NuProcUse::all() as $pid => $u) {
-			if (!isset($u['forms'][$form]) || $u['hook'] === 'form') continue;
+			if (!isset($u['forms'][$form]) || $u['hook'] === 'form' || ($named && !$named('procedure', (string)$pid))) continue;
 			foreach ($u['places'] as $p) if ($p['form'] === $form) $item('procedure', (string)$pid, $code . ' · ' . $p['label']);
 		}
 		foreach (NuProject::related('form', $form) as [$k, $r]) {
+			if ($named && isset(self::SOURCES[$k]) && !$named($k, $r)) continue;
 			if ($k === 'report' || $k === 'emailtemplate') $item($k, $r, t('clr_why_code', $code));
 			if ($k === 'procedure' && !isset(NuProcUse::all()[$r]['forms'][$form])) $item($k, $r, t('clr_why_code', $code));   // the form starts it
 		}
@@ -421,21 +443,32 @@ final class NuClonerRefs
 		$head = $ms ? "INSERT INTO $q ($list) VALUES " : "INSERT IGNORE INTO $q ($list) VALUES\n";
 		if ($ms && $identity) $out[] = "SET IDENTITY_INSERT $q ON;";
 		$inBuf = 0;
-		foreach ($db->pdo()->query("SELECT $list FROM $q")->fetchAll(PDO::FETCH_NUM) as $r) {
-			$v = [];
-			foreach ($r as $i => $x) $v[] = self::value($x, $kind[$i], $ms);
-			$row = '(' . implode(', ', $v) . ')';
-			$size += strlen($row) + ($ms ? strlen($head) : 2);
-			if ($size > $left) return t('clr_warn_size', $t, (string)intdiv(self::MAX_BYTES, 1024 * 1024));
-			$n++;
-			if ($ms) {
-				$w = [];
-				foreach ($keys as $k) $w[] = self::q('sqlsrv', $k) . ' = ' . $v[(int)array_search($k, $cols, true)];
-				$out[] = ($w ? "IF NOT EXISTS (SELECT 1 FROM $q WHERE " . implode(' AND ', $w) . ') ' : '') . $head . $row . ';';
-				continue;
+		// row by row: a few very large records must not be in memory before the limit is looked at
+		$pdo = $db->pdo();
+		$buffered = null;
+		if ($db->type === 'mysql') { $buffered = $pdo->getAttribute(nu_pdo_mysql_buffered()); $pdo->setAttribute(nu_pdo_mysql_buffered(), false); }
+		$rs = null;
+		try {
+			$rs = $pdo->query("SELECT $list FROM $q");
+			while (($r = $rs->fetch(PDO::FETCH_NUM)) !== false) {
+				$v = [];
+				foreach ($r as $i => $x) $v[] = self::value($x, $kind[$i], $ms);
+				$row = '(' . implode(', ', $v) . ')';
+				$size += strlen($row) + ($ms ? strlen($head) : 2);
+				if ($size > $left) return t('clr_warn_size', $t, (string)intdiv(self::MAX_BYTES, 1024 * 1024));
+				$n++;
+				if ($ms) {
+					$w = [];
+					foreach ($keys as $k) $w[] = self::q('sqlsrv', $k) . ' = ' . $v[(int)array_search($k, $cols, true)];
+					$out[] = ($w ? "IF NOT EXISTS (SELECT 1 FROM $q WHERE " . implode(' AND ', $w) . ') ' : '') . $head . $row . ';';
+					continue;
+				}
+				$buf[] = $row; $inBuf += strlen($row);
+				if (count($buf) >= 200 || $inBuf > 400000) { $out[] = $head . implode(",\n", $buf) . ';'; $buf = []; $inBuf = 0; }      // below every usual max_allowed_packet
 			}
-			$buf[] = $row; $inBuf += strlen($row);
-			if (count($buf) >= 200 || $inBuf > 400000) { $out[] = $head . implode(",\n", $buf) . ';'; $buf = []; $inBuf = 0; }      // below every usual max_allowed_packet
+		} finally {
+			if ($rs) $rs->closeCursor();
+			if ($buffered !== null) $pdo->setAttribute(nu_pdo_mysql_buffered(), $buffered);
 		}
 		if ($buf) $out[] = $head . implode(",\n", $buf) . ';';
 		if ($ms && $identity) $out[] = "SET IDENTITY_INSERT $q OFF;";
@@ -486,14 +519,15 @@ final class NuClonerRefs
 		return '';
 	}
 
-	/** Creates $new like $old (keys and indexes too, foreign keys not), with the records or empty. @return int records copied */
-	public static function copyTable(NuDB $db, string $old, string $new, bool $data): int
+	/** $made runs as soon as the table exists and is ours. Creates $new like $old (keys and indexes too, foreign keys not), with the records or empty. @return int records copied */
+	public static function copyTable(NuDB $db, string $old, string $new, bool $data, ?callable $made = null): int
 	{
 		$o = self::q($db->type, $old); $n = self::q($db->type, $new);
 		if ($db->type === 'sqlsrv') {
-			foreach (NuAppCloner::msDefinition($db->pdo(), $old, (string)$db->value("SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'))"), $new) as $s) $db->exec($s);
+			foreach (NuAppCloner::msDefinition($db->pdo(), $old, (string)$db->value("SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'))"), $new) as $i => $s) { $db->exec($s); if ($i === 0 && $made) $made(); }      // the first statement creates the table
 		} else {
 			$db->exec("CREATE TABLE $n LIKE $o");
+			if ($made) $made();
 		}
 		$count = 0;
 		if ($data) {

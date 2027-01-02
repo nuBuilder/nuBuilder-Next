@@ -23,7 +23,7 @@ if (empty($p['method'])) {
 	$p['method'] = $hasPk ? 'passkey' : ($hasTotp ? 'totp' : ($canMail ? 'mail' : 'enroll'));
 	if ($p['method'] === 'mail') {
 		$err = NuTwoFA::sendMailCode($p);
-		if ($err !== null) { $p['method'] = 'enroll'; nu_flash('warning', t($err)); }
+		if ($err !== null) nu_flash('warning', t($err));           // the mail server does not answer: try again, or set up an app on purpose
 	}
 	NuAuth::updatePending($p);
 }
@@ -48,7 +48,7 @@ nu_center_start(t('twofa_title'), t('twofa_subtitle_' . $method), 'bi-shield-loc
 <?php endif; ?>
 
 <?php if ($method === 'mail'): ?>
-	<p class="small text-body-secondary text-center"><?= h(t('twofa_mail_sent', NuTwoFA::maskEmail((string)$p['email']))) ?></p>
+	<p class="small text-body-secondary text-center" id="twofaSent"><?= h(t((int)$p['sent'] > 0 ? 'twofa_mail_sent' : 'twofa_mail_not_sent', NuTwoFA::maskEmail((string)$p['email']))) ?></p>
 <?php elseif ($method === 'enroll'): ?>
 	<ol class="small ps-3 mb-3">
 		<li><?= h(t('twofa_enroll_step1')) ?></li>
@@ -93,6 +93,7 @@ $link = static fn(string $action, string $label, string $extra = '', string $cls
 $links = [];
 if ($hasPk && $method !== 'passkey') $links[] = $link('use_passkey', '<i class="bi bi-fingerprint me-1" aria-hidden="true"></i>' . h(t('pk_use')), ' id="nuPkUse2fa"');
 if ($method === 'mail') $links[] = $link('resend', h(t('twofa_resend')));
+if ($method === 'mail' && !$hasTotp && !empty($p['mail_failed'])) $links[] = $link('use_enroll', h(t('twofa_use_enroll')), ' id="twofaEnroll"');
 if ($hasTotp && $method !== 'totp') $links[] = $link('use_totp', h(t('twofa_use_app')));
 if ($canMail && $method !== 'mail') $links[] = $link('use_mail', h(t('twofa_use_mail')));
 $links[] = $link('cancel', h(t('cancel')), '', 'btn btn-link btn-sm p-0 text-body-secondary');

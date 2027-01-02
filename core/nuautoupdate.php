@@ -335,7 +335,7 @@ final class NuAutoUpdate
 	{
 		$j = self::job($job);
 		if (!$j) return ['ok' => false, 'status' => 'unknown', 'errors' => ['Unknown job.']];
-		if ($j['status'] !== 'installed') return $j + ['ok' => $j['status'] === 'done'];
+		if ($j['status'] !== 'installed' && empty($j['db_failed'])) return $j + ['ok' => $j['status'] === 'done'];      // a failed database step can be run again
 		if ((string)$j['to'] !== NU_VERSION) {                                // still the old code in this process
 			return $j + ['ok' => true, 'pending' => 'The database steps run in the next request (new code).'];
 		}
@@ -343,7 +343,8 @@ final class NuAutoUpdate
 		if (!$lock) return $j + ['ok' => true, 'pending' => 'Another update step is running.'];
 		try {
 			$j = self::job($job) ?? $j;                                         // finished meanwhile by another process?
-			if ($j['status'] !== 'installed') return $j + ['ok' => $j['status'] === 'done'];
+			if ($j['status'] !== 'installed' && empty($j['db_failed'])) return $j + ['ok' => $j['status'] === 'done'];
+			unset($j['db_failed'], $j['errors']);
 			try {
 				unset($_SESSION[NuSess::SCHEMA]);
 				$j['steps'] = NuMigrate::run();
@@ -359,7 +360,9 @@ final class NuAutoUpdate
 				$j['status'] = 'done';
 			} catch (Throwable $e) {
 				$j['status'] = 'failed';
+				$j['db_failed'] = true;
 				$j['errors'] = ['Database steps: ' . $e->getMessage()];
+				NuUpdate::hold('', $e->getMessage(), true);
 			}
 			NuUpdate::maintenanceOff();
 			$j['finished'] = date('Y-m-d H:i:s');

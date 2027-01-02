@@ -26,7 +26,7 @@ NuInstallPage::post(get_defined_vars());   // the POST actions (code review R7, 
 
 // nuconfig.php exists already: only an installer session that waits for a hand-copied nuconfig.php may finish here
 $late = !NuInstall::needed();
-if ($late && !(is_array($_SESSION[NuSess::INSTALL] ?? null) && !empty($_SESSION[NuSess::INSTALL]['auth']) && !empty($_SESSION[NuSess::INSTALL]['pending_config']))) {
+if ($late && !(is_array($_SESSION[NuSess::INSTALL] ?? null) && !empty($_SESSION[NuSess::INSTALL]['auth']) && (!empty($_SESSION[NuSess::INSTALL]['pending_config']) || !empty($_SESSION[NuSess::INSTALL]['finish_again'])))) {
 	nu_redirect(nu_url('login'));
 }
 
@@ -142,7 +142,7 @@ if ($late) {
 					$chk = NuInstall::checkDumpFile($path, (string)$S['db']['type']);
 					if (!$chk['ok']) { $errors['dump'] = $chk['error']; $S['content']['dump'] = null; break; }
 					$S['content']['dump'] = ['file' => $chk['file'], 'name' => str_starts_with(basename($path), 'upload-') ? (string)($_FILES['dump']['name'] ?? basename($path)) : basename($path),
-						'tables' => $chk['tables'], 'forms' => $chk['forms'], 'size' => $chk['size'], 'mtime' => $chk['mtime'] ?? 0, 'views' => $chk['views'] ?? [],
+						'tables' => $chk['tables'], 'forms' => $chk['forms'], 'size' => $chk['size'], 'mtime' => $chk['mtime'] ?? 0, 'views' => $chk['views'] ?? [], 'unfinished' => !empty($chk['unfinished']),
 						'views_blocked' => NuInstallPage::viewsBlocked($S['db'], $chk['views'] ?? [])];
 					if ($action === 'check_dump') break;
 				}
@@ -292,6 +292,7 @@ if ($late) {
 						$imported = (int)($S['import']['st']['n'] ?? 0);
 						$S['skipped'] = array_values((array)($S['import']['st']['skipped'] ?? []));
 						$S['skipped_sql'] = (array)($S['import']['st']['skipped_sql'] ?? []);
+						$S['changed'] = (array)($S['import']['st']['changed'] ?? []);
 					} elseif ($S['content']['choice'] === 'upload' && $db->type !== 'sqlsrv') {
 						$f = (string)($S['content']['dump']['file'] ?? '');
 						clearstatcache(true, $f);
@@ -302,6 +303,7 @@ if ($late) {
 						$imported += NuSqlImport::run($db, $f, null, true);                      // streamed: a dump of any size
 						$S['skipped'] = NuSqlImport::$skipped;
 						$S['skipped_sql'] = NuSqlImport::$skippedSql;
+						$S['changed'] = NuSqlImport::$changed;
 					} else {
 						foreach (NuInstall::schemaFiles($S['content']['choice'], $db->type, $S['opt']['nub_path'] ?: null) as $f) $imported += NuInstall::importFile($db, $f);
 					}
@@ -375,16 +377,18 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 		<?php if (isset($done)): ?>
 			<!-- ================================================================ done -->
 			<div class="text-center py-2" id="insDone">
-				<i class="bi bi-check-circle text-success display-5"></i>
-				<h1 class="h4 mt-2"><?= h(t('ins_done_title')) ?></h1>
+				<i class="bi <?= $done['error'] === '' ? 'bi-check-circle text-success' : 'bi-exclamation-triangle text-warning' ?> display-5"></i>
+				<h1 class="h4 mt-2"><?= h(t($done['error'] === '' ? 'ins_done_title' : 'ins_done_part')) ?></h1>
 				<p class="text-body-secondary"><?= h(t('ins_done_text', $done['admin'])) ?></p>
 				<?php if ($done['imported']): ?><p class="small mb-1"><?= h(t('ins_done_imported', $done['imported'])) ?></p><?php endif; ?>
 				<?php if (!empty($done['skipped'])): ?><div class="small mb-1 text-warning-emphasis" id="insSkipped"><?= h(t('dbr_done_skipped', count($done['skipped']), implode(', ', $done['skipped']))) ?>
 					<?php if (!empty($done['skipped_sql'])): ?><?= nu_skipped_views_box((array)$done['skipped_sql'], 'ins') ?><?php endif; ?></div><?php endif; ?>
+				<?= NuInstall::importNotes($done) ?>
 				<?php $up = $done['upgraded'] ?? null; if ($up && ($up['tables'] + $up['columns'] + $up['changed'])): ?><p class="small mb-1"
 					id="insUpgraded"><?= h(t('ins_done_upgraded', $up['tables'], $up['columns'] + $up['changed'])) ?></p>
 					<p class="small text-body-secondary mb-1"><?= h(t('ins_done_upgraded_hint')) ?></p><?php endif; ?>
-				<?php if ($done['error'] !== ''): ?><div class="alert alert-warning small text-start"><?= h(t('ins_done_db_warning')) ?> <?= h($done['error']) ?></div><?php endif; ?>
+				<?php if ($done['error'] !== ''): ?><div class="alert alert-warning small text-start"><?= h(t('ins_done_db_warning')) ?> <?= h($done['error']) ?>
+					<div class="mt-2"><a class="btn btn-sm btn-primary" id="insAgain" href="<?= h(nu_url('install', ['step' => 'summary'])) ?>"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i><?= h(t('upd_hold_again')) ?></a></div></div><?php endif; ?>
 				<?php if (!empty($done['libs'])): ?><ul class="list-unstyled small text-start mx-auto mb-1 nuInsLibsDone" id="insLibsDone">
 					<?php foreach ($done['libs'] as [$lt, $lvv, $lok, $lerr]): ?><li><i class="bi <?= $lok ? 'bi-check-circle text-success' : 'bi-x-circle text-danger' ?> me-1"></i><?= h($lok ? t('ins_libs_done', $lt, $lvv) : t('ins_libs_failed', $lt, $lerr)) ?></li><?php endforeach; ?>
 				</ul><?php endif; ?>
@@ -550,6 +554,7 @@ nu_head($title, nu_ts_head());   // time zone: searchable
 					<div class="ms-4 mb-3 insDump" id="insDump">
 						<?php if ($cd): ?><div class="alert alert-success small py-2 mb-2"
 							id="insDumpOk"><i class="bi bi-file-earmark-check me-1"></i><?= h(t('ins_dump_ok', $cd['name'], $cd['tables'], $cd['forms'])) ?></div><?php endif; ?>
+						<?php if ($cd && !empty($cd['unfinished'])): ?><div class="alert alert-warning small py-2 mb-2" id="insUnfinished"><i class="bi bi-exclamation-triangle me-1"></i><?= h(t('ins_dump_unfinished')) ?></div><?php endif; ?>
 						<?php if ($cd && !empty($cd['views_blocked'])): ?>
 						<div class="alert alert-warning small py-2 mb-2" id="insViewsWarn">
 							<p class="fw-semibold mb-1"><?= h(t('dbr_views_title', count($cd['views']))) ?></p>

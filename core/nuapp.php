@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1749');
+define('NU_VERSION', '0.8.1752');
 const NU_PHP_MIN = '8.3';                                            // oldest PHP this version runs on (installer, update page, Security check; the package: nunext-manifest.json "requires")
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
@@ -758,7 +758,7 @@ function nu_clean_query(string $route): void
 			['f', 'r', 'id', 'i', 'q', 'sort', 'dir', 'pg', 'per', 'tab', 'lo', 'lookup', 'run', 'view', 'design', 'back'],
 		default => null,
 	};
-	$lists = ['cloner' => ['follow', 'extra'], 'codesearch' => ['lang', 'place', 'f']][$route] ?? [];   // lists the page reads itself
+	$lists = ['cloner' => ['follow', 'extra', 'tabs'], 'codesearch' => ['lang', 'place', 'f']][$route] ?? [];   // lists the page reads itself
 	foreach ($_GET as $k => $v) {
 		if (is_array($v)) {
 			if (!in_array((string)$k, $lists, true) && ($own === null || in_array((string)$k, $own, true))) unset($_GET[$k]);

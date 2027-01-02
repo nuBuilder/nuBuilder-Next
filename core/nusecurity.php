@@ -15,13 +15,14 @@ final class NuSecurity
 	public const SETTING = 'security';
 
 	/** Settings a NEW installation starts with (installer, database set-up, Reset database) – existing installations keep theirs. */
-	public const NEW_INSTALL = ['record_check' => true, 'protect_fields' => true, 'assign_own_levels' => true];
+	public const NEW_INSTALL = ['record_check' => true, 'record_check_strict' => true, 'protect_fields' => true, 'assign_own_levels' => true];
 
 	public const DEFAULTS = [
 		'rights_globeadmin_only' => true,   // only the globeadmin grants rights on ADMIN_FORMS; nobody changes his own access level / rights
 		'assign_own_levels'      => false,  // users who manage users hand out only access levels they hold themselves (main or additional)
 		'protect_fields'         => false,  // read-only / hidden objects are not saved from the browser
 		'record_check'           => false,  // a record must be found through the form's browse SQL before it is opened, saved or deleted
+		'record_check_strict'    => false,  // … and stays closed when that query fails (off: it opens, the error is logged)
 		'field_access_ga'        => false,  // field data access / column visibility rules apply to the globeadmin too (testing)
 		'md5_login'              => true,   // legacy md5 passwords (nuBuilder before 4.5) are still accepted
 		'login_token'            => true,   // nuBuilder's single-use login token (sus_json LOGIN_TOKEN, ?u=…&p=<token>) – core/nulogintoken.php

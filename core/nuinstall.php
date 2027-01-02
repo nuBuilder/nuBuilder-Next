@@ -156,9 +156,37 @@ final class NuInstall
 	}
 
 	/** Removes token, attempt counters and install.allow after a successful install. */
-	public static function cleanup(): void
+	private const PENDING = 'finish.json';
+
+	/** What the last part of the installation still has to set – kept in a file until it is done, also when the browser is closed. */
+	public static function keepPending(array $what): void
 	{
-		foreach (glob(NU_ROOT . '/_install/*') ?: [] as $f) if (is_file($f) && basename($f) !== '.htaccess' && basename($f) !== 'index.html') @unlink($f);
+		if (!is_file(self::dir() . '/' . self::PENDING)) @file_put_contents(self::dir() . '/' . self::PENDING, json_encode($what));
+	}
+
+	/** Sets it, once nuBuilder Next's tables are there: where the database comes from, the safer settings of a new installation, the languages. */
+	public static function applyPending(): void
+	{
+		$f = NU_ROOT . '/_install/' . self::PENDING;
+		if (!is_file($f)) return;
+		$w = json_decode((string)@file_get_contents($f), true);
+		if (is_array($w)) {
+			$existing = !empty($w['existing']);
+			self::setOrigin($existing ? 'nubuilder' : 'nunext');              // step 0014 keeps it
+			// records only through the form's list, read-only and hidden fields never saved from the browser … – existing installations
+			// keep their settings (the Security check names them)
+			if (!$existing) NuSecurity::save(NuSecurity::NEW_INSTALL);
+			NuWelcome::setLangs(array_map('strval', (array)($w['langs'] ?? [])), true);   // the welcome e-mail templates only in the chosen languages
+		}
+		@unlink($f);
+	}
+
+	/** Removes the installer's files; $all false: what an unfinished installation still needs stays. */
+	public static function cleanup(bool $all = true): void
+	{
+		foreach (glob(NU_ROOT . '/_install/*') ?: [] as $f) {
+			if (is_file($f) && !in_array(basename($f), ['.htaccess', 'index.html'], true) && ($all || basename($f) !== self::PENDING)) @unlink($f);
+		}
 		@unlink(NU_ROOT . '/install.allow');
 	}
 
@@ -346,7 +374,7 @@ final class NuInstall
 		nu_time_limit(600);
 		$n = 0;
 		foreach (self::splitSql((string)file_get_contents($file)) as $stmt) {
-			if ($db->type === 'mysql') $stmt = (string)preg_replace('/\bENGINE\s*=\s*MyISAM\b/i', 'ENGINE=InnoDB', $stmt);
+			if ($db->type === 'mysql') $stmt = NuSqlImport::innoDb($stmt);
 			if ($db->type === 'sqlite' && ($stmt = NuSqlite::fromDump($stmt)) === '') continue;      // the MySQL scripts, made fit for SQLite
 			try {
 				$db->exec($stmt);
@@ -364,7 +392,7 @@ final class NuInstall
 		nu_time_limit(600);
 		$n = 0;
 		foreach (self::splitSql($sql) as $stmt) {
-			if ($db->type === 'mysql') $stmt = (string)preg_replace('/\bENGINE\s*=\s*MyISAM\b/i', 'ENGINE=InnoDB', $stmt);
+			if ($db->type === 'mysql') $stmt = NuSqlImport::innoDb($stmt);
 			if ($db->type === 'sqlite' && ($stmt = NuSqlite::fromDump($stmt)) === '') continue;
 			try {
 				$db->exec($stmt);
@@ -420,7 +448,7 @@ final class NuInstall
 	 * Checks a dump of any size without reading it into memory: a .zip / .sql.gz is unpacked next to it as <name>.checked.sql (a plain
 	 * .sql is used where it is), then checkDump() reads it statement by statement – the application's tables too (the installer and the
 	 * database set-up start from an empty database: a complete dump of a nuBuilder Forte database is fine).
-	 * @return array{ok: bool, error: string, file: string, tables: int, forms: int, size: int, mtime?: int, views?: list<string>}
+	 * @return array{ok: bool, error: string, file: string, tables: int, forms: int, size: int, mtime?: int, views?: list<string>, unfinished?: bool}
 	 */
 	public static function checkDumpFile(string $path, ?string $type = null): array
 	{
@@ -430,7 +458,7 @@ final class NuInstall
 		try {
 			$file = NuSqlImport::plainCopy($path, $plain);
 		} catch (Throwable $e) {
-			return $fail(self::dumpReadError($path));
+			return $fail($e->getMessage() === t('ins_dump_err_read') ? self::dumpReadError($path) : $e->getMessage());
 		}
 		try {
 			$chk = self::checkDump(NuSqlImport::statements($file), true, true, false, $type);   // the database is empty: the application's tables come along
@@ -443,7 +471,17 @@ final class NuInstall
 		}
 		clearstatcache(true, $file);
 		return ['ok' => true, 'error' => '', 'file' => $file, 'tables' => (int)$chk['tables'], 'forms' => (int)$chk['forms'], 'size' => (int)@filesize($file),
-			'mtime' => (int)@filemtime($file), 'views' => $chk['views'] ?? []];
+			'mtime' => (int)@filemtime($file), 'views' => $chk['views'] ?? [], 'unfinished' => !empty($chk['unfinished'])];
+	}
+
+	/** Result pages of the installer and the database set-up: values the server changed, a file that may have been cut off. @param array<string, mixed> $done */
+	public static function importNotes(array $done): string
+	{
+		$out = '';
+		foreach ([!empty($done['changed']) ? t('rst_changed', implode(' · ', (array)$done['changed'])) : '', !empty($done['unfinished']) ? t('ins_dump_unfinished') : ''] as $x) {
+			if ($x !== '') $out .= '<div class="small mb-1 text-warning-emphasis text-start nuImportNote">' . h($x) . '</div>';
+		}
+		return $out;
 	}
 
 	/** Why a dump cannot be read: a .zip without / with several .sql files, or simply unreadable. */
@@ -452,12 +490,11 @@ final class NuInstall
 		if (str_ends_with(strtolower($path), '.zip') && class_exists('ZipArchive')) {
 			$z = new ZipArchive();
 			if ($z->open($path) !== true) return t('ins_dump_err_read');
-			$sqls = 0;
-			for ($i = 0; $i < $z->numFiles; $i++) if (preg_match('/\.sql$/i', (string)$z->getNameIndex($i))) $sqls++;
+			$sqls = NuSqlImport::zipSql($z);
 			$pick = NuSqlImport::zipPick($z);
 			$z->close();
-			if ($sqls === 0) return t('ins_dump_err_zip_none');
-			if ($pick === null) return t('ins_dump_err_zip_many');
+			if (!$sqls) return t('ins_dump_err_zip_none');
+			if ($pick === null) return t(preg_grep('~(^|/)nubuilder4\.sql$~i', $sqls) ? 'ins_dump_err_zip_two' : 'ins_dump_err_zip_many');
 		}
 		return t('ins_dump_err_read');
 	}
@@ -506,7 +543,7 @@ final class NuInstall
 	 * views: the views the dump creates (not mysqldump's stand-ins, not nuBuilder Forte 4.5's own).
 	 * $anyTable (Reset database in developer mode): tables of the application too (a complete dump of a nuBuilder database);
 	 * the other rules stay. $own (a backup this installation made): the code of its views and routines is taken as it is – INTO OUTFILE in
-	 * a procedure is no reason to refuse the restore. @return array{ok: bool, error: string, tables: int, forms: int, users: int, app: int, views: list<string>}
+	 * a procedure is no reason to refuse the restore. @return array{ok: bool, error: string, tables: int, forms: int, users: int, app: int, views: list<string>, unfinished?: bool}
 	 * $type: the kind of the database it goes into (null = the connected one): the SQL of a SQLite backup is for SQLite only.
 	 */
 	public static function checkDump(string|iterable $sql, bool $anyTable = false, bool $needCore = true, bool $own = false, ?string $type = null): array
@@ -515,7 +552,7 @@ final class NuInstall
 		$created = [];
 		$tbl = $anyTable ? '(?|`((?:[^`]|``)+)`|(\w+))' : '`?(zzzzsys_\w+)`?';      // any name MySQL allows: `Price list (2)`
 		$obj = '(?:`(?:[^`]|``)+`|\w+)';
-		$insert = '/^(INSERT|REPLACE)\s+INTO\s+' . $tbl . '\s*(\((?:`(?:[^`]|``)*`|[^)`])*\)\s*)?VALUES\b/i';
+		$insert = '/^(INSERT(?:\s+IGNORE)?|REPLACE)\s+INTO\s+' . $tbl . '\s*(\((?:`(?:[^`]|``)*`|[^)`])*\)\s*)?VALUES\b/i';
 		foreach (is_string($sql) ? self::splitSql($sql) : $sql as $stmt) {
 			$s = trim((string)preg_replace('#^/\*!\d*\s*(.*?)\s*\*/$#s', '$1', trim($stmt)));
 			if ($s === '') continue;
@@ -533,8 +570,9 @@ final class NuInstall
 				$vals = (string)preg_replace("/'(?:[^'\\\\]++|\\\\.|'')*+'/s", "''", substr($s, strlen($m[0])));
 				$vals = (string)preg_replace('/\bCAST\(0x[0-9a-f]+ AS CHAR\)|\b(NULL|TRUE|FALSE|0x[0-9a-f]+|_(binary|utf8mb4|utf8mb3|utf8|latin1))\b|-?\d+(\.\d+)?(e[+-]?\d+)?|\'\'/i', '', $vals);
 				if (!preg_match('/^[\s(),]*$/', $vals)) return $bad();
-				if (strtolower($m[2]) === 'zzzzsys_form') $res['forms'] += preg_match_all('/\)\s*,\s*\(/', $s) + 1;
-				if (strtolower($m[2]) === 'zzzzsys_user') $res['users'] += preg_match_all('/\)\s*,\s*\(/', $s) + 1;
+				if (!preg_match('/^\s*+\([\s,]*+\)(?:\s*+,\s*+\([\s,]*+\))*+\s*+$/', $vals)) return ['ok' => false, 'error' => t('ins_dump_err_cut')] + $res;      // ends inside a row
+				if (strtolower($m[2]) === 'zzzzsys_form') $res['forms'] += substr_count($vals, '(');
+				if (strtolower($m[2]) === 'zzzzsys_user') $res['users'] += substr_count($vals, '(');
 				continue;
 			}
 			// a view (mysqldump's DEFINER is already gone – NuSqlImport::plainCreate): recorded, so the check can say a user without CREATE VIEW loses it
@@ -550,7 +588,7 @@ final class NuInstall
 			$routine = $anyTable && preg_match('/^CREATE\s+(OR\s+REPLACE\s+)?(TRIGGER|PROCEDURE|(AGGREGATE\s+)?FUNCTION|EVENT|SEQUENCE|PACKAGE(\s+BODY)?)\s+/i', $s) === 1;
 			// a comment or default of a table may say "INTO OUTFILE": only the code outside strings counts there
 			$code = $routine ? $s : (string)preg_replace("/'(?:[^'\\\\]++|\\\\.|'')*+'/s", "''", $s);
-			if (!($own && $routine) && preg_match('/\b(INTO\s+(OUT|DUMP)FILE|LOAD_FILE\s*\(|DEFINER\s*=)/i', $code)) return $bad();
+			if (!($own && $routine) && preg_match($routine ? '/\b(INTO\s+(OUT|DUMP)FILE|LOAD_FILE\s*\()/i' : '/\b(INTO\s+(OUT|DUMP)FILE|LOAD_FILE\s*\(|DEFINER\s*=)/i', $code)) return $bad();      // a routine has lost its owner (plainCreate); what its code says is a text
 			if (preg_match('/^(START\s+TRANSACTION|BEGIN|COMMIT|UNLOCK\s+TABLES)$/i', $s)) continue;
 			if (preg_match('/^SET\s/i', $s) && !preg_match('/^SET\s+(GLOBAL|PASSWORD|ROLE|DEFAULT\s+ROLE|@@GLOBAL)\b/i', $s)) continue;
 			if (preg_match('/^LOCK\s+TABLES\s+' . $tbl . '\s+WRITE$/i', $s)) continue;
@@ -571,6 +609,7 @@ final class NuInstall
 		$missing = $needCore ? array_diff(self::DUMP_CORE, array_keys($created)) : [];   // $needCore false: a backup of nuBuilder Next's own tables
 		if ($missing) { $res['error'] = t('ins_dump_err_core', implode(', ', $missing)); return $res; }
 		$res['ok'] = true;
+		$res['unfinished'] = !is_string($sql) && NuSqlImport::$unfinished;      // the end line of the program that made it is missing
 		$res['views'] = array_keys($res['views']);
 		$res['tables'] = count($created);
 		$res['app'] = count(array_filter(array_keys($created), static fn($t) => !str_starts_with($t, 'zzzzsys_')));
@@ -861,12 +900,22 @@ final class NuInstall
 	{
 		$path = self::configPath();
 		if (!is_writable(dirname($path))) return false;
-		$tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
-		if (@file_put_contents($tmp, $content) === false) return false;
-		// 0644: PHP writes the file as the web server's user (e.g. www-data); the FTP / SFTP user must be able to read / download it
-		// (0640 before 0.8.206). Changes by FTP: download, edit, upload – or Admin tools → nuconfig.php.
-		@chmod($tmp, 0644);
-		if (!@rename($tmp, $path)) { @unlink($tmp); return false; }
+		$tmp = dirname($path) . '/nuconfig-tmp-' . bin2hex(random_bytes(4)) . '.php';      // .php: the web server runs it instead of showing the passwords
+		// checked before it takes the place of the file in use: complete, and PHP that names a database
+		if (@file_put_contents($tmp, $content) !== strlen($content) || !self::validConfig($tmp)) { @unlink($tmp); return false; }
+		// A new file: 0644 – PHP writes it as the web server's user (e.g. www-data); the FTP / SFTP user must be able to read / download it.
+		// Changes by FTP: download, edit, upload – or Admin tools → nuconfig.php.
+		// A file that is there keeps its rights: somebody may have closed it for others on purpose.
+		$there = is_file($path);
+		@chmod($tmp, $there ? (int)@fileperms($path) & 0777 : 0644);
+		if ($there && is_writable($path) && (@fileowner($path) !== @fileowner($tmp) || @filegroup($path) !== @filegroup($tmp))) {
+			// it belongs to somebody else (FTP user, other group): written into, so that it stays theirs
+			$old = (string)@file_get_contents($path);
+			$ok = @file_put_contents($path, $content, LOCK_EX) === strlen($content);
+			if (!$ok) @file_put_contents($path, $old, LOCK_EX);
+			@unlink($tmp);
+			if (!$ok) return false;
+		} elseif (!@rename($tmp, $path)) { @unlink($tmp); return false; }
 		// OPcache (always on from PHP 8.5) would keep serving the old file – e.g. the old globeadmin password right after a reinstall
 		if (function_exists('opcache_invalidate')) @opcache_invalidate($path, true);
 		return self::validConfig($path);

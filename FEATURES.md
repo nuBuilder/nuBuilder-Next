@@ -135,8 +135,8 @@ page) for how to use it.
   get the session such a program expects (*Settings → External PHP programs*).
 - **Sign-in tickets for scripts in other folders** – form code adds a short-lived ticket to a link (`nuNextTicket()`,
   `nuNextTicketOpen()`), and a download or preview script in nuBuilder Forte's folder checks it with `nuexternal.php`.
-- **Data import and export** – CSV and Excel / OpenDocument into any table with column mapping; saved exports of tables,
-  views and queries to Excel or CSV, streamed for any size.
+- **Data import and export** – CSV and Excel / OpenDocument into any table with column mapping, keys of several columns and a trial
+  run; saved exports of tables, views and queries to Excel or CSV, streamed for any size; files for re-import come back exactly.
 - **Integration** – a REST API (OAuth 2.0 client credentials) with a playground, webhooks to n8n, Zapier, Teams or your own
   service (signed, with retries and a log), e-mail via SMTP or OAuth 2 (Google, Microsoft 365) with templates.
 - **Records over the API** – read, create, change and delete the records of your forms (with sub-form rows, filters, lookups)
@@ -168,7 +168,9 @@ page) for how to use it.
   another installation – parts that exist only on the target are listed and deleted only when chosen; the environment label tells
   the installations apart.
 - **Cloners** – copy a single form or the whole application; the Form cloner finds the tables, procedures, lookup forms, reports and e-mail
-  templates a form uses and takes them along (each table with or without data), or gives the copy a table of its own.
+  templates a form uses and takes them along (each table with or without data), or gives the copy a table of its own;
+  copied into an existing form, field names that are taken are shown beforehand and the code follows. The copy of an application sends no e-mails, webhooks
+  or phone notifications, and its result names everything that did not arrive.
 - **Sample applications** – a sales application, a ticket system for a support desk, and an equipment rental with five roles, calendar,
   approvals, availability board, handover by phone, invoices and a guided tour per role (each of the last two with its project and help pages per role), all built to learn from; the Sample data page shows what changed in each sample version.
 
@@ -191,8 +193,9 @@ page) for how to use it.
   and the tile page (user menu, a button on the tile page); with "Users may choose" each user picks what opens after sign-in.
 - **Start pages at a glance** – the globeadmin lists every Home form and every tile page with their access levels from the button right of
   Customise on the start page (or a right-click / long press on Home): tabs Home forms / Tile pages, search, Open and Design on one line, User Home in the head; the access levels list shows each level's start page (tiles or Home form)
-- **Maintenance in the browser** – signed updates with backup, rollback, a preview of database changes and the database steps grouped by area; restore the
-  database from a backup (MySQL / MariaDB, SQLite; what a backup could not hold is named); reset the database (globeadmin, marked as danger zone) from a SQL dump of any size (runs in short steps with a progress window; routines the host does not allow are skipped and listed) or to a clean installation (also on SQL Server); a `nuconfig.php`
+- **Maintenance in the browser** – signed updates with backup, rollback, a preview of database changes and the database steps grouped by area
+  (users wait when one fails, until it is through; a rollback checks the whole backup first); restore the
+  database from a backup (MySQL / MariaDB, SQLite; what a backup could not hold is named); reset the database (globeadmin, marked as danger zone) from a SQL dump of any size (runs in short steps with a progress window; routines the host does not allow are skipped and listed; nothing is deleted without a complete backup when one was asked for; cut-off files are noticed) or to a clean installation (also on SQL Server); a `nuconfig.php`
   editor; global JavaScript / CSS; system status; logged-in users; phpMyAdmin, Adminer and a file manager (recycle bin,
   versions, code editor, tiles with picture thumbnails; made for phones too).
 - **Plugins** – extensions of other developers in `plugins/<id>/`: pages, start page tiles, menu entries, admin rights, settings, events (save, delete, sign-in, e-mail), REST routes and cron tasks through a versioned plugin API; signed packages, upload only when switched on, switched off by themselves after an error, safe mode, checked before every update.

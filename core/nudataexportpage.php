@@ -27,6 +27,7 @@ final class NuDataexportPage
 					$json(['ok' => true, 'columns' => $cols]);
 				}
 				$d = NuDataExport::cleanDataset(json_decode((string)($_POST['dataset'] ?? ''), true));
+				if ($d['source'] === 'table' && $d['table'] === '') $json(['ok' => false, 'message' => t('dxp_err_table')]);
 				$values = json_decode((string)($_POST['values'] ?? ''), true);
 				$values = is_array($values) ? array_map('strval', array_filter($values, 'is_scalar')) : [];
 				if ($action === 'check') {
@@ -34,9 +35,16 @@ final class NuDataexportPage
 					$json(['ok' => $e === '', 'message' => $e, 'params' => $e === '' ? NuDataExport::params(['datasets' => [$d]]) : []]);
 				}
 				if ($action === 'count') $json(['ok' => true, 'count' => NuDataExport::count($d, $values)]);
-				$e = NuDataExport::checkDataset($d);
+				$all = ['columns' => [], 'none' => false] + $d;
+				$e = NuDataExport::checkDataset($d['source'] === 'table' ? $d : $all);
 				if ($e !== '') $json(['ok' => false, 'message' => $e]);
-				$p = NuDataExport::preview($d, $values);
+				$p = ['cols' => [], 'rows' => []];
+				try {
+					$p = NuDataExport::preview($d, $values);
+				} catch (RuntimeException $gone) {                            // a chosen column is gone, or none is chosen: the result's columns to choose from
+					if ($gone instanceof PDOException || $d['source'] === 'table') throw $gone;
+					$json(['ok' => false, 'message' => $gone->getMessage(), 'cols' => NuDataExport::preview($all, $values, 1)['cols']]);
+				}
 				$json(['ok' => true, 'cols' => $p['cols'], 'rows' => $p['rows'], 'params' => NuDataExport::params(['datasets' => [$d]])]);
 			} catch (Throwable $x) {
 				$msg = $x->getMessage();

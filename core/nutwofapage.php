@@ -38,6 +38,12 @@ final class NuTwofaPage
 				nu_redirect(nu_url('twofa'));
 			}
 
+			if ($action === 'use_enroll' && !$hasTotp && !empty($p['mail_failed'])) {      // no code can be sent: an authenticator app instead
+				$p['method'] = 'enroll';
+				NuAuth::updatePending($p);
+				nu_redirect(nu_url('twofa'));
+			}
+
 			if ($action === 'use_totp' && $hasTotp) {
 				$p['method'] = 'totp';
 				NuAuth::updatePending($p);

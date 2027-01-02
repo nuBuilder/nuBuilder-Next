@@ -24,15 +24,29 @@
 		});
 	}
 
+	// the form on the page and its lists belong together: an answer for a form chosen before is thrown away, and nothing runs until both are there
+	var loadNo = 0, again = false, waiting = {info: false, refs: false};
+	function pending(what, on) { waiting[what] = on; sync(); }
+	function failed(on) { $('#clLoadErr').hidden = !on; }
+
 	function load(first) {
-		var id = src.value;
+		var id = src.value, no = ++loadNo;
+		again = first;
+		if (!first) { S.tables = {}; S.copy = {}; S.items = {dump: {}, clone: {}}; S.extra = []; fresh = true; }      // another form
+		failed(false);
+		refsNo++;
+		D = null; $('#clRefs').hidden = true;
+		waiting = {info: !!id, refs: !!id};
 		['#clTabs', '#clSub', '#clIfr'].forEach(function (s) { $(s).textContent = ''; });
 		info.textContent = '';
-		if (!id) { sync(); refsShow(null); return; }
+		sync();
+		if (!id) { refsShow(null); return; }
 		fetch(form.getAttribute('data-info-url').replace('__ID__', encodeURIComponent(id)), {credentials: 'same-origin'})
 			.then(function (r) { return r.json(); })
 			.then(function (d) {
+				if (no !== loadNo) return;
 				if (d.error) { info.textContent = d.error; return; }
+				waiting.info = false;
 				info.textContent = [d.code, d.table, d.type, (form.getAttribute('data-objects') || '%s objects').replace('%s', d.objects)].filter(Boolean).join(' · ');
 				var use = first && posted;
 				list($('#clTabs'), 'tabs', d.tabs, function (t) { return t.title + ' (' + t.objects + ')'; }, use ? keep.tabs : [], true);
@@ -46,8 +60,27 @@
 				Array.prototype.forEach.call($('#clDest').options, function (o) { o.disabled = o.value !== '' && o.value === id; });
 				if ($('#clDest').tomselect) $('#clDest').tomselect.sync();   // searchable select: take over the disabled option
 				sync();
-				refsLoad(true);
-			}, function () { info.textContent = '?'; });
+				clashes();
+				refsLoad();
+			}).catch(function () { if (no === loadNo) { info.textContent = ''; failed(true); } });
+	}
+
+	function ticked(sel) { var a = Array.prototype.slice.call($(sel).querySelectorAll('input')); return {all: a, on: a.filter(function (c) { return c.checked; })}; }
+
+	/** Into an existing form: the fields that exist there already and the names their copies get. */
+	var clashNo = 0, clash = [];
+	function clashes() {
+		var no = ++clashNo, to = $('#clDest').value;
+		clash = []; clashShow();
+		if (!src.value || !to || form.querySelector('input[name="dest_mode"]:checked').value !== 'existing') return;
+		NuUtil.get(form.getAttribute('data-info-url').replace('__ID__', encodeURIComponent(src.value)) + '&dest=' + encodeURIComponent(to))
+			.then(function (d) { if (no === clashNo) { clash = d.clashes || []; clashShow(); } }, function () { /* the result names them too */ });
+	}
+	function clashShow() {
+		var box = $('#clClash'), on = ticked('#clTabs').on.map(function (c) { return c.value; });
+		var l = clash.filter(function (c) { return on.indexOf(c.tab) >= 0; });
+		box.hidden = !l.length;
+		box.textContent = l.length ? box.getAttribute('data-text').replace('%s', l.map(function (c) { return c.field + ' → ' + c.new; }).join(', ')) : '';
 	}
 
 	function sync() {
@@ -64,7 +97,14 @@
 		if (tgt && rep) { rep.hidden = tgt.value === 'sqlsrv'; if (rep.hidden) $('#clReplace').checked = false; }
 		var run = $('#clRun');
 		run.querySelector('span').textContent = run.getAttribute(dump ? 'data-label-dump' : 'data-label-clone');
-		run.disabled = !src.value || (existing && !$('#clDest').value);
+		var tabs = ticked('#clTabs'), busy = waiting.info || waiting.refs, none = !waiting.info && tabs.all.length > 0 && !tabs.on.length, box = $('#clPicked');
+		run.disabled = !src.value || busy || none || (existing && !$('#clDest').value);
+		form.querySelector('[data-nu-save]').disabled = busy || none;
+		box.textContent = !src.value || waiting.info || !tabs.all.length ? '' : none ? box.getAttribute('data-none') : box.getAttribute('data-tabs').replace('%s', tabs.on.length).replace('%s', tabs.all.length);
+		box.classList.toggle('text-danger', none);
+		$('#clDeepWrap').hidden = !objects || (!$('#clSubOn').checked && !$('#clIfrOn').checked);
+		// a group that is switched off goes along neither on the page nor in the request
+		[['#clSubOn', '#clSub'], ['#clIfrOn', '#clIfr']].forEach(function (x) { ticked(x[1]).all.forEach(function (c) { c.disabled = !objects || !$(x[0]).checked; }); });
 	}
 
 	/* Tables, procedures … the form uses. The choices live in S and go to the server as JSON (NuClonerRefs::options): tables = SQL for
@@ -89,24 +129,44 @@
 		if (!$('#clObjects').checked) return out;
 		[['#clSubOn', '#clSub'], ['#clIfrOn', '#clIfr']].forEach(function (x) {
 			if (!$(x[0]).checked) return;
-			var all = Array.prototype.slice.call($(x[1]).querySelectorAll('input')), on = all.filter(function (c) { return c.checked; });
-			(on.length ? on : all).forEach(function (c) { if (c.dataset.form) out.push(c.dataset.form); });
+			ticked(x[1]).on.forEach(function (c) { if (c.dataset.form) out.push(c.dataset.form); });
 		});
 		return out;
 	}
 
-	function refsLoad(first) {
+	function refsLoad() {
 		var no = ++refsNo;
-		if (first && D) { S.tables = {}; S.copy = {}; S.items = {dump: {}, clone: {}}; S.extra = []; fresh = true; }   // another form
 		var url = form.getAttribute('data-refs-url').replace('__ID__', encodeURIComponent(src.value));
 		follow().forEach(function (f) { url += '&follow[]=' + encodeURIComponent(f); });
 		S.extra.forEach(function (k) { url += '&extra[]=' + encodeURIComponent(k); });
-		NuUtil.get(url).then(function (d) { if (no === refsNo) refsShow(d && !d.error ? d : null); }, function () { if (no === refsNo) refsShow(null); });
+		var tabs = ticked('#clTabs');
+		if (tabs.on.length < tabs.all.length) tabs.on.forEach(function (c) { url += '&tabs[]=' + encodeURIComponent(c.value); });
+		if ($('#clDeep').checked) url += '&deep=1' + ($('#clSubOn').checked ? '&sub=1' : '') + ($('#clIfrOn').checked ? '&ifr=1' : '');
+		failed(false);
+		pending('refs', true);
+		NuUtil.get(url).then(function (d) {
+			if (no !== refsNo) return;
+			if (!d || d.error) throw new Error('refs');
+			waiting.refs = false;
+			refsShow(d);
+			sync();
+		}).catch(function () { if (no === refsNo) { refsShow(null); failed(true); } });
 	}
 
 	function refsShow(d) { D = d; $('#clRefs').hidden = !d; if (d) refsDraw(); else refsStore(); }
 
-	function refsStore() { $('#clRefsValue').value = JSON.stringify(S); }
+	/** What is sent: the choices of what is listed – nothing that was taken out or belongs to a sub-form that is not copied any more. */
+	function refsStore() {
+		var out = {tables: {}, copy: {}, items: {dump: {}, clone: {}}, extra: S.extra, overwrite: S.overwrite};
+		if (D) {
+			D.tables.forEach(function (t) { ['tables', 'copy'].forEach(function (k) { if (S[k][t.name]) out[k][t.name] = S[k][t.name]; }); });
+			Object.keys(D.items).forEach(function (kind) { D.items[kind].forEach(function (it) {
+				var key = kind + '|' + it.id;
+				['dump', 'clone'].forEach(function (job) { if (S.items[job][key] !== undefined) out.items[job][key] = S.items[job][key]; });
+			}); });
+		}
+		$('#clRefsValue').value = JSON.stringify(out);
+	}
 
 	function why(list) {
 		return el('div', {class: 'small text-body-secondary text-break', title: list.length > 3 ? list.join('\n') : null}, list.slice(0, 3).join(', ') + (list.length > 3 ? ' +' + (list.length - 3) : ''));
@@ -116,7 +176,10 @@
 		if (S.extra.indexOf(key) < 0) return null;
 		return el('button', {type: 'button', class: 'btn btn-sm btn-link text-danger p-1', title: T.remove, 'aria-label': T.remove, onclick: function () {
 			S.extra = S.extra.filter(function (k) { return k !== key; });
-			refsLoad(false);
+			var name = key.slice(key.indexOf('|') + 1);
+			if (key.indexOf('table|') === 0) { delete S.tables[name]; delete S.copy[name]; } else { delete S.items.dump[key]; delete S.items.clone[key]; }
+			refsLoad();
+			$('#clrAdd').tomselect ? $('#clrAdd').tomselect.focus() : $('#clrAdd').focus();
 		}}, el('i', 'bi bi-x-lg'));
 	}
 
@@ -129,6 +192,7 @@
 
 	function refsDraw() {
 		if (!D) return;
+		var at = document.activeElement, back = at && $('#clRefs').contains(at) ? [at.getAttribute('data-item'), at.closest('[data-table]') ? at.closest('[data-table]').getAttribute('data-table') : null, at.tagName] : null;
 		var dump = isDump(), box = $('#clrTableList'), all = $('#clrSetAll'), note = $('#clrTableNote');
 		var other = dump && !sameKind(), existing = form.querySelector('input[name="dest_mode"]:checked').value === 'existing';
 		var opts = dump ? [['none', T.none], ['structure', T.structure], ['data', T.data]] : [['keep', T.keep], ['empty', T.copy_empty], ['data', T.copy_data]];
@@ -187,6 +251,10 @@
 		$('#clrOverwriteWrap').hidden = !dump;
 		$('#clrOverwrite').checked = S.overwrite; $('#clrOverwriteWarn').hidden = !S.overwrite;
 		refsStore();
+		if (back && (back[0] || back[1])) {                    // the lists were drawn again: the focus stays where it was
+			var el2 = back[0] ? $('[data-item="' + CSS.escape(back[0]) + '"]') : $('#clrTableList [data-table="' + CSS.escape(back[1]) + '"] ' + back[2].toLowerCase());
+			if (el2) el2.focus();
+		}
 	}
 
 	$('#clrSetAll').addEventListener('change', function () {
@@ -213,7 +281,7 @@
 		if (k.indexOf('table|') !== 0) S.items[isDump() ? 'dump' : 'clone'][k] = true;
 		else if (!S.tables[k.slice(6)] || S.tables[k.slice(6)] === 'none') S.tables[k.slice(6)] = 'structure';
 		if (this.tomselect) this.tomselect.clear(true); else this.value = '';
-		refsLoad(false);
+		refsLoad();
 	});
 
 	form.addEventListener('submit', function (e) {
@@ -224,9 +292,11 @@
 	form.addEventListener('change', function (e) {
 		if (e.target === src || e.target.closest('#clRefs')) return;
 		sync();
-		if (/^(subforms|subform_ids\[\]|iframes|iframe_ids\[\]|tabs\[\]|objects)$/.test(e.target.name)) refsLoad(false);
+		if (/^(dest|dest_mode)$/.test(e.target.name)) clashes(); else if (e.target.name === 'tabs[]') clashShow();
+		if (/^(deep|subforms|subform_ids\[\]|iframes|iframe_ids\[\]|tabs\[\]|objects)$/.test(e.target.name)) refsLoad();
 		else if (/^(dump|target|dest_mode)$/.test(e.target.name)) refsDraw();
 	});
+	$('#clRetry').addEventListener('click', function () { if (waiting.info) load(again); else refsLoad(); });
 	load(true);
 
 	var sql = document.getElementById('clSql');

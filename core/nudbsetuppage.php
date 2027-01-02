@@ -26,7 +26,7 @@ final class NuDbsetupPage
 					if ($action === 'upgrade' && NuIntegrity::blocking(NuIntegrity::run(), ['tables']) && nu_check('integrity_ack') !== '1') throw new RuntimeException(t('ic_ack_needed'));
 					if ($action === 'upgrade' && nu_check('backup_ack') !== '1') throw new RuntimeException(t('ins_backup_needed'));
 					$choice = $action === 'upgrade' ? 'upgrade' : ($action === 'setup' && nu_post('choice') === 'upload' ? 'upload' : 'nunext');
-					$file = null;
+					$file = $chk = null;
 					if ($choice === 'upload') {
 						$path = null;
 						if (($_FILES['dump']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
@@ -44,7 +44,8 @@ final class NuDbsetupPage
 					foreach (glob(NU_ROOT . '/_install/nunext-lib-*.zip') ?: [] as $f) @rename($f, NuUpdate::folderDir() . '/' . basename($f));   // library packs stay offered
 					NuInstall::cleanup();                                 // token, uploads, install.allow
 					$_SESSION[NuSess::DB_SETUP_DONE] = ['state' => $st['state'], 'imported' => $r['imported'], 'upgraded' => $r['upgraded'], 'steps' => count($r['steps']),
-						'skipped' => (array)($r['skipped'] ?? []), 'skipped_sql' => (array)($r['skipped_sql'] ?? [])];
+						'skipped' => (array)($r['skipped'] ?? []), 'skipped_sql' => (array)($r['skipped_sql'] ?? []),
+						'changed' => (array)($r['changed'] ?? []), 'unfinished' => !empty($chk['unfinished'])];
 					unset($_SESSION[NuSess::DB_SETUP_AUTH]);
 				} catch (Throwable $e) {
 					error_log('nuBuilder Next database set-up: ' . $e->getMessage());

@@ -83,7 +83,7 @@ final class NuAppClonerConfig
 		if (in_array($s('cla_insert_type'), ['INSERT', 'INSERT IGNORE', 'REPLACE'], true)) $in['insert'] = $s('cla_insert_type');
 		$tables = json_decode($s('cla_opt_2_include'), true);
 		$tables = is_array($tables) ? array_values(array_filter(array_map('strval', $tables), static fn($s) => (string)$s !== '')) : [];
-		$in['tables_all'] = !$tables;
+		$in['tables_all'] = !$tables && !str_starts_with($s('cla_opt_2_include'), '[');      // '' = all, [] = none
 		$in['tables'] = $tables;
 		$in['files'] = $s('cla_copy_files') === '1';
 		$in['file_mode'] = ['create' => 'merge', 'fail' => 'fail', 'clear' => 'clear'][$s('cla_copy_files_mode')] ?? $def['file_mode'];

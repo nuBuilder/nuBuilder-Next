@@ -106,13 +106,14 @@ final class NuPermission
 		$db = nu_db();
 		$logins = array_column($db->all('SELECT zzzzsys_user_id, sus_login_name FROM zzzzsys_user'), 'sus_login_name', 'zzzzsys_user_id');
 		$want = array_values(array_unique(array_filter(array_map('strval', $userIds), static fn($u) => isset($logins[$u]))));
+		$chosen = array_fill_keys($want, true);
 		$have = [];
 		foreach ($db->all('SELECT upe_zzzzsys_user_id, upe_active FROM ' . self::USER . ' WHERE upe_ident = ?', [$itemId]) as $r) {
 			$k = (string)$r['upe_zzzzsys_user_id'];
 			$have[$k] = ($have[$k] ?? '0') === '1' || (string)$r['upe_active'] === '1' ? '1' : '0';
 		}
 		$added = $removed = [];
-		$db->transaction(function () use ($db, $itemId, $want, $have, $logins, &$added, &$removed) {
+		$db->transaction(function () use ($db, $itemId, $want, $chosen, $have, $logins, &$added, &$removed) {
 			foreach ($want as $u) {
 				if (!isset($have[$u])) {
 					$db->insert(self::USER, ['zzzzsys_user_permission_id' => nu_id(), 'upe_zzzzsys_user_id' => $u, 'upe_ident' => $itemId, 'upe_active' => '1']);
@@ -123,7 +124,7 @@ final class NuPermission
 				}
 			}
 			foreach ($have as $u => $active) {
-				if (in_array((string)$u, $want, true) || !isset($logins[$u])) continue;
+				if (isset($chosen[$u]) || !isset($logins[$u])) continue;
 				$db->run('DELETE FROM ' . self::USER . ' WHERE upe_zzzzsys_user_id = ? AND upe_ident = ?', [(string)$u, $itemId]);
 				if ($active === '1') $removed[] = (string)$logins[$u];
 			}

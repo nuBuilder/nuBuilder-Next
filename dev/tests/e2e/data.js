@@ -504,12 +504,26 @@ $s->createSheet()->setTitle('Other')->fromArray([['Code'], ['X1'], ['X2'], ['X3'
 		const prev = async () => p.$$eval('#impPreview tr', (r) => r.map((x) => [...x.children].map((c) => c.textContent.trim()).slice(1)));
 		let t = await prev();
 		expect(JSON.stringify(t[0]) === '["Name","Since","Credit","Double"]' && JSON.stringify(t[1]) === '["Anna","2024-03-05","1200.5","2401"]', 'preview of sheet 1: ' + JSON.stringify(t.slice(0, 3)));
-		expect(await p.locator('#impSheet option').count() === 2 && await p.locator('#impSheetWrap:not(.d-none)').count() === 1 && await p.locator('.impCsvOnly.d-none').count() === 2, 'sheet select / CSV options');
+		expect(await p.locator('#impSheet option').count() === 2 && await p.locator('#impSheetWrap:not(.d-none)').count() === 1 && await p.locator('.impCsvOnly.d-none').count() === 3, 'sheet select / CSV options');
 		await p.selectOption('#impSheet', '1');
 		await p.waitForFunction(() => /Code/.test(document.querySelector('#impPreview thead') ? document.querySelector('#impPreview thead').textContent : ''), null, { timeout: 10000 });
 		t = await prev();
 		expect(t.length === 4 && t[1][0] === 'X1', 'preview of sheet 2: ' + JSON.stringify(t));
 		expect(/3/.test(await p.locator('#impRowCount').innerText()), 'row count of sheet 2: ' + await p.locator('#impRowCount').innerText());
+		// the first sheet is empty: the next one with data is read; a formula nobody has calculated is said, not imported as empty; 00012 stays
+		const y = path.join(tmp, 'sheets.xlsx');
+		execSync('python3 -I -', { input: `import openpyxl
+wb = openpyxl.Workbook(); wb.active.title = 'Empty'
+w = wb.create_sheet('Data'); w.append(['Code', 'Sum']); w.append([12, '=1+1']); w['A2'].number_format = '00000'
+wb.create_sheet('Nothing'); wb.save(${JSON.stringify(y)})` });
+		await p.setInputFiles('#impFile', y);
+		await p.waitForFunction(() => /sheets\.xlsx/.test(document.querySelector('#impFileInfo').textContent));
+		t = await prev();
+		expect(JSON.stringify(t) === '[["Code","Sum"],["00012","= ?"]]' && await p.$eval('#impSheet', (e) => e.value) === '1' && /1 formulas.*B2/.test(await p.textContent('#impNotes')), 'first sheet with data: ' + JSON.stringify(t) + await p.textContent('#impNotes'));
+		await p.selectOption('#impSheet', '2');
+		await p.waitForSelector('#impMsg .alert-danger');
+		expect(await p.$eval('#impSheet', (e) => e.value) === '1' && JSON.stringify(await prev()) === JSON.stringify(t), 'an empty sheet: the one before stays chosen');
+		await p.click('#impMsg .btn-close');
 		// a file that is not what its name says
 		fs.writeFileSync(path.join(tmp, 'fake.xlsx'), 'not a spreadsheet');
 		await p.click('[data-imp="restart"]').catch(() => {});
@@ -1068,6 +1082,20 @@ T.api_records = async (s) => {
 		expect(r.s === 200 && r.j.ord_note === 'via API' && r.j.ord_number === 'E2E-API-1' && r.j.sample_items.length === 1 && parseFloat(r.j.sample_items[0].ori_qty) === 3 && r.j.sample_items[0].id !== itemId, 'patched: ' + r.s + ' ' + JSON.stringify(r.j).slice(0, 300));
 		r = await call(tok, 'PATCH', '/forms/sample_order/records/' + id, { ord_note: 'old etag' }, { 'If-Match': g.h.get('etag') });
 		expect(r.s === 412, 'stale ETag → 412');
+		r = await call(tok, 'PATCH', '/forms/sample_order/records/' + id, ['ord_note'], { 'If-Match': '*' });
+		expect(r.s === 400 && /object/.test(r.j.title), 'a list as body → 400: ' + r.s + ' ' + JSON.stringify(r.j));
+		// somebody else changes the record while Before Delete runs: not deleted
+		const fid = sql("SELECT zzzzsys_form_id FROM zzzzsys_form WHERE sfo_code = 'sample_order'").trim(), bd0 = sql(`SELECT COUNT(*) FROM zzzzsys_php WHERE zzzzsys_php_id = '${fid}_BD'`).trim();
+		if (bd0 === '0') {
+			sql(`INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_php) VALUES ('${fid}_BD', '${fid}_BD', 'sleep(2);')`);
+			const tag = (await call(tok, 'GET', '/forms/sample_order/records/' + id)).h.get('etag');
+			const running = call(tok, 'DELETE', '/forms/sample_order/records/' + id, undefined, { 'If-Match': tag });
+			await p.waitForTimeout(900);
+			sql(`UPDATE sample_order SET ord_note = 'meanwhile' WHERE sample_order_id = '${id}'`);
+			r = await running;
+			sql(`DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '${fid}_BD'`);
+			expect(r.s === 412 && sql(`SELECT COUNT(*) FROM sample_order WHERE sample_order_id = '${id}'`).trim() === '1', 'changed while it ran → 412: ' + r.s);
+		}
 		// a read-only client: no writes; another service user without the delete right
 		const tok2 = await token('e2erecapi2', 'records:read');
 		r = await call(tok2, 'DELETE', '/forms/sample_order/records/' + id, undefined, { 'If-Match': '*' });
@@ -1147,6 +1175,74 @@ T.app_cloner_run = async (s) => {
 		}
 	} finally {
 		for (const f of [file, file + '-wal', file + '-shm']) fs.rmSync(f, { force: true });
+	}
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// App cloner: copying only files never touches a database, this installation's own database is recognised under another address, "Add to it"
+// replaces nothing, and a refused folder stops the job before the database is written
+T.app_cloner_safe = async (s) => {
+	if (SQLITE) { s.skip = 'MySQL / MariaDB'; return; }
+	const p = s.ga, db = 'e2e_clone_safe', own = sql('SELECT DATABASE()').trim();
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nuacs-'));
+	const q = (x) => sql(x).trim();
+	try { sql(`DROP DATABASE IF EXISTS ${db}`); sql(`CREATE DATABASE ${db}`); } catch (e) { s.skip = 'no right to create a database'; return; }
+	const run = async (o) => {
+		await open(p, 'index.php?p=appcloner&id=new');
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=appcloner&id=new'); }
+		await p.fill('#acDb', o.db || db);
+		await p.selectOption('#acMode', o.mode);
+		if (o.host) { await p.uncheck('#acSame'); await p.fill('#acHost', o.host); await p.fill('#acPw', 'nu'); }
+		if (o.parts) await p.$$eval('#acForm [name="parts[]"]', (e, parts) => e.forEach((x) => { x.checked = parts.includes(x.value); }), o.parts);
+		if (o.tables) { await p.uncheck('#acAll'); await p.click('#acTablesOff'); for (const t of o.tables) await p.check(`.nuAcTable input[value="${t}"]`); }
+		if (o.to) { await p.check('#acFiles'); await p.fill('#acSrc', path.join(tmp, 'src')); await p.fill('#acTgt', o.to); await p.selectOption('#acFMode', o.fmode || 'fail'); }
+		await Promise.all([p.waitForNavigation({ timeout: 120000 }), p.click('button[name=action][value=run]')]);
+		return (await p.$$eval('#acLog li, #acResult', (l) => l.map((x) => x.innerText))).join(' / ');
+	};
+	try {
+		fs.mkdirSync(path.join(tmp, 'src/sub'), { recursive: true });
+		fs.writeFileSync(path.join(tmp, 'src/sub/a.txt'), 'x');
+		fs.writeFileSync(path.join(tmp, 'src/nuconfig.php'), "<?php\n$nuConfigDBHost = '127.0.0.1';\n$nuConfigDBName = getenv('NO_SUCH') ?: 'live';\n$nuConfigDBUser = 'x';\n$nuConfigDBPassword = 'x';\n");
+		sql(`CREATE TABLE ${db}.keep_me (a INT); INSERT INTO ${db}.keep_me VALUES (1)`);
+		// files only, "Empty it first": nothing in the database changes – neither in the target nor in this installation's own
+		const users = q('SELECT COUNT(*) FROM zzzzsys_user'), set = () => q("SELECT COUNT(*) FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id LIKE 'mail_redirect%'"), before = set();
+		let log = await run({ mode: 'clear', parts: [], to: path.join(tmp, 'f1') });
+		expect(/Files only/.test(log) && q(`SELECT COUNT(*) FROM ${db}.keep_me`) === '1' && fs.existsSync(path.join(tmp, 'f1/sub/a.txt')), 'files only: ' + log);
+		const cfg = fs.readFileSync(path.join(tmp, 'f1/nuconfig.php'), 'utf8');
+		expect(execSync('php', { input: cfg + '\necho $nuConfigDBName;' }).toString().endsWith(db), 'the copied settings name the target: ' + cfg);
+		log = await run({ db: own, mode: 'clear', parts: [], to: path.join(tmp, 'f2') });
+		expect(/database of this installation/.test(log) && /Do not open the copy/.test(log) && q('SELECT COUNT(*) FROM zzzzsys_user') === users && set() === before, 'files only with the own database: ' + log);
+		// the own database under another name of the server
+		log = await run({ db: own, mode: 'clear', host: '127.1' });
+		expect(q('SELECT COUNT(*) FROM zzzzsys_user') === users && !/Done in/.test(log), 'own database under another address: ' + log);
+		// add: a view and a procedure of the target stay, and are named; the rows of the chosen table arrive
+		sql(`CREATE OR REPLACE VIEW e2e_acs_view AS SELECT 1 AS a`);
+		sql('DROP PROCEDURE IF EXISTS e2e_acs_proc'); sql('CREATE PROCEDURE e2e_acs_proc() SELECT 1');
+		sql(`CREATE VIEW ${db}.e2e_acs_view AS SELECT 42 AS a`); sql(`CREATE PROCEDURE ${db}.e2e_acs_proc() SELECT 42`);
+		log = await run({ mode: 'add', tables: ['sample_product', 'e2e_acs_view'] });
+		expect(/left as they are: .*e2e_acs_proc/.test(log) && /VIEW e2e_acs_view/.test(log) && q(`SELECT a FROM ${db}.e2e_acs_view`) === '42', 'view of the target stays: ' + log);
+		expect(/42/.test(q(`SELECT ROUTINE_DEFINITION FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = '${db}' AND ROUTINE_NAME = 'e2e_acs_proc'`)), 'procedure of the target stays');
+		expect(q(`SELECT COUNT(*) FROM ${db}.sample_product`) === q('SELECT COUNT(*) FROM sample_product') && q(`SELECT COUNT(*) FROM ${db}.keep_me`) === '1', 'rows copied, others stay');
+		// a folder that is not empty stops the job before the database is touched
+		sql(`DROP DATABASE ${db}`);
+		log = await run({ mode: 'fail', to: path.join(tmp, 'f1') });
+		expect(/not empty/.test(log) && q(`SHOW DATABASES LIKE '${db}'`) === '', 'folder checked first: ' + log);
+		// whole copy: test address, no push messages, no webhooks; the page names how many tables are chosen
+		log = await run({ mode: 'fail', to: path.join(tmp, 'f3') });
+		expect(/Record counts of \d+ tables agree/.test(log) && q(`SELECT setting_value FROM ${db}.zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'mail_redirect_mode'`) === 'all'
+			&& q(`SELECT COUNT(*) FROM ${db}.zzzzsys_nunext_webhook WHERE active = '1'`) === '0', 'whole copy: ' + log.slice(-600));
+		await open(p, 'index.php?p=appcloner&id=new');
+		await p.uncheck('#acAll'); await p.click('#acTablesOff'); await p.check('.nuAcTable input[value="sample_product"]');
+		expect(/^1 /.test(await p.textContent('#acTablesCount')) && await p.inputValue('#acTablesJson') === '["sample_product"]', 'chosen tables in one field');
+		// none chosen, saved and opened again: still none
+		await p.click('#acTablesOff'); await p.fill('#acCode', 'e2e_acs');
+		await Promise.all([p.waitForNavigation(), p.click('[data-nu-save]')]);
+		expect(!(await p.isChecked('#acAll')) && /^0 /.test(await p.textContent('#acTablesCount')), 'no table chosen stays so');
+	} finally {
+		sql(`DROP DATABASE IF EXISTS ${db}`);
+		sql('DROP VIEW IF EXISTS e2e_acs_view'); sql('DROP PROCEDURE IF EXISTS e2e_acs_proc');
+		sql("DELETE FROM zzzzsys_app_cloner WHERE cla_code = 'e2e_acs'");
+		fs.rmSync(tmp, { recursive: true, force: true });
 	}
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
@@ -1237,9 +1333,9 @@ T.cloner_refs = async (s) => {
 		expect(await p.locator('#clDataNote').count() === 1, 'data note at the SQL');
 		expect(await p.$eval('#clrTableList [data-table="sample_order"] select', (e) => e.value) === 'data', 'choices kept after the run');
 		if (!SQLITE) {                                // … and it runs in a second database, twice, and replacing
-			const other = sql("SHOW DATABASES LIKE '" + second + "'").trim();
+			let other = ''; try { sql('CREATE DATABASE IF NOT EXISTS ' + second); other = second; } catch (e) { /* no right to create one: this part is left out */ }
 			if (other) {
-				const names = ['zzzzsys_form', 'zzzzsys_tab', 'zzzzsys_browse', 'zzzzsys_object', 'zzzzsys_event', 'zzzzsys_php', 'zzzzsys_select', 'zzzzsys_select_clause', 'zzzzsys_access_form', 'zzzzsys_access_php'];
+				const names = ['zzzzsys_form', 'zzzzsys_tab', 'zzzzsys_browse', 'zzzzsys_object', 'zzzzsys_event', 'zzzzsys_php', 'zzzzsys_select', 'zzzzsys_select_clause', 'zzzzsys_access_form', 'zzzzsys_access_php', 'zzzzsys_access', 'zzzzsys_report', 'zzzzsys_access_report'];
 				const clean = () => sql(`SET FOREIGN_KEY_CHECKS = 0; DROP VIEW IF EXISTS ${second}.e2e_clr_view; DROP TABLE IF EXISTS ${names.concat(['sample_order', 'sample_order_item', 'sample_customer', 'sample_product']).map((n) => second + '.' + n).join(', ')}`);
 				clean();
 				names.forEach((n) => sql(`CREATE TABLE ${second}.${n} LIKE ${n}`));
@@ -1255,9 +1351,14 @@ T.cloner_refs = async (s) => {
 				expect(await p.isVisible('#clrOverwriteWarn'), 'warning before replacing');
 				await run();
 				there("UPDATE zzzzsys_php SET sph_description = 'old' WHERE sph_code = 'e2e_clr_a'; DELETE FROM sample_order_item");
+				// the lookup form is there under another id: replaced with everything that belongs to it, and what points to it follows
+				there("UPDATE zzzzsys_form SET zzzzsys_form_id = 'e2e_old' WHERE sfo_code = 'sample_customer'; UPDATE zzzzsys_object SET sob_all_zzzzsys_form_id = 'e2e_old' WHERE sob_all_zzzzsys_form_id = 'samplecustomer'; UPDATE zzzzsys_tab SET syt_zzzzsys_form_id = 'e2e_old' WHERE syt_zzzzsys_form_id = 'samplecustomer'");
+				there("INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_id, sob_lookup_zzzzsys_form_id) VALUES ('e2e_ptr', 'x', 'x', 'e2e_old'); INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code) VALUES ('e2e_old_BS', 'e2e_old_BS'), ('e2e_oldish_BS', 'e2e_oldish_BS')");
 				there(await p.inputValue('#clSql'));
 				expect(there("SELECT sph_description FROM zzzzsys_php WHERE sph_code = 'e2e_clr_a'") === 'E2E a', 'procedure replaced');
 				expect(+there('SELECT COUNT(*) FROM sample_order_item') > 0, 'table replaced');
+				expect(there("SELECT GROUP_CONCAT(zzzzsys_form_id) FROM zzzzsys_form WHERE sfo_code = 'sample_customer'") === 'samplecustomer' && there("SELECT (SELECT COUNT(*) FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = 'e2e_old') + (SELECT COUNT(*) FROM zzzzsys_tab WHERE syt_zzzzsys_form_id = 'e2e_old') + (SELECT COUNT(*) FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_old_BS')") === '0', 'nothing left of the old one');
+				expect(there("SELECT sob_lookup_zzzzsys_form_id FROM zzzzsys_object WHERE zzzzsys_object_id = 'e2e_ptr'") === 'samplecustomer' && there("SELECT COUNT(*) FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_oldish_BS'") === '1', 'pointers follow, others stay');
 				clean();
 			}
 		}
@@ -1321,4 +1422,348 @@ T.cloner_refs = async (s) => {
 		sql(`UPDATE zzzzsys_form SET sfo_edit_javascript = REPLACE(sfo_edit_javascript, "\\n// nuRunPHPHidden('e2e_clr_a'); sample_order", '') WHERE zzzzsys_form_id = '${src}'`);
 		drop();
 	}
+};
+
+T.cloner_exact = async (s) => {               // what is ticked is copied – no more, no less; into an existing form; late answers
+	const p = s.ga, url = 'index.php?p=cloner&f=e2eclsrc';
+	const clean = () => {
+		const f = "('e2eclsrc','e2ecldst','e2eclsub','e2ecldeep','e2eclother')", ids = `(SELECT zzzzsys_form_id FROM zzzzsys_form WHERE zzzzsys_form_id IN ${f} OR sfo_code LIKE 'e2ecl%')`;
+		sql(`DELETE FROM zzzzsys_event WHERE sev_zzzzsys_object_id IN (SELECT zzzzsys_object_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id IN ${ids})`);
+		sql(`DELETE FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id IN ${ids}`);
+		sql(`DELETE FROM zzzzsys_tab WHERE syt_zzzzsys_form_id IN ${ids}`);
+		sql("DELETE FROM zzzzsys_form WHERE sfo_code LIKE 'e2ecl%'");
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id LIKE 'e2ecl%'");
+		sql("DELETE FROM zzzzsys_cloner WHERE clo_form_source = 'e2eclsrc'");
+	};
+	const form = (c) => sql(`INSERT INTO zzzzsys_form (zzzzsys_form_id, sfo_type, sfo_code, sfo_description, sfo_table, sfo_primary_key, sfo_browse_sql) VALUES ('${c}', 'browseedit', '${c}', '${c}', 'sample_customer', 'sample_customer_id', 'SELECT * FROM sample_customer')`);
+	const tab = (id, f, o) => sql(`INSERT INTO zzzzsys_tab (zzzzsys_tab_id, syt_zzzzsys_form_id, syt_title, syt_order) VALUES ('${id}', '${f}', '${id}', ${o})`);
+	const obj = (id, f, t, type, name, more) => sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_type, sob_all_id, sob_all_label, sob_all_order${more ? ', ' + Object.keys(more).join(', ') : ''}) VALUES ('${id}', '${f}', '${t}', '${type}', '${name}', '${name}', 10${more ? ", '" + Object.values(more).join("', '") + "'" : ''})`);
+	const ready = () => p.waitForFunction(() => { const r = document.getElementById('clRun'), t = document.querySelector('#clTabs input'); return t && !r.disabled; });
+	const run = async () => { await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('#clRun')]); };
+	const n = (q) => +sql(q).trim();
+	clean();
+	try {
+		['e2eclsrc', 'e2ecldst', 'e2eclsub', 'e2ecldeep', 'e2eclother'].forEach(form);
+		tab('e2eclt1', 'e2eclsrc', 10); tab('e2eclt2', 'e2eclsrc', 20); tab('e2eclt3', 'e2ecldst', 10); tab('e2eclt4', 'e2eclsub', 10); tab('e2eclt5', 'e2ecldeep', 10); tab('e2eclt6', 'e2eclother', 10);
+		obj('e2eclo1', 'e2eclsrc', 'e2eclt1', 'input', 'cus_name');
+		obj('e2eclo2', 'e2eclsrc', 'e2eclt1', 'subform', 'e2e_sub', {sob_subform_zzzzsys_form_id: 'e2eclsub'});
+		obj('e2eclo3', 'e2eclsrc', 'e2eclt2', 'input', 'e2e_nocol');
+		obj('e2eclo4', 'e2ecldst', 'e2eclt3', 'input', 'cus_name');
+		obj('e2eclo5', 'e2eclsub', 'e2eclt4', 'subform', 'e2e_deep', {sob_subform_zzzzsys_form_id: 'e2ecldeep'});
+		obj('e2eclo6', 'e2ecldeep', 'e2eclt5', 'subform', 'e2e_back', {sob_subform_zzzzsys_form_id: 'e2eclsub'});       // leads back
+		sql("INSERT INTO zzzzsys_event (zzzzsys_event_id, sev_zzzzsys_object_id, sev_event, sev_javascript) VALUES ('e2ecle1', 'e2eclo1', 'onchange', \"nuSetValue('cus_name', 1); var o = {cus_name: 2};\")");
+		sql("INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_php) VALUES ('e2eclp2', 'e2eclp2', 'x', '$x = 1;')");
+		sql("INSERT INTO zzzzsys_event (zzzzsys_event_id, sev_zzzzsys_object_id, sev_event, sev_javascript) VALUES ('e2ecle2', 'e2eclo3', 'onchange', \"nuRunPHPHidden('e2eclp2');\")");
+
+		// a tab that is not copied: what only it uses is not offered; no tab at all: nothing runs
+		await open(p, url); await ready();
+		expect(await p.locator('[data-item="procedure|e2eclp2"]').count() === 1, 'procedure of tab 2 listed');
+		await p.uncheck('#clTabs input[value="e2eclt2"]');
+		await p.waitForSelector('[data-item="procedure|e2eclp2"]', {state: 'detached'});
+		await p.uncheck('#clTabs input[value="e2eclt1"]');
+		expect(await p.isDisabled('#clRun') && await p.isVisible('#clPicked.text-danger'), 'no tab: cannot run');
+		await p.check('#clTabs input[value="e2eclt1"]'); await ready();
+
+		// sub-forms on, none ticked: none is copied
+		await p.uncheck('#clDump');
+		await p.check('#clSubOn'); await ready();
+		await p.uncheck('#clSub input'); await ready();
+		await p.fill('#clCode', 'e2ecl_a');
+		await run();
+		expect(n("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code = 'e2ecl_a'") === 1 && n("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code LIKE 'e2eclsub%'") === 1, 'nothing ticked = no sub-form copied');
+
+		// the sub-form inside the sub-form is named, or copied on request (each once, also when it leads back)
+		await open(p, url); await ready();
+		await p.uncheck('#clDump'); await p.check('#clSubOn'); await ready();
+		await p.fill('#clCode', 'e2ecl_b');
+		await run();
+		expect(/e2ecldeep/.test(await p.textContent('.alert-success')), 'deeper sub-form named');
+		expect(n("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code LIKE 'e2eclsub%'") === 2 && n("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code LIKE 'e2ecldeep%'") === 1, 'only the first level');
+		await open(p, url); await ready();
+		await p.uncheck('#clDump'); await p.check('#clSubOn'); await ready(); await p.check('#clDeep'); await ready();
+		await p.fill('#clCode', 'e2ecl_c');
+		await run();
+		expect(n("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code LIKE 'e2eclsub%'") === 3 && n("SELECT COUNT(*) FROM zzzzsys_form WHERE sfo_code LIKE 'e2ecldeep%'") === 2, 'both levels, once');
+		const back = sql("SELECT f.sfo_code FROM zzzzsys_object o JOIN zzzzsys_form d ON d.zzzzsys_form_id = o.sob_all_zzzzsys_form_id JOIN zzzzsys_form f ON f.zzzzsys_form_id = o.sob_subform_zzzzsys_form_id WHERE d.sfo_code LIKE 'e2ecldeep_clone%'").trim();
+		expect(/^e2eclsub_clone/.test(back), 'the way back leads to the copy: ' + back);
+
+		// into an existing form: new names shown before, code follows or is named, missing columns are named
+		await open(p, url); await ready();
+		await p.uncheck('#clDump');
+		await p.evaluate(() => { const r = document.querySelector('input[name="dest_mode"][value="existing"]'); r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true})); const d = document.getElementById('clDest'); if (d.tomselect) d.tomselect.setValue('e2ecldst'); else { d.value = 'e2ecldst'; d.dispatchEvent(new Event('change', {bubbles: true})); } });
+		await p.waitForSelector('#clClash:not([hidden])');
+		expect(/cus_name → cus_name_2/.test(await p.textContent('#clClash')), 'new name shown before');
+		await ready(); await run();
+		const js = sql("SELECT e.sev_javascript FROM zzzzsys_event e JOIN zzzzsys_object o ON o.zzzzsys_object_id = e.sev_zzzzsys_object_id WHERE o.sob_all_zzzzsys_form_id = 'e2ecldst' AND o.sob_all_id = 'cus_name_2'");
+		expect(/nuSetValue\('cus_name_2', 1\); var o = \{cus_name: 2\}/.test(js), 'call follows the new name: ' + js);
+		const res = await p.textContent('.alert-success');
+		expect(/cus_name_2[^]*onchange/.test(res) && /e2e_nocol/.test(res), 'old name and missing column named: ' + res.replace(/\s+/g, ' ').slice(0, 400));
+
+		// a late answer of the form chosen before
+		await open(p, url); await ready();
+		let hold, held = new Promise((r) => { hold = r; });
+		await p.route(/info=e2eclsub/, async (r) => { await held; await r.continue(); });
+		const choose = (v) => p.evaluate((x) => { const d = document.getElementById('clSource') || document.querySelector('[name="source"]'); if (d.tomselect) d.tomselect.setValue(x); else { d.value = x; d.dispatchEvent(new Event('change', {bubbles: true})); } }, v);
+		await choose('e2eclsub');
+		expect(await p.isDisabled('#clRun') && await p.locator('#clTabs input').count() === 0, 'nothing of the old form while loading');
+		await choose('e2eclother');
+		await p.waitForSelector('#clTabs input[value="e2eclt6"]');
+		const late = p.waitForResponse(/info=e2eclsub/).catch(() => null);
+		hold(); await late; await p.waitForTimeout(200);
+		expect(await p.locator('#clTabs input').count() === 1 && await p.locator('#clTabs input[value="e2eclt6"]').count() === 1, 'late answer ignored');
+		await p.unroute(/info=e2eclsub/);
+		// a failed answer: message and a second try
+		await p.route(/info=e2eclsub/, (r) => r.abort());
+		await choose('e2eclsub');
+		await p.waitForSelector('#clLoadErr:not([hidden])');
+		expect(await p.isDisabled('#clRun'), 'cannot run');
+		await p.unroute(/info=e2eclsub/);
+		await p.click('#clRetry');
+		await p.waitForSelector('#clTabs input[value="e2eclt4"]'); await ready();
+
+		// taken out by hand: also its choice
+		await open(p, url); await ready();
+		await p.evaluate(() => document.getElementById('clrAdd').tomselect.setValue('table|sample_all'));
+		await p.waitForSelector('#clrTableList [data-table="sample_all"]');
+		await p.selectOption('#clrTableList [data-table="sample_all"] select', 'data');
+		await p.click('#clrTableList [data-table="sample_all"] button');
+		await p.waitForSelector('#clrTableList [data-table="sample_all"]', {state: 'detached'});
+		expect(!/sample_all/.test(await p.inputValue('#clRefsValue')), 'choice is gone');
+		await ready(); await run();
+		expect(!/sample_all/.test(await p.inputValue('#clSql')), 'not in the SQL');
+
+		// saved: exactly the ticked object, also when two show the same form
+		obj('e2eclo7', 'e2eclsrc', 'e2eclt1', 'subform', 'e2e_sub2', {sob_subform_zzzzsys_form_id: 'e2eclsub'});
+		await open(p, url); await ready(); await p.check('#clSubOn'); await ready();
+		await p.uncheck('#clSub input[value="e2eclo2"]'); await ready();
+		await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('button[value="save"]')]); await ready();
+		const on = () => p.$$eval('#clSub input', (a) => a.filter((x) => x.checked).map((x) => x.value).join());
+		expect(await on() === 'e2eclo7', 'saved choice: ' + await on());
+		sql("UPDATE zzzzsys_cloner SET clo_json = '' WHERE clo_form_source = 'e2eclsrc'");                            // settings of nuBuilder Forte know the form only
+		await p.reload({waitUntil: 'load'}); await ready();
+		expect(/e2eclo2/.test(await on()) && /e2eclo7/.test(await on()), 'by form: both');
+	} finally {
+		await p.unroute(/info=e2eclsub/).catch(() => null);
+		clean();
+	}
+};
+
+// Data import: only the one record a row means – several matches, keys of several columns, rows that end early, equal headings, two tabs
+T.import_right_record = async (s) => {
+	const p = s.ga;
+	const drop = () => sql('DROP TABLE IF EXISTS e2e_imp');
+	const post = (o, file) => p.evaluate(async ([o, file]) => {
+		const fd = new FormData();
+		fd.append('_csrf', document.querySelector('input[name=_csrf]').value);
+		for (const k in o) fd.append(k, typeof o[k] === 'object' ? JSON.stringify(o[k]) : o[k]);
+		if (file) fd.append('file', new File([file[1]], file[0], { type: 'text/csv' }));
+		return (await fetch('index.php?p=import', { method: 'POST', body: fd })).json();
+	}, [o, file || null]);
+	const c = (i, fmt) => ({ src: 'csv', idx: String(i), fmt: fmt || '' });
+	const imp = async (text, mapping, opt, action) => {
+		const up = await post({ action: 'upload', header: '1' }, ['e2e.csv', text]);
+		if (!up.ok) return up;
+		return post(Object.assign({ action: action || 'import', table: 'e2e_imp', file_id: up.file_id, file_rev: up.file_rev, delimiter: up.delimiter, header: '1', mapping, mode: 'update' }, opt || {}));
+	};
+	const rows = () => sql('SELECT ord, pos, qty, phone, big FROM e2e_imp ORDER BY ord, pos').trim();
+	const reset = () => {
+		sql('DELETE FROM e2e_imp');
+		sql("INSERT INTO e2e_imp (ord, pos, qty, phone, big) VALUES ('A1', 1, 10, '111', 1), ('A1', 2, 20, '222', 2), ('B1', 1, 30, '333', 3)");
+	};
+	drop();
+	try {
+		sql('CREATE TABLE e2e_imp (ord VARCHAR(20) NOT NULL, pos INT NOT NULL, qty INT NULL, phone VARCHAR(30) NULL, big BIGINT UNSIGNED NULL, PRIMARY KEY (ord, pos))');
+		reset();
+		await open(p, 'index.php?p=import');
+		const was = rows();
+		let r = await imp('ord;qty\nA1;99\n', { ord: c(0), qty: c(1) }, { key: 'ord' });
+		expect(r.ok && r.failed === 1 && r.updated === 0 && r.rolled_back && rows() === was, 'a row that matches two records must change neither: ' + JSON.stringify(r) + rows());
+		r = await imp('ord;pos;qty\nA1;2;99\n', { ord: c(0), pos: c(1), qty: c(2) }, { key: 'ord,pos' });
+		expect(r.ok && r.updated === 1 && /A1\t1\t10/.test(rows()) && /A1\t2\t99/.test(rows()), 'key of two columns: ' + JSON.stringify(r) + rows());
+		r = await imp('ord;pos;qty\nA1;2;98\nA1;2;97\n', { ord: c(0), pos: c(1), qty: c(2) }, { key: 'ord,pos', on_error: 'skip' });
+		expect(r.ok && r.updated === 1 && r.failed === 1 && /A1\t2\t98/.test(rows()), 'the same key twice in the file: ' + JSON.stringify(r));
+		// a row that ends early keeps the value, an empty field clears it, "leave" keeps both
+		r = await imp('ord;pos;qty;phone\nA1;1;11\nB1;1;31;\n', { ord: c(0), pos: c(1), qty: c(2), phone: c(3) }, { key: 'ord,pos' });
+		expect(r.ok && r.updated === 2 && /A1\t1\t11\t111/.test(rows()) && /B1\t1\t31\tNULL/.test(rows()), 'missing / empty field: ' + JSON.stringify(r) + rows());
+		r = await imp('ord;pos;qty;phone\nA1;1;12;\n', { ord: c(0), pos: c(1), qty: c(2), phone: c(3) }, { key: 'ord,pos', empty: 'leave' });
+		expect(r.ok && /A1\t1\t12\t111/.test(rows()), 'leave existing values: ' + rows());
+		// numbers: exact, in the column's range, one column with another decimal sign
+		r = await imp('ord;pos;big\nA1;1;18446744073709551615\n', { ord: c(0), pos: c(1), big: c(2) }, { key: 'ord,pos' });
+		expect(r.ok && (SQLITE ? r.failed === 1 && /A1\t1\t12\t111\t1$/m.test(rows()) : r.updated === 1 && /18446744073709551615/.test(rows())), 'largest whole number: ' + JSON.stringify(r) + rows());
+		r = await imp('ord;pos;qty\nA1;1;3000000000\n', { ord: c(0), pos: c(1), qty: c(2) }, { key: 'ord,pos' });
+		expect(r.ok && (SQLITE ? r.updated === 1 : r.failed === 1), 'a number the column cannot take: ' + JSON.stringify(r));
+		r = await imp('ord;pos;qty\nA1;1;1.234\n', { ord: c(0), pos: c(1), qty: c(2, ',') }, { key: 'ord,pos', decimal: '.' });
+		expect(r.ok && /A1\t1\t1234/.test(rows()), 'number format of one column: ' + JSON.stringify(r) + rows());
+		// two tabs: each imports its own file; a file whose encoding changed since the check is refused
+		const a = await post({ action: 'upload', header: '1' }, ['a.csv', 'ord;pos;qty\nA1;1;51\n']);
+		const b = await post({ action: 'upload', header: '1' }, ['b.csv', 'ord;pos;qty\nB1;1;52\n']);
+		const go = (f, x) => post(Object.assign({ action: 'import', table: 'e2e_imp', file_id: f.file_id, file_rev: f.file_rev, delimiter: ';', header: '1', mode: 'update', key: 'ord,pos', mapping: { ord: c(0), pos: c(1), qty: c(2) } }, x || {}));
+		await go(a);
+		expect(/A1\t1\t51/.test(rows()) && /B1\t1\t31/.test(rows()), 'tab A imports file A: ' + rows());
+		const b2 = await post({ action: 'encoding', file_id: b.file_id, file_rev: b.file_rev, enc: 'windows-1252', delimiter: ';', header: '1' });
+		r = await go(b);
+		expect(b2.ok && !r.ok && /changed/.test(r.error) && /B1\t1\t31/.test(rows()), 'changed after the check: ' + JSON.stringify(r));
+		r = await go(b2);
+		expect(r.ok && /B1\t1\t52/.test(rows()), 'checked again: ' + JSON.stringify(r));
+		r = await go(b2);
+		expect(!r.ok, 'an imported file is gone: ' + JSON.stringify(r));
+		if (!SQLITE) {                                                          // ABC and abc are the same key for the database
+			sql("INSERT INTO e2e_imp (ord, pos, qty) VALUES ('ABC', 1, 1)");
+			r = await imp('ord;pos;qty\nABC;1;2\nabc;1;3\n', { ord: c(0), pos: c(1), qty: c(2) }, { key: 'ord,pos', on_error: 'skip' });
+			expect(r.ok && r.updated === 1 && r.failed === 1 && /ABC\t1\t2/.test(rows()), 'ABC / abc: ' + JSON.stringify(r) + rows());
+		}
+		// on the page: equal headings named with their place, kept by the saved mapping; both key columns chosen; the question names file and table
+		reset();
+		await open(p, 'index.php?p=import');
+		const up = async (name, text) => { await p.setInputFiles('#impFile', { name, mimeType: 'text/csv', buffer: Buffer.from(text) }); await p.waitForFunction((n) => document.querySelector('#impFileInfo').textContent.includes(n) && !document.querySelector('.impBusy'), name); };
+		await up('two.csv', 'ord;pos;Phone;Phone\nA1;1;private;office\n');
+		const heads = await p.$$eval('#impPreview thead th', (e) => e.map((x) => x.textContent));
+		expect(heads[3] === 'Phone (1)' && heads[4] === 'Phone (2)', 'equal headings: ' + heads.join());
+		await p.click('.impStep[data-step="1"] [data-imp=to2]');
+		await p.evaluate(() => document.querySelector('#impTable').tomselect.setValue('e2e_imp'));
+		await p.waitForSelector('#impMapBody tr[data-col=phone]');
+		await p.waitForFunction(() => !document.querySelector('.impBusy'));
+		await p.selectOption('#impMapBody tr[data-col=phone] .impSrc', 'csv:3');
+		await p.selectOption('#impMode', 'update');
+		expect((await p.$$eval('#impKey option', (e) => e.filter((x) => x.selected).map((x) => x.value))).join() === 'ord,pos', 'both key columns are chosen');
+		const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.impStep[data-step="2"] [data-imp=saveconfig]')]);
+		const conf = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+		expect(conf.mapping.phone.nth === 2 && conf.mapping.phone.of === 2 && conf.options.key === 'ord,pos', 'saved: ' + JSON.stringify(conf.mapping.phone));
+		await p.click('.impStep[data-step="2"] [data-imp=check]');
+		await p.waitForSelector('#impResult.alert-success');
+		let asked = '';
+		p.once('dialog', (d) => { asked = d.message(); });     // accepted by the runner
+		await p.click('#impGo');
+		await p.waitForSelector('#impNew:not(.d-none)');
+		expect(/two\.csv/.test(asked) && /e2e_imp/.test(asked) && /A1\t1\t10\toffice/.test(rows()), 'imported from the page: ' + asked + ' ' + rows());
+		// the saved mapping: same file = the second Phone again; only one Phone left = not guessed
+		await open(p, 'index.php?p=import');
+		const load = async () => { await p.setInputFiles('#impConfigFile', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(conf)) }); await p.waitForFunction(() => /c\.json/.test(document.querySelector('#impConfigInfo').textContent)); };
+		await load();
+		await up('three.csv', 'ord;pos;Phone;x;Phone\nA1;1;p;x;o\n');
+		await p.waitForTimeout(600);
+		await p.click('.impStep[data-step="1"] [data-imp=to2]');
+		await p.waitForFunction(() => { const e = document.querySelector('#impMapBody tr[data-col=phone] .impSrc'); return e && e.value !== ''; });
+		expect(await p.$eval('#impMapBody tr[data-col=phone] .impSrc', (e) => e.value) === 'csv:4', 'second Phone found again');
+		await open(p, 'index.php?p=import');
+		await load();
+		await up('one.csv', 'ord;pos;Phone\nA1;1;p\n');
+		await p.waitForTimeout(600);
+		await p.click('.impStep[data-step="1"] [data-imp=to2]');
+		await p.waitForSelector('#impMsg .alert-warning');
+		expect(await p.$eval('#impMapBody tr[data-col=phone] .impSrc', (e) => e.value) === '' && /Phone/.test(await p.textContent('#impMsg')), 'another number of Phone columns: asked, not guessed');
+	} finally {
+		drop();
+	}
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// Data import: text files read right – separator from whole records, encoding chosen by hand, notes on what is not clear
+T.import_reading = async (s) => {
+	const p = s.ga;
+	await open(p, 'index.php?p=import');
+	const up = async (name, buffer) => { await p.setInputFiles('#impFile', { name, mimeType: 'text/csv', buffer }); await p.waitForFunction((n) => document.querySelector('#impFileInfo').textContent.includes(n) && !document.querySelector('.impBusy'), name); };
+	const cells = () => p.$$eval('#impPreview tbody tr', (r) => r.map((x) => [...x.children].slice(1).map((c) => c.textContent)));
+	await up('lines.csv', Buffer.from('id;text\n1;"a, b, c\nd, e, f\ng, h, i"\n2;"j, k, l\nm, n, o"\n'));
+	expect(await p.$eval('#impDelimiter', (e) => e.value) === ';' && (await cells()).length === 2, 'separator with texts over several lines: ' + JSON.stringify(await cells()));
+	await up('east.csv', Buffer.concat([Buffer.from('id;name\n1;'), Buffer.from([0xa3, 0xf3, 0x64, 0x9f]), Buffer.from('\n')]));
+	expect((await cells())[0][1] !== 'Łódź', 'not recognised by itself');
+	await p.selectOption('#impEncoding', 'windows-1250');
+	await p.waitForFunction(() => /Łódź/.test(document.querySelector('#impPreview').textContent), null, { timeout: 5000 });
+	expect(/1250/.test(await p.textContent('#impEncInfo')), 'the encoding is shown');
+	await up('notes.csv', Buffer.from('id;n;d;x\n1;1,234;03/04/2026;a\n2;5,678;05/06/2026\n'));
+	const notes = await p.textContent('#impNotes');
+	expect(/"n": 1,234/.test(notes) && /"d": 03\/04\/2026/.test(notes) && /1 rows have fewer/.test(notes), 'notes: ' + notes);
+	await up('plain.csv', Buffer.from('id;n\n1;1.50\n'));
+	expect(await p.locator('#impNotes.d-none').count() === 1, 'no notes on a plain file');
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+// Data export: what was chosen and nothing else – and a file for re-import that comes back exactly
+T.export_exact = async (s) => {
+	const p = s.ga, X = 'zzzzsys_nunext_export';
+	const drop = () => { sql('DROP TABLE IF EXISTS e2e_dx'); sql(`DELETE FROM ${X} WHERE code LIKE 'e2e_dx%'`); };
+	const auth = async (url) => { await open(p, url); if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, url); } };
+	const store = (id, datasets, format, options) => {
+		sql(`DELETE FROM ${X} WHERE ${X}_id = '${id}'`);
+		const q = (o) => JSON.stringify(o).replace(/\\/g, '\\\\').replace(/'/g, "''");
+		sql(`INSERT INTO ${X} (${X}_id, code, name, description, format, filename, options, datasets, created_by, created_at, updated_by, updated_at, runs) VALUES ('${id}', '${id}', '${id}', '', '${format || 'csv'}', '', '${q(options || { csv: { bom: false } })}', '${q(datasets)}', '', NOW(), '', NOW(), 0)`);
+	};
+	// the answer of a run: {name, text} of the file or {url, message} of the page it goes to
+	const run = (id) => p.evaluate(async (id) => {
+		const r = await fetch('index.php?p=dataexport&run=' + id);
+		const d = r.headers.get('content-disposition');
+		if (d) { const b = new Uint8Array(await r.arrayBuffer()); let t = ''; for (const x of b) t += String.fromCharCode(x); return { name: d, text: new TextDecoder().decode(b), bin: btoa(t) }; }
+		const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+		return { message: [...doc.querySelectorAll('.alert, .toast')].map((e) => e.textContent).join(' ') };
+	}, id);
+	const ds = (o) => Object.assign({ name: '', source: 'table', table: 'e2e_dx', columns: [], where: { m: 'all', c: [] }, sort: [], sql: '', select: '', reimport: false }, o);
+	drop();
+	try {
+		sql('CREATE TABLE e2e_dx (a INT NOT NULL, b VARCHAR(10) NOT NULL, amount DECIMAL(20,2) NULL, rate DOUBLE NULL, at TIMESTAMP NULL, note TEXT NULL, PRIMARY KEY (a, b))');
+		sql("INSERT INTO e2e_dx (a, b, amount, rate, at, note) VALUES (1, 'x', 1234.50, 0.0000000000004, '2026-03-04 05:06:07', ''), (1, 'y', -5, 2, NULL, NULL), (2, '007', 0, 0, NULL, '=1+1'), (3, 'z', 1, 1, NULL, '''quoted')");
+		if (!SQLITE) sql("UPDATE e2e_dx SET amount = 123456789012345.67 WHERE b = 'y'");
+		await auth('index.php?p=dataexport');
+		store('e2e_dx1', [ds({})]);
+		let r = await run('e2e_dx1');
+		expect(/1;x;1234\.5;0\.0000000000004;/.test(r.text) && /2026-03-04 05:06:07/.test(r.text) && (SQLITE || /1;y;123456789012345\.67;2;/.test(r.text)), 'values: ' + JSON.stringify(r));
+		if (!SQLITE) {
+			store('e2e_dx1', [ds({})], 'csv', { csv: { bom: false, decimal: ',' } });
+			expect(/;123456789012345,67;/.test((await run('e2e_dx1')).text), 'decimal comma for a long number');
+		}
+		// a column, condition or sort column that is gone; none ticked; a condition that is no number
+		for (const [what, d, re] of [['column', { columns: [{ col: 'a' }, { col: 'gone1' }] }, /gone1/], ['condition', { where: { m: 'all', c: [['gone2', 'eq', '1', '']] } }, /gone2/],
+			['sort', { sort: [['gone3', 'asc']] }, /gone3/], ['none', { none: true }, /No column/], ['number', { where: { m: 'all', c: [['a', 'eq', 'abc', '']] } }, /abc/],
+			['query column', { source: 'sql', sql: 'SELECT a FROM e2e_dx', columns: [{ col: 'a' }, { col: 'gone4' }] }, /gone4/]]) {
+			store('e2e_dx1', [ds(d)]);
+			r = await run('e2e_dx1');
+			expect(!r.text && re.test(r.message), what + ' must stop the export: ' + JSON.stringify(r));
+		}
+		// … and the editor shows it, so that it can be taken out
+		store('e2e_dx1', [ds({ columns: [{ col: 'a' }, { col: 'gone1' }], where: { m: 'all', c: [['gone2', 'eq', '1', '']] } })]);
+		await auth('index.php?p=dataexport&id=e2e_dx1');
+		await p.waitForSelector('.dxpCols tr[data-col=gone1].table-warning .dxpGone');
+		expect(await p.$eval('.dxpCondCol', (e) => e.value) === 'gone2', 'condition shown as stored');
+		await p.click('.dxpCols tr[data-col=gone1] .dxpColOn');
+		await p.click('.dxpCondRemove');
+		await Promise.all([p.waitForNavigation(), p.click('#dxpSave')]);
+		r = await run('e2e_dx1');
+		expect(r.text && r.text.startsWith('a\r\n1\r\n'), 'repaired: ' + JSON.stringify(r));
+		await auth('index.php?p=dataexport&id=e2e_dx1');
+		await p.waitForSelector('#dxpColsNone');
+		await p.click('#dxpColsNone');
+		await Promise.all([p.waitForNavigation(), p.click('#dxpSave')]);
+		expect(/No column/.test(await p.textContent('body')) && JSON.parse(sql(`SELECT datasets FROM ${X} WHERE ${X}_id = 'e2e_dx1'`))[0].columns.length === 1, 'none ticked is not stored');
+		// two datasets of the same name: two files
+		store('e2e_dx1', [ds({ name: 'Same', columns: [{ col: 'a' }] }), ds({ name: 'same', columns: [{ col: 'b' }] }), ds({ name: 'Same', columns: [{ col: 'note' }] })]);
+		r = await run('e2e_dx1');
+		const names = execSync('python3 -I -c "import sys, base64, io, zipfile; print(\'|\'.join(zipfile.ZipFile(io.BytesIO(base64.b64decode(sys.stdin.read()))).namelist()))"', { input: r.bin }).toString().trim();
+		expect(names === 'Same.csv|same (2).csv|Same (3).csv', 'files in the zip: ' + names);
+		// for re-import: fixed format whatever the options say; on the page the file is recognised and nothing counts as changed
+		store('e2e_dx1', [ds({ reimport: true })], 'csv', { csv: { bom: true, head: false, decimal: ',', null: 'NULL', sep: 'comma' } });
+		r = await run('e2e_dx1');
+		expect(/a,b,amount,rate,at,note,nunext-reimport-1/.test(r.text) && /\r\n1,x,1234\.5,[^\r]*,\\E,\r\n/.test(r.text) && /,'=1\+1,/.test(r.text), 're-import file: ' + r.text);
+		const was = sql('SELECT * FROM e2e_dx ORDER BY a, b');
+		await open(p, 'index.php?p=import');
+		await p.setInputFiles('#impFile', { name: 'back.csv', mimeType: 'text/csv', buffer: Buffer.from(r.text.replace('1234.5', '1235.5')) });
+		await p.waitForFunction(() => /back\.csv/.test(document.querySelector('#impFileInfo').textContent));
+		await p.click('.impStep[data-step="1"] [data-imp=to2]');
+		await p.evaluate(() => document.querySelector('#impTable').tomselect.setValue('e2e_dx'));
+		await p.waitForSelector('#impProfileWrap:not(.d-none)');
+		await p.waitForFunction(() => document.querySelector('#impMode').value === 'update' && !document.querySelector('.impBusy'));
+		expect(await p.isChecked('#impProfile') && await p.isDisabled('#impDecimal') && await p.$$eval('#impMapBody .impSrc', (e) => e.every((x) => x.value !== '')), 'recognised, all columns mapped');
+		await p.click('.impStep[data-step="2"] [data-imp=check]');
+		await p.waitForSelector('#impResult:not(.d-none)');
+		const sums = await p.$$eval('#impSummary .fs-3', (e) => e.map((x) => x.textContent).join());
+		expect(sums === '0,1,3,0', 'one changed amount, the rest as it was: ' + sums + ' ' + await p.textContent('#impErrBody'));
+		await p.click('#impGo');
+		await p.waitForSelector('#impNew:not(.d-none)');
+		expect(sql('SELECT * FROM e2e_dx ORDER BY a, b').replace('1235.5', '1234.5') === was, 'only the amount changed:\n' + sql('SELECT * FROM e2e_dx ORDER BY a, b') + '\n' + was);
+		// a view has no key to write back to
+		store('e2e_dx1', [ds({ source: 'sql', sql: 'SELECT 1 AS n', reimport: true })]);
+		expect(/^\uFEFF?n\r\n1/.test((await run('e2e_dx1')).text), 'a query ignores the option');
+	} finally {
+		drop();
+	}
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };

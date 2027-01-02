@@ -309,12 +309,17 @@ final class NuApiClient
 		if ($limit <= 0) return true;
 		$db = nu_db();
 		$key = $client['zzzzsys_nunext_api_client_id'] . '|' . date('YmdHi');
-		$n = $db->run('UPDATE ' . self::RATE . ' SET hits = hits + 1 WHERE zzzzsys_nunext_api_rate_id = ?', [$key])->rowCount();
+		// the number of THIS request: the row stays locked between counting and reading, a request that comes later is not counted in
+		$count = static fn(): int => $db->atomic(static function (NuDB $db) use ($key): int {
+			if ($db->run('UPDATE ' . self::RATE . ' SET hits = hits + 1 WHERE zzzzsys_nunext_api_rate_id = ?', [$key])->rowCount() === 0) return 0;
+			return (int)$db->value('SELECT hits FROM ' . self::RATE . ' WHERE zzzzsys_nunext_api_rate_id = ?', [$key]);
+		});
+		$n = $count();
 		if ($n === 0) {
-			try { $db->insert(self::RATE, ['zzzzsys_nunext_api_rate_id' => $key, 'hits' => 1, 'minute_at' => date('Y-m-d H:i:00')]); }
-			catch (Throwable) { $db->run('UPDATE ' . self::RATE . ' SET hits = hits + 1 WHERE zzzzsys_nunext_api_rate_id = ?', [$key]); }
+			try { $db->insert(self::RATE, ['zzzzsys_nunext_api_rate_id' => $key, 'hits' => 1, 'minute_at' => date('Y-m-d H:i:00')]); $n = 1; }
+			catch (Throwable) { $n = $count(); }                          // another request made the row at the same moment
 			if (random_int(1, 50) === 1) $db->run('DELETE FROM ' . self::RATE . ' WHERE minute_at < ?', [date('Y-m-d H:i:s', time() - 3600)]);
 		}
-		return (int)$db->value('SELECT hits FROM ' . self::RATE . ' WHERE zzzzsys_nunext_api_rate_id = ?', [$key]) <= $limit;
+		return $n <= $limit;
 	}
 }

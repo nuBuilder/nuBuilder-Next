@@ -33,6 +33,8 @@ final class NuDbresetPage
 					nu_flash('danger', t('dbr_err_confirm'));
 				} elseif (!empty($S['check']['views_blocked']) && nu_post('skip_views') !== '1') {   // the user may not create views: only with the tick
 					nu_flash('danger', t('dbr_err_views'));
+				} elseif (!empty($S['check']['unfinished']) && nu_post('unfinished_ack') !== '1') {
+					nu_flash('danger', t('ins_dump_unfinished'));
 				} else {
 					try {
 						if (($S['check']['kind'] ?? '') === 'clean') {   // install scripts: small, one request

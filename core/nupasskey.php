@@ -176,7 +176,7 @@ final class NuPasskey
 	{
 		$challenge = random_bytes(32);
 		$handle = self::userHandle((string)$u['id']);
-		$_SESSION[NuSess::PASSKEY]['reg'] = ['c' => self::b64($challenge), 'user' => (string)$u['id'], 't' => time(), 'h' => $handle];
+		self::keep('reg', ['c' => self::b64($challenge), 'user' => (string)$u['id'], 't' => time(), 'h' => $handle]);
 		$exclude = [];
 		foreach (self::list((string)$u['id']) as $r) {
 			$exclude[] = ['type' => 'public-key', 'id' => (string)$r['cred_id']] + ((string)$r['transports'] !== '' ? ['transports' => explode(',', (string)$r['transports'])] : []);
@@ -200,7 +200,7 @@ final class NuPasskey
 	 */
 	public static function register(array $u, array $cred, string $name): array
 	{
-		$cer = self::take('reg');
+		$cer = self::take('reg', $cred);
 		if (!$cer || $cer['user'] !== (string)$u['id']) return ['ok' => false, 'error' => 'pk_err_expired'];
 		try {
 			$raw = self::b64d((string)($cred['rawId'] ?? $cred['id'] ?? ''));
@@ -254,7 +254,7 @@ final class NuPasskey
 	public static function assertionOptions(string $kind, ?string $userId): array
 	{
 		$challenge = random_bytes(32);
-		$_SESSION[NuSess::PASSKEY][$kind] = ['c' => self::b64($challenge), 'user' => $userId ?? '', 't' => time()];
+		self::keep($kind, ['c' => self::b64($challenge), 'user' => $userId ?? '', 't' => time()]);
 		$allow = [];
 		if ($userId !== null) {
 			foreach (self::list($userId) as $r) {
@@ -272,7 +272,7 @@ final class NuPasskey
 	public static function verify(string $kind, array $cred, ?string &$error = null): ?array
 	{
 		$error = 'pk_err_check';
-		$cer = self::take($kind);
+		$cer = self::take($kind, $cred);
 		if (!$cer) { $error = 'pk_err_expired'; return null; }
 		$db = nu_db();
 		$row = null;
@@ -305,11 +305,25 @@ final class NuPasskey
 		return $row;
 	}
 
-	/** One use: the ceremony's challenge leaves the session with the first answer. */
-	private static function take(string $kind): ?array
+	/** An open ceremony: at most five per kind (two tabs, or the browser's autofill list and the button). */
+	private static function keep(string $kind, array $c): void
 	{
-		$c = $_SESSION[NuSess::PASSKEY][$kind] ?? null;
-		unset($_SESSION[NuSess::PASSKEY][$kind]);
+		$all = is_array($_SESSION[NuSess::PASSKEY][$kind] ?? null) ? $_SESSION[NuSess::PASSKEY][$kind] : [];
+		$all = array_filter($all, static fn($x) => is_array($x) && time() - (int)($x['t'] ?? 0) <= self::TTL);
+		$all[(string)$c['c']] = $c;
+		$_SESSION[NuSess::PASSKEY][$kind] = array_slice($all, -5, null, true);
+	}
+
+	/** One use: the ceremony this answer belongs to (by its challenge) leaves the session with the first answer; others stay open. */
+	private static function take(string $kind, array $cred): ?array
+	{
+		$all = is_array($_SESSION[NuSess::PASSKEY][$kind] ?? null) ? $_SESSION[NuSess::PASSKEY][$kind] : [];
+		$resp = is_array($cred['response'] ?? null) ? $cred['response'] : [];
+		$cd = is_string($resp['clientDataJSON'] ?? null) ? json_decode(self::b64d($resp['clientDataJSON']), true) : null;
+		$key = is_array($cd) && is_string($cd['challenge'] ?? null) ? self::b64(self::b64d($cd['challenge'])) : '';
+		$c = $all[$key] ?? null;
+		unset($all[$key]);
+		$_SESSION[NuSess::PASSKEY][$kind] = $all;
 		if (!is_array($c) || time() - (int)($c['t'] ?? 0) > self::TTL) return null;
 		return $c;
 	}
@@ -317,7 +331,7 @@ final class NuPasskey
 	/** Test seam (run.php): puts a ceremony into the session as the options call would. */
 	public static function testCeremony(string $kind, string $challengeB64, string $user, string $handle = ''): void
 	{
-		$_SESSION[NuSess::PASSKEY][$kind] = ['c' => $challengeB64, 'user' => $user, 't' => time(), 'h' => $handle];
+		self::keep($kind, ['c' => $challengeB64, 'user' => $user, 't' => time(), 'h' => $handle]);
 	}
 
 	// ================================================================= checks

@@ -154,7 +154,8 @@ final class NuSso
 		$state = self::STATE_PREFIX . bin2hex(random_bytes(20));
 		$nonce = bin2hex(random_bytes(16));
 		$verifier = self::b64url(random_bytes(48));
-		$_SESSION[NuSess::SSO] = ['state' => $state, 'nonce' => $nonce, 'verifier' => $verifier, 'at' => time(), 'test' => $test];
+		// several tabs may sign in at the same time: a few open attempts, each found by its state
+		$_SESSION[NuSess::SSO] = array_slice(self::openAttempts() + [$state => ['state' => $state, 'nonce' => $nonce, 'verifier' => $verifier, 'at' => time(), 'test' => $test]], -5, null, true);
 		$q = ['client_id' => $s['client_id'], 'response_type' => 'code', 'redirect_uri' => self::redirectUri(), 'scope' => $s['scopes'],
 			'state' => $state, 'nonce' => $nonce, 'code_challenge' => self::b64url(hash('sha256', $verifier, true)), 'code_challenge_method' => 'S256'];
 		if ($s['kind'] === 'entra') $q += ['response_mode' => 'query', 'prompt' => 'select_account'];
@@ -163,15 +164,25 @@ final class NuSso
 		return $auth . (str_contains($auth, '?') ? '&' : '?') . http_build_query($q, '', '&', PHP_QUERY_RFC3986);
 	}
 
+	/** Attempts of the last ten minutes. @return array<string, array<string, mixed>> state => attempt */
+	private static function openAttempts(): array
+	{
+		$a = $_SESSION[NuSess::SSO] ?? null;
+		return is_array($a) ? array_filter($a, static fn($x) => is_array($x) && (int)($x['at'] ?? 0) >= time() - 600) : [];
+	}
+
 	/**
 	 * Back from the provider: state checked (once), code exchanged, id_token verified. @return array{claims: array, test: bool}
 	 * @throws RuntimeException with a text for the person (and a reason for the log in getCode() === 0)
 	 */
 	public static function finish(array $get): array
 	{
-		$st = $_SESSION[NuSess::SSO] ?? null;
-		unset($_SESSION[NuSess::SSO]);
-		if (!is_array($st) || !is_string($get['state'] ?? null) || !hash_equals((string)$st['state'], (string)$get['state']) || (int)$st['at'] < time() - 600) {
+		$open = self::openAttempts();
+		$state = is_string($get['state'] ?? null) ? $get['state'] : '';
+		$st = $open[$state] ?? null;
+		unset($open[$state]);                                   // one use; attempts of other tabs stay open
+		$_SESSION[NuSess::SSO] = $open;
+		if (!is_array($st) || !hash_equals((string)$st['state'], $state)) {
 			throw new RuntimeException(t('sso_err_state'));
 		}
 		if (isset($get['error'])) throw new RuntimeException(t('sso_err_provider', mb_substr(trim((string)$get['error'] . ' – ' . (string)($get['error_description'] ?? ''), ' –'), 0, 300)));

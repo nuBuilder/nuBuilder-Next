@@ -224,7 +224,7 @@ final class NuProjectPackage
 
 	public static function noDefiner(string $sql): string
 	{
-		return (string)(preg_replace('/\s+DEFINER\s*=\s*(`[^`]*`|\'[^\']*\'|\S+?)@(`[^`]*`|\'[^\']*\'|\S+)/i', '', $sql) ?? $sql);
+		return NuSqlImport::plainCreate($sql);
 	}
 
 	public static function json(array $pkg): string

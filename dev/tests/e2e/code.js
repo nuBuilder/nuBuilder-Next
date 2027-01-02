@@ -261,6 +261,33 @@ T.inspect_hint_close = async (s) => {
 
 // nuBuilder's include files (0.8.443): $nuConfigIncludeJS / CSS on form pages (nuBuilder Next's folder, then nuBuilder's – "../"),
 // $nuConfigIncludePHP from nuBuilder's folder, missing files on the Security check
+T.config_save_safe = async (s) => {             // saving keeps the file's rights, two saves in one second keep two backups, a change meanwhile is found
+	if (!SITE) { s.skip = 'SITE not set'; return; }
+	const p = s.ga, cfg = path.join(SITE, 'nuconfig.php'), orig = fs.readFileSync(cfg, 'utf8'), mode = fs.statSync(cfg).mode & 0o777, dir = path.join(SITE, '_backup');
+	const list = () => (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((f) => /^nuconfig-\d/.test(f)), before = list();
+	try {
+		await open(p, 'index.php?p=configfile');
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=configfile'); }
+		if (!await p.locator('#cfgInsertBtn').count()) { s.skip = 'nuconfig.php not writable'; return; }
+		fs.chmodSync(cfg, 0o600);
+		const save = (text, base) => p.evaluate(async ([text, base]) => {
+			const fd = new FormData(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(base)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+			fd.append('_csrf', document.querySelector('input[name=_csrf]').value); fd.append('action', 'save'); fd.append('content', text); fd.append('hash', h);
+			const r = await fetch('index.php?p=configfile', {method: 'POST', body: fd}); await r.text(); return r.redirected;
+		}, [text, base]);
+		const t1 = orig.trimEnd() + "\n// e2e 1\n", t2 = orig.trimEnd() + "\n// e2e 2\n", t3 = orig.trimEnd() + "\n// e2e 3\n";
+		expect(await save(t1, orig) && await save(t2, t1) && await save(t3, t2), 'three saves');
+		expect(fs.readFileSync(cfg, 'utf8') === t3 && (fs.statSync(cfg).mode & 0o777) === 0o600, 'rights kept: ' + (fs.statSync(cfg).mode & 0o777).toString(8));
+		const made = list().filter((f) => !before.includes(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8'));
+		expect([orig, t1, t2].every((t) => made.includes(t)), 'a backup of every state: ' + made.length);
+		expect(!(await save(t1, orig)) && fs.readFileSync(cfg, 'utf8') === t3, 'changed meanwhile: not saved');
+		expect(fs.readdirSync(SITE).every((f) => !/^nuconfig-tmp/.test(f)), 'nothing left behind');
+	} finally {
+		fs.writeFileSync(cfg, orig); fs.chmodSync(cfg, mode);
+		list().filter((f) => !before.includes(f)).forEach((f) => fs.unlinkSync(path.join(dir, f)));
+	}
+};
+
 T.config_includes = async (s) => {
 	if (!SITE || !fs.existsSync(path.join(SITE, 'nuconfig.php'))) { s.skip = 'SITE not set'; return; }
 	const cfg = path.join(SITE, 'nuconfig.php'), orig = fs.readFileSync(cfg, 'utf8'), nub = path.dirname(SITE);

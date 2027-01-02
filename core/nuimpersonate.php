@@ -96,16 +96,25 @@ final class NuImpersonate
 		return null;
 	}
 
+	/** The one log entry at the end, whatever ended it (back, sign-out, time-out, ended by an administrator …). */
+	public static function ended(string $why = ''): void
+	{
+		$i = self::active();
+		if (!$i) return;
+		unset($_SESSION[NuSess::IMP]);
+		NuLog::write('impersonate_end', 'zzzzsys_user', (string)$i['id'], ['login' => $i['login'], 'mode' => $i['mode'], 'started' => date('Y-m-d H:i:s', (int)$i['since']),
+			'minutes' => (int)round((time() - (int)$i['since']) / 60)] + ((string)($i['role_code'] ?? '') !== '' ? ['role' => (string)$i['role_code']] : []) + ($why !== '' ? ['reason' => $why] : []),
+			['id' => (string)$i['orig']['id'], 'login' => (string)$i['by']]);
+	}
+
 	/** Back to the globeadmin. Returns the page to go to. */
 	public static function stop(string $why = ''): string
 	{
 		$i = self::active();
 		if (!$i) return nu_url('home');
-		$details = ['login' => $i['login'], 'mode' => $i['mode'],
-			'minutes' => (int)round((time() - (int)$i['since']) / 60)] + ((string)($i['role_code'] ?? '') !== '' ? ['role' => (string)$i['role_code']] : []) + ($why !== '' ? ['reason' => $why] : []);
-		unset($_SESSION[NuSess::IMP], $_SESSION[NuSess::HASH_COOKIES]);
-		NuAuth::startAs($i['orig']);
-		NuLog::write('impersonate_end', 'zzzzsys_user', (string)$i['id'], $details, ['id' => (string)$i['orig']['id'], 'login' => (string)$i['by']]);
+		unset($_SESSION[NuSess::HASH_COOKIES]);
+		self::ended($why);
+		NuAuth::startAs($i['orig'], (int)($i['orig']['since'] ?? 0));      // the sign-in was then, not now
 		return $i['back'] !== '' ? $i['back'] : nu_url('home');
 	}
 

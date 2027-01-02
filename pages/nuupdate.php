@@ -44,8 +44,9 @@ if (($_GET['finish'] ?? '') === '1' && isset($_SESSION[NuSess::UPDATE])) {
 	} catch (Throwable $e) {
 		$finished['ok'] = false;
 		$finished['error'] = $e->getMessage();
+		NuUpdate::hold('', $e->getMessage(), true);      // new code on old tables: users wait until the steps are through
 	}
-	NuUpdate::maintenanceOff();
+	NuUpdate::maintenanceOff();                       // not while it is held
 	unset($_SESSION[NuSess::SCHEMA]);
 }
 
@@ -182,7 +183,9 @@ nu_layout_start(t('upd_title'), 'home');
 
 <?php if ($maint): ?>
 	<div class="alert alert-warning d-flex flex-wrap gap-2 align-items-center">
-		<i class="bi bi-cone-striped"></i><span class="me-auto"><?= h(t('upd_maintenance_active', date('H:i', (int)$maint['until']))) ?></span>
+		<i class="bi bi-cone-striped"></i><span class="me-auto text-break"><?= h(empty($maint['hold']) ? t('upd_maintenance_active', date('H:i', (int)$maint['until'])) : t('upd_hold', (string)($maint['error'] ?? ''))) ?></span>
+		<?php if (!empty($maint['hold'])): ?><form method="post" action="<?= h(nu_url('update')) ?>" data-nu-once id="updMigrate"><?= nu_csrf_field() ?><input type="hidden" name="action" value="migrate">
+			<button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i><?= h(t('upd_hold_again')) ?></button></form><?php endif; ?>
 		<form method="post" action="<?= h(nu_url('update')) ?>"><?= nu_csrf_field() ?><input type="hidden" name="action" value="maintenance_off">
 			<button class="btn btn-sm btn-warning" type="submit"><?= h(t('upd_maintenance_end')) ?></button></form>
 	</div>

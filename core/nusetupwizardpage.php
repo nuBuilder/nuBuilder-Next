@@ -25,20 +25,25 @@ final class NuSetupwizardPage
 					return compact('state', 'step', 'errors', 'i', 'steps');
 				}
 				$res = NuSetupWizard::apply($state);
+				if ($res['again']) {                                       // the answers stay, the summary shows what went wrong
+					foreach ($res['errors'] as $e) nu_flash('danger', $e);
+					nu_redirect(nu_url('setupwizard', ['step' => $step]));
+				}
 				unset($_SESSION[NuSess::SETUP_WIZARD]);
 				$state['pw1'] = $state['pw2'] = '';
 				if ($res['manual'] !== '') {
 					$_SESSION[NuSess::SETUP_WIZARD_MANUAL] = $res['manual'];
 					nu_flash('warning', t('wiz_manual'));
 				} else {
-					foreach ($res['errors'] as $e) nu_flash('danger', $e);
 					nu_flash('success', t('wiz_done'));
 				}
+				foreach ($res['notes'] as $e) nu_flash('warning', $e);
 				if ($res['sample'] !== null) $_SESSION[NuSess::SAMPLE_PW] = $res['sample'];
 				$_SESSION[NuSess::TUT_OFFER] = 1;                         // the start page offers the tutorial
 				if ($res['relogin']) {
 					NuAuth::logout();
 					nu_flash('success', t('wiz_relogin'));
+					foreach ($res['notes'] as $e) nu_flash('warning', $e);      // the sign-out took the messages along
 					nu_redirect(nu_url('login'));
 				}
 				nu_redirect($res['manual'] !== '' ? nu_url('setupwizard', ['step' => 'done']) : ($res['sample'] !== null ? nu_url('sample') : nu_url('home')));

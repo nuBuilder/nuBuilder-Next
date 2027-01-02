@@ -1576,6 +1576,15 @@ T.record_check_form = async (s) => {
 	const opens = async () => { await u.goto(BASE + 'index.php?p=form&f=samplecustomer&r=' + encodeURIComponent(id)); await u.waitForLoadState('load'); return await u.locator('#nuEditForm').count() > 0; };
 	try {
 		expect(!(await opens()), 'record outside the list opened while the check is on');
+		// the list's query fails: the record opens (as before) – or stays closed, whatever it is; logged once per form and request
+		const strict = (on) => { const x = Object.assign({}, j, { record_check_strict: on }); sql('UPDATE zzzzsys_nunext_setting SET setting_value = ' + q(JSON.stringify(x)) + " WHERE zzzzsys_nunext_setting_id = 'security'"); };
+		const closed = sql("SELECT sfo_browse_sql FROM zzzzsys_form WHERE zzzzsys_form_id = 'samplecustomer'");
+		sql("DELETE FROM zzzzsys_nunext_log WHERE event = 'record_check_failed'");
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = 'SELECT * FROM e2e_no_such_table' WHERE zzzzsys_form_id = 'samplecustomer'");
+		strict(false); expect(await opens(), 'setting off: opens although the query fails');
+		strict(true); expect(!(await opens()), 'setting on: stays closed when the query fails');
+		const lg = sql("SELECT details FROM zzzzsys_nunext_log WHERE event = 'record_check_failed'"); expect(/"opened":true/.test(lg) && /"opened":false/.test(lg), 'both logged: ' + lg);
+		strict(false); sql('UPDATE zzzzsys_form SET sfo_browse_sql = ' + q(closed) + " WHERE zzzzsys_form_id = 'samplecustomer'");
 		// A: the form's setting
 		sql('UPDATE zzzzsys_form SET sfo_json = ' + q('{"nunext":{"record_check":false}}') + " WHERE zzzzsys_form_id = 'samplecustomer'");
 		expect(await opens(), 'form setting "any record" not honoured');
@@ -3434,4 +3443,88 @@ T.save_one_at_a_time = async (s) => {
 		sql(`UPDATE zzzzsys_object SET sob_all_validate = '${was}' WHERE sob_all_id = 'cus_code' AND sob_all_zzzzsys_form_id = 'samplecustomer'`);
 	}
 	expect(p.errors.length === errs0, p.errors.slice(errs0, errs0 + 2).join(' | '));
+};
+
+// Simultaneous work: the access level page changes only the mode, two administrators on the same rules / role, a record changed while Before Delete or Before Save runs
+T.meanwhile_rights = async (s) => {
+	const p = s.ga, F = 'samplecustomer', ob = "noa_object_id = 'sample_customer_o4'", post = (u, o) => p.evaluate(async ([u, o]) => {
+		const fd = new FormData(); fd.append('_csrf', document.querySelector('input[name=_csrf]').value); for (const k in o) fd.append(k, o[k]);
+		const r = await fetch(u, {method: 'POST', body: fd}); return r.text();
+	}, [u, o]);
+	const acc = sql(`SELECT sob_all_access FROM zzzzsys_object WHERE zzzzsys_object_id = 'sample_customer_o4'`);
+	const bj = sql("SELECT COALESCE(sbr_json, '') FROM zzzzsys_browse WHERE zzzzsys_browse_id = 'sample_customer_b3'");
+	const clean = () => sql(`DELETE FROM zzzzsys_nunext_object_access WHERE noa_form_id = '${F}'; DELETE FROM zzzzsys_nunext_admin_role WHERE code LIKE 'e2e_mw%'`);
+	clean();
+	try {
+		sql(`INSERT INTO zzzzsys_nunext_object_access (zzzzsys_nunext_object_access_id, noa_object_id, noa_form_id, noa_subject_type, noa_subject, noa_mode, noa_mask, noa_condition, noa_note)
+			VALUES ('e2emw1', 'sample_customer_o4', '${F}', 'access', 'sample_editor', 'mask', 'first:3', 'SELECT 1', 'why')`);
+		const rule = () => sql(`SELECT CONCAT_WS('|', noa_mode, noa_mask, noa_condition, noa_note) FROM zzzzsys_nunext_object_access WHERE ${ob} AND noa_subject_type = 'access'`).trim();
+		const level = 'index.php?p=dataaccess&f=' + F + '&tab=level&lvl=sample_editor';
+		await open(p, level);
+		await p.selectOption('#daLevelForm select[name="lf[sample_customer_o3]"]', 'ro');
+		await Promise.all([p.waitForNavigation(), p.click('#daSaveLevel')]);
+		expect(rule() === 'mask|first:3|SELECT 1|why', 'untouched rule keeps everything: ' + rule());
+		await p.selectOption('#daLevelForm select[name="lf[sample_customer_o4]"]', 'prot');
+		await Promise.all([p.waitForNavigation(), p.click('#daSaveLevel')]);
+		expect(rule() === 'prot|first:3|SELECT 1|why', 'changed mode keeps mask, condition and note: ' + rule());
+		// somebody else changes the rule while the page is open: one not touched here stays, one touched here is named
+		sql(`UPDATE zzzzsys_nunext_object_access SET noa_mode = 'wh' WHERE ${ob}`);
+		await p.selectOption('#daLevelForm select[name="lf[sample_customer_o3]"]', 'hide');
+		await Promise.all([p.waitForNavigation(), p.click('#daSaveLevel')]);
+		expect(/^wh/.test(rule()) && await p.locator('.alert-warning').count() === 0, 'not overwritten: ' + rule());
+		sql(`UPDATE zzzzsys_nunext_object_access SET noa_mode = 'ro' WHERE ${ob}`);
+		await p.selectOption('#daLevelForm select[name="lf[sample_customer_o4]"]', 'edit');
+		await Promise.all([p.waitForNavigation(), p.click('#daSaveLevel')]);
+		expect(/^ro/.test(rule()) && /cus_phone/.test(await p.textContent('.alert-warning')), 'conflict named');
+		// Fields tab: the same, and "Everyone" by mistake does not lose the subject
+		await open(p, 'index.php?p=dataaccess&f=' + F);
+		const row = '#da_o_sample_customer_o4 tr.daRule ';
+		await p.selectOption(row + 'select.daType', 'default'); await p.selectOption(row + 'select.daType', 'access');
+		expect(await p.inputValue(row + '.daSubject') === 'sample_editor', 'subject is back');
+		await p.selectOption(row + 'select.daMode', 'prot');
+		sql(`UPDATE zzzzsys_nunext_object_access SET noa_mode = 'wh' WHERE ${ob}`);
+		await Promise.all([p.waitForNavigation(), p.click('#daSaveFields')]);
+		expect(/^wh/.test(rule()) && /cus_phone/.test(await p.textContent('.alert-warning')), 'fields: conflict named');
+		await Promise.all([p.waitForNavigation(), p.click('#daSaveFields')]);
+		expect(rule() === 'wh|first:3|SELECT 1|why', 'saved unchanged: ' + rule());
+
+		// a role two administrators have open
+		sql("INSERT INTO zzzzsys_nunext_admin_role (zzzzsys_nunext_admin_role_id, code, name, description, rights, sort_order, updated_at, updated_by) VALUES ('e2emwr', 'e2e_mw', 'Mw', '', '{}', 900, '2026-01-01 00:00:00', 'x')");
+		await open(p, 'index.php?p=adminroles&id=e2emwr');
+		sql("UPDATE zzzzsys_nunext_admin_role SET description = 'theirs', updated_by = 'other_admin' WHERE zzzzsys_nunext_admin_role_id = 'e2emwr'");
+		await p.fill('#name', 'Mine');
+		const save = () => Promise.all([p.waitForNavigation(), p.click('#admForm [data-nu-save], .nuBtnSave[form="admForm"]')]);
+		await save();
+		const desc = () => sql("SELECT CONCAT(name, '|', description) FROM zzzzsys_nunext_admin_role WHERE zzzzsys_nunext_admin_role_id = 'e2emwr'").trim();
+		expect(desc() === 'Mw|theirs' && /other_admin/.test(await p.textContent('.alert-danger')) && await p.inputValue('#name') === 'Mine', 'role not overwritten, entries kept: ' + desc());
+		await save();
+		expect(desc() === 'Mine|', 'second save on purpose: ' + desc());
+
+		// a user who may not get the role: nothing of the page is saved
+		const ben = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_ben'").trim(), pos = () => sql(`SELECT COALESCE(sus_position, '') FROM zzzzsys_user WHERE zzzzsys_user_id = '${ben}'`).trim(), was = pos();
+		await open(p, 'index.php?p=user&id=' + ben);
+		await p.evaluate(() => { const r = document.getElementById('admin_role'), o = new Option('gone', 'gone_role'); r.add(o); r.value = 'gone_role'; if (r.tomselect) { r.tomselect.sync(); r.tomselect.setValue('gone_role'); } const x = document.getElementById('sus_position'); if (x) x.value = 'E2E changed'; });
+		await Promise.all([p.waitForNavigation(), p.evaluate(() => document.getElementById('admin_role').form.requestSubmit())]);
+		expect(pos() === was && await p.locator('#admin_role.is-invalid').count() === 1, 'role refused before anything is saved: ' + pos());
+
+		// deleting: somebody saves the record while Before Delete runs
+		sql("DELETE FROM sample_customer WHERE sample_customer_id LIKE 'e2emw%'; INSERT INTO sample_customer (sample_customer_id, cus_code, cus_name) VALUES ('e2emw1', 'E2EMW1', 'one'), ('e2emw2', 'E2EMW2', 'two')");
+		const hook = (ev, code) => sql(`DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = '${F}_${ev}'; INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_php) VALUES ('${F}_${ev}', '${F}_${ev}', 'e2e', "${code}")`);
+		const del = () => p.evaluate(async (F) => (await fetch('index.php?p=formapi', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': nuNext.csrf},
+			body: JSON.stringify({action: 'delete', form_id: F, record_id: nuNext.recordId || nuNext.record_id || new URL(location.href).searchParams.get('r'), cc_h: nuNext.cc.h})})).json(), F);
+		hook('BD', 'sleep(2);');
+		await open(p, `index.php?p=form&f=${F}&r=e2emw1`);
+		const running = del(); await p.waitForTimeout(900);
+		sql("UPDATE sample_customer SET cus_notes = 'new work' WHERE sample_customer_id = 'e2emw1'");
+		const r1 = await running;
+		expect(r1.ok === false && r1.conflict && r1.conflict.delete && sql("SELECT COUNT(*) FROM sample_customer WHERE sample_customer_id = 'e2emw1'").trim() === '1', 'changed while Before Delete ran: ' + JSON.stringify(r1).slice(0, 300));
+		hook('BD', "nuRunQuery(\\\"UPDATE sample_customer SET cus_notes = 'by the code' WHERE sample_customer_id = '#RECORD_ID#'\\\");");
+		await open(p, `index.php?p=form&f=${F}&r=e2emw2`);
+		const r2 = await del();
+		expect(r2.ok === true && sql("SELECT COUNT(*) FROM sample_customer WHERE sample_customer_id = 'e2emw2'").trim() === '0', 'the form\'s own change is no conflict: ' + JSON.stringify(r2).slice(0, 300));
+	} finally {
+		clean();
+		sql(`DELETE FROM sample_customer WHERE sample_customer_id LIKE 'e2emw%'; DELETE FROM zzzzsys_php WHERE zzzzsys_php_id IN ('${F}_BD', '${F}_BS'); UPDATE zzzzsys_object SET sob_all_access = '${acc}' WHERE zzzzsys_object_id = 'sample_customer_o4'`);
+		sql(`UPDATE zzzzsys_browse SET sbr_json = ${bj === '' ? 'NULL' : `'${bj}'`} WHERE zzzzsys_browse_id = 'sample_customer_b3'`);
+	}
 };

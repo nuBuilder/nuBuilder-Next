@@ -207,7 +207,7 @@ final class NuUserAccess
 		$add($main, true, '');
 		foreach ($rows as [$a, $u]) $add((string)$a, false, (string)$u);
 		$active = array_keys(array_filter($levels, static fn($l) => $l['active']));
-		$out = ['levels' => array_values($levels), 'forms' => [], 'procs' => [], 'reports' => []];
+		$out = ['levels' => array_values($levels), 'forms' => [], 'procs' => [], 'reports' => [], 'failed' => []];      // failed: lists that could not be read – not empty ones
 		if (!$active) return $out;
 		$qm = implode(', ', array_fill(0, count($active), '?'));
 		$code = static fn(string $a) => $levels[$a]['code'];
@@ -229,7 +229,7 @@ final class NuUserAccess
 			$out['forms'][] = $e;
 		}
 		usort($out['forms'], static fn($x, $y) => strcasecmp($x['label'], $y['label']));
-		$list = static function (string $sql) use ($db, $active, $code): array {
+		$list = static function (string $kind, string $sql) use ($db, $active, $code, &$out): array {
 			$o = [];
 			try {
 				foreach ($db->all($sql, $active) as $r) {
@@ -237,13 +237,17 @@ final class NuUserAccess
 					$o[$k] ??= ['id' => $k, 'code' => (string)$r['code'], 'description' => (string)($r['description'] ?? ''), 'levels' => []];
 					$o[$k]['levels'][] = $code((string)$r['a']);
 				}
-			} catch (Throwable $ig) { nu_ignored($ig, 'table missing'); }
+			} catch (Throwable $e) {
+				error_log('nuBuilder Next effective rights, ' . $kind . ': ' . $e->getMessage());
+				$out['failed'][] = $kind;
+				return [];
+			}
 			uasort($o, static fn($x, $y) => strcasecmp($x['code'], $y['code']));
 			return array_values($o);
 		};
-		if ($db->tableExists('zzzzsys_access_php')) $out['procs'] = $list("SELECT p.zzzzsys_php_id AS id, p.sph_code AS code, p.sph_description AS description, x.slp_zzzzsys_access_id AS a
+		if ($db->tableExists('zzzzsys_access_php')) $out['procs'] = $list('procs', "SELECT p.zzzzsys_php_id AS id, p.sph_code AS code, p.sph_description AS description, x.slp_zzzzsys_access_id AS a
 			FROM zzzzsys_access_php x JOIN zzzzsys_php p ON p.zzzzsys_php_id = x.slp_zzzzsys_php_id WHERE x.slp_zzzzsys_access_id IN ($qm)");
-		if ($db->tableExists('zzzzsys_access_report')) $out['reports'] = $list("SELECT r.zzzzsys_report_id AS id, r.sre_code AS code, r.sre_description AS description, x.sre_zzzzsys_access_id AS a
+		if ($db->tableExists('zzzzsys_access_report')) $out['reports'] = $list('reports', "SELECT r.zzzzsys_report_id AS id, r.sre_code AS code, r.sre_description AS description, x.sre_zzzzsys_access_id AS a
 			FROM zzzzsys_access_report x JOIN zzzzsys_report r ON r.zzzzsys_report_id = x.sre_zzzzsys_report_id WHERE x.sre_zzzzsys_access_id IN ($qm)");
 		return $out;
 	}

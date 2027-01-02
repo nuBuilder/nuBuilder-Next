@@ -33,21 +33,24 @@ final class NuInstallPage
 	public static function finish(?array &$S): array
 	{
 		$out = ['imported' => (int)($S['imported'] ?? 0), 'upgraded' => $S['upgraded'] ?? null, 'steps' => [], 'error' => '',
-			'skipped' => (array)($S['skipped'] ?? []), 'skipped_sql' => (array)($S['skipped_sql'] ?? [])];
+			'skipped' => (array)($S['skipped'] ?? []), 'skipped_sql' => (array)($S['skipped_sql'] ?? []), 'changed' => (array)($S['changed'] ?? [])];
+		$existing = ($S['detect']['kind'] ?? '') === 'nubuilder';      // on an existing nuBuilder Forte database (marker file)
 		try {
+			NuInstall::keepPending(['existing' => $existing, 'langs' => array_values((array)($S['opt']['langs'] ?? []))]);
 			NuSchema::allow();
 			NuSchema::create();
-			$existing = ($S['detect']['kind'] ?? '') === 'nubuilder';      // on an existing nuBuilder Forte database (marker file)
-			NuInstall::setOrigin($existing ? 'nubuilder' : 'nunext');   // set up on a new database – step 0014 keeps it
-			// safer defaults for NEW installations (security assessment C2 / K1): records only through the form's list, read-only
-			// and hidden fields never saved from the browser – existing installations keep their settings (the Security check names them)
-			if (!$existing) NuSecurity::save(NuSecurity::NEW_INSTALL);
-			NuWelcome::setLangs((array)($S['opt']['langs'] ?? []), true);   // the welcome e-mail templates only in the chosen languages
+			NuInstall::applyPending();
 			$out['steps'] = NuMigrate::run();
 		} catch (Throwable $e) {
 			$out['error'] = $e->getMessage();
 		}
-		$out['libs'] = NuInstallPage::libs($S);
+		$out['libs'] = $S['libs_result'] ??= NuInstallPage::libs($S);
+		if ($out['error'] !== '') {                       // the page offers "Try again"; else the globeadmin's first sign-in goes on here
+			$out['admin'] = $S['admin']['user'];
+			$S['finish_again'] = true;
+			NuInstall::cleanup(false);
+			return $out;
+		}
 		NuInstall::cleanup();
 		$out['admin'] = $S['admin']['user'];
 		$S = null;

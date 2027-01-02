@@ -83,17 +83,24 @@ final class NuClonerConfig
 		$in['dest_mode'] = $in['dest'] !== '' ? 'existing' : 'new';
 		$in['tabs'] = self::list($row['clo_tabs'] ?? '');
 		$in['objects'] = (string)($row['clo_objects'] ?? '') !== '1';
+		$in['lost'] = [];
+		$x = json_decode((string)($row['clo_json'] ?? ''), true);
+		$x = is_array($x) && is_array($x['nunext'] ?? null) ? $x['nunext'] : [];
 		foreach (['subform' => ['subforms', 'subform_ids', 'clo_subforms_include', 'clo_subforms'], 'iframe' => ['iframes', 'iframe_ids', 'clo_iframe_forms_include', 'clo_iframe_forms']]
 			as $type => [$on, $ids, $colOn, $col]) {
 			$in[$on] = (string)($row[$colOn] ?? '') === '1';
 			$forms = self::list($row[$col] ?? '');
-			$in[$ids] = $forms ? array_keys(array_filter(self::objectForms($in['source'], $type), static fn($f) => in_array($f, $forms, true))) : [];
+			$map = self::objectForms($in['source'], $type);
+			$in[$ids] = $forms ? array_map('strval', array_keys(array_filter($map, static fn($f) => in_array($f, $forms, true)))) : [];
+			// nuBuilder Forte stores the forms; which of two objects with the same form was chosen stands in our part – as long as it still says the same
+			$exact = array_values(array_filter((array)($x['objects'][$type] ?? []), static fn($o) => is_string($o) && isset($map[$o])));
+			if ($exact && !array_diff($forms, array_intersect_key($map, array_flip($exact)))) $in[$ids] = $exact;
+			if ($in[$on] && $forms && !$in[$ids]) { $in[$on] = false; $in['lost'][] = $type; }      // the chosen ones are gone: none, not all of them
 		}
 		$in['dump'] = (string)($row['clo_dump'] ?? '') === '1';
 		$in['keep_pks'] = (string)($row['clo_new_pks'] ?? '1') === '0';
 		$in['notes'] = (string)($row['clo_notes'] ?? '');
-		$x = json_decode((string)($row['clo_json'] ?? ''), true);
-		$x = is_array($x) && is_array($x['nunext'] ?? null) ? $x['nunext'] : [];
+		$in['deep'] = !empty($x['deep']);
 		$in['access'] = !empty($x['access']);
 		$in['replace'] = !empty($x['replace']);
 		$in['refs'] = isset($x['refs']) ? NuClonerRefs::options($x['refs']) : null;                  // null: saved without them – nothing goes along
@@ -117,7 +124,7 @@ final class NuClonerConfig
 		$old = $id !== '' ? self::get($id) : null;
 		$json = json_decode((string)($old['clo_json'] ?? ''), true);
 		if (!is_array($json)) $json = [];
-		$json['nunext'] = ['access' => (bool)$in['access'], 'replace' => (bool)$in['replace'], 'refs' => NuClonerRefs::options($in['refs'] ?? []), 'target' => in_array($in['target'] ?? '', ['mysql', 'sqlsrv'], true) ? $in['target'] : nu_db()->type];
+		$json['nunext'] = ['access' => (bool)$in['access'], 'deep' => !empty($in['deep']), 'objects' => ['subform' => array_values($in['subform_ids']), 'iframe' => array_values($in['iframe_ids'])], 'replace' => (bool)$in['replace'], 'refs' => NuClonerRefs::options($in['refs'] ?? []), 'target' => in_array($in['target'] ?? '', ['mysql', 'sqlsrv'], true) ? $in['target'] : nu_db()->type];
 		$row = [
 			'clo_form_source' => (string)$in['source'], 'clo_form_dest' => $in['dest_mode'] === 'existing' ? (string)$in['dest'] : '',
 			'clo_tabs' => $in['tabs'] ? json_encode(array_values($in['tabs']), JSON_UNESCAPED_UNICODE) : '',

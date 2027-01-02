@@ -47,9 +47,26 @@ final class NuHash
 	public static function base(): array
 	{
 		static $base = null;
-		if ($base !== null) return $base;
+		return $base ??= self::baseOf(NuAuth::user(), NuUserFields::mine());
+	}
 
-		$u = NuAuth::user();
+	/** The hash without a form as another user would have it (preview of the data access). */
+	public static function plainFor(string $userId): array
+	{
+		static $keep = [];
+		if (isset($keep[$userId])) return $keep[$userId];
+		$r = NuAuth::userRow($userId) ?? [];
+		$name = trim(trim((string)($r['sus_first_name'] ?? '')) . ' ' . trim((string)($r['sus_last_name'] ?? '')));
+		$u = ['id' => $userId, 'globeadmin' => false, 'login' => (string)($r['sus_login_name'] ?? ''), 'display' => $name !== '' ? $name : (string)($r['sus_name'] ?? ''),
+			'email' => (string)($r['sus_email'] ?? ''), 'access_id' => (string)($r['sus_zzzzsys_access_id'] ?? '')];
+		$h = ['SESSION_ID' => '', 'DEV_MODE' => '0'] + self::baseOf($u, NuUserFields::values($userId)) + self::now()
+			+ ['FORM_ID' => '', 'FORM_CODE' => '', 'RECORD_ID' => '', 'NEW_RECORD' => '0', 'TABLE_ID' => self::tableId()];
+		return $keep[$userId] = $h + self::lowerAliases('', '', $h);
+	}
+
+	/** User part for a user. @param array<string, mixed> $u as NuAuth::user() @param array<string, string> $own custom user fields */
+	private static function baseOf(array $u, array $own): array
+	{
 		$h = [
 			'USER_ID' => $u['id'], 'LOGIN_NAME' => $u['login'], 'USER_LOGIN' => $u['login'], 'USER_NAME' => $u['display'], 'USER_EMAIL' => $u['email'],
 			'SESSION_ID' => self::sessionId(),
@@ -82,11 +99,11 @@ final class NuHash
 			if (array_key_exists('sus_name', $row)) $h['USER_NAME'] = (string)$row['sus_name'];   // nuBuilder: sus_name, not first + last name
 		}
 		// custom user fields: #USER_<CODE># – empty for the globeadmin (no user record)
-		foreach (NuUserFields::mine() + array_map(static fn() => '', NuUserFields::all()) as $code => $val) {
+		foreach ($own + array_map(static fn() => '', NuUserFields::all()) as $code => $val) {
 			$k = 'USER_' . strtoupper((string)$code);
 			if (!isset($h[$k])) $h[$k] = (string)$val;
 		}
-		return $base = $h;
+		return $h;
 	}
 
 	/** Variables offered by the code editor's "#" menu, grouped and described in the reader's language. */

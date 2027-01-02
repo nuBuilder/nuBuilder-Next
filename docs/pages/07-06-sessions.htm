@@ -11,7 +11,18 @@
 <li><strong>Sign out all others</strong> ends every nuBuilder Next session except your own; <strong>Sign out everyone (incl. me)</strong> ends your own session too, and you sign in again. Both ask first and are logged (<em>All sessions ended</em>). nuBuilder Forte's own sessions are not touched.</li>
 <li>The (i) next to the title shows the current timeouts. Sessions without activity for longer than <code>$nuConfigSessionTimeout</code> (globeadmin: <code>$nuConfigSessionTimeoutGlobeadmin</code>) disappear.</li>
 <li>The second list shows nuBuilder Forte's sessions (<code>zzzzsys_session</code>) for information – folded, with their number; click its title to open it. They are ended in nuBuilder Forte.</li>
+<li><strong>Last activity</strong> is the last thing the user did. A page that is only open looks for new notifications in the background; that does not count, for this list and for the session timeout.</li>
 </ul>
+	<div class="doc-sub">
+	<h3 id="sessions-ends">What ends what</h3>
+	<ul>
+	<li><strong>Sign out</strong> ends this browser's session. A device trusted for the two-step login stays trusted, and a nuBuilder Forte session stays open – with the shared login it signs the user in again.</li>
+	<li><strong>End session</strong> here does the same for another browser. To keep somebody out, also change the password or let the user expire.</li>
+	<li><strong>Remembered devices</strong> (<a href="#security">Security</a>, or the user form) only remember the second step for the number of days set; the password is asked every time. Removing one does not end a session.</li>
+	<li><strong>Closing the browser</strong> ends the session too; the session timeout ends it after the time without activity.</li>
+	<li><strong>A new password</strong> ends the user's other sessions.</li>
+	</ul>
+	</div>
 	<p class="doc-see">See also: <a href="#sessions-arch">Sessions and sign-in flow</a></p>
 	<details class="doc-src" data-doc="admin"><summary>Relevant source files</summary><ul><li><code>core/nusessions.php</code></li></ul></details>
 </section>

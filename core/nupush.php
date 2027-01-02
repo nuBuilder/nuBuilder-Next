@@ -74,10 +74,13 @@ final class NuPush
 	}
 
 	/** A test copy of this database must not reach the phones of real users (App cloner). */
-	public static function markCopy(NuDB $target): void
+	public static function markCopy(NuDB $target): int
 	{
+		if (!$target->tableExists('zzzzsys_nunext_setting')) return 0;
+		$n = $target->tableExists(self::T) ? (int)$target->value('SELECT COUNT(*) FROM ' . self::T) : 0;
 		if ($target->tableExists(self::T)) $target->run('DELETE FROM ' . self::T);
 		$target->run("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = ?", [self::SETTING]);
+		return $n;
 	}
 
 	// ================================================================= devices

@@ -84,7 +84,7 @@ final class NuHousekeeping
 		$step('files', static function (): int {
 			$n = 0;
 			$old = time() - 86400;
-			$globs = [NU_ROOT . '/temp/*', NU_ROOT . '/temp/tcpdf/__tcpdf_*', NuUpdate::backupDir() . '/upload-*.zip', NuUpdate::backupDir() . '/nuconfig-check-*.php'];   // TCPDF's leftovers
+			$globs = [NU_ROOT . '/temp/*', NU_ROOT . '/temp/tcpdf/__tcpdf_*', NuUpdate::backupDir() . '/upload-*.zip', NuUpdate::backupDir() . '/nuconfig-check-*.php', NU_ROOT . '/nuconfig-tmp-*.php'];   // TCPDF's leftovers
 			foreach ($globs as $g) {
 				foreach (glob($g) ?: [] as $f) {
 					if (!is_file($f) || in_array(basename($f), ['.htaccess', 'index.html'], true)) continue;

@@ -76,6 +76,7 @@
 		return false;
 	}
 
+	var button = false;                                       // a passkey button was used on this page
 	var conditional = null;                                   // AbortController of the passkey offer in the user name field
 
 	function getOpts(o) {
@@ -88,6 +89,7 @@
 		var kind = btn.getAttribute('data-nu-pk'), url = btn.getAttribute('data-url');
 		showError(btn, '');
 		if (!supported) { showError(btn, btn.getAttribute('data-t-unsupported')); return; }
+		button = true;                                   // the autofill offer does not start any more, also when its options are still on the way
 		if (conditional) { conditional.abort(); conditional = null; }
 		busy(btn, true);
 		var prefix = kind === 'add' ? 'reg' : (kind === '2fa' ? 'twofa' : kind);
@@ -160,7 +162,7 @@
 		PublicKeyCredential.isConditionalMediationAvailable().then(function (ok) {
 			if (!ok) return null;
 			return post(url, 'login_options').then(function (r) {
-				if (!r || !r.ok || !r.options) return null;
+				if (!r || !r.ok || !r.options || button) return null;
 				conditional = new AbortController();
 				return navigator.credentials.get({publicKey: getOpts(r.options), mediation: 'conditional', signal: conditional.signal});
 			});

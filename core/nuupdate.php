@@ -163,11 +163,13 @@ final class NuUpdate
 		if ($cfg !== '') $f = rtrim($cfg, '/\\') . '/maintenance.json';
 		if (!is_file($f)) return null;
 		$d = json_decode((string)@file_get_contents($f), true);
+		if (is_array($d) && !empty($d['hold'])) return $d;       // a database step failed: until it succeeds or the globeadmin ends it
 		if (!is_array($d) || (int)($d['until'] ?? 0) < time()) { @unlink($f); return null; }
 		// an update that is complete (new code running, its manifest written last) but whose "finish" step did not run – e.g. the
-		// update logged the globeadmin out and the session lost it: end maintenance mode instead of waiting for the time-out
+		// update logged the globeadmin out and the session lost it: end maintenance mode instead of waiting for the time-out – once the
+		// database steps of the new version are done
 		if (preg_match('/^update .* → (\S+)$/u', (string)($d['reason'] ?? ''), $m) && $m[1] === NU_VERSION
-			&& (string)(self::installedManifest()['version'] ?? '') === NU_VERSION) {
+			&& (string)(self::installedManifest()['version'] ?? '') === NU_VERSION && !NuMigrate::pending()) {
 			@unlink($f);
 			return null;
 		}
@@ -180,9 +182,36 @@ final class NuUpdate
 			'by' => (string)(NuAuth::currentRaw()['login'] ?? '')]));
 	}
 
-	public static function maintenanceOff(): void
+	/** Ends maintenance mode – not while a database step of an update has failed, except $force (the button of the update page). */
+	public static function maintenanceOff(bool $force = false): void
 	{
-		@unlink(self::flagFile());
+		if ($force || empty(self::flag()['hold'])) @unlink(self::flagFile());
+	}
+
+	/** @return array<string, mixed> the flag as it is in the file, [] = none */
+	private static function flag(): array
+	{
+		$f = self::flagFile();
+		$d = is_file($f) ? json_decode((string)@file_get_contents($f), true) : null;
+		return is_array($d) ? $d : [];
+	}
+
+	/**
+	 * A database step failed (NuMigrate::run): new code would work on old tables, so maintenance mode stays on until the steps are
+	 * through. Only when it is on ($start false) – a failed step outside an update is logged, nobody is locked out for it.
+	 */
+	public static function hold(string $step, string $error, bool $start = false): void
+	{
+		$d = self::flag();
+		if (!$d && !$start) return;
+		file_put_contents(self::flagFile(), json_encode(['hold' => true, 'step' => $step, 'error' => mb_substr($error, 0, 1000)] + $d
+			+ ['since' => time(), 'until' => time() + self::MAINTENANCE_MINUTES * 60, 'reason' => 'update', 'by' => ''], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+	}
+
+	/** All database steps are through: a hold ends with them. */
+	public static function release(): void
+	{
+		if (!empty(self::flag()['hold'])) @unlink(self::flagFile());
 	}
 
 	// ------------------------------------------------------------------ checks
@@ -428,14 +457,16 @@ final class NuUpdate
 	 * Installs a checked package. Returns the backup file name. The database steps run on the next request (new code).
 	 * @throws RuntimeException with a readable message; files are restored from the backup when copying failed half-way
 	 */
-	public static function install(string $zipFile, array $info, string $sqlScope = 'none', bool $withoutLogs = true, bool $withPages = false): string
+	public static function install(string $zipFile, array $info, string $sqlScope = 'none', bool $withoutLogs = true, bool $withPages = false, bool $strict = false): string
 	{
 		nu_time_limit($sqlScope === 'none' ? 300 : 0);
 		$m = $info['manifest'];
 		self::requireWritable($m);
 		$stage = self::stage($zipFile, $info);
 		try {
-			$backup = self::backup('update to ' . $m['version'], $sqlScope, $withoutLogs, $withPages);
+			$backup = $strict && $sqlScope !== 'none' ? self::safetyBackup('update to ' . $m['version'], $sqlScope, 'dbr_err_backup')    // the database is deleted next
+				: self::backup('update to ' . $m['version'], $sqlScope, $withoutLogs, $withPages);
+			self::checkBackup(self::backupDir() . '/' . $backup);          // the way back must be there before the first file is replaced
 			self::maintenanceOn('update ' . NU_VERSION . ' → ' . $m['version']);
 			$old = self::installedManifest();
 			try {
@@ -476,8 +507,8 @@ final class NuUpdate
 				$files = $info['manifest']['files'];                          // a source map comment whose map is not delivered
 				if (($x = NuLibs::stripSourceMap((string)$rel, $data, static fn($r) => isset($files[$r]))) !== null) $data = $x;
 				$dest = $stage . '/' . $rel;
-				if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0700, true);
-				file_put_contents($dest, $data);
+				if (!is_dir(dirname($dest))) @mkdir(dirname($dest), 0700, true);
+				if (@file_put_contents($dest, $data) !== strlen($data)) throw new RuntimeException(t('upd_err_stage'));      // disk full …
 			}
 		} catch (Throwable $e) {
 			self::rmTree($stage);
@@ -494,7 +525,7 @@ final class NuUpdate
 		$dest = NU_ROOT . '/' . $rel;
 		if (!is_dir(dirname($dest)) && !@mkdir(dirname($dest), 0775, true)) throw new RuntimeException(t('upd_err_write', $rel));
 		$tmp = $dest . '.nunew';
-		if (@copy($src, $tmp) === false) { @unlink($tmp); throw new RuntimeException(t('upd_err_write', $rel)); }
+		if (@copy($src, $tmp) === false || @filesize($tmp) !== @filesize($src)) { @unlink($tmp); throw new RuntimeException(t('upd_err_write', $rel)); }
 		if (!@rename($tmp, $dest)) {                     // Windows: rename does not replace
 			@unlink($dest);
 			if (!@rename($tmp, $dest)) { @unlink($tmp); throw new RuntimeException(t('upd_err_write', $rel)); }
@@ -620,6 +651,7 @@ final class NuUpdate
 					$z->addFile($fileCopy, self::DB_FILE_ENTRY);
 					$tmpJson[] = $fileCopy;
 					$sql['file'] = (int)filesize($fileCopy);
+					$sql['file_counts'] = NuSqlDump::fileCounts($fileCopy);   // the copy is made after the dump: its own numbers
 				} catch (Throwable $e) {
 					if (is_file($fileCopy)) @unlink($fileCopy);
 					error_log('nuBuilder Next backup: SQLite file copy left out – ' . $e->getMessage());
@@ -638,6 +670,31 @@ final class NuUpdate
 			if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
 		}
 		if (self::$lastSql !== null) self::pruneSql();
+		return $name;
+	}
+
+	/**
+	 * A backup before something is deleted: only when its database part can really be put back – complete, in the zip, with its end line.
+	 * Else an error (text $errKey with the reason), and the caller has changed nothing yet. @return string the backup's name
+	 */
+	public static function safetyBackup(string $reason, string $scope, string $errKey): string
+	{
+		$name = self::backup($reason, $scope, false);
+		$why = '';
+		if (self::$lastSql === null) $why = '–';
+		elseif (empty(self::$lastSql['complete'])) $why = (string)(self::$lastSql['error'] ?? '') ?: '?';
+		else {
+			$tmp = '';
+			try {
+				$tmp = NuSqlDump::extract(self::backupDir() . '/' . $name);
+				if (!NuSqlDump::complete($tmp)) $why = '?';
+			} catch (Throwable $e) {
+				$why = $e->getMessage();
+			} finally {
+				if ($tmp !== '') @unlink($tmp);
+			}
+		}
+		if ($why !== '') throw new RuntimeException(t($errKey, $why . ' (' . $name . ')'));
 		return $name;
 	}
 
@@ -730,8 +787,9 @@ final class NuUpdate
 	}
 
 	/**
-	 * Older backups lose their SQL dump: only the newest keepSql() backups with a dump keep it (the program files stay, so they can
-	 * still be rolled back). @return int number of dumps removed
+	 * Older backups lose their SQL dump: only the newest keepSql() backups with a complete dump keep it (the program files stay, so they
+	 * can still be rolled back), and always the newest one of the whole database. A failed dump counts for nothing and goes as soon as a
+	 * complete one was made after it. @return int number of dumps removed
 	 */
 	public static function pruneSql(): int
 	{
@@ -739,7 +797,12 @@ final class NuUpdate
 		if ($keep === 0) return 0;
 		$n = 0;
 		$with = array_values(array_filter(self::backups(), static fn($b) => !empty($b['sql']) && empty($b['sql']['removed'])));
-		foreach (array_slice($with, $keep) as $b) {
+		$good = array_values(array_filter($with, static fn($b) => !empty($b['sql']['complete'])));
+		$stay = array_column(array_slice($good, 0, $keep), 'name');
+		if (($full = self::newestFull($good)) !== null) $stay[] = $full;
+		$at = array_search($good[0]['name'] ?? '', array_column($with, 'name'), true);      // newer than the newest complete one: failed ones to look at
+		foreach ($with as $i => $b) {
+			if (in_array($b['name'], $stay, true) || $at === false || $i < $at) continue;
 			$f = self::backupPath($b['name']);
 			$z = new ZipArchive();
 			if (!$f || $z->open($f) !== true) continue;
@@ -753,6 +816,13 @@ final class NuUpdate
 			@chmod($f, 0600);
 		}
 		return $n;
+	}
+
+	/** The newest backup with a complete dump of the whole database. @param list<array<string, mixed>> $all newest first */
+	private static function newestFull(array $all): ?string
+	{
+		foreach ($all as $b) if (!empty($b['sql']['complete']) && empty($b['sql']['removed']) && ($b['sql']['scope'] ?? '') === 'all') return (string)$b['name'];
+		return null;
 	}
 
 	private static function nunextTables(): array
@@ -795,13 +865,14 @@ final class NuUpdate
 
 	/**
 	 * Backups that are never deleted by "Delete selected" or the clean-up rule: the newest backup (the way back from the last update)
-	 * and the newest safety backup made before a roll back. Deleting one by one with its own button still works. @return array<string, string> name => reason key
+	 * the newest one with the whole database, and the newest safety backup made before a roll back. Deleting one by one with its own button still works. @return array<string, string> name => reason key
 	 */
 	public static function protectedBackups(?array $all = null): array
 	{
 		$all ??= self::backups();
 		$out = [];
 		if ($all) $out[$all[0]['name']] = 'upd_bk_prot_newest';
+		if (($full = self::newestFull($all)) !== null) $out[$full] ??= 'upd_bk_prot_full';
 		foreach ($all as $b) {
 			if (str_starts_with($b['reason'], 'before rollback')) { $out[$b['name']] ??= 'upd_bk_prot_safety'; break; }
 		}
@@ -878,31 +949,75 @@ final class NuUpdate
 		return $plan ? count(self::deleteBackups(array_column($plan, 'name'), 'auto')['deleted']) : 0;
 	}
 
-	/** Program files of a backup back in place; files of the current version that the backup does not have are removed. */
+	/** Every program file the backup names is in it, complete. */
+	private static function checkBackup(string $backupFile): void
+	{
+		$z = new ZipArchive();
+		if ($z->open($backupFile) !== true) throw new RuntimeException(t('upd_err_zip'));
+		try {
+			$meta = json_decode((string)$z->getFromName('backup.json'), true);
+			if (!is_array($meta) || ($meta['product'] ?? '') !== 'nuNext') throw new RuntimeException(t('upd_err_backup_invalid'));
+			foreach ((array)$meta['files'] as $rel) {
+				$st = $z->statName('files/' . $rel);
+				if ($st === false || (is_file(NU_ROOT . '/' . $rel) && (int)$st['size'] !== (int)filesize(NU_ROOT . '/' . $rel))) throw new RuntimeException(t('upd_err_backup_file', (string)$rel));
+			}
+		} finally {
+			$z->close();
+		}
+	}
+
+	/** Code of the exception when files of two versions are mixed: the files before could not be put back either. */
+	public const MIXED = 2;
+
+	/**
+	 * Program files of a backup back in place; files of the current version that the backup does not have are removed. All or nothing:
+	 * every file is read and checked before the first one is replaced, and when one cannot be written the replaced ones are put back.
+	 */
 	public static function restoreFiles(string $backupFile, ?array $current = null): array
 	{
 		$z = new ZipArchive();
 		if ($z->open($backupFile) !== true) throw new RuntimeException(t('upd_err_zip'));
 		$meta = json_decode((string)$z->getFromName('backup.json'), true);
 		if (!is_array($meta) || ($meta['product'] ?? '') !== 'nuNext') { $z->close(); throw new RuntimeException(t('upd_err_backup_invalid')); }
-		$keep = array_flip((array)$meta['files']);
+		$keep = array_flip(array_map('strval', (array)$meta['files']));
 		$current ??= self::installedManifest();
 		$stage = rtrim(sys_get_temp_dir(), '/\\') . '/nunext-restore-' . bin2hex(random_bytes(6));
-		mkdir($stage, 0700, true);
+		if (!@mkdir($stage . '/new', 0700, true) || !@mkdir($stage . '/old', 0700, true)) { $z->close(); throw new RuntimeException(t('upd_err_stage')); }
+		$save = static function (string $file, string $data): void {
+			if (!is_dir(dirname($file))) @mkdir(dirname($file), 0700, true);
+			if (@file_put_contents($file, $data) !== strlen($data)) throw new RuntimeException(t('upd_err_stage'));
+		};
+		$same = static fn(string $a, string $b): bool => is_file($a) && is_file($b) && @hash_file('sha256', $a) === @hash_file('sha256', $b);
 		try {
-			foreach ((array)$meta['files'] as $rel) {
+			$todo = [];
+			foreach (array_keys($keep) as $rel) {
 				$rel = (string)$rel;
 				if (!self::safePath($rel) || self::isProtected($rel)) continue;
-				$data = $z->getFromName('files/' . $rel);
-				if ($data === false) continue;
-				if (!is_dir(dirname($stage . '/' . $rel))) mkdir(dirname($stage . '/' . $rel), 0700, true);
-				file_put_contents($stage . '/' . $rel, $data);
-			}
-			foreach ((array)$meta['files'] as $rel) {
-				$src = $stage . '/' . $rel;
-				$dest = NU_ROOT . '/' . $rel;
+				$data = $z->getFromName('files/' . $rel);                          // false: missing, or its checksum is wrong
+				if ($data === false) throw new RuntimeException(t('upd_err_backup_file', $rel));
+				$save($stage . '/new/' . $rel, $data);
 				// a file that is as in the backup is left alone: after a failed update the folder that could not be written has only such files
-				if (is_file($src) && !(is_file($dest) && @hash_file('sha256', $dest) === hash_file('sha256', $src))) self::put($src, (string)$rel);
+				if (!$same($stage . '/new/' . $rel, NU_ROOT . '/' . $rel)) $todo[] = $rel;
+			}
+			self::requireWritable(['files' => array_flip($todo)]);
+			$done = [];
+			try {
+				foreach ($todo as $rel) {
+					$now = NU_ROOT . '/' . $rel;
+					if (is_file($now)) $save($stage . '/old/' . $rel, (string)file_get_contents($now));
+					$done[] = $rel;
+					self::put($stage . '/new/' . $rel, $rel);
+				}
+			} catch (Throwable $e) {
+				try {
+					foreach ($done as $rel) {
+						if (is_file($stage . '/old/' . $rel)) { if (!$same($stage . '/old/' . $rel, NU_ROOT . '/' . $rel)) self::put($stage . '/old/' . $rel, $rel); }
+						elseif (is_file(NU_ROOT . '/' . $rel)) @unlink(NU_ROOT . '/' . $rel);
+					}
+				} catch (Throwable $e2) {
+					throw new RuntimeException(t('upd_rollback_mixed', $e->getMessage(), $e2->getMessage()), self::MIXED, $e);
+				}
+				throw new RuntimeException(t('upd_rollback_undone', $e->getMessage()), 0, $e);
 			}
 			$removed = [];
 			foreach (array_keys((array)($current['files'] ?? [])) as $rel) {
@@ -1158,6 +1273,16 @@ final class NuMigrate
 		NuDDL::ensureTable(self::TABLE, [self::TABLE . '_id' => 'text:50', 'applied_at' => 'datetime', 'version' => 'text:20', 'description' => 'text:255']);
 	}
 
+	/** Steps of this version that are not applied yet. @return list<string> */
+	public static function pending(): array
+	{
+		try {
+			if (!nu_db()->tableExists(self::TABLE)) return [];                     // not set up yet: nothing to wait for
+			$done = array_map('strval', array_column(nu_db()->all('SELECT ' . self::TABLE . '_id AS id FROM ' . self::TABLE), 'id'));
+			return array_values(array_diff(array_map('strval', array_keys(self::steps())), $done));
+		} catch (Throwable $ig) { nu_ignored($ig, 'database not reachable'); return []; }
+	}
+
 	/** @return array<int, array{id: string, description: string, applied: ?string, version: ?string}> */
 	public static function status(): array
 	{
@@ -1218,6 +1343,19 @@ final class NuMigrate
 	/** Runs the steps not applied yet. @return string[] ids applied now */
 	public static function run(): array
 	{
+		// one request at a time: the update page and a user's page would both start the same step
+		$lock = @fopen(NuUpdate::backupDir() . '/.migrate.lock', 'c');
+		if ($lock) for ($i = 0; $i < 600 && !flock($lock, LOCK_EX | LOCK_NB); $i++) usleep(100000);
+		try {
+			return self::apply();
+		} finally {
+			if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
+		}
+	}
+
+	/** @return list<string> */
+	private static function apply(): array
+	{
 		self::ensureTable();
 		$db = nu_db();
 		$done = array_flip(array_map('strval', array_column($db->all('SELECT ' . self::TABLE . '_id AS id FROM ' . self::TABLE), 'id')));
@@ -1225,11 +1363,17 @@ final class NuMigrate
 		$applied = [];
 		foreach (self::steps() as $id => [$desc, $fn]) {
 			if (isset($done[$id])) continue;
-			$fn();
+			try {
+				$fn();
+			} catch (Throwable $e) {
+				NuUpdate::hold((string)$id, $e->getMessage());
+				throw new RuntimeException($id . ': ' . $e->getMessage(), 0, $e);
+			}
 			$db->insert(self::TABLE, [self::TABLE . '_id' => $id, 'applied_at' => date('Y-m-d H:i:s'),
 				'version' => NU_VERSION, 'description' => mb_substr($desc, 0, 255)]);
 			$applied[] = $id;
 		}
+		NuUpdate::release();
 		// checked with every run (installation, each update), not only once: a database without it gets nuBuilder Forte's User Home
 		if (!in_array('0026-user-home', $applied, true)) {
 			try { NuUserHome::ensure(); } catch (Throwable $e) { error_log('nuBuilder Next User Home: ' . $e->getMessage()); }

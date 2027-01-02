@@ -48,7 +48,7 @@
 	}
 
 	// ------------------------------------------------------------------ model
-	function blank() { return {name: '', source: 'table', table: '', columns: [], where: {m: 'all', c: []}, sort: [], sql: '', select: '', reimport: false}; }
+	function blank() { return {name: '', source: 'table', table: '', columns: [], none: false, where: {m: 'all', c: []}, sort: [], sql: '', select: '', reimport: false}; }
 	function label(d, i) { return d.name || (d.source === 'table' ? d.table : '') || (T.dxp_dataset + ' ' + (i + 1)); }
 	function dirty() {
 		hidden.value = JSON.stringify(ds);
@@ -143,7 +143,7 @@
 			if (window.nuListSelects) window.nuListSelects(wrap);
 			if (ro) sel.disabled = true;
 			sel.addEventListener('change', function () {
-				d.table = sel.value; d.columns = []; d.where = {m: 'all', c: []}; d.sort = [];
+				d.table = sel.value; d.columns = []; d.none = false; d.where = {m: 'all', c: []}; d.sort = [];
 				dirty(); renderTabs(); loadCols();
 			});
 			loadCols();
@@ -175,10 +175,10 @@
 		var byName = {};
 		cols.forEach(function (c) { byName[c.name] = c; });
 		var rows = [];
-		d.columns.forEach(function (c) { if (byName[c.col]) rows.push({on: true, col: c.col, head: c.head || '', fmt: c.fmt || '', meta: byName[c.col]}); });
+		d.columns.forEach(function (c) { rows.push({on: true, col: c.col, head: c.head || '', fmt: c.fmt || '', gone: !byName[c.col], meta: byName[c.col] || {kind: 'text'}}); });
 		var seen = {};
 		rows.forEach(function (r) { seen[r.col] = true; });
-		var none = !d.columns.length;
+		var none = !d.columns.length && !d.none;              // nothing chosen yet = every column; "none ticked" is stored as such
 		cols.forEach(function (c) { if (!seen[c.name]) rows.push({on: none && !c.secret, col: c.name, head: '', fmt: '', meta: c}); });
 		var card = el('div', {class: 'mb-3'});
 		var top = el('div', {class: 'd-flex align-items-center gap-2 mb-1'},
@@ -186,7 +186,7 @@
 		if (!ro) {
 			var all = el('button', {type: 'button', class: 'btn btn-link btn-sm p-0', id: 'dxpColsAll', text: T.dxp_all_cols});
 			var nn = el('button', {type: 'button', class: 'btn btn-link btn-sm p-0', id: 'dxpColsNone', text: T.dxp_none_cols});
-			all.addEventListener('click', function () { rows.forEach(function (r) { r.on = true; }); store(); draw(); });
+			all.addEventListener('click', function () { rows.forEach(function (r) { r.on = !r.gone; }); store(); draw(); });
 			nn.addEventListener('click', function () { rows.forEach(function (r) { r.on = false; }); store(); draw(); });
 			top.appendChild(el('span', {class: 'ms-auto'})); top.appendChild(all); top.appendChild(nn);
 		}
@@ -199,20 +199,23 @@
 		body.appendChild(card);
 		function store() {
 			d.columns = rows.filter(function (r) { return r.on; }).map(function (r) { return {col: r.col, head: r.head, fmt: r.fmt}; });
+			d.none = !d.columns.length;
 			// "all ticked, nothing renamed, nothing formatted, natural order" = the empty list (every column); keep it explicit otherwise
 			dirty();
 			var n = rows.filter(function (r) { return r.on; }).length;
 			$('#dxpColCount').textContent = n + ' / ' + rows.length;
 		}
+		function cls(r) { return (r.gone ? 'table-warning' : '') + (r.on ? '' : ' text-body-secondary'); }
 		function draw() {
 			tbody.innerHTML = '';
 			rows.forEach(function (r, idx) {
-				var tr = el('tr', {'data-col': r.col, class: r.on ? '' : 'text-body-secondary'});
+				var tr = el('tr', {'data-col': r.col, class: cls(r)});
 				var chk = el('input', {class: 'form-check-input dxpColOn', type: 'checkbox', 'aria-label': r.col});
 				chk.checked = r.on; chk.disabled = ro;
-				chk.addEventListener('change', function () { r.on = chk.checked; store(); tr.className = r.on ? '' : 'text-body-secondary'; });
+				chk.addEventListener('change', function () { r.on = chk.checked; store(); tr.className = cls(r); });
 				tr.appendChild(el('td', {class: 'text-center'}, [chk]));
 				var nameCell = el('td', {class: 'font-monospace small text-nowrap'}, [r.col]);
+				if (r.gone) nameCell.appendChild(goneBadge());
 				if (r.meta.pk) nameCell.appendChild(el('span', {class: 'badge text-bg-primary ms-1', text: T.dxp_pk}));
 				if (r.meta.secret) nameCell.appendChild(el('i', {class: 'bi bi-lock ms-1 text-warning', title: T.dxp_secret, 'aria-label': T.dxp_secret, role: 'img'}));
 				nameCell.appendChild(el('span', {class: 'badge text-bg-light ms-1 fw-normal', text: T['kind_' + r.meta.kind] || r.meta.kind}));
@@ -237,6 +240,12 @@
 			$('#dxpColCount').textContent = rows.filter(function (r) { return r.on; }).length + ' / ' + rows.length;
 		}
 		draw();
+	}
+
+	/** Marks what the export still names but the table or query no longer has: to be taken out, the export stops until then. */
+	function goneBadge() { return el('span', {class: 'badge text-bg-warning ms-1 dxpGone', text: T.dxp_gone}); }
+	function goneOption(sel, cols, name) {
+		if (name && !cols.some(function (x) { return x.name === name; })) sel.appendChild(el('option', {value: name, text: name + ' – ' + T.dxp_gone}));
 	}
 
 	/** Format select: by type / the kind's suggestions / custom text. */
@@ -281,15 +290,21 @@
 				var row = el('div', {class: 'row g-1 mb-1 dxpCond'});
 				var cs = el('select', {class: 'form-select form-select-sm dxpCondCol', 'aria-label': T.dxp_column});
 				cols.forEach(function (x) { cs.appendChild(el('option', {value: x.name, text: x.name})); });
+				goneOption(cs, cols, c[0]);
 				cs.value = c[0];
 				var os = el('select', {class: 'form-select form-select-sm dxpCondOp', 'aria-label': T.dxp_type});
 				var v1 = el('input', {class: 'form-control form-control-sm dxpCondV1', value: c[2]});
 				var v2 = el('input', {class: 'form-control form-control-sm dxpCondV2', value: c[3]});
+				var stored = c[1];
 				function ops() {
 					var k = kindOf(cs.value);
 					os.innerHTML = '';
 					(D.ops[k] || D.ops.text).forEach(function (o) { os.appendChild(el('option', {value: o, text: T['op_' + o]})); });
-					if ([].slice.call(os.options).some(function (o) { return o.value === c[1]; })) os.value = c[1]; else { os.value = os.options[0].value; c[1] = os.value; }
+					if ([].slice.call(os.options).some(function (o) { return o.value === c[1]; })) os.value = c[1]; else if (cols.some(function (x) { return x.name === cs.value; })) {
+						// stored for a column of another type: shown, not exchanged for something else on the quiet
+						if (stored && stored === c[1]) { os.appendChild(el('option', {value: c[1], text: T['op_' + c[1]] + ' – ' + T.dxp_gone})); os.value = c[1]; }
+						else { os.value = os.options[0].value; c[1] = os.value; }
+					}
 					vis();
 				}
 				function vis() {
@@ -297,7 +312,7 @@
 					v1.hidden = noVal; v2.hidden = os.value !== 'between';
 					if (os.value === 'in') v1.placeholder = 'a, b, c'; else v1.placeholder = '';
 				}
-				cs.addEventListener('change', function () { c[0] = cs.value; ops(); dirty(); });
+				cs.addEventListener('change', function () { c[0] = cs.value; stored = ''; ops(); dirty(); });
 				os.addEventListener('change', function () { c[1] = os.value; vis(); dirty(); });
 				v1.addEventListener('input', function () { c[2] = v1.value; dirty(); });
 				v2.addEventListener('input', function () { c[3] = v2.value; dirty(); });
@@ -333,6 +348,7 @@
 				var row = el('div', {class: 'row g-1 mb-1 dxpSort'});
 				var cs = el('select', {class: 'form-select form-select-sm dxpSortCol', 'aria-label': T.dxp_column});
 				cols.forEach(function (x) { cs.appendChild(el('option', {value: x.name, text: x.name})); });
+				goneOption(cs, cols, s[0]);
 				cs.value = s[0];
 				var dir = el('select', {class: 'form-select form-select-sm dxpSortDir', 'aria-label': T.dxp_sort});
 				dir.appendChild(el('option', {value: 'asc', text: T.dxp_asc})); dir.appendChild(el('option', {value: 'desc', text: T.dxp_desc}));
@@ -368,7 +384,7 @@
 				sel.classList.add('nuListTomSelect');
 				if (window.nuListSelects) window.nuListSelects(wrap);
 				if (ro) sel.disabled = true;
-				sel.addEventListener('change', function () { d.select = sel.value; d.columns = []; dirty(); renderTabs(); colsHost.innerHTML = ''; });
+				sel.addEventListener('change', function () { d.select = sel.value; d.columns = []; d.none = false; dirty(); renderTabs(); colsHost.innerHTML = ''; });
 			});
 		} else {
 			var ta = el('textarea', {class: 'form-control dxpSql', id: 'dxpSql_' + cur, rows: 8, spellcheck: 'false'});
@@ -408,18 +424,19 @@
 		hostEl.innerHTML = '';
 		var byName = {};
 		d.columns.forEach(function (c) { byName[c.col] = c; });
-		var rows = cols.map(function (c) { var s = byName[c.col]; return {col: c.col, head: s ? s.head : '', fmt: s ? s.fmt : '', kind: c.kind || 'text', on: !d.columns.length || !!s}; });
+		var rows = cols.map(function (c) { var s = byName[c.col]; return {col: c.col, head: s ? s.head : '', fmt: s ? s.fmt : '', kind: c.kind || 'text', on: (!d.columns.length && !d.none) || !!s}; });
 		if (!stored) d.columns.forEach(function (c) { if (!cols.some(function (x) { return x.col === c.col; })) rows.push({col: c.col, head: c.head, fmt: c.fmt, kind: 'text', on: true, missing: true}); });
 		var table = el('table', {class: 'table table-sm nu-table dxpCols mb-0'});
 		table.appendChild(el('thead', {}, [el('tr', {}, [el('th', {}), el('th', {text: T.dxp_column}), el('th', {text: T.dxp_heading}), el('th', {text: T.dxp_format_col})])]));
 		var tbody = el('tbody'); table.appendChild(tbody);
-		function store() { d.columns = rows.filter(function (r) { return r.on; }).map(function (r) { return {col: r.col, head: r.head, fmt: r.fmt}; }); dirty(); }
+		function store() { d.columns = rows.filter(function (r) { return r.on; }).map(function (r) { return {col: r.col, head: r.head, fmt: r.fmt}; }); d.none = !d.columns.length; dirty(); }
 		rows.forEach(function (r) {
 			var tr = el('tr', {'data-col': r.col, class: r.missing ? 'table-warning' : ''});
 			var on = el('input', {class: 'form-check-input dxpColOn', type: 'checkbox', 'aria-label': r.col}); on.checked = r.on; on.disabled = ro;
 			on.addEventListener('change', function () { r.on = on.checked; store(); });
 			tr.appendChild(el('td', {class: 'text-center'}, [on]));
 			var nc = el('td', {class: 'font-monospace small'}, [r.col]);
+			if (r.missing) nc.appendChild(goneBadge());
 			if (!stored) nc.appendChild(el('span', {class: 'badge text-bg-light ms-1 fw-normal', text: T['kind_' + r.kind] || r.kind}));
 			tr.appendChild(nc);
 			var h = el('input', {class: 'form-control form-control-sm dxpColHead', value: r.head, placeholder: r.col, maxlength: 100, 'aria-label': T.dxp_heading}); h.disabled = ro;
@@ -451,6 +468,7 @@
 		$$('.dxpSql').forEach(function (ta) { if (editors[ta.id]) editors[ta.id].save(); });
 		askParams(d).then(function (vals) { return post('preview', {dataset: JSON.stringify(d), values: JSON.stringify(vals)}); }).then(function (r) {
 			if (msg) msg.textContent = '';
+			if (!r.ok && r.cols && $('#dxpQueryCols')) drawQueryCols($('#dxpQueryCols'), d, r.cols, false);
 			if (!r.ok) { if (msg) { msg.textContent = r.message || '⚠'; msg.className = 'small ms-1 text-danger'; } return; }
 			body.innerHTML = '';
 			if (d.source !== 'table') { var qc = $('#dxpQueryCols'); if (qc) drawQueryCols(qc, d, r.cols, false); }

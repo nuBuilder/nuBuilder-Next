@@ -128,7 +128,7 @@ final class NuDbReset
 		return $n;
 	}
 
-	/** Tables and views of the database now: [[name, type, rows]] (rows: estimate of information_schema). */
+	/** What a reset deletes: tables and views, on MySQL also procedures, functions and events: [[name, type, rows]] (rows: estimate of information_schema). */
 	public static function currentTables(): array
 	{
 		$db = nu_db();
@@ -138,8 +138,18 @@ final class NuDbReset
 				. "FROM sys.objects o WHERE o.type IN ('U', 'V') AND o.is_ms_shipped = 0 AND o.schema_id = SCHEMA_ID() ORDER BY o.name");
 			return array_map(static fn($r) => [(string)$r['t'], (string)$r['k'], $r['r'] === null ? null : (int)$r['r']], $rows);
 		}
-		return array_map(static fn($r) => [(string)$r['t'], (string)$r['k'], $r['r'] === null ? null : (int)$r['r']],
-			nu_db()->all('SELECT TABLE_NAME AS t, TABLE_TYPE AS k, TABLE_ROWS AS r FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME'));
+		$rows = array_column($db->all('SELECT TABLE_NAME AS t, TABLE_ROWS AS r FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'), 'r', 't');
+		return array_map(static fn($o) => [$o[0], $o[1], in_array($o[1], self::CODE, true) || !isset($rows[$o[0]]) ? null : (int)$rows[$o[0]]], NuSqlDump::dropList('all'));
+	}
+
+	/** Kinds of currentTables() that are code, not tables. */
+	public const CODE = ['PROCEDURE', 'FUNCTION', 'PACKAGE', 'EVENT'];
+
+	/** @param list<array{0: string, 1: string, 2: ?int}> $objects currentTables() @return array{0: int, 1: int} tables and views, procedures / functions / events */
+	public static function countKinds(array $objects): array
+	{
+		$code = count(array_filter($objects, static fn($o) => in_array($o[1], self::CODE, true)));
+		return [count($objects) - $code, $code];
 	}
 
 	/** Dry run: the file read and checked (only allowed statements), what it creates, what would be deleted. */
@@ -150,13 +160,25 @@ final class NuDbReset
 		if (!self::filesAllowed()) return ['ok' => false, 'error' => t('dbr_err_mysql_only')];
 		if (self::isPackage($path)) return self::checkPackage($path);
 		// read line by line: no size limit, routines / triggers between DELIMITER lines
-		try { $chk = NuInstall::checkDump(NuSqlImport::statements($path), true); } catch (RuntimeException $e) { return ['ok' => false, 'error' => $e->getMessage()]; }
+		$chk = self::checkFile($path);
+		if (!$chk['ok']) return $chk + ['file' => basename($path), 'database' => self::dbName()];
 		$tables = self::currentTables();
 		clearstatcache();
 		// views the database user may not create are left out of the import (NuSqlImport::skippable) – said BEFORE anything is dropped
-		$chk['views_blocked'] = $chk['ok'] && !empty($chk['views']) && !NuSqlImport::canCreateView(nu_db());
+		$chk['views_blocked'] = !empty($chk['views']) && !NuSqlImport::canCreateView(nu_db());
 		return $chk + ['file' => basename($path), 'bytes' => NuSqlImport::size($path), 'fsize' => (int)@filesize($path), 'mtime' => (int)@filemtime($path),
 			'current' => $tables, 'database' => self::dbName()];
+	}
+
+	/** The file read to its end: whole, only allowed statements, none longer than the server takes. @return array<string, mixed> as NuInstall::checkDump */
+	private static function checkFile(string $path): array
+	{
+		$longest = 0;
+		try { $chk = NuInstall::checkDump(NuSqlDump::measured($path, $longest), true); } catch (RuntimeException $e) {
+			return ['ok' => false, 'error' => $e->getMessage() === t('ins_dump_err_read') ? NuInstall::dumpReadError($path) : $e->getMessage()];
+		}
+		if ($chk['ok'] && ($p = NuSqlDump::packetProblem($longest, 'ins_dump_err_packet')) !== null) return ['ok' => false, 'error' => $p];
+		return $chk;
 	}
 
 	/** Dry run of a clean installation: the install scripts of the database type, what would be deleted. */
@@ -170,8 +192,12 @@ final class NuDbReset
 			'current' => self::currentTables(), 'database' => self::dbName()];
 	}
 
-	/** Deletes every table and view of the database (SQL Server: foreign keys first). @return int objects dropped */
-	public static function dropAll(NuDB $db): int
+	/**
+	 * Deletes every table and view of the database (SQL Server: foreign keys first), on MySQL also its procedures, functions and events –
+	 * one of the same name would stop the import half way, an old event would go on running. $keep: names the backup made before could
+	 * not read ("PROCEDURE x", no rights): they stay. @param list<string> $keep @return int objects dropped
+	 */
+	public static function dropAll(NuDB $db, array $keep = []): int
 	{
 		$n = 0;
 		if ($db->type === 'sqlsrv') {
@@ -188,7 +214,14 @@ final class NuDbReset
 		$db->exec('SET FOREIGN_KEY_CHECKS = 0');
 		try {
 			foreach (self::currentTables() as [$t, $kind]) {
-				$db->exec(($kind === 'VIEW' ? 'DROP VIEW IF EXISTS ' : 'DROP TABLE IF EXISTS ') . '`' . str_replace('`', '``', $t) . '`');
+				$code = in_array($kind, self::CODE, true);
+				if ($code && in_array($kind . ' ' . $t, $keep, true)) continue;
+				try {
+					NuAppCloner::dropObject($db->pdo(), $kind, $t);
+				} catch (PDOException $e) {
+					if (!$code || NuSqlImport::skippable($e, 'DROP ' . $kind . ' `' . $t . '`') === null) throw $e;      // no right to drop a procedure: it stays
+					continue;
+				}
 				$n++;
 			}
 		} finally {
@@ -200,7 +233,7 @@ final class NuDbReset
 	/**
 	 * Clean installation: everything dropped, nuBuilder Next's install scripts of the database type imported, own tables, steps,
 	 * optionally the sample application. One request – the scripts are small.
-	 * @return array{backup: string, dropped: int, statements: int, upgraded: array, steps: array, sample: string}
+	 * @return array{backup: string, dropped: int, statements: int, upgraded: array, steps: array, sample: string, not_saved: list<string>}
 	 */
 	public static function runClean(bool $backup, bool $sample, string $via = 'page'): array
 	{
@@ -210,11 +243,12 @@ final class NuDbReset
 		$chk = self::checkClean();
 		if (!$chk['ok']) throw new RuntimeException($chk['error']);
 		$out = ['backup' => '', 'dropped' => 0, 'statements' => 0, 'upgraded' => [], 'steps' => [], 'sample' => ''];
-		if ($backup) $out['backup'] = NuUpdate::backup('dbreset', 'all', false);
+		if ($backup) $out['backup'] = NuUpdate::safetyBackup('dbreset', 'all', 'dbr_err_backup');
+		$out['not_saved'] = $backup ? (array)(NuUpdate::$lastSql['missing'] ?? []) : [];
 		$db = nu_db();
 		$dbName = self::dbName();
 		error_log('nuBuilder Next: clean installation of database ' . $dbName . ' (' . $via . ')');
-		$out['dropped'] = self::dropAll($db);
+		$out['dropped'] = self::dropAll($db, $out['not_saved']);
 		foreach (NuInstall::schemaFiles('nunext', $db->type, null) as $f) if (is_file($f)) $out['statements'] += NuInstall::importFile($db, $f);
 		NuDB::forgetColumns('');
 		try { NuSettings::create($db); } catch (Throwable $e) { error_log('nuBuilder Next clean installation, settings table: ' . $e->getMessage()); }
@@ -238,7 +272,7 @@ final class NuDbReset
 
 	/**
 	 * Runs the reset. $backup: a backup with the whole database first (Update → Backups). $sample: the sample application afterwards.
-	 * @return array{backup: string, dropped: int, statements: int, upgraded: array, steps: array, sample: string, skipped?: list<string>, skipped_sql?: array<string, string>}
+	 * @return array{backup: string, dropped: int, statements: int, upgraded: array, steps: array, sample: string, not_saved: list<string>, skipped?: list<string>, skipped_sql?: array<string, string>, changed?: list<string>}
 	 */
 	public static function run(string $path, bool $backup, bool $sample, string $via = 'page', ?callable $progress = null): array
 	{
@@ -246,19 +280,21 @@ final class NuDbReset
 		if (!self::available() || !self::filesAllowed()) throw new RuntimeException(t('dbr_err_unavailable'));
 		nu_time_limit(0);
 		nu_ignore_abort();   // a closed tab / dropped connection must not stop the reset half way
-		$chk = NuInstall::checkDump(NuSqlImport::statements($path), true);
+		$chk = self::checkFile($path);
 		if (!$chk['ok']) throw new RuntimeException($chk['error']);
 		$out = ['backup' => '', 'dropped' => 0, 'statements' => 0, 'upgraded' => [], 'steps' => [], 'sample' => ''];
-		if ($backup) $out['backup'] = NuUpdate::backup('dbreset', 'all', false);
+		if ($backup) $out['backup'] = NuUpdate::safetyBackup('dbreset', 'all', 'dbr_err_backup');
+		$out['not_saved'] = $backup ? (array)(NuUpdate::$lastSql['missing'] ?? []) : [];
 		$db = nu_db();
 		$dbName = self::dbName();
 		error_log('nuBuilder Next: reset database ' . $dbName . ' from ' . basename($path) . ' (' . $via . ')');
-		$out['dropped'] = self::dropAll($db);
+		$out['dropped'] = self::dropAll($db, $out['not_saved']);
 		$db->exec('SET FOREIGN_KEY_CHECKS = 0');
 		try {
 			$out['statements'] = NuSqlImport::run($db, $path, $progress, true);
 			$out['skipped'] = NuSqlImport::$skipped;
 			$out['skipped_sql'] = NuSqlImport::$skippedSql;
+			$out['changed'] = NuSqlImport::$changed;
 		} finally {
 			$db->exec('SET FOREIGN_KEY_CHECKS = 1');
 		}
@@ -394,7 +430,8 @@ final class NuDbReset
 			while (!in_array($j['phase'], ['done', 'error'], true) && microtime(true) < $until) {
 				switch ($j['phase']) {
 					case 'backup':
-						$j['result']['backup'] = NuUpdate::backup('dbreset', 'all', false);
+						$j['result']['backup'] = NuUpdate::safetyBackup('dbreset', 'all', 'dbr_err_backup');
+						$j['result']['not_saved'] = (array)(NuUpdate::$lastSql['missing'] ?? []);
 						$j['phase'] = 'unpack';
 						break;
 					case 'unpack':
@@ -410,13 +447,7 @@ final class NuDbReset
 						$j['phase'] = 'drop';
 						break;
 					case 'drop':
-						$db->exec('SET FOREIGN_KEY_CHECKS = 0');
-						$j['result']['dropped'] = 0;
-						foreach (self::currentTables() as [$t, $kind]) {
-							$db->exec(($kind === 'VIEW' ? 'DROP VIEW IF EXISTS ' : 'DROP TABLE IF EXISTS ') . '`' . str_replace('`', '``', $t) . '`');
-							$j['result']['dropped']++;
-						}
-						$db->exec('SET FOREIGN_KEY_CHECKS = 1');
+						$j['result']['dropped'] = self::dropAll($db, (array)($j['result']['not_saved'] ?? []));
 						$j['phase'] = 'import';
 						break;
 					case 'import':
@@ -459,7 +490,7 @@ final class NuDbReset
 		NuDB::forgetColumns('');
 		$out = ['backup' => (string)($j['result']['backup'] ?? ''), 'dropped' => (int)($j['result']['dropped'] ?? 0), 'statements' => (int)$j['st']['n'],
 			'upgraded' => NuInstall::upgradeTo49($db), 'steps' => [], 'sample' => '', 'skipped' => array_values((array)($j['st']['skipped'] ?? [])),
-			'skipped_sql' => (array)($j['st']['skipped_sql'] ?? [])];
+			'skipped_sql' => (array)($j['st']['skipped_sql'] ?? []), 'changed' => (array)($j['st']['changed'] ?? []), 'not_saved' => (array)($j['result']['not_saved'] ?? [])];
 		try { NuSettings::create($db); } catch (Throwable $e) { error_log('nuBuilder Next reset, settings table: ' . $e->getMessage()); }
 		NuSchema::allow();
 		NuSchema::create();
@@ -539,13 +570,14 @@ final class NuDbReset
 		if (!$chk['ok']) throw new RuntimeException($chk['error']);
 		$info = NuUpdate::inspect($path);
 		// load every class this request still needs before the files change under it (no mixing of versions in one request)
-		foreach (['NuLibs', 'NuInstall', 'NuSettings', 'NuSessions', 'NuSecurity', 'NuLog', 'NuDB', 'NuSchema'] as $cls) class_exists($cls);
+		foreach (['NuLibs', 'NuInstall', 'NuAppCloner', 'NuSqlDump', 'NuSqlImport', 'NuSettings', 'NuSessions', 'NuSecurity', 'NuLog', 'NuDB', 'NuSchema'] as $cls) class_exists($cls);
 		$db = nu_db();
 		$dbName = self::dbName();
 		$from = NU_VERSION;
 		error_log('nuBuilder Next: fresh installation of ' . $info['version'] . ' on ' . $dbName . ' (' . $via . ')');
 		$out = ['version' => $info['version'], 'from' => $from, 'backup' => '', 'dropped' => 0, 'statements' => 0, 'packs' => []];
-		$out['backup'] = NuUpdate::install($path, $info, $backup ? 'all' : 'none');      // maintenance mode on, files copied
+		$out['backup'] = NuUpdate::install($path, $info, $backup ? 'all' : 'none', strict: true);      // maintenance mode on, files copied
+		$keep = $backup ? (array)(NuUpdate::$lastSql['missing'] ?? []) : [];
 		unset($_SESSION[NuSess::UPDATE]);
 		// library packs: the package's own only
 		$tmp = rtrim(sys_get_temp_dir(), '/\\') . '/nunext-fresh-' . bin2hex(random_bytes(6));
@@ -576,12 +608,9 @@ final class NuDbReset
 			self::rmTree($tmp);
 		}
 		// database: everything dropped, the package's install scripts (now on disk)
+		$out['dropped'] = self::dropAll($db, $keep);
 		$db->exec('SET FOREIGN_KEY_CHECKS = 0');
 		try {
-			foreach (self::currentTables() as [$t, $kind]) {
-				$db->exec(($kind === 'VIEW' ? 'DROP VIEW IF EXISTS ' : 'DROP TABLE IF EXISTS ') . '`' . str_replace('`', '``', $t) . '`');
-				$out['dropped']++;
-			}
 			foreach (NuInstall::schemaFiles('nunext', 'mysql', null) as $f) if (is_file($f)) $out['statements'] += NuInstall::importFile($db, $f);
 		} finally {
 			$db->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -613,7 +642,7 @@ final class NuDbReset
 		if (!is_array($r)) return null;
 		unset($_SESSION[NuSess::DB_RESET_FRESH]);
 		$r['steps'] = [];
-		try { NuSchema::allow(); NuSchema::create(); $r['steps'] = NuMigrate::run(); } catch (Throwable $e) { $r['error'] = $e->getMessage(); }
+		try { NuSchema::allow(); NuSchema::create(); $r['steps'] = NuMigrate::run(); } catch (Throwable $e) { $r['error'] = $e->getMessage(); NuUpdate::hold('', $e->getMessage(), true); }
 		$want = !empty($r['sample']);
 		$r['sample'] = '';
 		if ($want) {

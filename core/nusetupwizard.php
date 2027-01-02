@@ -243,13 +243,14 @@ final class NuSetupWizard
 	}
 
 	/**
-	 * Applies everything and marks the wizard done.
-	 * @return array{errors: list<string>, notes: list<string>, manual: string, sample: ?array, relogin: bool}
+	 * Applies everything and marks the wizard done. When one of the first settings cannot be saved it stops before nuconfig.php ('again'): the
+	 * wizard stays open with the answers, what is saved already is simply saved again.
+	 * @return array{errors: list<string>, notes: list<string>, manual: string, sample: ?array, relogin: bool, again: bool}
 	 */
 	public static function apply(array $v): array
 	{
 		$cur = self::current();
-		$res = ['errors' => [], 'notes' => [], 'manual' => '', 'sample' => null, 'relogin' => false];
+		$res = ['errors' => [], 'notes' => [], 'manual' => '', 'sample' => null, 'relogin' => false, 'again' => false];
 		// default language → nuBuilder's Setup (also used by nuBuilder for the globeadmin)
 		if ($v['lang'] !== $cur['lang'] || self::defaultLang() === null) {
 			try {
@@ -279,6 +280,8 @@ final class NuSetupWizard
 			if ($err !== '') $res['errors'][] = t('wiz_dbtool') . ': ' . $err;
 		}
 
+		if ($res['errors']) { $res['again'] = true; return $res; }
+
 		// nuconfig.php (or the settings table) – one save, with "done"
 		$vars = self::configVars($v, $cur);
 		$file = [];
@@ -307,7 +310,7 @@ final class NuSetupWizard
 			try {
 				$res['sample'] = NuSample::install();
 			} catch (Throwable $e) {
-				$res['errors'][] = t('smp_failed') . ' ' . $e->getMessage();
+				$res['notes'][] = t('smp_failed') . ' ' . $e->getMessage() . ' ' . t('wiz_sample_later');
 			}
 		}
 		return $res;

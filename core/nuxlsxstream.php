@@ -35,12 +35,16 @@ final class NuXlsxStream
 	private int $part = 1;
 	/** exports of lists (asList) */
 	private bool $list = false;
+	/** texts exactly as they are (exact) */
+	private bool $exact = false;
+	/** Cells whose text was longer than Excel takes and is cut. */
+	public int $cut = 0;
 	private string $subject = '';
 	private string $company = '';
 
 	public function __destruct()
 	{
-		$this->closeSheet();
+		try { $this->closeSheet(); } catch (Throwable $ig) { nu_ignored($ig, 'the file is given up anyway'); }
 		$this->cleanup();
 	}
 
@@ -58,6 +62,19 @@ final class NuXlsxStream
 		$this->subject = $subject;
 		$this->company = $company;
 		return $this;
+	}
+
+	/** For files that are imported again: line ends in texts stay as they are. */
+	public function exact(bool $on = true): self
+	{
+		$this->exact = $on;
+		return $this;
+	}
+
+	/** @param resource|null $fh */
+	private static function put($fh, string $xml): void
+	{
+		if (!$fh || fwrite($fh, $xml) !== strlen($xml)) throw new RuntimeException('NuXlsxStream: cannot write the file (disk full?)');
 	}
 
 	/** Starts a sheet: header titles and a number format per column ('' = General, 'text' = @). */
@@ -97,7 +114,7 @@ final class NuXlsxStream
 			if ($cell !== '') $xml .= $cell;
 		}
 		$s['cols'] = max($s['cols'], $c);
-		fwrite($this->fh, $xml . '</row>');
+		self::put($this->fh, $xml . '</row>');
 		return $this;
 	}
 
@@ -157,16 +174,17 @@ final class NuXlsxStream
 			$xml = '<row r="1">';
 			foreach ($this->head as $i => $t) $xml .= $this->cell($t, $i + 1, 1, 1, $s['widths'], true);
 			$s['cols'] = count($this->head);
-			fwrite($fh, $xml . '</row>');
+			self::put($fh, $xml . '</row>');
 		}
 	}
 
 	private function closeSheet(): void
 	{
 		if ($this->cur < 0 || $this->fh === null) return;
-		fwrite($this->fh, '</sheetData>');
-		fclose($this->fh);
+		$fh = $this->fh;
 		$this->fh = null;
+		$ok = fwrite($fh, '</sheetData>') === 12;
+		if (!fclose($fh) || !$ok) throw new RuntimeException('NuXlsxStream: cannot write the file (disk full?)');
 	}
 
 	/** xf index of a number format (1 = header). */
@@ -186,7 +204,7 @@ final class NuXlsxStream
 		$s = $st ? ' s="' . $st . '"' : '';
 		if (is_bool($v)) { $w = 6; $x = '<c r="' . $ref . '"' . $s . ' t="b"><v>' . ($v ? 1 : 0) . '</v></c>'; }
 		elseif (is_int($v) || is_float($v)) {
-			$n = is_int($v) ? (string)$v : (is_finite($v) ? ($v == 0.0 ? '0' : sprintf('%.15G', $v)) : '');
+			$n = is_int($v) ? (string)$v : (is_finite($v) ? ($v == 0.0 ? '0' : str_replace(',', '.', sprintf('%.15G', $v))) : '');
 			if ($n === '') return '';
 			$w = strlen($n) + 2;
 			$x = '<c r="' . $ref . '"' . $s . '><v>' . $n . '</v></c>';
@@ -196,8 +214,10 @@ final class NuXlsxStream
 			$w = $v->format('H:i:s') === '00:00:00' ? 12 : 18;
 			$x = '<c r="' . $ref . '"' . ($st ? $s : ' s="' . $this->dateStyle($w === 12) . '"') . '><v>' . sprintf('%.15G', NuXlsx::serial($v)) . '</v></c>';
 		} else {
-			$t = mb_substr(str_replace(["\r\n", "\r"], "\n", (string)$v), 0, NuXlsx::MAX_TEXT);
+			$t = $this->exact ? (string)$v : str_replace(["\r\n", "\r"], "\n", (string)$v);
+			if (strlen($t) > NuXlsx::MAX_TEXT && mb_strlen($t) > NuXlsx::MAX_TEXT) { $t = mb_substr($t, 0, NuXlsx::MAX_TEXT); $this->cut++; }
 			$esc = NuXlsx::esc(str_contains($t, '_x') ? (string)preg_replace('/_(x[0-9A-Fa-f]{4}_)/', '_x005F_$1', $t) : $t);
+			if ($this->exact) $esc = str_replace("\r", '_x000D_', $esc);
 			$w = min(60, mb_strwidth(strtok($t, "\n") ?: '', 'UTF-8') + 2);
 			$x = '<c r="' . $ref . '"' . ($header ? ' s="1"' : $s) . ' t="inlineStr"><is><t xml:space="preserve">' . $esc . '</t></is></c>';
 		}
@@ -261,15 +281,16 @@ final class NuXlsxStream
 			// head + data file + tail without reading the data into memory: a joined temp file
 			$fh = fopen($s['file'], 'a');
 			if ($fh === false) throw new RuntimeException('NuXlsxStream: cannot finish a sheet');
-			fwrite($fh, $post);
+			self::put($fh, $post);
 			fclose($fh);
 			$joined = $s['file'] . '.x';
 			$out = fopen($joined, 'w');
 			$in = fopen($s['file'], 'r');
 			if ($out === false || $in === false) throw new RuntimeException('NuXlsxStream: cannot finish a sheet');
-			fwrite($out, $pre);
-			stream_copy_to_stream($in, $out);
-			fclose($in); fclose($out);
+			self::put($out, $pre);
+			$ok = stream_copy_to_stream($in, $out) === filesize($s['file']);
+			fclose($in);
+			if (!fclose($out) || !$ok) throw new RuntimeException('NuXlsxStream: cannot finish a sheet (disk full?)');
 			@unlink($s['file']);
 			$this->sheets[$i]['file'] = $joined;
 			$zip->addFile($joined, 'xl/worksheets/sheet' . $k . '.xml');

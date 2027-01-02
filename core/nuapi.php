@@ -74,7 +74,9 @@ final class NuApi
 			self::$ctx = $ctx;
 			NuAuth::actAs($ctx['user']);
 			if (!NuApiClient::hit($ctx['client'])) throw new NuApiError(429, 'Too many requests.', [], ['Retry-After' => (string)(60 - (int)date('s'))]);
-			nu_db()->update(NuApiClient::CLIENT, ['last_used_at' => date('Y-m-d H:i:s')], 'zzzzsys_nunext_api_client_id', $ctx['client']['zzzzsys_nunext_api_client_id']);
+			if ((int)strtotime((string)($ctx['client']['last_used_at'] ?? '')) < time() - 60) {      // to the minute is enough: not a write per request
+				nu_db()->update(NuApiClient::CLIENT, ['last_used_at' => date('Y-m-d H:i:s')], 'zzzzsys_nunext_api_client_id', $ctx['client']['zzzzsys_nunext_api_client_id']);
+			}
 
 			[$code, $body, $headers] = self::route($method, $path);
 			$status = $code;
@@ -157,15 +159,18 @@ final class NuApi
 		echo json_encode($res, JSON_UNESCAPED_SLASHES);
 	}
 
+	private const MAX_BODY = 1_000_000;
+
 	/** Request body: JSON (or form fields for the token request). */
 	public static function body(bool $jsonOnly = true): array
 	{
-		$raw = (string)file_get_contents('php://input');
+		$raw = (string)file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);      // not more than it takes to see that it is too much
 		$type = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
 		if (str_contains($type, 'application/json')) {
-			if (strlen($raw) > 1_000_000) throw new NuApiError(413, 'Request too large.');
+			if (strlen($raw) > self::MAX_BODY) throw new NuApiError(413, 'Request too large.');
 			$d = $raw === '' ? [] : json_decode($raw, true);
 			if (!is_array($d)) throw new NuApiError(400, 'Invalid JSON body.');
+			if ($d !== [] && array_is_list($d)) throw new NuApiError(400, 'The JSON body must be an object, not a list.');
 			return $d;
 		}
 		if ($jsonOnly) {

@@ -12,8 +12,11 @@
 		var type = row.querySelector('.daType'), subj = row.querySelector('.daSubject');
 		if (!type || !subj) return;
 		subj.setAttribute('list', 'da_dl_' + type.value);
-		subj.disabled = type.value === 'default' || type.disabled;
-		if (type.value === 'default') subj.value = '';
+		// "Everyone" has no subject; the one chosen before comes back with the next type
+		var all = type.value === 'default';
+		if (all && subj.value) { subj.dataset.before = subj.value; subj.value = ''; }
+		else if (!all && !subj.value && subj.dataset.before) { subj.value = subj.dataset.before; }
+		subj.disabled = all || type.disabled;
 	}
 
 	document.addEventListener('click', function (e) {

@@ -585,7 +585,7 @@
 		$('xaEffNForms').textContent = n;
 		// procedures / reports
 		[['procs', 'xaEffProcs', 'xaEffNProcs'], ['reports', 'xaEffReports', 'xaEffNReports']].forEach(function (x) {
-			var b = document.querySelector('#' + x[1] + ' tbody'), m = 0;
+			var b = document.querySelector('#' + x[1] + ' tbody'), m = 0, failed = (data.failed || []).indexOf(x[0]) >= 0;
 			b.textContent = '';
 			data[x[0]].forEach(function (p) {
 				if (!match(p.code + ' ' + p.description) || (only && !onlyExtra(p.levels))) return;
@@ -598,8 +598,8 @@
 				tr.appendChild(tl);
 				b.appendChild(tr); m++;
 			});
-			if (!m) { var tr1 = el('tr'), td1 = el('td', 'text-center text-body-secondary py-3', T.none); td1.colSpan = 2; tr1.appendChild(td1); b.appendChild(tr1); }
-			$(x[2]).textContent = m;
+			if (!m) { var tr1 = el('tr'), td1 = el('td', 'text-center py-3 ' + (failed ? 'text-danger' : 'text-body-secondary'), failed ? T.failed : T.none); td1.colSpan = 2; tr1.appendChild(td1); b.appendChild(tr1); }
+			$(x[2]).textContent = failed ? '?' : m;
 		});
 	}
 	function load() {

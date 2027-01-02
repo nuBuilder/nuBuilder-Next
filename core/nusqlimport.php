@@ -53,22 +53,83 @@ final class NuSqlImport
 		[$h, $kind, $total, $zip] = self::open($path);
 		$s = new self($dialect);
 		$done = 0; $next = 1 << 20;
+		self::$unfinished = false;
+		$head = $tail = '';
 		try {
 			while (true) {
 				$line = $kind === 'gz' ? gzgets($h) : fgets($h);
 				if ($line === false) break;
 				$done += strlen($line);
+				if (strlen($head) < 4096) $head .= substr($line, 0, 4096);
+				$tail = substr($tail . substr($line, -2048), -2048);
 				$s->feed($line);
 				if ($s->out) { foreach ($s->out as $st) yield $st; $s->out = []; }
 				if ($progress && $done >= $next) { $progress($done, $total); $next = $done + (1 << 20); }
 			}
-			$s->finish();
+			self::assertWhole($path, $kind, $total, $done, $zip !== null);
+			self::ending($head, $tail);
+			$s->finish(true);
 			foreach ($s->out as $st) yield $st;
 			if ($progress) $progress($done, max($total, $done));
 		} finally {
 			if ($kind === 'gz') gzclose($h); else fclose($h);
 			if ($zip) $zip->close();
 		}
+	}
+
+	/** The last file read has no end line although the program that made it writes one: it may have been cut off. */
+	public static bool $unfinished = false;
+
+	/**
+	 * Was everything read that is in the file? A damaged .gz or .zip simply stops – PHP reports that like the normal end. .zip: the size
+	 * noted in the archive; .gz: the size at its end, and when that differs (several parts in one file) the whole file is unpacked and checked.
+	 */
+	private static function assertWhole(string $path, string $kind, int $total, int $done, bool $zip): void
+	{
+		if ($zip || $kind === 'stream') $ok = $done === $total;
+		else $ok = !str_ends_with(strtolower($path), '.gz') || $done % 4294967296 === $total || self::gzWhole($path);
+		if (!$ok) throw new RuntimeException(t('ins_dump_err_cut'));
+	}
+
+	/** Every part of a .gz file is complete and its checksum right (a file that is not packed at all: true). */
+	private static function gzWhole(string $path): bool
+	{
+		$h = @fopen($path, 'rb');
+		if (!$h) return false;
+		$in = (string)fread($h, 1 << 20);
+		if (!str_starts_with($in, "\x1f\x8b")) { fclose($h); return true; }
+		$ctx = inflate_init(ZLIB_ENCODING_GZIP);
+		$parts = 0;
+		$ok = $ctx !== false;
+		while ($ok && $in !== '') {
+			$before = (int)inflate_get_read_len($ctx);
+			if (@inflate_add($ctx, $in) === false) { $ok = false; break; }
+			if (inflate_get_status($ctx) === ZLIB_STREAM_END) {
+				$parts++;
+				$rest = substr($in, (int)inflate_get_read_len($ctx) - $before);
+				if (strlen($rest) < 2) $rest .= (string)fread($h, 1 << 20);
+				if (!str_starts_with($rest, "\x1f\x8b")) { fclose($h); return true; }              // padding behind the last part
+				$ctx = inflate_init(ZLIB_ENCODING_GZIP);
+				$ok = $ctx !== false;
+				$in = $rest;
+				continue;
+			}
+			$in = (string)fread($h, 1 << 20);
+		}
+		fclose($h);
+		return false;                                                                       // ended inside a part, or damaged
+	}
+
+	/**
+	 * What the first and the last lines say: an export of nuBuilder Next that was stopped by an error is refused; mysqldump, mariadb-dump
+	 * and nuBuilder Next write a last line – without it the file may have been cut off ($unfinished). Other programs write none.
+	 */
+	private static function ending(string $head, string $tail): void
+	{
+		$own = (bool)preg_match('/^(?:\xEF\xBB\xBF)?-- (nuBuilder Next backup|.* – SQL export of database )/m', $head);
+		if ($own && preg_match('/^-- ERROR: (.*)$/m', $tail, $m)) throw new RuntimeException(t('ins_dump_err_export', trim($m[1])));
+		if ($own) self::$unfinished = !str_contains($tail, NuSqlDump::MARKER);
+		elseif (preg_match('/^-- (MySQL|MariaDB) dump /m', $head)) self::$unfinished = !preg_match('/^-- Dump completed/m', $tail);
 	}
 
 	/** Views / routines / triggers / events left out by the last run(): the database user may not create them. @var list<string> */
@@ -94,13 +155,13 @@ final class NuSqlImport
 		} while ($progress && self::$skippedSql);
 	}
 
-	/** Out of range, truncated, wrong date / character / number, too long, NULL in a NOT NULL column – not deprecation notes and the like. */
-	private const DATA_WARNINGS = [1048, 1264, 1265, 1292, 1364, 1366, 1406, 1411];
+	/** Out of range, truncated, wrong date / character / number, too long, NULL in a NOT NULL column, a duplicate left out (INSERT IGNORE) – not deprecation notes and the like. */
+	private const DATA_WARNINGS = [1048, 1062, 1264, 1265, 1292, 1364, 1366, 1406, 1411];
 
 	/** After an INSERT on MySQL: without strict mode the server shortens or clips a value and only warns – nobody would know. */
 	private static function noteWarnings(NuDB $db, string $stmt): void
 	{
-		if ($db->type !== 'mysql' || count(self::$changed) >= 20 || !preg_match('/^(INSERT|REPLACE)\s+INTO\s+(`(?:[^`]|``)+`|\w+)/i', $stmt, $m)) return;
+		if ($db->type !== 'mysql' || count(self::$changed) >= 20 || !preg_match('/^(INSERT(?:\s+IGNORE)?|REPLACE)\s+INTO\s+(`(?:[^`]|``)+`|\w+)/i', $stmt, $m)) return;
 		try {
 			$p = $db->pdo();
 			$emulate = $p->getAttribute(PDO::ATTR_EMULATE_PREPARES);
@@ -152,7 +213,14 @@ final class NuSqlImport
 	private static function prepare(NuDB $db, string $stmt, bool $engines): string
 	{
 		if ($db->type === 'sqlite') return NuSqlite::fromDump($stmt);
-		return $engines && $db->type === 'mysql' ? (string)preg_replace('/\bENGINE\s*=\s*MyISAM\b/i', 'ENGINE=InnoDB', $stmt) : $stmt;
+		return $engines && $db->type === 'mysql' ? self::innoDb($stmt) : $stmt;
+	}
+
+	/** A table definition with MyISAM becomes InnoDB: only the option itself – never a text, a name or a comment that mentions it. */
+	public static function innoDb(string $stmt): string
+	{
+		if (!preg_match('#^\s*(/\*!\d+\s*)?(CREATE|ALTER)\s+(TEMPORARY\s+)?TABLE\b#i', $stmt)) return $stmt;
+		return preg_replace('#(?:\'(?:[^\'\\\\]++|\\\\.|\'\')*+\'|"(?:[^"\\\\]++|\\\\.|"")*+"|`(?:[^`]++|``)*+`|/\*(?!!).*?\*/)(*SKIP)(*F)|\bENGINE\s*=\s*MyISAM\b#is', 'ENGINE=InnoDB', $stmt) ?? $stmt;
 	}
 
 	/** The dialect a dump of this database is written in: SQLite reads MySQL dumps. */
@@ -234,12 +302,14 @@ final class NuSqlImport
 		$sets = array_values(array_filter((array)($st['sets'] ?? []), 'is_string'));
 		$s = new self(self::dialectOf($db));
 		$s->delim = (string)($st['delim'] ?? ';') ?: ';';
+		self::$changed = array_values(array_filter((array)($st['changed'] ?? []), 'is_string'));       // values the server changed, collected over all slices
 		$run = function (string $stmt) use ($db, $file, &$st, &$sets, $engines): void {
 			$stmt = self::prepare($db, $stmt, $engines);
 			if ($stmt === '') return;
 			self::batch($db, (int)$st['n']);
 			try {
 				$db->exec($stmt);
+				self::noteWarnings($db, $stmt);
 			} catch (PDOException $e) {
 				$skip = self::skippable($e, $stmt);
 				if ($skip === null) throw new RuntimeException(basename($file) . ', ' . t('ins_err_statement', $st['n'] + 1) . ': ' . $e->getMessage() . ' — ' . mb_substr(trim($stmt), 0, 160), 0, $e);
@@ -256,7 +326,12 @@ final class NuSqlImport
 		};
 		try {
 			if ($off > 0 && fseek($h, $off) !== 0) throw new RuntimeException(t('ins_dump_err_read'));
-			foreach ($sets as $q) { try { $db->exec($q); } catch (PDOException $ig) { nu_ignored($ig); } }
+			foreach ($sets as $q) {
+				try { $db->exec($q); } catch (PDOException $e) {                    // ran before, fails now: the rows that follow may be read differently – said in the result
+					$note = mb_substr($q, 0, 80) . ': ' . $e->getMessage();
+					if (count(self::$changed) < 20 && !in_array($note, self::$changed, true)) self::$changed[] = $note;
+				}
+			}
 			$done = true;
 			while (($line = fgets($h)) !== false) {
 				$off += strlen($line);
@@ -266,11 +341,15 @@ final class NuSqlImport
 				if ($s->q === '' && !$s->block && trim($s->buf) === '' && microtime(true) >= $until) { $done = false; break; }
 			}
 			if ($done) {
-				$s->finish();
+				$s->finish(true);
 				foreach ($s->out as $stmt) $run($stmt);
 				$s->out = [];
 			}
+			// written for good before the place is noted: a failure here stops the import instead of leaving out rows
+			if ($db->type === 'sqlite') self::batch($db, 0, true);
+			if ($db->type === 'mysql') $db->exec('COMMIT');
 			$st['off'] = $off;
+			$st['changed'] = self::$changed;
 			$st['delim'] = $s->delim;
 			$st['sets'] = $sets;
 			return $done;
@@ -292,15 +371,18 @@ final class NuSqlImport
 	{
 		$name = strtolower($path);
 		if (!str_ends_with($name, '.zip') && !str_ends_with($name, '.gz')) return $path;
-		[$h, $kind, , $zip] = self::open($path);
+		[$h, $kind, $total, $zip] = self::open($path);
 		$out = @fopen($dest . '.part', 'wb');
+		$done = 0;
 		try {
 			if (!$out) throw new RuntimeException(t('ins_dump_err_read'));
 			while (true) {
 				$buf = $kind === 'gz' ? gzread($h, 1 << 20) : fread($h, 1 << 20);
 				if ($buf === false || $buf === '') break;
 				if (fwrite($out, $buf) !== strlen($buf)) throw new RuntimeException(t('dbr_err_unpack'));
+				$done += strlen($buf);
 			}
+			self::assertWhole($path, $kind, $total, $done, $zip !== null);
 		} finally {
 			if ($out) fclose($out);
 			if ($kind === 'gz') gzclose($h); else fclose($h);
@@ -350,17 +432,26 @@ final class NuSqlImport
 		return [$h, 'gz', $total, null];
 	}
 
-	/** Entry of a zip with the SQL: nubuilder4.sql, otherwise the only .sql file; null = none. */
-	public static function zipPick(ZipArchive $z): ?int
+	/** The .sql files of a zip (not the ones a Mac adds). @return array<int, string> index => name */
+	public static function zipSql(ZipArchive $z): array
 	{
-		$pick = null; $sqls = [];
+		$out = [];
 		for ($i = 0; $i < $z->numFiles; $i++) {
 			$n = (string)$z->getNameIndex($i);
-			if (!preg_match('/\.sql$/i', $n)) continue;
-			$sqls[] = $i;
-			if (strtolower(basename($n)) === 'nubuilder4.sql') $pick = $i;
+			if (preg_match('/\.sql$/i', $n) && !str_starts_with(basename($n), '._') && !str_starts_with($n, '__MACOSX/')) $out[$i] = $n;
 		}
-		return $pick ?? (count($sqls) === 1 ? $sqls[0] : null);
+		return $out;
+	}
+
+	/** Entry of a zip with the SQL: nubuilder4.sql (of several the one nearest to the top), otherwise the only .sql file; null = none, or not clear which. */
+	public static function zipPick(ZipArchive $z): ?int
+	{
+		$sqls = self::zipSql($z);
+		$named = array_filter($sqls, static fn($n) => strtolower(basename($n)) === 'nubuilder4.sql');
+		if (!$named) return count($sqls) === 1 ? array_key_first($sqls) : null;
+		$depth = array_map(static fn($n) => substr_count(trim($n, '/'), '/'), $named);
+		$top = array_keys($depth, min($depth), true);
+		return count($top) === 1 ? $top[0] : null;
 	}
 
 	// ------------------------------------------------------------------ the scanner
@@ -380,12 +471,23 @@ final class NuSqlImport
 	public static function plainCreate(string $s): string
 	{
 		if (!preg_match('#^(/\*!\d+\s*)?CREATE\b#i', $s)) return $s;
-		if ($s[0] === '/') $s = trim((string)preg_replace(['#/\*!\d+\s?#', '#\s?\*/#'], ['', ''], $s));
-		return (string)preg_replace('/\bDEFINER\s*=\s*(`[^`]*`|\'[^\']*\'|[\w.%-]+)@(`[^`]*`|\'[^\']*\'|[\w.%-]+)\s*/i', '', $s, 1);
+		// word by word through the head, up to the kind of the object: what follows (defaults, texts, code) stays as it is
+		$head = ''; $pos = 0; $open = false;
+		while (preg_match('#\G(?:(/\*!\d+\s?)|(\s?\*/)|(DEFINER\s*=\s*(?:CURRENT_USER(?:\(\))?|(?:`[^`]*`|\'[^\']*\'|[\w.%-]+)(?:@(?:`[^`]*`|\'[^\']*\'|[\w.%-]+))?)\s*)'
+			. '|((?:CREATE|OR|REPLACE|ALGORITHM\s*=\s*\w+|SQL|SECURITY|DEFINER|INVOKER|AGGREGATE)\b|\s+))#i', $s, $m, 0, $pos)) {
+			$pos += strlen($m[0]);
+			if ($m[1] !== '') $open = true;
+			elseif ($m[2] !== '') $open = false;
+			elseif ($m[3] === '') $head .= $m[4];
+		}
+		$rest = substr($s, $pos);
+		return trim($head . ($open ? (string)preg_replace('#\s?\*/\s*$#', '', $rest) : $rest));
 	}
 
-	private function finish(): void
+	/** The end of the text. $file: a file that ends inside a string, a name or a comment was cut off. */
+	private function finish(bool $file = false): void
 	{
+		if ($file && ($this->q !== '' || $this->block || ($this->delim === self::RAW_DELIMITER && trim($this->buf) !== ''))) throw new RuntimeException(t('ins_dump_err_cut'));
 		$this->emit();
 	}
 

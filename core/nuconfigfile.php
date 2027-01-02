@@ -101,7 +101,30 @@ final class NuConfigFile
 	 */
 	public static function save(string $text, string $loadedHash): string
 	{
+		return self::locked(static fn(): string => self::write($text, $loadedHash));
+	}
+
+	/** One change of the file at a time – two requests would both find it unchanged and the later one would drop the other's change. */
+	private static function locked(callable $fn): string
+	{
+		$f = @fopen(NuUpdate::backupDir() . '/nuconfig.lock', 'c');
+		if (!$f) return $fn();                                  // the backup folder is not writable: write() says so
+		try {
+			for ($i = 0; !flock($f, LOCK_EX | LOCK_NB); $i++) {
+				if ($i >= 100) return t('cfg_err_locked');
+				usleep(100000);
+			}
+			return $fn();
+		} finally {
+			flock($f, LOCK_UN);
+			fclose($f);
+		}
+	}
+
+	private static function write(string $text, string $loadedHash): string
+	{
 		$text = str_replace("\r\n", "\n", $text);
+		clearstatcache(true, self::path());
 		$current = self::read();
 		if (!hash_equals(self::hash($current), $loadedHash)) return t('cfg_err_changed');
 		if ($current === $text) return t('cfg_err_unchanged');
@@ -111,8 +134,10 @@ final class NuConfigFile
 
 		$backup = '';
 		if ($current !== '') {
-			$backup = self::PREFIX . date('Ymd-His') . '.php';
-			if (@file_put_contents(NuUpdate::backupDir() . '/' . $backup, $current) === false) return t('cfg_err_backup');
+			$at = self::PREFIX . date('Ymd-His');
+			$backup = $at . '.php';
+			for ($i = 2; file_exists(NuUpdate::backupDir() . '/' . $backup); $i++) $backup = sprintf('%s-%02d.php', $at, $i);      // two saves in one second: two backups
+			if (@file_put_contents(NuUpdate::backupDir() . '/' . $backup, $current) !== strlen($current)) { @unlink(NuUpdate::backupDir() . '/' . $backup); return t('cfg_err_backup'); }
 			@chmod(NuUpdate::backupDir() . '/' . $backup, 0640);
 		}
 		if (!NuInstall::writeConfig($text)) return t('cfg_err_write');
@@ -135,6 +160,11 @@ final class NuConfigFile
 	/** Several variables in one save (one backup, one log entry) – name => PHP code. @return string error ('' = saved) */
 	public static function setVariables(array $vars): string
 	{
+		return self::locked(static fn(): string => self::change($vars));
+	}
+
+	private static function change(array $vars): string
+	{
 		$current = self::read();
 		$text = str_replace("\r\n", "\n", $current);
 		$val = '(?:\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"|[^;\'"\n])*';   // up to the ; – strings may contain ;
@@ -150,7 +180,7 @@ final class NuConfigFile
 			$text = preg_match('/\?>\s*$/', $text) ? (string)preg_replace('/\?>\s*$/', $lines . "\n?>\n", $text) : rtrim($text) . "\n\n" . $lines . "\n";
 		}
 		if ($text === str_replace("\r\n", "\n", $current)) return '';
-		return self::save($text, self::hash($current));
+		return self::write($text, self::hash($current));
 	}
 
 	// ================================================================= Insert variable
@@ -283,9 +313,10 @@ final class NuConfigFile
 		$out = [];
 		foreach (glob(NuUpdate::backupDir() . '/' . self::PREFIX . '*.php') ?: [] as $f) {
 			$n = basename($f);
-			if (preg_match('/^nuconfig-(\d{8}-\d{6})\.php$/', $n, $m)) $out[$n] = (int)filemtime($f);
+			if (preg_match('/^nuconfig-(\d{8}-\d{6}(?:-\d{2,})?)\.php$/', $n, $m)) $out[$n] = (int)filemtime($f);
 		}
-		krsort($out);
+		// by time of the name: …-02 of the same second is the later one
+		uksort($out, static fn($a, $b) => strcmp(substr($b, 0, -4), substr($a, 0, -4)));
 		return $out;
 	}
 

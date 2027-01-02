@@ -106,7 +106,7 @@ final class NuFieldAccess
 		$cond = trim((string)($r['condition'] ?? ''));
 		if ($cond === '') return true;
 		try {
-			$sql = NuHash::replace($cond, NuRecord::$accessHash ?: NuHash::plain(), NuHash::SQL);
+			$sql = NuHash::replace($cond, self::$as !== null ? NuHash::plainFor(self::$as['id']) : (NuRecord::$accessHash ?: NuHash::plain()), NuHash::SQL);
 			$rows = nu_db()->readOnly(static fn() => nu_db()->all($sql));
 			return $rows && (string)(array_values($rows[0])[0] ?? '') === '1';
 		} catch (Throwable $e) {
@@ -232,17 +232,9 @@ final class NuFieldAccess
 		}
 	}
 
-	/**
-	 * Saves the rules of one object: [{type, subject, mode, mask, condition, note}] incl. one 'default' row (or none = nuBuilder's access).
-	 * The default mode also sets sob_all_access to the nearest nuBuilder value (only when it is a new mode).
-	 */
-	public static function saveObject(array $o, array $rules): void
+	/** Rules as they are stored: only known types and modes, each subject once. @return list<array<string, string>> */
+	public static function clean(array $rules): array
 	{
-		NuSchema::ensure();
-		$db = nu_db();
-		$objId = (string)$o['zzzzsys_object_id'];
-		$formId = (string)$o['sob_all_zzzzsys_form_id'];
-		$before = self::rulesOfForm($formId)[$objId] ?? [];
 		$seen = [];
 		$clean = [];
 		foreach ($rules as $r) {
@@ -256,20 +248,41 @@ final class NuFieldAccess
 			$clean[] = ['type' => $type, 'subject' => $subject, 'mode' => $mode, 'mask' => mb_substr(trim((string)($r['mask'] ?? '')), 0, 50),
 				'condition' => mb_substr(trim((string)($r['condition'] ?? '')), 0, 1000), 'note' => mb_substr(trim((string)($r['note'] ?? '')), 0, 500)];
 		}
+		return $clean;
+	}
+
+	/** Short signature of a list of rules, whatever their order: what the page showed, what is posted, what is stored now. */
+	public static function sig(array $rules): string
+	{
+		$l = array_map(static fn($r) => json_encode($r, JSON_UNESCAPED_UNICODE), self::clean($rules));
+		sort($l);
+		return substr(md5(implode("\n", $l)), 0, 12);
+	}
+
+	/**
+	 * Saves the rules of one object: [{type, subject, mode, mask, condition, note}] incl. one 'default' row (or none = nuBuilder's access).
+	 * The default mode also sets sob_all_access to the nearest nuBuilder value (only when it is a new mode).
+	 */
+	public static function saveObject(array $o, array $rules): void
+	{
+		if (!nu_db()->inTx()) NuSchema::ensure();
+		$db = nu_db();
+		$objId = (string)$o['zzzzsys_object_id'];
+		$formId = (string)$o['sob_all_zzzzsys_form_id'];
+		$before = self::rulesOfForm($formId)[$objId] ?? [];
+		$clean = self::clean($rules);
 		$by = mb_substr((string)(NuAuth::user()['login'] ?? ''), 0, 50);
-		$db->transaction(static function (NuDB $db) use ($objId, $formId, $clean, $by) {
+		$db->atomic(static function (NuDB $db) use ($objId, $formId, $clean, $by, $o) {
 			$db->run('DELETE FROM ' . self::TABLE . ' WHERE noa_object_id = ?', [$objId]);
 			foreach ($clean as $r) {
 				$db->insert(self::TABLE, ['zzzzsys_nunext_object_access_id' => nu_id(), 'noa_object_id' => $objId, 'noa_form_id' => $formId,
 					'noa_subject_type' => $r['type'], 'noa_subject' => $r['subject'], 'noa_mode' => $r['mode'], 'noa_mask' => $r['mask'] ?: null,
 					'noa_condition' => $r['condition'] ?: null, 'noa_note' => $r['note'] ?: null, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => $by]);
+				if ($r['type'] === 'default' && in_array($r['mode'], ['prot', 'ins', 'upd', 'mask', 'wh'], true) && (string)$o['sob_all_access'] !== '9') {
+					$db->update('zzzzsys_object', ['sob_all_access' => self::NUB_ACCESS[$r['mode']]], 'zzzzsys_object_id', $objId);
+				}
 			}
 		});
-		foreach ($clean as $r) {
-			if ($r['type'] === 'default' && in_array($r['mode'], ['prot', 'ins', 'upd', 'mask', 'wh'], true) && (string)$o['sob_all_access'] !== '9') {
-				$db->update('zzzzsys_object', ['sob_all_access' => self::NUB_ACCESS[$r['mode']]], 'zzzzsys_object_id', $objId);
-			}
-		}
 		$strip = static fn(array $l) => array_map(static fn($r) => array_diff_key($r, ['id' => 1]), $l);
 		if ($strip($before) !== $clean) NuLog::write('field_access_saved', self::TABLE, $objId, ['form' => $formId, 'field' => (string)$o['sob_all_id'], 'before' => $strip($before), 'after' => $clean]);
 		unset(self::$rules[$formId]);

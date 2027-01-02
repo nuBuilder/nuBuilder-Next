@@ -375,7 +375,7 @@ final class NuApiRecords
 		$in = NuApi::body();
 		[$values, $edited, $subs] = self::input($meta, $in, $row);
 		$rid = (string)rawurldecode($id);
-		if ($edited || $subs) self::save($meta, ['record_id' => $rid, 'values' => $values, 'edited' => $edited, 'subforms' => $subs]);
+		if ($edited || $subs) self::save($meta, ['record_id' => $rid, 'values' => $values, 'edited' => $edited, 'subforms' => $subs] + self::asRead($row));
 		$row = NuRecord::load($meta, $rid) ?? [];
 		return [200, self::full($meta, $row, self::includes($meta, true), [], null), ['ETag' => self::etagOf($meta, $row)]];
 	}
@@ -387,7 +387,7 @@ final class NuApiRecords
 		self::need($meta, 'delete');
 		$row = self::row($meta, $id);
 		NuApi::ifMatchTag(self::etagOf($meta, $row));
-		$res = NuRecord::delete($meta, (string)rawurldecode($id));
+		$res = NuRecord::delete($meta, (string)rawurldecode($id), [], self::asRead($row));
 		if (empty($res['ok'])) self::refused($res);
 		return [204, null, []];
 	}
@@ -479,6 +479,12 @@ final class NuApiRecords
 		return $res;
 	}
 
+	/** If-Match with an ETag (not *): the record must still be as it was read when it is written. @return array{}|array{row_hash: string} */
+	private static function asRead(array $row): array
+	{
+		return trim((string)($_SERVER['HTTP_IF_MATCH'] ?? '')) === '*' ? [] : ['row_hash' => NuConflict::rowHash($row)];
+	}
+
 	/** @return never */
 	private static function refused(array $res): void
 	{
@@ -488,7 +494,7 @@ final class NuApiRecords
 			$m = (string)($e['message'] ?? '');
 			$errors[$f] = isset($errors[$f]) ? $errors[$f] . ' ' . $m : $m;
 		}
-		if (!empty($res['conflict'])) throw new NuApiError(409, 'The record was changed meanwhile.');
+		if (!empty($res['conflict'])) throw new NuApiError(412, 'The record was changed meanwhile (ETag does not match).');
 		$warnOnly = empty($res['errors']) && !empty($res['rules_warn']);
 		throw new NuApiError(422, $warnOnly ? 'Warnings of the validation rules – send ?accept_warnings=1 to save anyway.' : 'The record was not saved.', $errors ?: ['' => 'refused']);
 	}

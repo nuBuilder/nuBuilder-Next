@@ -3,6 +3,65 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1752 – App cloner, form cloner and core workflows
+- App cloner: *Files only* leaves every database alone; the target is recognised as this database also under another server name; *Add to it*
+  keeps the views, functions, procedures, triggers and events that are there; an SQLite file is replaced only by a checked copy.
+- App cloner: the result is a success only when everything arrived – tables that could not be copied or counted are named. E-mails, phone
+  notifications and webhooks of a copy are switched off. A failed move puts nuconfig.php back.
+- Form cloner: only what is ticked is copied (nothing ticked = nothing); what only a left-out tab uses is not offered; something added by hand
+  and removed again is really gone; a late answer for another form is ignored, and a failed one can be tried again.
+- Form cloner: sub-forms inside the copied sub-forms are named, or copied too on request. Into an existing form: names that are taken are shown
+  beforehand, calls and hash variables in the copied code follow the new name, remaining places and missing columns are listed.
+- Form cloner: saved settings keep exactly the chosen sub-form objects; *Replace what exists there* removes a form with the same code completely.
+- Data access: changing a mode by access level keeps the rule's mask, condition and note; rules and admin roles somebody else changed meanwhile
+  are not overwritten; the preview checks conditions as the chosen user.
+- Deleting a record and the REST API's PATCH / DELETE check again at the moment of writing that nobody changed the record meanwhile.
+- Update: maintenance mode stays on while a database step has failed, with *Run again* on the update page. Roll back reads the whole backup
+  first and puts the files back when one cannot be written. An interrupted installation can be finished.
+- nuconfig.php keeps its permissions and owner when it is saved; saves wait for each other and each has its own backup.
+- New security setting *Keep the record closed when the list's query fails* (on for new installations, off for existing ones).
+- Sign-in: a failed e-mail does not invalidate the code sent before nor use up a password reset; single sign-on and passkeys work in two tabs
+  at the same time; an open page alone no longer counts as activity; *Act as user* logs every end and keeps the time of the sign-in.
+- REST API: the request limit counts each request exactly; a list as JSON body is refused with a clear message; large bodies are not read.
+- Setup wizard: when a setting cannot be saved it stays open with the answers. Effective rights say when a list could not be read.
+- Documentation and its ten translations brought up to date.
+
+## 0.8.1751 – Data import and export: the right record, exact values, nothing left out
+- Data import, only the right record: a row that matches several records is refused and none of them is changed; existing records
+  can be found by several columns together (the whole primary key is chosen at first); the same key twice in a file is found
+  also when it differs only in upper and lower case.
+- Data import, every tab its own file: two browser tabs no longer mix up their files, and an import stops with a message when the
+  file, its sheet or its encoding changed after the check. The question before the import names the file and the table.
+- Data import: a field that is missing at the end of a row keeps the value of an existing record, only an empty field clears it;
+  new choice "leave the existing value" for empty fields, and a text that stands for "no value" (such as NULL or n/a).
+- Data import: headings that occur several times are shown with their number, and a saved configuration finds the right one again.
+- Data import: whole numbers are stored digit by digit or refused when the column cannot take them; number format per column;
+  thousands separators are accepted only where they belong.
+- Data import, text files: the separator is found from whole records (texts over several lines), the encoding can be chosen; notes
+  below the preview on rows of another length and on numbers and dates that can be read in two ways.
+- Data import, Excel: the first sheet with data is chosen, another one stays selectable; formulas without a saved result are
+  reported instead of imported as empty; codes shown as 00012 keep their zeros; a notice when columns or rows are left out.
+- Data export: the export stops and says why when a chosen column, condition or sort column is no longer there, when no column is
+  ticked or a condition on a number is not one – before, it ran without them. The editor marks such entries.
+- Data export: long amounts and very small numbers are written exactly (Excel gets a text where it would round); columns of the type
+  timestamp are real dates; files of the same name in a ZIP no longer replace each other; shortened Excel texts are reported.
+- Data export, "For re-import": fixed format with all key columns, empty text kept apart from no value; the import page recognises
+  the file and reads every value back exactly.
+- Lists: system lists export up to 1,000,000 rows; when a form's list has more than 50,000 rows, the file name and a message say so.
+- Saved exports and import configurations may now stop with a message where they left something out before.
+
+## 0.8.1750 – SQL export and import: nothing lost, nothing changed
+- **Reset database:** when the backup made first is not complete, nothing is deleted any more. Before, the reset went on without a way back. The same check protects a fresh installation from a package and the command line.
+- **Backups:** only complete database backups count for *Keep SQL dumps in the newest … backups*, and the newest complete one of the whole database always stays – a failed backup could push out a good one before. It is also protected when several backups are deleted or cleaned up.
+- **Importing and restoring SQL:** texts, defaults, comments and code that mention `DEFINER=` or `ENGINE=MyISAM` stay exactly as they are. Before, they could be changed – the first one also when an own backup was restored.
+- Damaged and cut-off SQL files are refused before anything is deleted, also exports that were stopped by an error and files with a statement larger than the database server takes. When only the last line of the export program is missing, a tick is needed (command line: `--accept-incomplete`).
+- Reset database on MySQL / MariaDB also deletes procedures, functions and scheduled events, and names them before. Before, they stayed, and one of the same name stopped the import half way.
+- Files with `INSERT IGNORE` can be imported. Values the database server changed are reported after a reset, an installation and a database set-up too.
+- App cloner: after *Download SQL* a message says whether the file is complete and what is missing in it. The file ends with an end line.
+- Restore: the message is a warning when something was left out or changed. When a failed restore is put back, the result is checked too. Command line: exit code 3 for "done, with differences" (`restore` and `reset`).
+- A .zip with several files called nubuilder4.sql: the one nearest to the top is taken; when that is not clear, the page says so. The number of forms and users in the preview is right also when texts contain brackets.
+- Backups name tables that can change while the backup runs (not InnoDB). SQLite: the row counts belong to the copy that is restored.
+
 ## 0.8.1749 – Release gate
 - Full test suite for everything since 0.8.1744: saving a record once at a time, offline copies per installation, large exports with little memory, and the File Manager (always the right file, nothing lost, clear messages for partly finished actions).
 - Help: the new passages in all ten languages.

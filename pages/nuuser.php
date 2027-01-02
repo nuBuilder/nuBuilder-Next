@@ -501,7 +501,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 						<label class="form-label" for="admin_role"><?= h(t('adm_role_field')) ?></label><?= nu_info_tip(t('adm_role_field_tip'), 'ms-1', true, '', 'admin-roles') ?>
 						<?php $canOpenRole = NuAdmin::can('adminroles', 'view'); $roleUrl = nu_url('adminroles', ['id' => '__ID__']);   // open the role in a new tab ?>
 						<div class="<?= $canOpenRole ? 'input-group' : '' ?>">
-						<select class="form-select" id="admin_role" name="admin_role"<?= $admRoleMay ? '' : ' disabled' ?>>
+						<select class="form-select<?= nu_invalid($errors, 'admin_role') ?>" id="admin_role" name="admin_role"<?= $admRoleMay ? '' : ' disabled' ?>>
 							<option value=""><?= h(t('adm_role_none')) ?></option>
 							<?php foreach ($admRoles as $ar): ?><option value="<?= h($ar['id']) ?>"<?= $admRoleSel === $ar['id'] ? ' selected' : '' ?>><?= h($ar['name'] . (NuAdmin::hasFull($ar['rights']) ? ' ⚠' : '')) ?></option><?php endforeach; ?>
 						</select>
@@ -512,6 +512,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 							   	aria-label="<?= h(t('adm_role_open')) ?>"><i class="bi bi-box-arrow-up-right"></i></a>
 						<?php endif; ?>
 						</div>
+						<?= str_replace('invalid-feedback', 'invalid-feedback d-block', nu_feedback($errors, 'admin_role')) ?>
 					</div>
 					<?php endif; ?>
 					</div>
@@ -853,7 +854,7 @@ if (NuUserLabel::canRename()): $lblWhere = NuUserLabel::target('user_additional1
 // effective rights dialog: filled by assets/js/nuuser.js from the POST action "effective" (the levels as entered, not saved yet)
 $effT = ['view' => t('view'), 'add' => t('add'), 'save' => t('save'), 'delete' => t('delete'), 'clone' => t('clone'), 'print' => t('print'),
 	'main' => t('eff_main'), 'expired' => t('user_expired'), 'additional' => t('xa_badge'), 'browse_only' => t('eff_browse_only'), 'edit_only' => t('eff_edit_only'),
-	'none' => t('eff_none'), 'form' => t('eff_form'), 'levels' => t('eff_levels'), 'copied' => t('copy_done'), 'error' => t('err_unexpected')];
+	'none' => t('eff_none'), 'failed' => t('eff_failed'), 'form' => t('eff_form'), 'levels' => t('eff_levels'), 'copied' => t('copy_done'), 'error' => t('err_unexpected')];
 ?>
 <div class="modal fade" id="xaEffDlg" tabindex="-1" aria-labelledby="xaEffTitle" aria-hidden="true"
 	data-url="<?= h(nu_url('user', ['id' => $id !== '' ? $id : null])) ?>" data-csrf="<?= h(nu_csrf_token()) ?>"

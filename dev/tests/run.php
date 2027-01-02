@@ -2021,6 +2021,8 @@ check('NuCloner::recode: calls by code and id, not other texts', NuCloner::recod
 $clo = NuClonerRefs::options('{"tables":{"a":"data","b":"drop"},"copy":{"a":{"mode":"empty","name":" n "},"b":{"mode":"x"}},"items":{"dump":{"procedure|1":true,"user|1":true}},"extra":["table|x","zz|y","table|x"]}');
 check('NuClonerRefs::options: only known choices', $clo['tables'] === ['a' => 'data'] && $clo['copy'] === ['a' => ['mode' => 'empty', 'name' => 'n']]
 	&& $clo['items'] === ['dump' => ['procedure|1' => true], 'clone' => []] && $clo['extra'] === ['table|x'] && $clo['overwrite'] === false);
+check('NuCloner::refield: only where a field is meant', NuCloner::refield("nuSetValue('amount', nuGetValue(\"amount\") + 1); \$('#amount').hide(); x.amount = 'amount'; WHERE a = '#amount#' AND amount > 1; nuGetValue('amounts')", ['amount' => 'amount_2'])
+	=== "nuSetValue('amount_2', nuGetValue(\"amount_2\") + 1); \$('#amount_2').hide(); x.amount = 'amount'; WHERE a = '#amount_2#' AND amount > 1; nuGetValue('amounts')");
 check('NuClonerRefs::allowedTable: no system tables', !NuClonerRefs::allowedTable('zzzzsys_user') && !NuClonerRefs::allowedTable('ZZZZSYS_session') && NuClonerRefs::allowedTable('customer'));
 check('NuClonerRefs::mapJson keeps what it does not change', NuClonerRefs::mapJson('{"a":{},"b":[],"n":1.0,"s":"x"}', static fn(string $v): string => $v) === '{"a":{},"b":[],"n":1.0,"s":"x"}'
 	&& NuClonerRefs::mapJson('{"a":{},"s":["x"]}', static fn(string $v): string => $v . '2') === '{"a":{},"s":["x2"]}');
@@ -2071,6 +2073,32 @@ $got = (static function (string $f): array { include $f; return get_defined_vars
 check('App cloner: settings on one line of nuconfig.php', [$got['nuConfigDBType'], $got['nuConfigDBName'], $got['nuConfigDBPort'], $got['nuConfigDBPassword'], $got['nuConfigDBHost']]
 	=== ['mysql', 'new', 3307, 'p$"', 'h'], json_encode($got));
 unlink($cfgFile);
+$cfgOf = static function (string $text, array $t) use ($cfgFile): array {
+	file_put_contents($cfgFile, $text);
+	$ok = NuAppCloner::updateConfig($cfgFile, $t + ['host' => 'h', 'db' => 'copy', 'user' => 'u', 'password' => 'p', 'port' => 3307]);
+	$v = (static function (string $f): array { ob_start(); include $f; ob_end_clean(); return get_defined_vars(); })($cfgFile);
+	unlink($cfgFile);
+	return [$ok, $v['nuConfigDBHost'] ?? '', $v['nuConfigDBName'] ?? ''];
+};
+check('App cloner: a worked out database name', $cfgOf("<?php\n\$nuConfigDBHost = 'live';\n\$nuConfigDBName = getenv('NO_SUCH') ?: 'live';\n", []) === [true, 'h', 'copy']);
+check('App cloner: set per server, closing tag', $cfgOf("<?php\nif (true) {\n\t\$nuConfigDBHost = 'a'; \$nuConfigDBName = 'live';\n} else {\n\t\$nuConfigDBHost = 'b'; \$nuConfigDBName = 'dev';\n}\n\$nuConfigDBName = 'live2';\n?>\n", []) === [true, 'h', 'copy']);
+check('App cloner: a comment is no setting', $cfgOf("<?php\n// \$nuConfigDBName = 'x';\n\$nuConfigDBHost = 'a'; // \$nuConfigDBHost = 'old';\n\$nuConfigDBName = 'live';\n", []) === [true, 'h', 'copy']);
+
+// App cloner: what the comparison at the end says
+$cmp = static function (array $opt, array $counts, array $before, string $targetSql, array $failed = []): array {
+	$rc = new ReflectionClass('NuAppCloner');
+	$c = $rc->newInstanceWithoutConstructor();
+	$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+	$pdo->exec($targetSql);
+	$lines = [];
+	foreach (['o' => $opt + ['insert' => 'INSERT', 'skip_sessions' => true], 's' => $pdo, 't' => $pdo, 'counts' => $counts, 'before' => $before, 'failed' => $failed,
+		'log' => static function (string $l, string $k) use (&$lines): void { $lines[] = $k; }] as $n => $v) $rc->getProperty($n)->setValue($c, $v);
+	$rc->getMethod('compare')->invoke($c, array_keys($counts + ['structure' => 0]));
+	return [$rc->getProperty('countMismatch')->getValue($c), $lines];
+};
+$tt = 'CREATE TABLE structure (a); INSERT INTO structure VALUES (1); CREATE TABLE t (a); INSERT INTO t VALUES (1),(2),(3);';
+check('App cloner: counts agree, also of the chosen rows only', $cmp([], ['t' => 3], [], $tt) === [false, ['ok']] && $cmp([], ['t' => 2], ['t' => 1], $tt) === [false, ['ok']] && $cmp(['insert' => 'REPLACE'], ['t' => 2], ['t' => 2], $tt) === [false, ['ok']]);
+check('App cloner: a missing table, other counts, a table that failed', $cmp([], ['t' => 3, 'gone' => 1], [], $tt) === [true, ['warn']] && $cmp([], ['t' => 4], [], $tt) === [true, ['warn']] && $cmp([], ['t' => 3], [], $tt, ['t' => true])[0] === true);
 
 // Unattended update: the report of the library packs joins the one of nuBuilder Next
 $upd = ['ok' => true, 'status' => 'up_to_date', 'errors' => []];
@@ -2161,6 +2189,61 @@ for ($i = 0; $i < 6; $i++) {
 }
 check('files: two saves at the same moment, one is told of the conflict', array_unique($got) === ['err_conflict ok'], json_encode($got));
 exec('rm -rf ' . escapeshellarg($T));
+
+// Importing SQL files: texts stay as they are, cut-off and damaged files are noticed
+$pc = static fn(string $x) => NuSqlImport::plainCreate($x);
+check('sql: owner removed from the head only', $pc("CREATE DEFINER=`a`@`%` PROCEDURE p() SELECT 'DEFINER=`x`@`y` z' /* c */") === "CREATE PROCEDURE p() SELECT 'DEFINER=`x`@`y` z' /* c */");
+check('sql: a default that says DEFINER= stays', $pc("CREATE TABLE t (v VARCHAR(30) DEFAULT 'DEFINER=u@h')") === "CREATE TABLE t (v VARCHAR(30) DEFAULT 'DEFINER=u@h')");
+check('sql: mysqldump view', $pc("/*!50001 CREATE ALGORITHM=UNDEFINED */\n/*!50013 DEFINER=`r`@`l` SQL SECURITY DEFINER */\n/*!50001 VIEW `v` AS select 1 AS `a` */") === "CREATE ALGORITHM=UNDEFINED\nSQL SECURITY DEFINER\nVIEW `v` AS select 1 AS `a`");
+check('sql: mysqldump trigger with a comment inside', $pc("/*!50003 CREATE*/ /*!50017 DEFINER=`r`@`l`*/ /*!50003 TRIGGER `t` BEFORE INSERT ON `x` FOR EACH ROW BEGIN /* keep */ SET NEW.a = 1; END */")
+	=== "CREATE  TRIGGER `t` BEFORE INSERT ON `x` FOR EACH ROW BEGIN /* keep */ SET NEW.a = 1; END");
+check('sql: owner without a host', $pc('CREATE DEFINER=CURRENT_USER VIEW v AS SELECT 1') === 'CREATE VIEW v AS SELECT 1' && $pc("CREATE DEFINER='a b'@'%' SQL SECURITY INVOKER VIEW v AS SELECT 1") === 'CREATE SQL SECURITY INVOKER VIEW v AS SELECT 1');
+check('sql: InnoDB only as the option', NuSqlImport::innoDb("CREATE TABLE `ENGINE=MyISAM` (a TEXT COMMENT 'it''s ENGINE=MyISAM') /* ENGINE=MyISAM */ ENGINE = MyISAM COMMENT=\"ENGINE=MyISAM\"")
+	=== "CREATE TABLE `ENGINE=MyISAM` (a TEXT COMMENT 'it''s ENGINE=MyISAM') /* ENGINE=MyISAM */ ENGINE=InnoDB COMMENT=\"ENGINE=MyISAM\"");
+check('sql: InnoDB never in data or code', NuSqlImport::innoDb("INSERT INTO t VALUES ('ENGINE=MyISAM')") === "INSERT INTO t VALUES ('ENGINE=MyISAM')" && str_contains(NuSqlImport::innoDb("CREATE PROCEDURE p() CREATE TABLE x (a int) ENGINE=MyISAM"), 'MyISAM'));
+$T = sys_get_temp_dir() . '/nusql-' . bin2hex(random_bytes(5)); mkdir($T);
+$core = implode('', array_map(static fn($x) => "CREATE TABLE `$x` (a int);\n", NuInstall::DUMP_CORE));
+$body = $core . "INSERT IGNORE INTO `zzzzsys_form` (`a`,`b`) VALUES (1,'x),(y'),\n(2,NULL);\n" . implode('', array_map(static fn($i) => "INSERT INTO app VALUES ($i,2);\n", range(1, 3000)));
+$full = "-- MySQL dump 10.13\n" . $body . "-- Dump completed on 2027-01-01\n";
+$chk = static function (string $name, string $data) use ($T): array {
+	file_put_contents($T . '/' . $name, $data);
+	try { return NuInstall::checkDump(NuSqlImport::statements($T . '/' . $name), true, true, false, 'mysql'); } catch (RuntimeException $e) { return ['ok' => false, 'error' => $e->getMessage()]; }
+};
+$r = $chk('a.sql', $full);
+check('sql file: whole; INSERT IGNORE taken, rows counted outside texts', $r['ok'] && $r['forms'] === 2 && $r['unfinished'] === false, json_encode($r));
+$gz = (string)gzencode($full);
+check('sql file: packed, also in two parts', $chk('a.sql.gz', $gz)['ok'] && $chk('b.sql.gz', gzencode(substr($full, 0, 5000)) . gzencode(substr($full, 5000)))['ok']);
+check('sql file: damaged .gz', $chk('c.sql.gz', substr($gz, 0, (int)(strlen($gz) * 0.6)))['error'] === t('ins_dump_err_cut'));
+$bad = $gz; $bad[intdiv(strlen($gz), 2)] = chr(ord($bad[intdiv(strlen($gz), 2)]) ^ 0x55);
+check('sql file: .gz with a changed byte', !$chk('d.sql.gz', $bad)['ok']);
+check('sql file: last line missing', ($chk('e.sql', "-- MariaDB dump 10.19\n" . $body)['unfinished'] ?? null) === true && ($chk('f.sql', "-- phpMyAdmin SQL Dump\n" . $body)['unfinished'] ?? null) === false);
+check('sql file: cut inside a row or a text', $chk('g.sql', $full . 'INSERT INTO app VALUES (1,2),(3')['error'] === t('ins_dump_err_cut') && $chk('h.sql', $full . "INSERT INTO app VALUES ('op")['error'] === t('ins_dump_err_cut'));
+check('sql file: a last statement without semicolon is fine', $chk('i.sql', $body . 'INSERT INTO app VALUES (1,2)')['ok']);
+check('sql file: our export stopped by an error', str_contains($chk('j.sql', "-- nuBuilder Next app cloner – SQL export of database `x`\n" . $body . "\n-- ERROR: gone away\n")['error'], 'gone away'));
+$zip = static function (array $files) use ($T): string { $z = new ZipArchive(); $z->open($T . '/z.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE); foreach ($files as $n => $d) $z->addFromString($n, $d); $z->close();
+	$z->open($T . '/z.zip'); $p = NuSqlImport::zipPick($z); $r = $p === null ? '' : (string)$z->getNameIndex($p); $z->close(); return $r; };
+check('sql file: which file of a .zip', $zip(['a/nubuilder4.sql' => '1', 'b/nubuilder4.sql' => '2']) === '' && NuInstall::dumpReadError($T . '/z.zip') === t('ins_dump_err_zip_two')
+	&& $zip(['x/y/nubuilder4.sql' => '1', 'x/nubuilder4.sql' => '2']) === 'x/nubuilder4.sql' && $zip(['my.sql' => '1', '__MACOSX/._my.sql' => '2']) === 'my.sql');
+exec('rm -rf ' . escapeshellarg($T));
+
+// data import / export: numbers, dates and texts as they are
+check('number in full', NuXlsx::plainNumber(0.1 + 0.2) === '0.3' && NuXlsx::plainNumber(4e-13) === '0.0000000000004' && NuXlsx::plainNumber(-1234.5) === '-1234.5' && NuXlsx::plainNumber(1e20) === '1' . str_repeat('0', 20)
+	&& NuXlsx::plainNumber(-0.0) === '0' && NuXlsx::plainNumber(100.0) === '100');
+check('export: a decimal beyond 15 digits stays a text', NuDataExport::typed('123456789012345.67', 'decimal') === '123456789012345.67' && NuDataExport::typed('1234.50', 'decimal') === 1234.5
+	&& NuDataExport::typed('0.00', 'decimal') === 0 && NuDataExport::typed('-0.10', 'decimal') === -0.1 && NuDataExport::typed('0.30000000000000004', 'decimal', true) === 0.30000000000000004);
+check('export: kinds of time columns', NuDataExport::kindOfType('timestamp') === 'datetime' && NuDataExport::kindOfType('time') === 'time' && NuDataExport::kindOfType('datetimeoffset') === 'datetime');
+check('export: "none chosen" is kept, a name with an umlaut too', NuDataExport::cleanDataset(['none' => true])['none'] === true && NuDataExport::cleanDataset(['none' => true, 'columns' => [['col' => 'Größe']]])['none'] === false
+	&& NuDataExport::cleanDataset(['columns' => [['col' => 'Größe'], ['col' => "a`b"]]])['columns'] === [['col' => 'Größe', 'head' => '', 'fmt' => '']] && NuDataExport::checkDataset(NuDataExport::cleanDataset(['none' => true])) === t('dxp_err_no_columns'));
+$cv = static fn(string $v, string $kind, array $o = [], array $c = []) => NuImport::convert($v, $c + ['kind' => $kind, 'nullable' => true, 'default' => false, 'auto' => false, 'len' => null, 'type' => ''], NuImport::options($o));
+check('import: thousands only in groups', $cv('1,234.50', 'decimal')[0] === '1234.50' && $cv('12,34.5', 'decimal')[1] !== null && $cv("1'234.50", 'decimal')[0] === '1234.50' && $cv("12'34", 'decimal')[1] !== null && $cv('1.234,50', 'decimal', ['decimal' => ','])[0] === '1234.50');
+check('import: text for no value, formula without result', $cv('n/a', 'text', ['nulltext' => 'n/a']) === [null, null] && $cv(NuImport::NO_RESULT, 'text')[1] === t('imp_err_formula'));
+$again = ['profile' => '1', 'trim' => '1', 'decimal' => ',', 'empty' => 'keep'];
+check('import: file made for re-import', $cv('\E', 'text', $again) === ['', null] && $cv('\\\\E', 'text', $again) === ['\E', null] && $cv('', 'text', $again) === [null, null] && $cv("'=1", 'text', $again) === ['=1', null] && $cv(' a ', 'text', $again) === [' a ', null]
+	&& $cv('1.5', 'decimal', $again) === ['1.5', null] && $cv('2026-01-02 03:04:05.123456', 'datetime', $again) === ['2026-01-02 03:04:05.123456', null] && $cv('838:59:59', 'time', $again) === ['838:59:59', null] && $cv('2026-02-31', 'date', $again)[1] !== null);
+$T = tempnam(sys_get_temp_dir(), 'nudel');
+$del = static function (string $x) use ($T): string { file_put_contents($T, $x); return NuImport::detectDelimiter($T); };
+check('import: separator from whole records', $del("id;text\n1;\"a, b\nc, d\ne, f\"\n2;\"g, h\ni, j\"\n") === ';' && $del("a,b\n1,2\n") === ',' && $del("a\tb\n1;x\t2\n") === "\t" && $del("one\ntwo\n") === ',');
+unlink($T);
 
 echo ($fails ? "$fails of $n tests FAILED" : "all $n tests passed") . "\n";
 exit($fails ? 1 : 0);

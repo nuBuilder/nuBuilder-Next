@@ -341,6 +341,20 @@ final class NuDB
 	 * writes fails at once with "database is locked" when another request wrote in between; this one waits for the busy timeout). */
 	private bool $sqTx = false;
 
+	/** All or nothing: in a transaction – or part of the one that is open already. */
+	public function atomic(callable $fn): mixed
+	{
+		return $this->inTx() ? $fn($this) : $this->transaction($fn);
+	}
+
+	/** One row by its key, locked until the transaction ends (SQLite: the transaction holds the whole database anyway). */
+	public function lockRow(string $table, string $keyCol, string $key): ?array
+	{
+		$t = self::ident($table); $k = self::ident($keyCol);
+		if ($this->type === 'sqlsrv') return $this->one("SELECT * FROM $t WITH (UPDLOCK, ROWLOCK) WHERE $k = ?", [$key]);
+		return $this->one("SELECT * FROM $t WHERE $k = ?" . ($this->type === 'mysql' && $this->inTx() ? ' FOR UPDATE' : ''), [$key]);
+	}
+
 	/** Is a transaction open on this connection? */
 	public function inTx(): bool
 	{
@@ -564,14 +578,14 @@ final class NuDB
 		if (isset(self::$columnCache[$key])) return self::$columnCache[$key];
 
 		$rows = match ($this->type) {
-			'mysql'  => $this->all("SELECT COLUMN_NAME AS n, DATA_TYPE AS t, EXTRA AS x, CHARACTER_MAXIMUM_LENGTH AS l FROM information_schema.COLUMNS
+			'mysql'  => $this->all("SELECT COLUMN_NAME AS n, DATA_TYPE AS t, EXTRA AS x, CHARACTER_MAXIMUM_LENGTH AS l, IS_NULLABLE AS u FROM information_schema.COLUMNS
 				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", [$table]),
 			'sqlsrv' => $this->all("SELECT c.COLUMN_NAME AS n, c.DATA_TYPE AS t,
 				CASE WHEN COLUMNPROPERTY(OBJECT_ID(c.TABLE_SCHEMA + '.' + c.TABLE_NAME), c.COLUMN_NAME, 'IsIdentity') = 1 THEN 'auto_increment' ELSE '' END AS x,
-				c.CHARACTER_MAXIMUM_LENGTH AS l
+				c.CHARACTER_MAXIMUM_LENGTH AS l, c.IS_NULLABLE AS u
 				FROM INFORMATION_SCHEMA.COLUMNS c WHERE c.TABLE_NAME = ? ORDER BY c.ORDINAL_POSITION", [$table]),
 			default  => array_map(static fn($r) => ['n' => $r['name'], 't' => strtolower((string)preg_replace('/\s*\(.*$/', '', (string)$r['type'])),
-				'x' => (int)$r['pk'] === 1 && strtolower(trim((string)$r['type'])) === 'integer' ? 'auto_increment' : '', 'l' => preg_match('/\((\d+)\)/', (string)$r['type'], $m) ? (int)$m[1] : null],
+				'x' => (int)$r['pk'] === 1 && strtolower(trim((string)$r['type'])) === 'integer' ? 'auto_increment' : '', 'l' => preg_match('/\((\d+)\)/', (string)$r['type'], $m) ? (int)$m[1] : null, 'u' => $r['notnull'] ? 'NO' : 'YES'],
 				$this->all('PRAGMA table_info(' . self::word($table) . ')')),
 		};
 
@@ -590,6 +604,7 @@ final class NuDB
 			'numeric'  => (bool)preg_match('/int|dec|num|float|double|real|money|bit/', $t),
 			'temporal' => (bool)preg_match('/date|time|year/', $t),
 			'length'   => isset($r['l']) && (int)$r['l'] > 0 ? (int)$r['l'] : null,   // characters of text columns
+			'nullable' => strtoupper((string)($r['u'] ?? 'YES')) !== 'NO',
 		];
 	}
 
@@ -602,7 +617,7 @@ final class NuDB
 		if (count($want) < 3) return;
 		foreach (array_chunk($want, 500, true) as $chunk) {
 			$found = [];
-			foreach ($this->all('SELECT TABLE_NAME AS tb, COLUMN_NAME AS n, DATA_TYPE AS t, EXTRA AS x, CHARACTER_MAXIMUM_LENGTH AS l FROM information_schema.COLUMNS
+			foreach ($this->all('SELECT TABLE_NAME AS tb, COLUMN_NAME AS n, DATA_TYPE AS t, EXTRA AS x, CHARACTER_MAXIMUM_LENGTH AS l, IS_NULLABLE AS u FROM information_schema.COLUMNS
 				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ') ORDER BY TABLE_NAME, ORDINAL_POSITION', array_values($chunk)) as $r) {
 				// two tables may differ only in upper / lower case (Linux): the first one asked for counts, as in columns()
 				if (($chunk[strtolower((string)$r['tb'])] ?? '') !== '') $found[(string)$r['tb']][(string)$r['n']] = self::columnInfo($r);

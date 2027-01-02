@@ -10,6 +10,7 @@ defined('NU_ROOT') || exit;
 final class NuSessions
 {
 	public const TOUCH_EVERY = 30;
+	private const GRACE = 300;      // seconds: the session itself finds its time-out first and says so
 
 	public static function key(): string
 	{
@@ -28,7 +29,9 @@ final class NuSessions
 	{
 		$key = self::key();
 		$known = $_SESSION[NuSess::SESS] ?? null;            // ['key' => …, 'seen' => time]
-		if (is_array($known) && $known['key'] === $key && time() - (int)$known['seen'] < self::TOUCH_EVERY) {
+		$passive = defined('NU_PASSIVE');                       // the bell looks for news: no activity of the user – as for the time-out
+		if (is_array($known) && $known['key'] === $key && ($passive || time() - (int)$known['seen'] < self::TOUCH_EVERY)) {
+			if ($passive) self::keepTools();
 			try {   // between two activity updates only check that the globeadmin has not ended the session (one indexed read)
 				return (bool)nu_db()->value('SELECT COUNT(*) FROM zzzzsys_nunext_session WHERE zzzzsys_nunext_session_id = ?', [$key]);
 			} catch (Throwable) {
@@ -43,6 +46,7 @@ final class NuSessions
 				if ($n === 0 && !$db->value('SELECT COUNT(*) FROM zzzzsys_nunext_session WHERE zzzzsys_nunext_session_id = ?', [$key])) return false;   // ended by the globeadmin
 				NuVendor::touch();
 				NuExternalApps::touch();
+				$_SESSION[NuSess::TOOLS_SEEN] = time();
 			} else {
 				if (is_array($known) && $known['key'] !== '') {   // id regenerated
 					$db->delete('zzzzsys_nunext_session', 'zzzzsys_nunext_session_id', (string)$known['key']);
@@ -66,6 +70,17 @@ final class NuSessions
 		return true;
 	}
 
+	/** The database tools and programs in other folders run on while a page of nuBuilder Next is open beside them. */
+	private static function keepTools(): void
+	{
+		if (time() - (int)($_SESSION[NuSess::TOOLS_SEEN] ?? 0) < self::TOUCH_EVERY) return;
+		$_SESSION[NuSess::TOOLS_SEEN] = time();
+		try {
+			NuVendor::touch();
+			NuExternalApps::touch();
+		} catch (Throwable $ig) { nu_ignored($ig); }
+	}
+
 	/** Removes the row of the current session (logout). */
 	public static function forget(): void
 	{
@@ -81,8 +96,8 @@ final class NuSessions
 	/** Sessions without activity for longer than the session timeout are gone (the globeadmin's: globeadmin timeout). */
 	public static function purge(): void
 	{
-		nu_db()->run('DELETE FROM zzzzsys_nunext_session WHERE user_id <> ? AND last_seen < ?', ['globeadmin', nu_db()->stamp(time() - nu_session_timeout(false))]);
-		nu_db()->run('DELETE FROM zzzzsys_nunext_session WHERE user_id = ? AND last_seen < ?', ['globeadmin', nu_db()->stamp(time() - nu_session_timeout(true))]);
+		nu_db()->run('DELETE FROM zzzzsys_nunext_session WHERE user_id <> ? AND last_seen < ?', ['globeadmin', nu_db()->stamp(time() - nu_session_timeout(false) - self::GRACE)]);
+		nu_db()->run('DELETE FROM zzzzsys_nunext_session WHERE user_id = ? AND last_seen < ?', ['globeadmin', nu_db()->stamp(time() - nu_session_timeout(true) - self::GRACE)]);
 		NuVendor::purge();
 		NuExternalApps::purge();
 	}

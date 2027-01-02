@@ -184,6 +184,17 @@ final class NuXlsx
 		return str_contains($v, '.') ? (float)$v : (int)$v;
 	}
 
+	/** A number in full, without an exponent, with the 15 digits Excel works with: 0.0000000000004, not 4.0E-13 or 0. */
+	public static function plainNumber(float $x): string
+	{
+		if (!is_finite($x) || $x == 0.0) return '0';
+		[$m, $e] = explode('e', sprintf('%.14e', abs($x)));
+		$d = rtrim(str_replace([',', '.'], '', $m), '0');
+		$p = (int)$e + 1;                                            // digits before the decimal point
+		$s = $p <= 0 ? '0.' . str_repeat('0', -$p) . $d : (strlen($d) <= $p ? str_pad($d, $p, '0') : substr($d, 0, $p) . '.' . substr($d, $p));
+		return ($x < 0 ? '-' : '') . $s;
+	}
+
 	/** XML text: escaped, invalid XML characters removed. */
 	public static function esc(string $s): string
 	{

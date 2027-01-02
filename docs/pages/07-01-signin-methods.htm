@@ -51,6 +51,7 @@
 		<li>Failed logins are rate-limited and written to the log; the procedure <code>nu_invalid_login</code> can replace the message, <code>nu_startup</code> runs after every login and can refuse it.</li>
 		<li>Sessions end after <code>$nuConfigSessionTimeout</code> / <code>$nuConfigSessionTimeoutGlobeadmin</code> minutes without activity, when the password is changed anywhere, or when the globeadmin ends them.</li>
 		<li>The globeadmin can reset a user's two-step login (lost phone) in the user form.</li>
+		<li>When an e-mail code cannot be sent, the page says so; a code sent before stays valid, and the user can try again or set up an authenticator app instead.</li>
 		<li>With <a href="#ip-access">IP access</a> switched on, every method – password, passkey, auto-login link, one-time login link, single sign-on – is refused from an address the user's access levels do not allow, and a running session ends when its address is no longer allowed.</li>
 	</ul>
 	<h3 id="signin-redirect">Back to another website after the sign-in</h3>

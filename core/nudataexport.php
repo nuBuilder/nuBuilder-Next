@@ -9,8 +9,10 @@ defined('NU_ROOT') || exit;
  *   {name, source: table | sql | select, table, columns: [{col, head, fmt}], where: {m: all|any, c: [[col, op, value, value2], …]},
  *    sort: [[col, asc|desc], …], sql, select (zzzzsys_select id), reimport}
  * Columns: for a table the ticked ones in order (empty = all, secret-looking ones left out unless ticked); for a query the result
- * columns (an empty list = all of them). head = the heading (default: column name), fmt = Excel number format / CSV date format
- * ('' = by type). reimport: the primary key first and column names as headings, so Data import can update the rows by key.
+ * columns (an empty list = all of them; none = the user took every tick away: nothing to export). head = the heading (default: column name), fmt = Excel number format / CSV date format
+ * ('' = by type). reimport: a file Data import reads back exactly – all columns of the primary key first, column names as headings, fixed
+ * formats, an empty text kept apart from no value (exact()), and a last empty column NuImport::PROFILE that says so. A column, condition
+ * or sort column that is no longer there stops the export: leaving it out would give another file than the one that was asked for.
  * Placeholders #name# in SQL become parameters asked before the run (system ones – USER_ID, TODAY … of NuHash::plain() – are filled).
  * Values are typed from the column (int / decimal / bool / date / datetime / text): numbers with more than 15 digits and text columns
  * stay text (leading zeros), dates before 1900 become ISO text. Everything is streamed row by row (NuXlsxStream / fputcsv); the query
@@ -77,38 +79,42 @@ final class NuDataExport
 	}
 
 	/**
-	 * Columns of a table with their export kind. @return array<string, array{kind: string, pk: bool, secret: bool, type: string}>
+	 * Columns of a table with their export kind. @return array<string, array{kind: string, pk: bool, secret: bool, type: string, approx: bool, binary: bool, nullable: bool}>
 	 */
 	public static function columns(string $table): array
 	{
 		if (!isset(self::tables()[$table])) throw new RuntimeException(t('dxp_err_table'));
 		if (NuDemo::active() && (in_array(strtolower($table), NuDemo::HIDDEN_TABLES, true) || str_starts_with(strtolower($table), 'zzzzsys_nunext_'))) throw new RuntimeException(t('demo_not_available'));
 		$db = nu_db();
-		$pk = self::primaryKey($table);
+		$pks = self::primaryKeys($table);
 		$out = [];
 		foreach ($db->columns($table) as $name => $c) {
 			if (!preg_match('/^[A-Za-z_][A-Za-z0-9_$]*$/', (string)$name)) continue;
 			$secret = NuSecurity::secretName((string)$name) || strtolower((string)$name) === 'sus_json';   // sus_json: login tokens, 2FA / OTP keys
-			$out[$name] = ['kind' => self::kindOfType((string)$c['type'], $c), 'pk' => $name === $pk, 'secret' => $secret, 'type' => (string)$c['type']];
+			$type = strtolower((string)$c['type']);
+			$rowversion = $db->type === 'sqlsrv' && $type === 'timestamp';
+			$out[$name] = ['kind' => $rowversion ? 'text' : self::kindOfType($type, $c), 'pk' => in_array($name, $pks, true), 'secret' => $secret, 'type' => (string)$c['type'],
+				'approx' => (bool)preg_match('/float|double|real/', $type), 'nullable' => (bool)($c['nullable'] ?? true),
+				'binary' => $rowversion || (bool)preg_match('/blob|binary|bytea|^image$|rowversion|geometry|geography|point|polygon|linestring/', $type)];
 		}
 		return $out;
 	}
 
-	public static function primaryKey(string $table): string
+	/** The columns of the primary key ([] = a view or a table without one). @return list<string> */
+	public static function primaryKeys(string $table): array
 	{
 		$db = nu_db();
 		try {
-			$k = match ($db->type) {
-				'mysql'  => $db->value("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_KEY = 'PRI' ORDER BY ORDINAL_POSITION", [$table]),
-				'sqlsrv' => $db->value("SELECT TOP 1 ku.COLUMN_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku ON ku.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+			$rows = match ($db->type) {
+				'mysql'  => $db->all("SELECT COLUMN_NAME AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_KEY = 'PRI' ORDER BY ORDINAL_POSITION", [$table]),
+				'sqlsrv' => $db->all("SELECT ku.COLUMN_NAME AS n FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku ON ku.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
 					WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_NAME = ? ORDER BY ku.ORDINAL_POSITION", [$table]),
-				default  => $db->value("SELECT name FROM pragma_table_info(?) WHERE pk = 1", [$table]),
+				default  => $db->all("SELECT name AS n FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk", [$table]),
 			};
 		} catch (Throwable) {
-			$k = null;
+			$rows = [];
 		}
-		if ($k === null || $k === '') { $cols = array_keys($db->columns($table)); $k = $cols[0] ?? ''; }   // a view: the first column
-		return (string)$k;
+		return array_map(static fn($r) => (string)$r['n'], $rows);
 	}
 
 	/** int / decimal / bool / date / datetime / time / text from a database type. */
@@ -119,8 +125,8 @@ final class NuDataExport
 			in_array($t, ['bit', 'boolean', 'bool'], true) => 'bool',
 			$t === 'tinyint' && (int)($c['length'] ?? 0) === 1 => 'bool',
 			in_array($t, ['date'], true) => 'date',
-			str_contains($t, 'time') && !str_contains($t, 'date') => 'time',
 			str_contains($t, 'date') || $t === 'timestamp' => 'datetime',
+			str_contains($t, 'time') => 'time',
 			$t === 'year' || str_contains($t, 'int') => 'int',
 			(bool)preg_match('/dec|num|float|double|real|money/', $t) => 'decimal',
 			default => 'text',
@@ -130,6 +136,7 @@ final class NuDataExport
 	/** Kind from PDO column meta (query sources). */
 	private static function kindOfMeta(array $m): string
 	{
+		if (strtolower((string)($m['sqlsrv:decl_type'] ?? '')) === 'timestamp') return 'text';      // a row version, not a point in time
 		if (!empty($m['sqlsrv:decl_type'])) return self::kindOfType((string)$m['sqlsrv:decl_type'], ['length' => (int)($m['len'] ?? 0)]);   // pdo_sqlsrv: native_type is always "string"
 		$n = strtoupper((string)($m['native_type'] ?? ''));
 		$len = (int)($m['len'] ?? 0);
@@ -186,7 +193,7 @@ final class NuDataExport
 		$cols = [];
 		foreach (is_array($d['columns'] ?? null) ? $d['columns'] : [] as $c) {
 			if (is_string($c)) $c = ['col' => $c];
-			if (!is_array($c) || !preg_match('/^[A-Za-z_][A-Za-z0-9_$ .-]{0,127}$/', (string)($c['col'] ?? ''))) continue;
+			if (!is_array($c) || !preg_match('/^[^\x00-\x1F`\[\]]{1,128}$/u', (string)($c['col'] ?? ''))) continue;      // only looked up among the real columns, never written into SQL
 			$cols[] = ['col' => (string)$c['col'], 'head' => mb_substr(trim((string)($c['head'] ?? '')), 0, 100), 'fmt' => mb_substr(trim((string)($c['fmt'] ?? '')), 0, 60)];
 		}
 		$where = ['m' => ($d['where']['m'] ?? '') === 'any' ? 'any' : 'all', 'c' => []];
@@ -203,7 +210,7 @@ final class NuDataExport
 		}
 		return ['name' => mb_substr(trim((string)($d['name'] ?? '')), 0, 31), 'source' => $src,
 			'table' => preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string)($d['table'] ?? '')) ? (string)$d['table'] : '',
-			'columns' => $cols, 'where' => $where, 'sort' => $sort, 'sql' => mb_substr((string)($d['sql'] ?? ''), 0, 20000),
+			'columns' => $cols, 'none' => !$cols && !empty($d['none']), 'where' => $where, 'sort' => $sort, 'sql' => mb_substr((string)($d['sql'] ?? ''), 0, 20000),
 			'select' => mb_substr(trim((string)($d['select'] ?? '')), 0, 25), 'reimport' => !empty($d['reimport'])];
 	}
 
@@ -225,8 +232,8 @@ final class NuDataExport
 		return $out;
 	}
 
-	/** Validates and stores. @return array{0: string, 1: array} [id, errors] */
-	public static function save(array $in, string $id = ''): array
+	/** Validates and stores. $strict false (a copy, an uploaded definition): columns that are not here are stored too – the editor marks them. @return array{0: string, 1: array} [id, errors] */
+	public static function save(array $in, string $id = '', bool $strict = true): array
 	{
 		self::ensure();
 		$db = nu_db();
@@ -243,7 +250,7 @@ final class NuDataExport
 		$ds = array_map([self::class, 'cleanDataset'], is_array($ds) && array_is_list($ds) ? array_slice($ds, 0, self::MAX_DATASETS) : []);
 		if (!$ds) $errors['datasets'] = t('dxp_err_no_dataset');
 		foreach ($ds as $i => $d) {
-			$e = self::checkDataset($d);
+			$e = self::checkDataset($d, $strict);
 			if ($e !== '') { $errors['datasets'] = t('dxp_err_dataset', $d['name'] !== '' ? $d['name'] : (string)($i + 1), $e); break; }
 		}
 		$row = ['code' => $code, 'name' => $name, 'description' => mb_substr(trim((string)($in['description'] ?? '')), 0, 1000),
@@ -278,7 +285,7 @@ final class NuDataExport
 		$n = 2;
 		while (self::get($code)) $code = $e['code'] . '_copy' . $n++;
 		[$newId] = self::save(['name' => $e['name'] . ' (2)', 'code' => $code, 'description' => $e['description'], 'format' => $e['format'], 'filename' => $e['filename'],
-			'options' => $e['options'], 'datasets' => $e['datasets']]);
+			'options' => $e['options'], 'datasets' => $e['datasets']], '', false);
 		return $newId;
 	}
 
@@ -294,11 +301,15 @@ final class NuDataExport
 		return $u ? (string)($u['login'] ?? $u['id'] ?? '') : 'cli';
 	}
 
-	/** What is wrong with a dataset ('' = fine): source present, SQL reading only. */
-	public static function checkDataset(array $d): string
+	/** What is wrong with a dataset ('' = fine): source present, SQL reading only; $strict: its columns, conditions and sorting still there. */
+	public static function checkDataset(array $d, bool $strict = true): string
 	{
+		if ($d['none'] ?? false) return t('dxp_err_no_columns');
 		if ($d['source'] === 'table') {
 			if ($d['table'] === '') return t('dxp_err_table');
+			if ($strict) {
+				try { self::query($d); } catch (PDOException $x) { throw $x; } catch (RuntimeException $x) { return $x->getMessage(); }
+			}
 			return '';
 		}
 		$sql = self::sqlOf($d);
@@ -377,28 +388,36 @@ final class NuDataExport
 
 	/**
 	 * SQL + parameters of a dataset. @param array<string, string> $values the parameters given for the run.
-	 * @return array{0: string, 1: list<mixed>, 2: list<array{col: string, head: string, fmt: string, kind: string}>|null} [sql, params, columns (table source) or null]
+	 * @return array{0: string, 1: list<mixed>, 2: list<array{col: string, head: string, fmt: string, kind: string, approx: bool, nullable: bool}>|null} [sql, params, columns (table source) or null]
 	 */
 	public static function query(array $d, array $values = []): array
 	{
 		$db = nu_db();
+		if ($d['none'] ?? false) throw new RuntimeException(t('dxp_err_no_columns'));
 		if ($d['source'] === 'table') {
 			$all = self::columns($d['table']);
-			$pk = self::primaryKey($d['table']);
+			$gone = array_diff([...array_column($d['columns'], 'col'), ...array_column($d['where']['c'], 0), ...array_column($d['sort'], 0)], array_keys($all));
+			if ($gone) throw new RuntimeException(t('dxp_err_gone', implode(', ', array_unique($gone))));
 			$picked = [];
 			foreach ($d['columns'] as $c) if (isset($all[$c['col']])) $picked[$c['col']] = $c;
 			if (!$picked) foreach ($all as $n => $c) if (!$c['secret']) $picked[$n] = ['col' => $n, 'head' => '', 'fmt' => ''];
-			if ($d['reimport'] && $pk !== '' && isset($all[$pk])) $picked = [$pk => $picked[$pk] ?? ['col' => $pk, 'head' => '', 'fmt' => '']] + $picked;   // the key first
+			if ($d['reimport']) {                                         // the whole key first; what a text file cannot hold stays out
+				$keys = array_flip(array_keys(array_filter($all, static fn($c) => $c['pk'])));
+				if (!$keys || array_filter(array_intersect_key($all, $keys), static fn($c) => $c['binary'])) throw new RuntimeException(t('dxp_err_reimport_key', $d['table']));
+				$picked = array_filter($keys + $picked, static fn($n) => !$all[$n]['binary'], ARRAY_FILTER_USE_KEY);
+				foreach ($picked as $n => $c) $picked[$n] = ['col' => $n, 'head' => '', 'fmt' => ''];
+			}
 			$cols = [];
 			$select = [];
 			foreach ($picked as $n => $c) {
-				$cols[] = ['col' => $n, 'head' => $d['reimport'] || $c['head'] === '' ? $n : $c['head'], 'fmt' => $c['fmt'], 'kind' => $all[$n]['kind']];
-				$select[] = $db->ident($n);
+				$cols[] = ['col' => $n, 'head' => $d['reimport'] || $c['head'] === '' ? $n : $c['head'], 'fmt' => $c['fmt'], 'kind' => $all[$n]['kind'],
+					'approx' => $all[$n]['approx'], 'nullable' => $all[$n]['nullable']];
+				$select[] = $db->quoteName($n);
 			}
 			[$where, $params] = self::where($d['where'], $all);
 			$order = [];
-			foreach ($d['sort'] as [$col, $dir]) if (isset($all[$col])) $order[] = $db->ident($col) . ($dir === 'desc' ? ' DESC' : ' ASC');
-			$sql = 'SELECT ' . implode(', ', $select) . ' FROM ' . $db->ident($d['table']) . ($where !== '' ? ' WHERE ' . $where : '') . ($order ? ' ORDER BY ' . NuDB::uniqueOrder(implode(', ', $order)) : '');
+			foreach ($d['sort'] as [$col, $dir]) if (isset($all[$col])) $order[] = $db->quoteName($col) . ($dir === 'desc' ? ' DESC' : ' ASC');
+			$sql = 'SELECT ' . implode(', ', $select) . ' FROM ' . $db->quoteName($d['table']) . ($where !== '' ? ' WHERE ' . $where : '') . ($order ? ' ORDER BY ' . NuDB::uniqueOrder(implode(', ', $order)) : '');
 			return [$sql, $params, $cols];
 		}
 		$sql = rtrim(trim(self::sqlOf($d)), "; \n\r\t");
@@ -421,15 +440,19 @@ final class NuDataExport
 		$db = nu_db();
 		$parts = []; $params = [];
 		foreach ($w['c'] as [$col, $op, $v, $v2]) {
-			if (!isset($cols[$col])) continue;
 			$kind = $cols[$col]['kind'];
-			if (!in_array($op, self::OPS_BY_KIND[$kind] ?? self::OPS_BY_KIND['text'], true)) continue;
+			if (!in_array($op, self::OPS_BY_KIND[$kind] ?? self::OPS_BY_KIND['text'], true)) throw new RuntimeException(t('dxp_err_gone', $col . ' (' . t('op_' . $op) . ')'));      // the column is of another type now
 			// a condition without its value is not applied (review D4: an empty row filtered out every row) – "is empty" is the operator for that
 			if (!in_array($op, ['empty', 'nempty', 'true', 'false'], true) && trim($v) === '') continue;
 			if ($op === 'between' && trim($v2) === '') $op = 'ge';
-			$e = $db->ident($col);
+			$e = $db->quoteName($col);
 			$num = in_array($kind, ['int', 'decimal'], true);
-			$val = static fn(string $x): mixed => $num ? (is_numeric($x) ? $x + 0 : 0) : $x;
+			$val = static function (string $x) use ($num, $col): mixed {
+				if (!$num) return $x;
+				$x = trim($x);
+				if (!is_numeric($x)) throw new RuntimeException(t('dxp_err_number', $col, $x));
+				return strlen((string)preg_replace('/\D/', '', $x)) > 15 ? $x : $x + 0;      // a long number as it was typed
+			};
 			switch ($op) {
 				case 'eq': $parts[] = "$e = ?"; $params[] = $val($v); break;
 				case 'neq': $parts[] = "($e <> ? OR $e IS NULL)"; $params[] = $val($v); break;
@@ -460,13 +483,14 @@ final class NuDataExport
 	/**
 	 * Runs a dataset's query and hands every row (typed values) to $row; returns the column list of the result.
 	 * @param callable(array<int, mixed>, array): void|null $row  called with (values, columns); null = the first rows only (preview, $limit)
+	 * $exact: 'csv' / 'xlsx' = the values of a file made for re-import (exact()).
 	 * @return array{cols: list<array{col: string, head: string, fmt: string, kind: string}>, rows: int, sample: array}
 	 */
-	public static function fetch(array $d, array $values, ?callable $row, int $limit = 0): array
+	public static function fetch(array $d, array $values, ?callable $row, int $limit = 0, string $exact = ''): array
 	{
 		[$sql, $params, $tableCols] = self::query($d, $values);
 		$db = nu_db();
-		return $db->readOnly(static function (NuDB $db) use ($sql, $params, $tableCols, $d, $row, $limit): array {
+		return $db->readOnly(static function (NuDB $db) use ($sql, $params, $tableCols, $d, $row, $limit, $exact): array {
 			$pdo = $db->pdo();
 			$buffered = null;
 			if ($db->type === 'mysql') { try { $buffered = $pdo->getAttribute(nu_pdo_mysql_buffered()); $pdo->setAttribute(nu_pdo_mysql_buffered(), false); } catch (Throwable) { $buffered = null; } }
@@ -476,13 +500,16 @@ final class NuDataExport
 				$cols = $tableCols;
 				if ($cols === null) {                                   // query: columns from the result, picked / renamed by the dataset
 					$meta = [];
-					for ($i = 0; $i < $st->columnCount(); $i++) { $m = $st->getColumnMeta($i) ?: []; $meta[] = ['name' => (string)($m['name'] ?? ('c' . $i)), 'kind' => self::kindOfMeta($m)]; }
+					for ($i = 0; $i < $st->columnCount(); $i++) { $m = $st->getColumnMeta($i) ?: []; $meta[] = ['name' => (string)($m['name'] ?? ('c' . $i)), 'kind' => self::kindOfMeta($m),
+						'approx' => (bool)preg_match('/float|double|real/i', implode(' ', array_filter(array_intersect_key($m, ['sqlsrv:decl_type' => 1, 'native_type' => 1]), 'is_string')))]; }
 					$byName = [];
 					foreach ($meta as $i => $m) $byName[$m['name']] = $i;
+					$gone = array_diff(array_column($d['columns'], 'col'), array_map('strval', array_keys($byName)));
+					if ($gone) throw new RuntimeException(t('dxp_err_gone', implode(', ', $gone)));
 					$pick = [];
-					foreach ($d['columns'] as $c) if (isset($byName[$c['col']])) $pick[] = ['col' => $c['col'], 'head' => $c['head'] !== '' ? $c['head'] : $c['col'],
-						'fmt' => $c['fmt'], 'kind' => $meta[$byName[$c['col']]]['kind'], 'i' => $byName[$c['col']]];
-					if (!$pick) foreach ($meta as $i => $m) $pick[] = ['col' => $m['name'], 'head' => $m['name'], 'fmt' => '', 'kind' => $m['kind'], 'i' => $i];
+					foreach ($d['columns'] as $c) $pick[] = ['col' => $c['col'], 'head' => $c['head'] !== '' ? $c['head'] : $c['col'],
+						'fmt' => $c['fmt'], 'kind' => $meta[$byName[$c['col']]]['kind'], 'approx' => $meta[$byName[$c['col']]]['approx'], 'i' => $byName[$c['col']]];
+					if (!$pick) foreach ($meta as $i => $m) $pick[] = ['col' => $m['name'], 'head' => $m['name'], 'fmt' => '', 'kind' => $m['kind'], 'approx' => $m['approx'], 'i' => $i];
 					$cols = $pick;
 				} else {
 					foreach ($cols as $i => &$c) $c['i'] = $i;
@@ -495,7 +522,7 @@ final class NuDataExport
 				while (($r = $st->fetch(PDO::FETCH_NUM)) !== false) {
 					$n++;
 					$vals = [];
-					foreach ($idx as $k => $i) $vals[] = self::typed($r[$i] ?? null, $kinds[$k]);
+					foreach ($idx as $k => $i) $vals[] = $exact !== '' ? self::exact($r[$i] ?? null, $cols[$k], $exact) : self::typed($r[$i] ?? null, $kinds[$k], !empty($cols[$k]['approx']));
 					if ($row) $row($vals, $cols);
 					if ($limit > 0) { $sample[] = $vals; if ($n >= $limit) break; }
 				}
@@ -510,8 +537,36 @@ final class NuDataExport
 		}, self::QUERY_SECONDS);
 	}
 
-	/** A database value as a typed PHP value: int / float / bool / DateTimeImmutable / string / null. */
-	public static function typed(mixed $v, string $kind): mixed
+	/**
+	 * A value for a file that is imported again (NuImport::convert with 'profile'): null = no value, \E = an empty text, a leading ' in front
+	 * of what Excel would run or what begins with one itself, numbers and dates in full. Decimals / times beyond Excel's 15 digits are texts.
+	 */
+	private static function exact(mixed $v, array $c, string $format): mixed
+	{
+		if ($v === null) return null;
+		if ($c['kind'] === 'text') {
+			$s = (string)$v;
+			if ($s === '') return $c['nullable'] ? '\E' : null;
+			if (preg_match('/^\\\\+E$/', $s)) return '\\' . $s;
+			if ($s[0] === "'" || ($format === 'csv' && strpbrk(ltrim($s, " \t\r\n\x0B\x00")[0] ?? '', '=+-@') !== false)) $s = "'" . $s;
+			if ($format === 'xlsx' && strlen($s) > NuXlsx::MAX_TEXT && mb_strlen($s) > NuXlsx::MAX_TEXT) throw new RuntimeException(t('dxp_err_long', $c['col'], NuXlsx::MAX_TEXT));
+			return $s;
+		}
+		if ($c['kind'] === 'decimal' && ($c['approx'] || is_float($v))) {
+			$x = (float)$v;
+			$s = (string)json_encode($x, JSON_PRESERVE_ZERO_FRACTION);                    // the shortest text that is this number again
+			return (float)NuXlsx::plainNumber($x) === $x ? $x : $s;
+		}
+		$t = self::typed($v, $c['kind']);
+		if ($t === null && (string)$v !== '') return (string)$v;                          // 0000-00-00: said at the import, not lost
+		return $t instanceof DateTimeInterface && $t->format('u') !== '000000' ? $t->format('Y-m-d H:i:s.u') : $t;
+	}
+
+	/**
+	 * A database value as a typed PHP value: int / float / bool / DateTimeImmutable / string / null. A number that would not be the same with the
+	 * 15 digits of Excel stays a text; $approx: a column of floating numbers, rounded to them anyway.
+	 */
+	public static function typed(mixed $v, string $kind, bool $approx = false): mixed
 	{
 		if ($v === null) return null;
 		if (is_bool($v)) return $v;
@@ -525,8 +580,15 @@ final class NuDataExport
 				return $s;                                         // longer: text (Excel's 15 digits)
 			case 'decimal':
 				if (is_int($v) || is_float($v)) return $v;
-				if (preg_match('/^-?\d{1,15}(\.\d+)?([eE][-+]?\d+)?$/', $s)) return str_contains($s, '.') || str_contains(strtolower($s), 'e') ? (float)$s : (int)$s;
-				return $s;
+				if ($approx && is_numeric($s)) return (float)$s;
+				if (preg_match('/^-?\d{1,15}$/', $s)) return (int)$s;
+				if (preg_match('/^(-?)0*(\d*)\.(\d+)$/', $s, $m)) {
+					$dec = rtrim($m[3], '0');
+					$n = ($m[2] !== '' ? $m[2] : '0') . ($dec !== '' ? '.' . $dec : '');
+					if ($n === '0') return 0;
+					return NuXlsx::plainNumber((float)$n) === $n ? (float)($m[1] . $n) : $m[1] . $n;
+				}
+				return is_numeric($s) && stripos($s, 'e') !== false ? (float)$s : $s;
 			case 'date':
 			case 'datetime':
 				if ($s === '' || str_starts_with($s, '0000-00-00')) return null;
@@ -567,7 +629,8 @@ final class NuDataExport
 	 * Runs an export: builds the file in a temp folder and returns [path, download name, mime, stats]. The caller sends or stores it and
 	 * unlinks it. Stats: datasets [{name, rows}], ms.
 	 * @param array<string, string> $values parameters
-	 * @return array{path: string, name: string, mime: string, datasets: list<array{name: string, rows: int}>, ms: int}
+	 * cut: texts longer than an Excel cell takes, shortened.
+	 * @return array{path: string, cut: int, name: string, mime: string, datasets: list<array{name: string, rows: int}>, ms: int}
 	 */
 	public static function build(array $e, array $values = []): array
 	{
@@ -576,6 +639,8 @@ final class NuDataExport
 		$stats = [];
 		$o = $e['options']['csv'];
 		$tmp = tempnam(sys_get_temp_dir(), 'nudxp');
+		$files = [];
+		$cut = 0;
 		if ($tmp === false) throw new RuntimeException('no temporary file');
 		try {
 			if ($e['format'] === 'xlsx') {
@@ -583,21 +648,25 @@ final class NuDataExport
 				foreach ($e['datasets'] as $i => $d) {
 					$name = $d['name'] !== '' ? $d['name'] : ($d['source'] === 'table' ? $d['table'] : t('dxp_dataset') . ' ' . ($i + 1));
 					$started = false;
-					$res = self::fetch($d, $values, static function (array $vals, array $cols) use (&$started, $w, $name) {
-						if (!$started) { $w->sheet($name, array_column($cols, 'head'), array_map([self::class, 'xlsxFormat'], $cols)); $started = true; }
+					$again = self::again($d);
+					$w->exact($again);
+					$open = static fn(array $cols) => $w->sheet($name, [...array_column($cols, 'head'), ...($again ? [NuImport::PROFILE] : [])], array_map([self::class, 'xlsxFormat'], $cols));
+					$res = self::fetch($d, $values, static function (array $vals, array $cols) use (&$started, $w, $open) {
+						if (!$started) { $open($cols); $started = true; }
 						$w->row($vals);
-					});
-					if (!$started) $w->sheet($name, array_column($res['cols'], 'head'), array_map([self::class, 'xlsxFormat'], $res['cols']));
+					}, 0, $again ? 'xlsx' : '');
+					if (!$started) $open($res['cols']);
 					$stats[] = ['name' => $name, 'rows' => $res['rows']];
 				}
 				$w->save($tmp);
+				$cut = $w->cut;
 				$mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 				$ext = 'xlsx';
 			} elseif (count($e['datasets']) > 1) {                      // several CSV files → ZIP
 				if (!class_exists('ZipArchive')) throw new RuntimeException('ZipArchive missing');
 				$zip = new ZipArchive();
 				if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) throw new RuntimeException('cannot create the zip');
-				$files = [];
+				$used = [];
 				foreach ($e['datasets'] as $i => $d) {
 					$name = $d['name'] !== '' ? $d['name'] : ($d['source'] === 'table' ? $d['table'] : t('dxp_dataset') . ' ' . ($i + 1));
 					$f = tempnam(sys_get_temp_dir(), 'nudxc');
@@ -605,11 +674,13 @@ final class NuDataExport
 					$files[] = $f;
 					$rows = self::writeCsv($d, $values, $o, $f);
 					$entry = trim((string)preg_replace('/[\x00-\x1F\x7F\\\\\/:*?"<>|]+/u', '_', $name), ' ._') ?: ('dataset' . ($i + 1));
-					$zip->addFile($f, $entry . '.csv');
+					$base = $entry;
+					for ($n = 2; isset($used[mb_strtolower($entry)]); $n++) $entry = $base . ' (' . $n . ')';      // the second "orders" does not replace the first
+					$used[mb_strtolower($entry)] = true;
+					if (!$zip->addFile($f, $entry . '.csv')) throw new RuntimeException('cannot add a file to the zip');
 					$stats[] = ['name' => $name, 'rows' => $rows];
 				}
-				$zip->close();
-				foreach ($files as $f) @unlink($f);
+				if (!$zip->close()) throw new RuntimeException('cannot write the zip (disk full?)');
 				$mime = 'application/zip';
 				$ext = 'zip';
 			} else {
@@ -622,8 +693,16 @@ final class NuDataExport
 		} catch (Throwable $x) {
 			@unlink($tmp);
 			throw $x;
+		} finally {
+			foreach ($files as $f) @unlink($f);
 		}
-		return ['path' => $tmp, 'name' => self::fileName($e, $ext), 'mime' => $mime, 'datasets' => $stats, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
+		return ['path' => $tmp, 'cut' => $cut, 'name' => self::fileName($e, $ext), 'mime' => $mime, 'datasets' => $stats, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
+	}
+
+	/** Is the dataset made for re-import? Only a table can be: a query has no record to write back to. */
+	private static function again(array $d): bool
+	{
+		return $d['reimport'] && $d['source'] === 'table';
 	}
 
 	/** Writes one dataset as CSV into $file; returns the row count. */
@@ -631,6 +710,8 @@ final class NuDataExport
 	{
 		$fh = fopen($file, 'w');
 		if ($fh === false) throw new RuntimeException('cannot write ' . $file);
+		$again = self::again($d);
+		if ($again) $o = ['head' => true, 'null' => '', 'date' => 'Y-m-d', 'datetime' => 'Y-m-d H:i:s', 'decimal' => '.', 'protect' => false, 'bool' => '1/0'] + $o;      // how Data import reads it
 		$sep = self::CSV_SEPS[$o['sep']];
 		$eol = $o['eol'] === 'lf' ? "\n" : "\r\n";
 		if ($o['bom']) fwrite($fh, "\xEF\xBB\xBF");
@@ -639,34 +720,42 @@ final class NuDataExport
 			if ($v === null) return $o['null'];
 			if (is_bool($v)) return match ($o['bool']) { 'true/false' => $v ? 'true' : 'false', 'yes/no' => $v ? 'yes' : 'no', default => $v ? '1' : '0' };
 			if ($v instanceof DateTimeInterface) return $v->format($c['kind'] === 'date' ? $o['date'] : $o['datetime']);
-			if (is_float($v)) { $s = rtrim(rtrim(sprintf('%.12F', $v), '0'), '.'); return $o['decimal'] === ',' ? str_replace('.', ',', $s) : $s; }
 			if (is_int($v)) return (string)$v;
-			$s = (string)$v;
+			$s = is_float($v) ? NuXlsx::plainNumber($v) : (string)$v;
+			if (is_float($v) || ($c['kind'] === 'decimal' && is_numeric($s))) return $o['decimal'] === ',' ? str_replace('.', ',', $s) : $s;
 			if ($o['protect'] && $s !== '' && strpbrk(ltrim($s, " \t\r\n\x0B\x00")[0] ?? '', '=+-@') !== false && !is_numeric(trim($s))) $s = "'" . $s;   // no formulas in Excel
 			return $s;
 		};
-		$res = self::fetch($d, $values, static function (array $vals, array $cols) use (&$started, $fh, $sep, $eol, $o, $text) {
-			if (!$started) { if ($o['head']) fputcsv($fh, array_column($cols, 'head'), $sep, '"', '', $eol); $started = true; }
-			$line = [];
-			foreach ($vals as $k => $v) $line[] = $text($v, $cols[$k]);
-			fputcsv($fh, $line, $sep, '"', '', $eol);
-		});
-		if (!$started && $o['head']) fputcsv($fh, array_column($res['cols'], 'head'), $sep, '"', '', $eol);
-		fclose($fh);
+		$put = static function (array $line) use ($fh, $sep, $eol): void {
+			if (fputcsv($fh, $line, $sep, '"', '', $eol) === false) throw new RuntimeException('cannot write the file (disk full?)');
+		};
+		$head = static function (array $cols) use ($put, $o, $again): void { if ($o['head']) $put([...array_column($cols, 'head'), ...($again ? [NuImport::PROFILE] : [])]); };
+		try {
+			$res = self::fetch($d, $values, static function (array $vals, array $cols) use (&$started, $put, $head, $text, $again) {
+				if (!$started) { $head($cols); $started = true; }
+				$line = [];
+				foreach ($vals as $k => $v) $line[] = $text($v, $cols[$k]);
+				if ($again) $line[] = '';
+				$put($line);
+			}, 0, $again ? 'csv' : '');
+			if (!$started) $head($res['cols']);
+		} finally {
+			$ok = fclose($fh);
+		}
+		if (!$ok) throw new RuntimeException('cannot write the file (disk full?)');
 		return $res['rows'];
 	}
 
 	/** A preview of a dataset: columns + the first rows as display text. */
 	public static function preview(array $d, array $values = [], int $limit = self::PREVIEW_ROWS): array
 	{
-		$res = self::fetch($d, $values, null, $limit);
+		$res = self::fetch($d, $values, null, $limit, self::again($d) ? 'csv' : '');
 		$rows = [];
 		foreach ($res['sample'] as $r) {
 			$line = [];
 			foreach ($r as $k => $v) {
 				$c = $res['cols'][$k];
-				$line[] = $v === null ? null : ($v instanceof DateTimeInterface ? $v->format($c['kind'] === 'date' ? 'Y-m-d' : 'Y-m-d H:i:s') : (is_bool($v) ? ($v ? 'true' : 'false') : mb_substr((string)$v,
-					0, 200)));
+				$line[] = $v === null ? null : ($v instanceof DateTimeInterface ? $v->format($c['kind'] === 'date' ? 'Y-m-d' : 'Y-m-d H:i:s') : (is_bool($v) ? ($v ? 'true' : 'false') : (is_float($v) ? NuXlsx::plainNumber($v) : mb_strimwidth((string)$v, 0, 200, '…'))));
 			}
 			$rows[] = $line;
 		}
@@ -676,8 +765,8 @@ final class NuDataExport
 	/** Row count of a dataset (COUNT(*) around the query). */
 	public static function count(array $d, array $values = []): ?int
 	{
+		[$sql, $params] = self::query($d, $values);
 		try {
-			[$sql, $params] = self::query($d, $values);
 			if ($d['source'] === 'table') $sql = (string)preg_replace('/\s+ORDER BY\s[^)]*$/i', '', $sql);   // SQL Server: no ORDER BY inside a derived table
 			return (int)nu_db()->readOnly(static fn(NuDB $db) => $db->value('SELECT COUNT(*) FROM (' . $sql . ') nuX', $params), 60);
 		} catch (Throwable) {
@@ -694,7 +783,7 @@ final class NuDataExport
 		} catch (Throwable) {
 			// counting is not essential
 		}
-		NuLog::write('export_run', self::T, $e['id'], ['code' => $e['code'], 'format' => $e['format'], 'via' => $via, 'datasets' => $r['datasets'], 'ms' => $r['ms'],
+		NuLog::write('export_run', self::T, $e['id'], ['code' => $e['code'], 'format' => $e['format'], 'via' => $via, 'datasets' => $r['datasets'], 'ms' => $r['ms'], 'cut' => $r['cut'],
 			'params' => array_keys($values)]);
 		return $r;
 	}

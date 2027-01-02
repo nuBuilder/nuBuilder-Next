@@ -695,6 +695,15 @@ T.sso_login = async (s) => {
 		expect(!/p=login/.test(q.url()) && await q.locator('#nuSsoBtn').count() === 0, 'anna not signed in: ' + q.url() + ' ' + (await q.textContent('body')).slice(0, 300));
 		expect(+sql(`SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'login' AND details LIKE '%sso%' AND user_id = (SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = '${anna}')`) >= 1, 'login via sso not logged');
 		await q.context().close();
+		// two tabs start a sign-in: the first one is still good
+		q = await fresh();
+		const href = await q.evaluate(() => { const b = document.getElementById('nuSsoBtn'); return b.href || b.form.action; });
+		const go = async () => (await q.request.get(href, { maxRedirects: 0 })).headers().location;
+		const one = await go(), two = await go();
+		expect(one !== two && /state=/.test(one), 'two attempts: ' + one);
+		await q.goto(one); await q.waitForLoadState('networkidle');
+		expect(!/p=login/.test(q.url()), 'first attempt refused after a second one: ' + q.url());
+		await q.context().close();
 		// the provider account is linked: a new e-mail at the provider still finds anna, another account with her e-mail does not
 		expect(/NUNEXT_SSO/.test(sql(`SELECT sus_json FROM zzzzsys_user WHERE sus_login_name = '${anna}'`)), 'provider account not linked');
 		await person({ email: 'renamed.sso@example.com', sub: 'sub-Anna.SSO@example.com', name: 'Anna' });
@@ -2925,6 +2934,38 @@ T.sessions_impersonate_menu = async (s) => {
 		expect(r && r.pos === 'fixed' && r.top >= 0 && r.bottom <= r.h && r.hit, 'menu fully visible: ' + JSON.stringify(r));
 		await p.keyboard.press('Escape');
 	} finally { await a.context().close(); await a2.context().close(); await p.setViewportSize({ width: 1300, height: 900 }); }
+};
+
+// Acting as a user ends with one log entry however it ends, back keeps the time of the sign-in; the bell's check is no activity
+T.impersonate_ends = async (s) => {
+	const p = await login(GA[0], GA[1]), anna = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'").trim();
+	const post = (o) => p.evaluate(async (o) => { const fd = new FormData(); fd.append('_csrf', document.querySelector('input[name=_csrf]').value); for (const k in o) fd.append(k, o[k]); await (await fetch('index.php?p=' + o.p, { method: 'POST', body: fd })).text(); }, o);
+	const ends = () => sql("SELECT details FROM zzzzsys_nunext_log WHERE event = 'impersonate_end' ORDER BY log_time DESC, zzzzsys_nunext_log_id DESC").split('\n').filter(Boolean);
+	try {
+		sql("DELETE FROM zzzzsys_nunext_log WHERE event = 'impersonate_end'");
+		await open(p, 'index.php?p=users');
+		const mine = () => sql("SELECT login_at FROM zzzzsys_nunext_session WHERE user_id = 'globeadmin' ORDER BY last_seen DESC LIMIT 1").trim(), at = mine();
+		await p.waitForTimeout(1200);
+		await post({ p: 'impersonate', action: 'start', user: anna, user_id: anna, id: anna, mode: 'view' });
+		await open(p, 'index.php?p=home');
+		if (!await p.locator('#nuImpText').count()) throw new Error('not acting');
+		await post({ p: 'impersonate', action: 'stop' });
+		await open(p, 'index.php?p=users');
+		expect(mine() === at, 'time of the sign-in kept: ' + at + ' → ' + mine());
+		await post({ p: 'impersonate', action: 'start', user: anna, user_id: anna, id: anna, mode: 'view' });
+		await open(p, 'index.php?p=home');
+		await post({ p: 'logout' });
+		const e = ends();
+		expect(e.length === 2 && e.some((x) => /sign-out/.test(x) && /"mode":"view"/.test(x) && /minutes/.test(x)), 'one entry per end: ' + e.join(' | '));
+	} finally { await p.context().close(); }
+	const u = await login('sample_anna', UPW);
+	try {
+		const key = sql("SELECT zzzzsys_nunext_session_id FROM zzzzsys_nunext_session WHERE login = 'sample_anna' ORDER BY seen_ts DESC LIMIT 1").trim();
+		sql(`UPDATE zzzzsys_nunext_session SET last_seen = last_seen - INTERVAL 20 MINUTE WHERE zzzzsys_nunext_session_id = '${key}'`);
+		const seen = () => sql(`SELECT last_seen FROM zzzzsys_nunext_session WHERE zzzzsys_nunext_session_id = '${key}'`).trim(), was = seen();
+		await u.evaluate(async () => { await (await fetch('index.php?p=notifyapi')).text(); });
+		expect(was !== '' && seen() === was, 'the bell does not count as activity');
+	} finally { await u.context().close(); }
 };
 
 T.access_start_col = async (s) => {

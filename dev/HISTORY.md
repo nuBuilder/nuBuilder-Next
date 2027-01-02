@@ -2,7 +2,27 @@
 
 Moved out of CLAUDE.md; newest first. Search it, do not read it whole.
 
-Up to the gate 0.8.1749, newest first:
+Up to the gate 0.8.1752, newest first:
+- 0.8.1752 App cloner, Form cloner, core workflows (external reviews, findings tried on the program first). NuAppCloner: `isSource()` (named lock across connections), `guardTarget()`, `checkFolder()`, `protectCopy()` =
+  markCopy of NuMailRedirect / NuPush / NuWebhook, `keeps()` (Add to it). NuCloner: `picked` (the page says what is ticked), `deeper()` / `descend()`, `clashes()`, `renamedInCode()` / `refield()`, POINTERS (replace by code);
+  NuClonerRefs::find(…, $tabs). NuDB `atomic()`, `lockRow()`. NuFieldAccess / NuBrowseAccess `clean()` + `sig()` → hidden fields was[…] of the Data access page; NuAdmin::rev(), assignError().
+  NuRecord: `row_hash` (REST) / cc_h checked again in the transaction (`stillThere()`), `afterCode()` = the form's own writes are no conflict (NuMemo QUIET). NuUpdate: `hold()` / `release()` / maintenanceOff($force),
+  restoreFiles all or nothing (code MIXED), checkBackup(); NuMigrate::run with a lock, pending(). NuInstall: keepPending() / applyPending() (_install/finish.json), writeConfig keeps rights and owner.
+  Security setting record_check_strict. SSO / passkeys: up to five open attempts. NuSessions: NU_PASSIVE requests do not change last_seen. NuImpersonate::ended(). e2e app_cloner_safe, cloner_exact, meanwhile_rights,
+  config_save_safe, update_half_done, impersonate_ends.
+- 0.8.1751 Data import and export (external review, every finding tried on the program first): `$_SESSION[NuSess::IMPORT]` = up to 5 files [id => info]; requests name `file_id` + `file_rev` (`NuImport::select()`, a new
+  sheet / encoding = a new revision, old one → imp_err_stale; no id = the last upload). `run()` looks the record up (two rows, exactly one allowed), updates by primary key, `opt keys` = several columns, a field that is
+  not in the row or "leave" → `$keep`; `whole()` / INT_MAX = range per column type. Headings occurring twice: mapping `nth` / `of` (nuimport.js `findHeader`). `NuSpreadsheet::read(…, $notes)` only for the import
+  (lost columns / rows, formulas without result – `uncalculated()` asks the file, codes such as 00012). Exact numbers: `NuXlsx::plainNumber()` (15 digits, no exponent), `NuDataExport::typed()` keeps a longer decimal as text.
+  Export stops (dxp_err_gone / _no_columns / _number) instead of leaving something out; dataset key `none`. Re-import format: `exact()` ⇄ `NuImport::convert` with `profile`, marked by the last empty column
+  `NuImport::PROFILE`; a change of it needs a new number in the name. `NuXlsxStream::$cut`, writes checked. List export of system lists 1,000,000 rows, forms 50,000 with a notice (`NuListExport::cut`).
+  `NuDB::columns()` has `nullable`. e2e import_right_record, import_reading, export_exact. Not built: fixed-width text, one mapping per sheet, faster writing (about 50,000 rows in 20–35 s).
+- 0.8.1750 SQL export and import (external review, checked on a disposable database): `NuUpdate::safetyBackup()` = the backup before something is deleted (complete, in the zip, with its end line – else an
+  exception; reset × 4, restore); `pruneSql()` counts complete dumps only, newest full one stays (also `protectedBackups()`); `NuSqlImport::plainCreate()` reads the head of a CREATE word by word,
+  `innoDb()` only the option of CREATE / ALTER TABLE; `assertWhole()` / `gzWhole()` / `ending()` (damaged .gz, "-- ERROR" of own exports, `$unfinished` = missing last line → tick / --accept-incomplete);
+  `slice()` collects `$changed`, COMMIT before the place is noted; `NuDbReset::dropAll()` = `NuSqlDump::dropList('all')` with routines and events, `$keep` = what the backup could not read;
+  App cloner download: end line + result asked for by the page (`NuSess::APP_EXPORT`, `?exported=`). SQLite backups: `file_counts` of the copy. e2e db_reset_safe, cloner_export_result.
+  Left out on purpose: restore rehearsal, restoring single tables, restore on SQL Server; a reset that fails during the import does not put the backup back by itself (restore does).
 - 0.8.1749 release gate; help translations
 - 0.8.1748 nuFiles, second external review (A–D): client – `state.seq` / `clearList()` (only the last listing / search counts, nothing of the old folder stays), every action and drop keeps its share and folder
   (`destination()`), delete question = node with share, folder, all names, `final=1` only when it said "for good"; `partly()` shows `failed`, `tooMany()` (boot.limits.paths = NufApi::MAX_PATHS). Server – `NufFs::each()`

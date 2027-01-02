@@ -82,19 +82,42 @@ if ($action === 'delete' && $row) {
 }
 
 // ------------------------------------------------------------------ SQL file (streamed)
+// the download cannot say how it ended: the page asks for it afterwards (assets/js/nuappcloner.js)
+if (isset($_GET['exported'])) {
+	$ex = $_SESSION[NuSess::APP_EXPORT] ?? null;
+	if (!is_array($ex) || !hash_equals((string)$ex['id'], (string)$_GET['exported'])) nu_json(['done' => false]);
+	unset($_SESSION[NuSess::APP_EXPORT]);
+	nu_json(['done' => true, 'ok' => $ex['ok'], 'text' => $ex['text']]);
+}
 if ($action === 'export' && $dbOk) {
-	session_write_close();
+	$exportId = nu_post('export_id');
+	unset($_SESSION[NuSess::APP_EXPORT]);
+	nu_session_release();
+	nu_ignore_abort();                        // the result is noted also when the browser stopped the download
 	nu_time_limit(0);
 	while (ob_get_level()) ob_end_clean();
 	header('Content-Type: application/sql; charset=utf-8');
 	header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9_.-]+/', '_', $srcDb) . '_' . date('Ymd_His') . '.sql"');
 	header('X-Content-Type-Options: nosniff');
 	try {
-		(new NuAppCloner($db, $options(false, true)))->run(static function () {}, static function (string $sql) { echo $sql; flush(); });
-		NuLog::write('app_exported', 'database', $srcDb, []);
+		$stopped = false;
+		$r = (new NuAppCloner($db, $options(false, true)))->run(static function () {}, static function (string $sql) use (&$stopped) {
+			if (connection_aborted()) { $stopped = true; throw new RuntimeException('download stopped'); }
+			echo $sql;
+			flush();
+		});
+		// the end of the file: what is not in it, and the line that says it is whole (NuSqlImport::ending looks for it)
+		foreach ($r['missing'] as $m) echo "\n-- NOT IN THIS FILE: " . str_replace(["\r", "\n"], ' ', $m);
+		if (!$isSq) echo "\n" . NuSqlDump::MARKER . ' ' . date('Y-m-d H:i:s') . "\n";
+		$res = ['ok' => !$r['missing'], 'text' => $r['missing'] ? t('ac_export_missing', implode(', ', $r['missing']))
+			: t('ac_export_ok', number_format((int)$r['stats']['tables'], 0, '', ' '), number_format((int)$r['stats']['rows'], 0, '', ' '))];
+		NuLog::write('app_exported', 'database', $srcDb, ['tables' => $r['stats']['tables'], 'rows' => $r['stats']['rows']] + ($r['missing'] ? ['missing' => $r['missing']] : []));
 	} catch (Throwable $e) {
-		echo "\n-- ERROR: " . str_replace("\n", ' ', $e->getMessage()) . "\n";
+		if (!$stopped) echo "\n-- ERROR: " . str_replace("\n", ' ', $e->getMessage()) . "\n";
+		$res = ['ok' => false, 'text' => t('ac_export_failed', $e->getMessage())];
+		NuLog::write('app_exported', 'database', $srcDb, ['error' => $e->getMessage()]);
 	}
+	if ($exportId !== '') nu_session_write(static function () use ($exportId, $res): void { $_SESSION[NuSess::APP_EXPORT] = ['id' => $exportId] + $res; });
 	exit;
 }
 
@@ -163,7 +186,7 @@ if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove))
 	nu_ignore_abort();
 	?>
 	<div class="card shadow-sm mb-3"><div class="card-header fw-semibold"><?= h(t($action === 'dry' ? 'ac_log_dry' : ($action === 'move' ? 'ac_log_move' : 'ac_log_run'))) ?></div>
-	<ol class="list-unstyled small font-monospace mb-0 p-3 nuAcLog" id="acLog">
+	<ol class="list-unstyled small font-monospace mb-0 p-3 nuAcLog" id="acLog" tabindex="0" aria-label="<?= h(t('ac_log_label')) ?>">
 	<?php
 	nu_stream_start();
 	$icons = ['step' => 'bi-caret-right-fill text-primary', 'ok' => 'bi-check2 text-success', 'warn' => 'bi-exclamation-triangle text-warning',
@@ -186,6 +209,14 @@ if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove))
 			<?= h(t('ac_summary', $st['tables'], $st['views'], $st['rows'], $st['functions'] + $st['procedures'], $st['triggers'], $st['events'], $st['files'])) ?>
 			<?php if ($res['warnings']): ?> · <span class="text-warning-emphasis"><?= h(t('ac_n_warnings', count($res['warnings']))) ?></span><?php endif; ?>
 		</div>
+		<?php if ($res['unsafe'] || $res['warnings']): // the result without reading the whole log ?>
+		<div class="card-footer" id="acResult">
+			<div class="alert alert-<?= $res['unsafe'] ? 'danger' : 'warning' ?> small mb-0" role="status">
+				<?php if ($res['unsafe']): ?><div class="fw-semibold mb-1"><?= h(t('ac_not_ready', implode(', ', $res['unsafe']))) ?></div><?php endif; ?>
+				<ul class="mb-0 ps-3"><?php foreach (array_slice($res['warnings'], 0, 50) as $w): ?><li class="text-break"><?= h($w) ?></li><?php endforeach; ?></ul>
+			</div>
+		</div>
+		<?php endif; ?>
 		<?php if (!empty($res['moved'])): ?>
 		<div class="card-footer" id="acMoved"><div class="alert alert-success mb-0 d-flex flex-wrap align-items-center gap-2">
 			<span class="me-auto"><?= h(t('ac_moved_done', (string)$in['db'])) ?></span>
@@ -255,7 +286,7 @@ if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove))
 					<div class="row g-2 mt-1">
 						<div class="col-md-6"><label class="form-label small" for="acMode"><?= h(t('ac_db_mode')) ?></label>
 							<select class="form-select form-select-sm" id="acMode" name="db_mode">
-								<?php foreach (['fail', 'add', 'clear'] as $m): ?><option value="<?= $m ?>"<?= $in['db_mode'] === $m ? ' selected' : '' ?>><?= h(t('ac_db_mode_' . $m)) ?></option><?php endforeach; ?>
+								<?php foreach ($isSq ? ['fail', 'clear'] : ['fail', 'add', 'clear'] as $m): ?><option value="<?= $m ?>"<?= $in['db_mode'] === $m ? ' selected' : '' ?>><?= h(t('ac_db_mode_' . $m)) ?></option><?php endforeach; ?>
 							</select></div>
 						<?php if (!$isMs): // SQL Server: the collation is enough (no character set) ?>
 						<div class="col-6 col-md-3"><label class="form-label small"
@@ -311,6 +342,8 @@ if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove))
 					<div class="d-flex gap-2 mb-2"><input type="search" class="form-control form-control-sm" id="acTableFilter" placeholder="<?= h(t('search_ph')) ?>" aria-label="<?= h(t('search')) ?>">
 						<button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="acTablesOn"><?= h(t('am_select_shown')) ?></button>
 						<button type="button" class="btn btn-sm btn-outline-secondary" id="acTablesOff"><?= h(t('am_select_none')) ?></button></div>
+					<div class="small text-body-secondary mb-2" id="acTablesCount" aria-live="polite" data-text="<?= h(t('ac_tables_count')) ?>"></div>
+					<input type="hidden" name="tables_json" id="acTablesJson" disabled>
 					<div class="nuAcTables border rounded">
 						<?php foreach ($tableList as $tb): ?>
 							<label class="d-flex align-items-center gap-2 px-2 py-1 small border-bottom nuAcTable" data-name="<?= h(strtolower($tb['name'])) ?>">
@@ -322,6 +355,7 @@ if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove))
 							</label>
 						<?php endforeach; ?>
 					</div>
+					<div class="form-text"><?= h(t('ac_prog_all')) ?></div>
 				</div>
 			</div>
 			<?php else: ?><input type="hidden" name="tables_all" value="1"><?php endif; ?>
@@ -349,7 +383,8 @@ if (($action === 'dry' || $action === 'run' || ($action === 'move' && $mayMove))
 		</div>
 	</div>
 	<div class="d-flex flex-wrap gap-2 justify-content-end mb-2">
-		<button class="btn btn-outline-secondary" type="submit" name="action" value="export" formnovalidate><i class="bi bi-download me-1"></i><?= h(t('ac_export')) ?></button>
+		<input type="hidden" name="export_id" id="acExportId" value="<?= h(bin2hex(random_bytes(8))) ?>">
+		<button class="btn btn-outline-secondary" type="submit" name="action" value="export" id="acExport" data-url="<?= h(nu_url('appcloner', ['exported' => ''])) ?>" formnovalidate><i class="bi bi-download me-1"></i><?= h(t('ac_export')) ?></button>
 		<button class="btn btn-outline-primary" type="submit" name="action" value="dry"><i class="bi bi-eye me-1"></i><?= h(t('ac_dry')) ?></button>
 		<button class="btn btn-primary" type="submit" name="action" value="run" id="acRun"><i class="bi bi-play-fill me-1"></i><?= h(t('ac_run')) ?></button>
 	</div>

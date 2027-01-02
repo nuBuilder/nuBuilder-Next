@@ -82,6 +82,8 @@ final class NuUserPage
 		} else {
 			$ufNew = [];
 		}
+		// the role first: a refused one must not leave the rest of the page saved
+		if ($admRoleMay && $admRoleSel !== $admRoleCur && ($ae = NuAdmin::assignError($isNew ? '' : $id, $admRoleSel)) !== '') $errors['admin_role'] = $ae;
 		// welcome e-mail edited in the preview: it must keep the set-password link when it had one
 		$wEdit = $welcome && nu_post('welcome_edit') === '1' && !NuWelcome::hasProcedure();
 		$wHtml = $wEdit ? str_replace("\r\n", "\n", (string)($_POST['welcome_html'] ?? '')) : '';

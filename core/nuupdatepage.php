@@ -70,6 +70,7 @@ final class NuUpdatePage
 				'restore_db'      => self::restoreDb(),
 				'schema_apply'    => self::schemaApply(),
 				'maintenance_off' => self::maintenanceOff(),
+				'migrate'         => self::migrate(),
 				default           => nu_redirect(nu_url('update')),
 			};
 		} catch (Throwable $e) {
@@ -223,6 +224,7 @@ final class NuUpdatePage
 		if ($sql && $sql['complete']) nu_flash('success', t('upd_sql_done', $sql['tables'], number_format((int)$sql['rows'], 0, '.', "'"), NuFile::size((int)$sql['bytes'])));
 		elseif ($sql) nu_flash('danger', t('upd_sql_incomplete', $sql['error'] !== '' ? $sql['error'] : '?'));
 		if ($sql && $sql['complete'] && !empty($sql['missing'])) nu_flash('warning', t('rst_missing', implode(', ', (array)$sql['missing'])));
+		if ($sql && $sql['complete'] && !empty($sql['loose'])) nu_flash('info', t('upd_sql_loose', count((array)$sql['loose']), implode(', ', array_slice((array)$sql['loose'], 0, 5)) . (count((array)$sql['loose']) > 5 ? ' …' : '')));
 		nu_redirect(nu_url('update', ['tab' => 'backups']) . '#backups');
 	}
 
@@ -273,9 +275,11 @@ final class NuUpdatePage
 		NuUpdate::maintenanceOn('rollback');
 		try {
 			$r = NuUpdate::restoreFiles($f);
-		} finally {
-			NuUpdate::maintenanceOff();
+		} catch (Throwable $e) {
+			if ($e->getCode() !== NuUpdate::MIXED) NuUpdate::maintenanceOff();      // files of two versions: nobody works on them
+			throw $e;
 		}
+		NuUpdate::maintenanceOff(true);                  // the earlier version has its own steps
 		NuLog::write('nunext_rollback', '', '', ['from' => NU_VERSION, 'to' => $r['version'], 'backup' => basename($f), 'safety' => $safety]);
 		nu_flash('success', t('upd_rollback_done', $r['version'], $safety));
 		nu_redirect(nu_url('update', ['tab' => 'backups']) . '#backups');
@@ -288,9 +292,9 @@ final class NuUpdatePage
 		$f = NuUpdate::backupPath(nu_post('name'));
 		if (!$f) throw new RuntimeException(t('upd_err_backup_invalid'));
 		$r = NuSqlDump::restore($f, true);   // always with a backup first: the way back if the restore fails
-		nu_flash('success', $r['from_file'] ? t('rst_done_file', $r['version'], count($r['steps'])) : t('rst_done', $r['version'], $r['statements'], count($r['steps'])));
+		nu_flash($r['mismatch'] || $r['skipped'] || $r['changed'] ? 'warning' : 'success', $r['from_file'] ? t('rst_done_file', $r['version'], count($r['steps'])) : t('rst_done', $r['version'], $r['statements'], count($r['steps'])));
 		if ($r['mismatch']) nu_flash('warning',
-			t('rst_verify_diff', count($r['mismatch']), implode(', ', array_map(static fn($t, $c) => $t . ' ' . $c[0] . ' → ' . $c[1], array_keys($r['mismatch']), $r['mismatch']))));
+			t('rst_verify_diff', count($r['mismatch']), NuSqlDump::diffText($r['mismatch'])));
 		elseif ($r['checked']) nu_flash('success', t('rst_verify_ok', $r['checked']));
 		if ($r['skipped']) nu_flash('warning', t('rst_skipped', count($r['skipped']), implode(', ', $r['skipped'])));
 		if ($r['changed']) nu_flash('warning', t('rst_changed', implode(' · ', $r['changed'])));
@@ -311,7 +315,18 @@ final class NuUpdatePage
 
 	private static function maintenanceOff(): never
 	{
+		NuUpdate::maintenanceOff(true);
+		nu_redirect(nu_url('update'));
+	}
+
+	/** The database steps again after one failed. */
+	private static function migrate(): never
+	{
+		unset($_SESSION[NuSess::SCHEMA]);
+		NuSchema::create();
+		$steps = NuMigrate::run();
 		NuUpdate::maintenanceOff();
+		nu_flash('success', $steps ? t('upd_done_steps', implode(', ', $steps)) : t('upd_steps_ok'));
 		nu_redirect(nu_url('update'));
 	}
 

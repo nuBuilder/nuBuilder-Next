@@ -97,14 +97,16 @@ final class NuTwoFA
 
 		$userId = (string)$pending['auth']['id'];
 		$code   = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-		NuToken::deleteFor('2fa_mail', $userId);
 		NuToken::create('2fa_mail', $userId, self::CODE_TTL, $code);
+		$new = hash('sha256', '2fa_mail|' . $userId . '|' . $code);
 
 		$err = NuMail::send($email, t('twofa_mail_subject'), NuMail::layout(t('twofa_mail_subject'),
 			'<p>' . h(t('twofa_mail_text')) . '</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:18px 0">' . $code . '</p>'
 			. '<p style="color:#7a8394;font-size:13px">' . h(t('twofa_mail_hint', (int)(self::CODE_TTL / 60))) . '</p>'), 'nunext_2fa');
-		if ($err !== null) return $err;
+		if ($err !== null) { NuToken::delete($new); $pending['mail_failed'] = true; return $err; }      // the code sent before stays valid
 
+		nu_db()->run("DELETE FROM zzzzsys_nunext_token WHERE kind = '2fa_mail' AND user_id = ? AND zzzzsys_nunext_token_id <> ?", [$userId, $new]);
+		unset($pending['mail_failed']);
 		$pending['sent'] = time();
 		NuLog::write('2fa_code_sent', '', '', ['to' => self::maskEmail($email)], $pending['auth']);
 		return null;

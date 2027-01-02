@@ -1,5 +1,6 @@
 # nuBuilder Next – files that never go into the repository (B1 of the 0.8.207 review)
 /nuconfig.php
+/nuconfig-tmp-*.php
 install.allow
 _backup/
 _install/

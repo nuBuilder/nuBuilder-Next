@@ -19,6 +19,7 @@ if (isset($_GET['info'])) {
 	header('Content-Type: application/json');
 	$why = NuCloner::cloneable($db, (string)$_GET['info']);
 	$info = $why === null ? NuCloner::info($db, (string)$_GET['info']) : ['error' => $why];
+	if ($why === null && ($to = nu_scalar($_GET['dest'] ?? '')) !== '') $info = ['clashes' => NuCloner::clashes($db, (string)$_GET['info'], $to)];   // fields both forms have
 	exit(json_encode($info ?? ['error' => t('cl_err_source')], JSON_UNESCAPED_UNICODE));
 }
 
@@ -27,7 +28,9 @@ if (isset($_GET['refs'])) {
 	$f = (string)$_GET['refs'];
 	if (($why = NuCloner::cloneable($db, $f)) !== null) nu_json(['error' => $why]);
 	$list = static fn(string $k): array => array_slice(array_values(array_filter(array_map('strval', (array)($_GET[$k] ?? [])), static fn($v) => $v !== '')), 0, 300);
-	nu_json(NuClonerRefs::find($db, $f, $list('follow'), $list('extra')));
+	$follow = $list('follow');
+	if (!empty($_GET['deep'])) $follow = array_values(array_diff(NuCloner::descend($db, $follow, !empty($_GET['sub']), !empty($_GET['ifr'])), [$f]));
+	nu_json(NuClonerRefs::find($db, $f, $follow, $list('extra'), $list('tabs')));
 }
 
 NuClonerConfig::ensureTable();
@@ -45,13 +48,15 @@ if ($cloneId !== '' && !$src) { http_response_code(404); nu_fatal(t('record_not_
 $listMode = $id === '' && !isset($_GET['f']) && !nu_is_post();
 
 $def = ['source' => (string)($_GET['f'] ?? ''), 'dest_mode' => 'new', 'dest' => '', 'code' => '', 'description' => '', 'tabs' => [], 'objects' => true,
-	'subforms' => false, 'subform_ids' => [], 'iframes' => false, 'iframe_ids' => [], 'access' => false, 'dump' => true, 'keep_pks' => false,
+	'subforms' => false, 'subform_ids' => [], 'iframes' => false, 'iframe_ids' => [], 'access' => false, 'deep' => false, 'dump' => true, 'keep_pks' => false,
 		'replace' => false, 'notes' => '', 'refs' => null, 'target' => $db->type === 'sqlsrv' ? 'sqlsrv' : 'mysql'];   // dump: ticked by default
 ['in' => $in, 'row' => $row, 'src' => $src]
 	= NuClonerPage::post(get_defined_vars());   // the POST actions (code review R7, nuclonerpage.php)
 $errors = [];
 $action = nu_is_post() ? nu_post('action') : '';
 
+if (!nu_is_post() && !empty($in['lost'])) nu_flash('warning', t('cl_lost'));
+if (($action === 'save' || $action === 'run') && !empty($in['no_tabs'])) { $errors['source'] = t('cl_err_no_tabs'); $action = ''; }
 // ------------------------------------------------------------------ saved settings: save / clone / delete
 if ($action === 'save') {
 	[$newId, $errors] = NuClonerConfig::save($in, $row ? $id : '');
@@ -75,7 +80,7 @@ if ($action === 'run') {
 		$result = (new NuCloner($db, [
 			'source' => $in['source'], 'dest' => $in['dest_mode'] === 'existing' ? $in['dest'] : '', 'code' => $in['code'], 'description' => $in['description'],
 			'tabs' => $in['tabs'], 'objects' => $in['objects'], 'subforms' => $in['subforms'], 'subform_ids' => $in['subform_ids'],
-			'iframes' => $in['iframes'], 'iframe_ids' => $in['iframe_ids'], 'access' => $in['access'],
+			'iframes' => $in['iframes'], 'iframe_ids' => $in['iframe_ids'], 'access' => $in['access'], 'deep' => !empty($in['deep']),
 			'dump' => $in['dump'], 'new_pks' => !$in['keep_pks'], 'replace' => $in['replace'], 'notes' => $in['notes'], 'target' => $in['target'] ?? '', 'refs' => $in['refs'] ?? [],
 		]))->run();
 		if (!$result['sql']) $in['code'] = '';   // the next clone gets a new suggestion
@@ -223,7 +228,7 @@ endif; ?>
 	  data-kind="<?= $db->type === 'sqlsrv' ? 'sqlsrv' : 'mysql' ?>"
 	  data-other="<?= h(t('clr_other_kind')) ?>" data-texts="<?= h(json_encode($clrTexts, JSON_UNESCAPED_UNICODE)) ?>"
 	  data-posted="<?= nu_is_post() || $row || $src ? '1' : '0' ?>" data-copy="<?= h(t('cl_copy')) ?>" data-objects="<?= h(t('cl_objects_n')) ?>" data-none="<?= h(t('cl_none')) ?>">
-	<?= nu_csrf_field() ?>
+	<?= nu_csrf_field() ?><input type="hidden" name="picked" value="1">
 	<div class="nuTitleBar mb-3">
 		<h2 class="h5 mb-0"><?= h($heading) ?></h2>
 		<div class="d-flex flex-wrap gap-2">
@@ -251,20 +256,25 @@ endif; ?>
 					<div class="row g-3 mt-1">
 						<div class="col-md-4">
 							<div class="fw-semibold small mb-1"><?= h(t('cl_tabs')) ?></div>
-							<div class="nuClList border rounded p-2" id="clTabs"></div>
+							<div class="nuClList border rounded p-2" id="clTabs" role="group" aria-label="<?= h(t('cl_tabs')) ?>"></div>
 						</div>
 						<div class="col-md-4">
 							<label class="form-check form-switch small fw-semibold mb-1"><input class="form-check-input" type="checkbox" name="subforms" value="1"
 								id="clSubOn"<?= $in['subforms'] ? ' checked' : '' ?>> <span class="form-check-label"><?= h(t('cl_subforms')) ?></span></label>
-							<div class="nuClList border rounded p-2" id="clSub"></div>
+							<div class="nuClList border rounded p-2" id="clSub" role="group" aria-label="<?= h(t('cl_subforms')) ?>"></div>
 						</div>
 						<div class="col-md-4">
 							<label class="form-check form-switch small fw-semibold mb-1"><input class="form-check-input" type="checkbox" name="iframes" value="1"
 								id="clIfrOn"<?= $in['iframes'] ? ' checked' : '' ?>> <span class="form-check-label"><?= h(t('cl_iframes')) ?></span></label>
-							<div class="nuClList border rounded p-2" id="clIfr"></div>
+							<div class="nuClList border rounded p-2" id="clIfr" role="group" aria-label="<?= h(t('cl_iframes')) ?>"></div>
 						</div>
 					</div>
+					<div class="small mt-1" id="clPicked" aria-live="polite" data-tabs="<?= h(t('cl_picked')) ?>" data-none="<?= h(t('cl_err_no_tabs')) ?>"></div>
 					<div class="form-text"><?= h(t('cl_lists_hint')) ?></div>
+					<label class="form-check form-switch small mt-2 mb-0" id="clDeepWrap"><input class="form-check-input" type="checkbox" name="deep" value="1"
+						id="clDeep"<?= !empty($in['deep']) ? ' checked' : '' ?>> <span class="form-check-label"><?= h(t('cl_deep')) ?></span></label>
+					<div class="alert alert-danger small py-2 mt-2 mb-0 d-flex align-items-center gap-2" id="clLoadErr" role="alert" hidden><span class="me-auto"><?= h(t('cl_err_load')) ?></span>
+						<button type="button" class="btn btn-sm btn-outline-danger" id="clRetry"><?= h(t('cl_retry')) ?></button></div>
 				</div>
 			</div>
 
@@ -287,6 +297,7 @@ endif; ?>
 						<label class="form-label small" for="clDest"><?= h(t('form')) ?></label>
 						<select class="form-select nuListTomSelect" id="clDest" name="dest"><option value=""><?= h(t('please_select')) ?></option><?= $options($in['dest'], false) ?></select>
 						<div class="form-text"><?= h(t('cl_dest_existing_hint')) ?></div>
+						<div class="alert alert-info small py-2 mt-2 mb-0" id="clClash" data-text="<?= h(t('cl_clash')) ?>" hidden></div>
 					</div>
 				</div>
 			</div>

@@ -44,6 +44,7 @@ if ($runExport) {
 			nu_flash('danger', t('dxp_run_failed', $msg));
 			nu_redirect(nu_url('dataexport', ['id' => $runExport['id']]));
 		}
+		if ($r['cut'] > 0) nu_flash('warning', t('dxp_cut', $r['cut'], NuXlsx::MAX_TEXT));
 		NuDataExport::sendFile($r['path'], $r['name'], $r['mime']);   // unlinks the file
 	}
 	nu_body_class('nuRecPage');
@@ -105,7 +106,7 @@ if (nu_is_post()) {
 		$f = $_FILES['json_file'] ?? null;
 		$txt = $f && (int)($f['error'] ?? 1) === 0 && (int)$f['size'] <= 2000000 ? (string)file_get_contents((string)$f['tmp_name']) : '';
 		[$in, $err] = $txt !== '' ? NuDataExport::fromJson($txt) : [null, t('dxp_err_json')];
-		if ($in) [$newId, $errs] = NuDataExport::save($in);
+		if ($in) [$newId, $errs] = NuDataExport::save($in, '', false);
 		if ($in && !$errs) { nu_flash('success', t('dxp_imported', $in['name'])); nu_redirect(nu_url('dataexport', ['id' => $newId])); }
 		nu_flash('danger', $err !== '' ? $err : implode(' ', $errs ?? []));
 		nu_redirect(nu_url('dataexport'));
@@ -150,7 +151,7 @@ $data = ['export' => ['id' => $e['id'], 'format' => $e['format'], 'datasets' => 
 	'texts' => array_combine($k = ['dxp_dataset', 'dxp_src_table', 'dxp_src_sql', 'dxp_src_select', 'dxp_add_dataset', 'dxp_remove_dataset', 'dxp_columns', 'dxp_column', 'dxp_heading', 'dxp_format_col',
 		'dxp_all_cols', 'dxp_none_cols', 'dxp_conditions', 'dxp_add_condition', 'dxp_match_all', 'dxp_match_any', 'dxp_sort', 'dxp_add_sort', 'dxp_asc', 'dxp_desc', 'dxp_preview', 'dxp_count',
 		'dxp_rows', 'dxp_no_rows', 'dxp_secret', 'dxp_pk', 'dxp_view', 'dxp_system', 'dxp_reimport', 'dxp_reimport_tip', 'dxp_sql_hint', 'dxp_select_pick', 'dxp_params_in', 'dxp_name_ds',
-		'dxp_table', 'dxp_err_table', 'dxp_up', 'dxp_down', 'dxp_type', 'dxp_loading', 'dxp_fmt_by_type', 'dxp_fmt_text', 'dxp_fmt_custom', 'dxp_preview_hint', 'dxp_check', 'dxp_check_ok',
+		'dxp_table', 'dxp_err_table', 'dxp_gone', 'dxp_up', 'dxp_down', 'dxp_type', 'dxp_loading', 'dxp_fmt_by_type', 'dxp_fmt_text', 'dxp_fmt_custom', 'dxp_preview_hint', 'dxp_check', 'dxp_check_ok',
 		'op_eq', 'op_neq', 'op_contains', 'op_ncontains', 'op_starts', 'op_ends', 'op_lt', 'op_le', 'op_gt', 'op_ge', 'op_between', 'op_in', 'op_empty', 'op_nempty', 'op_true', 'op_false',
 		'kind_text', 'kind_int', 'kind_decimal', 'kind_bool', 'kind_date', 'kind_datetime', 'kind_time', 'remove', 'cancel', 'search'], array_map('t', $k))];
 $head = '<link rel="stylesheet" href="' . nu_asset(NU_CODEMIRROR . '/codemirror.css') . '">' . nu_ts_head();

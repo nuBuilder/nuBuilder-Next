@@ -101,6 +101,7 @@ final class NuSess
 	public const EMT_PREVIEW         = 'nu_emt_pv';       // e-mail template preview shown in the preview frame (pages/nuemailtemplates.php ?frame=)
 	public const MAIL_OAUTH          = 'nunext_mail_oauth';   // state of the SMTP OAuth consent (NuMailOAuth)
 	public const PASSKEY_ASK         = 'nu_passkey_ask';   // signed in with a password just now: the next page may offer a passkey on phones (NuPasskey::offer)
+	public const TOOLS_SEEN          = 'nunext_tools_seen';   // when the database tools' sessions were last kept alive (NuSessions)
 	public const SSO                 = 'nunext_sso';   // state / nonce / PKCE of a single sign-on (NuSso)
 	public const SSO_TEST            = 'nunext_sso_test';   // result of the single sign-on Test (NuSso)
 	public const PROJECT             = 'nu_project';   // project being worked on (NuProject)
@@ -113,5 +114,6 @@ final class NuSess
 	public const DOC_ENGLISH         = 'nu_doc_english';   // help and tutorial in the English original (NuDocLang)
 	public const IMPORT              = 'nu_import';   // state of a running data import (NuImport)
 	public const PLUGIN_UPLOAD       = 'nu_plg_upload';   // an uploaded plugin package waiting for Install (NuPluginsPage)
+	public const APP_EXPORT           = 'nu_app_export';   // how the last SQL download of the App cloner ended: {id, ok, text} (pages/nuappcloner.php)
 	public const DEBUG_UNDO          = 'nu_debug_undo';   // debug results deleted last, for Undo (NuDebugPage)
 }
