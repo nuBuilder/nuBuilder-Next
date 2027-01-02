@@ -134,7 +134,7 @@ echo NuListView::crumbs($crumbs); ?>
 		<?php endif; ?>
 		<?php if ($row && $canEdit): ?>
 			<form method="post" action="<?= h(nu_url('helppages', ['id' => $id])) ?>"
-				data-confirm="<?= h(t($isTr ? 'uh_delete_tr_confirm' : 'uh_delete_confirm', $title)) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
+				data-nu-drops-edits data-confirm="<?= h(t($isTr ? 'uh_delete_tr_confirm' : 'uh_delete_confirm', $title)) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
 				data-confirm-class="btn btn-danger">
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 				<button class="btn nuBtnAct nuBtnDel" type="submit" id="uhDelete"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button></form>
@@ -144,7 +144,7 @@ echo NuListView::crumbs($crumbs); ?>
 <form method="post" action="<?= h(nu_url('helppages', ['id' => $row ? $id : 'new'] + ($isTr && !$row ? ['tr' => $code, 'lang' => $lang] : []))) ?>" id="uhForm" data-nu-focus-first data-nu-guard novalidate
 	data-tiny="<?= $tiny ? h(nu_asset($tinyDir . '/tinymce.min.js')) : '' ?>" data-base="<?= h($tinyDir) ?>" data-links="<?= h((string)json_encode($linkList)) ?>"
 	data-ai-url="<?= h(nu_url('helppages')) ?>" data-readonly="<?= $canEdit ? '0' : '1' ?>">
-	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?php if ($isTr): ?><input type="hidden" name="lang" value="<?= h($lang) ?>"><?php endif; ?>
+	<?= nu_csrf_field() ?><?= NuRev::field('help', $row ? (string)$id : '') ?><input type="hidden" name="action" value="save"><?php if ($isTr): ?><input type="hidden" name="lang" value="<?= h($lang) ?>"><?php endif; ?>
 	<fieldset<?= $canEdit ? '' : ' disabled' ?>>
 	<div class="row g-3">
 		<div class="col-lg-8">

@@ -164,6 +164,8 @@ final class NuCodeSearch
 			}
 			if ($ranges) $hit[$i] = $ranges;
 		}
+		foreach (self::acrossLines($code, $lines, $terms) as $i => $ranges) if (isset($hit[$i]) || count($hit) < $room) $hit[$i] = array_merge($hit[$i] ?? [], $ranges);
+		ksort($hit);
 		$blocks = [];
 		$cur = [];
 		$last = -10;
@@ -177,6 +179,28 @@ final class NuCodeSearch
 		}
 		if ($cur) $blocks[] = $cur;
 		return ['hits' => count($hit), 'blocks' => $blocks];
+	}
+
+	/** Matches that go over a line end (regular expressions with \s, \n …): the part in each line. @return array<int, list<array{0: int, 1: int}>> */
+	private static function acrossLines(string $code, array $lines, array $terms): array
+	{
+		$out = [];
+		$starts = null;
+		foreach ($terms as $t) {
+			if (!preg_match_all($t, $code, $mm, PREG_OFFSET_CAPTURE)) continue;
+			foreach ($mm[0] as [$text, $a]) {
+				if (strpbrk($text, "\r\n") === false) continue;
+				if ($starts === null) { $starts = []; foreach (preg_split('/\R/u', $code, -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [] as $p) $starts[] = $p[1]; }
+				$b = $a + strlen($text);
+				foreach ($starts as $i => $s) {
+					if ($s >= $b) break;
+					$len = strlen((string)($lines[$i] ?? ''));
+					if ($s + $len <= $a) continue;
+					$out[$i][] = [max(0, $a - $s), min($len, $b - $s)];
+				}
+			}
+		}
+		return array_map(static fn(array $r): array => array_values(array_filter($r, static fn(array $x): bool => $x[1] > $x[0])), $out);
 	}
 
 	/** One line as HTML: matches in <mark>, a long line cut around the first match. Byte ranges of the line. */

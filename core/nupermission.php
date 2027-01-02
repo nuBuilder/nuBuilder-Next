@@ -63,7 +63,7 @@ final class NuPermission
 		$want = array_values(array_unique(array_filter(array_map('strval', $itemIds), static fn($i) => isset($known[$i]))));
 		$have = self::forUser($userId);
 		$added = $removed = [];
-		$db->transaction(function () use ($db, $userId, $want, $have, $known, &$added, &$removed) {
+		$db->atomic(function () use ($db, $userId, $want, $have, $known, &$added, &$removed) {
 			foreach ($want as $i) {
 				if (!isset($have[$i])) {
 					$db->insert(self::USER, ['zzzzsys_user_permission_id' => nu_id(), 'upe_zzzzsys_user_id' => $userId, 'upe_ident' => $i, 'upe_active' => '1']);

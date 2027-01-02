@@ -10,11 +10,11 @@
 
 	// ------------------------------------------------------------------ filter + search
 	function apply() {
-		var q = (search.value || '').trim().toLowerCase(), f = filter.value, n = 0;
+		var q = NuUtil.fold(search.value).trim(), f = filter.value, n = 0;
 		rows.forEach(function (r) {
 			var st = r.getAttribute('data-state');
 			var ok = (f === 'all' || (f === 'filled' ? st === 'filled' : st !== 'filled'))
-				&& (q === '' || r.getAttribute('data-name').indexOf(q) >= 0 || r.getAttribute('data-value').indexOf(q) >= 0 || r.getAttribute('data-type').indexOf(q) >= 0);
+				&& (q === '' || NuUtil.fold(r.getAttribute('data-name') + '\n' + r.getAttribute('data-value') + '\n' + r.getAttribute('data-type')).indexOf(q) >= 0);
 			r.classList.toggle('d-none', !ok);
 			if (ok) n++;
 		});

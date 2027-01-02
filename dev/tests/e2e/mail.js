@@ -84,7 +84,7 @@ T.mail_oauth = async (s) => {
 		await p.selectOption('#m_oprov', 'other');
 		await p.fill('#m_ocid', 'cid'); await p.fill('#m_osec', 'csec');
 		await p.fill('#m_oauth', 'http://127.0.0.1:' + oport + '/authorize'); await p.fill('#m_otok', 'http://127.0.0.1:' + oport + '/token'); await p.fill('#m_oscope', 'smtp');
-		await Promise.all([p.waitForURL(/nuoauth\.php|p=email/, { timeout: 15000 }), p.click('#nuMailOAuthConnect')]);
+		await Promise.all([p.waitForNavigation({ timeout: 15000 }), p.click('#nuMailOAuthConnect')]);
 		await p.waitForURL(/p=email/, { timeout: 15000 }); await p.waitForLoadState('networkidle');
 		const state = (await p.textContent('#nuMailOAuthState')).trim();
 		expect(/tester@example\.com/.test(state), 'connected: ' + state);
@@ -1045,5 +1045,31 @@ T.notify_sound = async (s) => {
 		await a.context().close();
 		sql("DELETE FROM zzzzsys_nunext_notification WHERE zzzzsys_nunext_notification_id LIKE 'e2esnd%'");
 		sql("DELETE FROM zzzzsys_nunext_notification_user WHERE notification_id LIKE 'e2esnd%'");
+	}
+};
+
+T.cron_run_single = async (s) => {
+	// nucron.php run … --single: never twice at the same time (the second is left out, log entry, exit 3); a lost log entry is said
+	if (!SITE) { s.skip = 'needs SITE (nucron.php)'; return; }
+	const cp = require('child_process'), out = path.join(os.tmpdir(), 'e2e-single-' + Date.now() + '.txt');
+	const start = (args) => new Promise(ok => { const c = cp.spawn('php', ['nucron.php', 'run'].concat(args), { cwd: SITE }); let o = '', e = ''; c.stdout.on('data', d => { o += d; }); c.stderr.on('data', d => { e += d; }); c.on('close', code => ok({ code, out: o, err: e })); });
+	const lines = () => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8').split('\n').filter(Boolean).length : 0);
+	try {
+		const code = "file_put_contents('" + out + "', \"x\\n\", FILE_APPEND); usleep(1500000);";
+		sql("INSERT INTO zzzzsys_php (zzzzsys_php_id, sph_code, sph_description, sph_run, sph_global, sph_system, sph_php) VALUES ('e2e_single', 'e2e_single', 'e2e', '', '1', '0', '" + code.replace(/\\/g, '\\\\').replace(/'/g, "''") + "')");
+		const a = start(['e2e_single', '--single']);
+		await new Promise(ok => setTimeout(ok, 800));
+		const b = await start(['e2e_single', '--single']), c = await start(['e2e_single', '--single', '--quiet']);
+		expect(b.code === 3 && /still running/.test(b.out) && c.code === 3 && c.out === '', 'the second run is left out: ' + JSON.stringify([b, c]));
+		const first = await a;
+		expect(first.code === 0 && lines() === 1, 'the first one finished, once: ' + JSON.stringify(first) + ' ' + lines());
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'procedure_cron_skipped' AND record_id = 'e2e_single'") === '2', 'log entries of the runs left out');
+		expect((await start(['e2e_single', '--single'])).code === 0 && lines() === 2, 'afterwards it runs again');
+		await Promise.all([start(['e2e_single']), start(['e2e_single'])]);
+		expect(lines() === 4, 'without --single both run, as before: ' + lines());
+	} finally {
+		sql("DELETE FROM zzzzsys_php WHERE zzzzsys_php_id = 'e2e_single'");
+		sql("DELETE FROM zzzzsys_nunext_log WHERE record_id = 'e2e_single'");
+		try { fs.unlinkSync(out); } catch (e) { /* not written */ }
 	}
 };

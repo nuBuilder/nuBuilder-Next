@@ -3,7 +3,7 @@ declare(strict_types=1);
 defined('NU_ROOT') || exit;
 
 /**
- * A procedure started by the server's cron:  php nucron.php run <code> [--user=<login>] [--mail=<address>] [name=value …]
+ * A procedure started by the server's cron:  php nucron.php run <code> [--user=<login>] [--mail=<address>] [--single] [name=value …]
  * The crontab decides when; this runs the procedure as a user (default: the globeadmin), writes one log entry and – when it fails –
  * sends an e-mail through the mail settings to --mail or the address of Settings → Data & logs (setting 'cron_run' {mail}).
  */
@@ -48,17 +48,18 @@ final class NuCronRun
 	}
 
 	/**
-	 * Arguments after "run": the code, --user= / --mail= / --quiet, and name=value pairs (hash variables of the run, as nuSetProperty).
+	 * Arguments after "run": the code, --user= / --mail= / --quiet / --single, and name=value pairs (hash variables of the run, as nuSetProperty).
 	 * @param list<string> $args
-	 * @return array{code: string, user: string, mail: ?string, quiet: bool, props: array<string, string>}|string  a text = wrong call
+	 * @return array{code: string, user: string, mail: ?string, quiet: bool, single: bool, props: array<string, string>}|string  a text = wrong call
 	 */
 	public static function parse(array $args): array|string
 	{
-		$o = ['code' => '', 'user' => '', 'mail' => null, 'quiet' => false, 'props' => []];
+		$o = ['code' => '', 'user' => '', 'mail' => null, 'quiet' => false, 'single' => false, 'props' => []];
 		foreach ($args as $a) {
 			if (preg_match('/^--user=(.+)$/s', $a, $m)) $o['user'] = $m[1];
 			elseif (preg_match('/^--mail=(.*)$/s', $a, $m)) $o['mail'] = $m[1];
 			elseif ($a === '--quiet') $o['quiet'] = true;
+			elseif ($a === '--single') $o['single'] = true;
 			elseif (str_starts_with($a, '--')) return "Unknown option: $a";
 			elseif (preg_match('/^(\w{1,100})=(.*)$/s', $a, $m)) $o['props'][$m[1]] = $m[2];
 			elseif ($o['code'] === '') $o['code'] = $a;
@@ -69,16 +70,32 @@ final class NuCronRun
 		return $o;
 	}
 
+	/** --single: one lock file per installation and procedure, on this server. */
+	private static function lockFile(string $code): string
+	{
+		return rtrim(sys_get_temp_dir(), '/\\') . '/nunext-cron-' . substr(hash('sha256', NU_ROOT . "\0" . strtolower($code)), 0, 20) . '.lock';
+	}
+
+	/** @return resource|false|null  the lock; false = another run has it; null = no lock file possible */
+	private static function lock(string $code)
+	{
+		$f = @fopen(self::lockFile($code), 'c');
+		if (!$f) return null;
+		if (flock($f, LOCK_EX | LOCK_NB)) return $f;
+		fclose($f);
+		return false;
+	}
+
 	/**
 	 * Runs the procedure. Command line only.
-	 * @param array{code: string, user: string, mail: ?string, quiet: bool, props: array<string, string>} $o
-	 * @return array{ok: bool, error: string, output: string, ms: int, mailed: list<string>, mail_error: string}
+	 * @param array{code: string, user: string, mail: ?string, quiet: bool, single: bool, props: array<string, string>} $o
+	 * @return array{ok: bool, skipped: bool, error: string, output: string, ms: int, mailed: list<string>, mail_error: string, log_error: string}
 	 */
 	public static function run(array $o): array
 	{
 		if (PHP_SAPI !== 'cli') throw new LogicException('NuCronRun is for the command line only');
 		$db = nu_db();
-		$res = ['ok' => false, 'error' => '', 'output' => '', 'ms' => 0, 'mailed' => [], 'mail_error' => ''];
+		$res = ['ok' => false, 'skipped' => false, 'error' => '', 'output' => '', 'ms' => 0, 'mailed' => [], 'mail_error' => '', 'log_error' => ''];
 		$code = $o['code'];
 		$php = $db->one('SELECT zzzzsys_php_id, sph_code, sph_description FROM zzzzsys_php WHERE sph_code = ?', [$code]);
 		$ga = (string)nu_cfg('nuConfigDBGlobeadminUsername');
@@ -94,6 +111,15 @@ final class NuCronRun
 			if (!$row) $res['error'] = "No user with the login name $login.";
 			elseif (nu_is_expired($row['sus_expires_on'])) $res['error'] = "The user $login has expired.";
 			else { NuAuth::actAs($row); $actor = ['id' => (string)$row['zzzzsys_user_id'], 'login' => $login]; }
+		}
+		$lock = null;
+		if ($res['error'] === '' && $o['single']) {
+			$lock = self::lock((string)$php['sph_code']);
+			if ($lock === false) {                           // the run before is still busy
+				NuLog::write('procedure_cron_skipped', 'zzzzsys_php', (string)$php['zzzzsys_php_id'], ['code' => $code, 'user' => $actor['login']], $actor);
+				return ['ok' => true, 'skipped' => true, 'log_error' => NuLog::$failed] + $res;
+			}
+			if ($lock === null) $res['error'] = 'The lock file for --single cannot be written: ' . self::lockFile((string)$php['sph_code']);
 		}
 		$t0 = microtime(true);
 		if ($res['error'] === '') {
@@ -112,12 +138,11 @@ final class NuCronRun
 		}
 		$res['ms'] = (int)round((microtime(true) - $t0) * 1000);
 		$det = ['code' => $code, 'user' => $actor['login'], 'ms' => $res['ms']] + ($o['props'] ? ['values' => array_keys($o['props'])] : []);
-		try {
-			NuLog::write($res['ok'] ? 'procedure_cron' : 'procedure_cron_failed', 'zzzzsys_php', (string)($php['zzzzsys_php_id'] ?? ''),
-				$det + ($res['ok'] ? [] : ['error' => mb_substr($res['error'], 0, 1000)]), $actor);
-		} catch (Throwable) {
-			// the log must not turn a finished run into a failed one
-		}
+		if (is_resource($lock)) fclose($lock);                // the lock ends with the procedure – also when PHP stops in the middle of it
+		// never throws: the log does not turn a finished run into a failed one, but nucron.php says that the entry is missing
+		NuLog::write($res['ok'] ? 'procedure_cron' : 'procedure_cron_failed', 'zzzzsys_php', (string)($php['zzzzsys_php_id'] ?? ''),
+			$det + ($res['ok'] ? [] : ['error' => mb_substr($res['error'], 0, 1000)]), $actor);
+		$res['log_error'] = NuLog::$failed;
 		if (!$res['ok']) {
 			$to = self::addresses($o['mail'] ?? self::settings()['mail']) ?? [];
 			if ($to && !NuMail::configured()) $res['mail_error'] = 'the e-mail settings are not complete';

@@ -24,8 +24,8 @@
 
 	// ---------------------------------------------------------------- server calls (same page, JSON + CSRF)
 	function call(action, data) {
-		return NuUtil.post(D.url, Object.assign({action: action}, data || {}), {csrf: D.csrf, raw: true}).then(function (r) {
-			return r.json().catch(function () { throw new Error(r.redirected || r.status === 200 ? t('apg_session') : 'HTTP ' + r.status); });
+		return NuUtil.post(D.url, Object.assign({action: action}, data || {}), {csrf: D.csrf, strict: true}).catch(function (e) {
+			throw e instanceof SyntaxError ? new Error(t('apg_session')) : e;
 		});
 	}
 	function toast(msg, ok) { NuUtil.toast(msg, ok !== false, {box: 'apgToast', ms: ok === false ? 6000 : 2200}); }
@@ -167,7 +167,8 @@
 	}
 	body.addEventListener('input', function () { clearTimeout(body._t); body._t = setTimeout(checkJson, 400); });
 	$('#apgFormat').addEventListener('click', function () {
-		try { body.value = JSON.stringify(JSON.parse(body.value), null, 2); checkJson(); } catch (e) { checkJson(); }
+		body.value = pretty(body.value);
+		checkJson();
 	});
 
 	// ---------------------------------------------------------------- variables {{name}}
@@ -175,6 +176,12 @@
 	function substitute(s, forCheck) {
 		var v = allVars();
 		return String(s).replace(/\{\{\s*(\w+)\s*\}\}/g, function (m, k) { return v[k] !== undefined ? v[k] : (forCheck ? '' : m); });
+	}
+	/** Names of {{variables}} without a value in these texts. */
+	function missingVars(list) {
+		var v = allVars(), out = [];
+		list.forEach(function (s) { String(s).replace(/\{\{\s*(\w+)\s*\}\}/g, function (m, k) { if (v[k] === undefined && out.indexOf(k) < 0) out.push(k); return m; }); });
+		return out;
 	}
 	function showAutoVars() {
 		var keys = Object.keys(state.auto).filter(function (k) { return state.auto[k] !== ''; });
@@ -185,9 +192,10 @@
 	// ---------------------------------------------------------------- send
 	function send() {
 		if (!client.value) return;
+		var miss = missingVars([path.value].concat(headersOf().filter(function (h) { return h.on; }).map(function (h) { return h.value; }), method.value === 'GET' ? [] : [body.value]));
+		if (miss.length) { $('[data-for="path"]').textContent = t('apg_var_missing', miss.map(function (k) { return '{{' + k + '}}'; }).join(', ')); return; }
 		var p = substitute(path.value.trim());
 		if (p.charAt(0) !== '/') p = '/' + p;
-		if (/\{\{\w+\}\}/.test(p)) { $('[data-for="path"]').textContent = t('apg_var_missing', (p.match(/\{\{\w+\}\}/) || [''])[0]); return; }
 		$('[data-for="path"]').textContent = '';
 		var m = method.value, b = body.value.trim(), headers = {};
 		headersOf().forEach(function (h) { if (h.on) headers[h.name] = substitute(h.value); });
@@ -225,7 +233,10 @@
 		var etag = r.headers.get('ETag') || '', loc = r.headers.get('Location') || '', j = null;
 		try { j = JSON.parse(txt); } catch (e) { /* ignore */ }
 		state.auto.last_status = String(r.status);
-		if (j && typeof j === 'object' && !Array.isArray(j) && j.id !== undefined && j.id !== null) state.auto.last_id = String(j.id);
+		if (j && typeof j === 'object' && !Array.isArray(j) && j.id !== undefined && j.id !== null) {
+			var big = typeof j.id === 'number' && !Number.isSafeInteger(j.id) ? /"id"\s*:\s*(-?\d+)/.exec(txt) : null;
+			state.auto.last_id = big ? big[1] : String(j.id);
+		}
 		else if (loc) state.auto.last_id = loc.split('/').pop();
 		if (etag) {
 			state.auto.last_etag = etag;
@@ -237,7 +248,16 @@
 	}
 
 	function pretty(txt) {
-		try { return JSON.stringify(JSON.parse(txt), null, 2); } catch (e) { return txt; }
+		try { JSON.parse(txt); } catch (e) { return txt; }
+		// the text itself with line ends, not JSON.stringify(JSON.parse()): that rounds large numbers (9007199254740993)
+		var out = '', depth = 0, tk = txt.match(/"(?:[^"\\]|\\.)*"|[{}[\],:]|[^\s{}[\],:"]+/g) || [];
+		var nl = function () { return '\n' + new Array(depth + 1).join('  '); };
+		tk.forEach(function (x, i) {
+			if (x === '{' || x === '[') { depth++; out += x + (tk[i + 1] === '}' || tk[i + 1] === ']' ? '' : nl()); }
+			else if (x === '}' || x === ']') { depth--; out += (tk[i - 1] === '{' || tk[i - 1] === '[' ? '' : nl()) + x; }
+			else out += x === ',' ? x + nl() : x === ':' ? ': ' : x;
+		});
+		return out;
 	}
 	function showResponse(r, txt, ms, req) {
 		var cls = r.status >= 500 ? 'text-bg-danger' : r.status >= 400 ? 'text-bg-warning' : r.status >= 300 ? 'text-bg-info' : 'text-bg-success';
@@ -281,10 +301,10 @@
 
 	// ---------------------------------------------------------------- saved requests
 	function renderList() {
-		var list = $('#apgSavedList'), find = $('#apgFind').value.trim().toLowerCase(), folders = {};
+		var list = $('#apgSavedList'), find = NuUtil.fold($('#apgFind').value.trim()), folders = {};
 		list.textContent = '';
 		var rows = state.requests.filter(function (r) {
-			return !find || (r.name + ' ' + r.folder + ' ' + r.path + ' ' + r.method).toLowerCase().indexOf(find) >= 0;
+			return !find || NuUtil.fold(r.name + ' ' + r.folder + ' ' + r.path + ' ' + r.method).indexOf(find) >= 0;
 		});
 		if (!rows.length) list.appendChild(el('div', {class: 'list-group-item text-body-secondary', text: t('apg_no_saved')}));
 		var lastFolder = null;
@@ -355,9 +375,9 @@
 
 	// endpoints: every typed word must be in the method, path, label or scope
 	$('#apgEpFind').addEventListener('input', function () {
-		var words = this.value.toLowerCase().split(/\s+/).filter(Boolean);
+		var words = NuUtil.fold(this.value).split(/\s+/).filter(Boolean);
 		$$('.apgEp').forEach(function (b) {
-			var t = b.textContent.toLowerCase();
+			var t = NuUtil.fold(b.textContent);
 			b.hidden = !words.every(function (w) { return t.indexOf(w) >= 0; });
 		});
 	});

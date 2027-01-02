@@ -22,6 +22,7 @@ $icon = ['ok' => 'bi-check-circle-fill text-success', 'warn' => 'bi-exclamation-
 $tip = static fn(string $text): string => nu_info_tip($text, 'ms-1', true, '', 'security-settings');
 
 $secTab = ($_GET['tab'] ?? '') === 'settings' ? 'settings' : 'checks';
+NuSecurity::reauthForms(true);                          // Save asks for the password when it was entered too long ago (nuapp.js)
 nu_layout_start(t('secchk_title'), 'home', ['container' => 'nuContainer', 'settings' => 'security']);
 ?>
 <?= nu_page_header(t('secchk_title'), ['icon' => 'bi-shield-check', 'sub' => t('secchk_hint'),
@@ -50,7 +51,7 @@ nu_layout_start(t('secchk_title'), 'home', ['container' => 'nuContainer', 'setti
 	</div>
 	<ul class="list-group list-group-flush">
 		<?php foreach ($checks as $c): ?>
-			<li class="list-group-item d-flex gap-3 align-items-start sec-<?= h($c['status']) ?>" id="sec_<?= h($c['id']) ?>">
+			<li class="list-group-item d-flex gap-3 align-items-start sec-<?= h($c['status']) ?>" id="secChk_<?= h($c['id']) ?>">
 				<i class="bi <?= $icon[$c['status']] ?> mt-1" role="img" aria-label="<?= h(t('secchk_' . $c['status'])) ?>"></i>
 				<div class="flex-grow-1">
 					<div class="fw-semibold"><?= h(t($c['title'])) ?></div>
@@ -79,7 +80,7 @@ nu_layout_start(t('secchk_title'), 'home', ['container' => 'nuContainer', 'setti
 <div class="card shadow-sm mb-4" id="secProbe" data-urls="<?= h(json_encode(NuSecurity::probeUrls())) ?>"
 	data-marks="<?= h((string)json_encode(NuSecurity::probeMarks(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"
 	 data-ok="<?= h(t('secchk_probe_ok')) ?>" data-empty="<?= h(t('secchk_probe_empty')) ?>" data-open="<?= h(t('secchk_probe_open')) ?>"
-	 	data-error="<?= h(t('secchk_probe_error')) ?>" data-link="<?= h(t('secchk_probe_link')) ?>" data-other="<?= h(t('secchk_probe_other')) ?>">
+	 	data-error="<?= h(t('secchk_probe_error')) ?>" data-unknown="<?= h(t('secchk_probe_unknown')) ?>" data-unknown-n="<?= h(t('secchk_probe_unknown_n')) ?>" data-link="<?= h(t('secchk_probe_link')) ?>" data-other="<?= h(t('secchk_probe_other')) ?>">
 	<div class="card-header d-flex flex-wrap gap-2 align-items-center">
 		<span class="fw-semibold me-auto"><?= h(t('secchk_probe_title')) ?><?= $tip(t('secchk_probe_tip')) ?></span>
 		<span class="badge text-bg-secondary js-probe-summary">…</span>

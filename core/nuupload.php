@@ -188,13 +188,19 @@ try {
         throw new Exception('Invalid file type');
     }
 
-    // Build target file path – never overwrite an existing file
+    // Build target file path – never overwrite an existing file: the name is reserved by creating the (empty) file,
+    // so two uploads with the same name at the same moment get two names
     $baseName = pathinfo($fileName, PATHINFO_FILENAME);
     $targetFile = $targetDirectory . $fileName;
-    for ($i = 1; file_exists($targetFile); $i++) {
+    for ($i = 1; ($reserved = @fopen($targetFile, 'x')) === false; $i++) {
+        clearstatcache();
+        if (!file_exists($targetFile) || $i > 10000) {
+            throw new Exception('Unable to move the uploaded file to its final location:');
+        }
         $fileName = $baseName . '-' . $i . '.' . $extension;
         $targetFile = $targetDirectory . $fileName;
     }
+    fclose($reserved);
 
     if (move_uploaded_file($_FILES['file']['tmp_name'], $targetFile)) {
         $data = ['url' => $fileName,          // the name only: the server path is not shown to the browser
@@ -203,6 +209,7 @@ try {
         http_response_code(201);
         $result = json_encode($data);
     } else {
+        @unlink($targetFile);
         throw new Exception(nuTranslate('Unable to move the uploaded file to its final location:') . ' ' . $fileName);
     }
 
@@ -233,9 +240,11 @@ NUPHP;
 
 	/**
 	 * Unchanged copies of the earlier upload procedures (sha1 of the trimmed text, LF line ends): nuBuilder 4.9's
-	 * nu_upload_file_template and nuBuilder Next's of 0.8.459–0.8.477 – both store files in the web root (security assessment C1).
+	 * nu_upload_file_template and nuBuilder Next's of 0.8.459–0.8.477 – both store files in the web root (security assessment C1) – and the
+	 * one of 0.8.478–0.8.1752, with which two uploads of the same name at the same moment could end in one file.
 	 */
-	public const OLD_PROCEDURES = ['8bb66de2e5860b8075f75d05c64d4c3792c3177e', '64671638dff56420dcbb54e47824684f5103fd64'];
+	public const OLD_PROCEDURES = ['8bb66de2e5860b8075f75d05c64d4c3792c3177e', '64671638dff56420dcbb54e47824684f5103fd64',
+		'c2ae2b7ed2870a6fe9863c7f92709af573e9a33f'];
 
 	/**
 	 * Folder of nuUploadDirectory() (nuBuilder Forte's upload template stores its files there): $nuConfigUploadDir, else Forte's own folder

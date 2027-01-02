@@ -58,10 +58,10 @@
 	// assigned / all / not assigned: taken when the filter changes – a box ticked or cleared afterwards stays in the list
 	var state = document.getElementById('userPermState');
 	function apply() {
-		var q = (filter.value || '').toLowerCase().trim(), g = group ? group.value : '*', st = state ? state.value : 'all', shown = 0;
+		var q = NuUtil.fold(filter.value).trim(), g = group ? group.value : '*', st = state ? state.value : 'all', shown = 0;
 		items.forEach(function (it) {
 			var cb = it.querySelector('input[name="perm[]"]'), sel = !!(cb && cb.checked);
-			var on = (q === '' || it.getAttribute('data-search').indexOf(q) !== -1) && (g === '*' || it.getAttribute('data-group') === g)
+			var on = (q === '' || NuUtil.fold(it.getAttribute('data-search')).indexOf(q) !== -1) && (g === '*' || it.getAttribute('data-group') === g)
 				&& (st === 'all' || (st === 'assigned') === sel);
 			it.classList.toggle('d-none', !on);
 			if (on) shown++;
@@ -556,8 +556,8 @@
 	}
 	function render() {
 		if (!data) return;
-		var q = ($('xaEffFind').value || '').toLowerCase().trim(), only = $('xaEffOnly').checked;
-		var match = function (s) { return q === '' || s.toLowerCase().indexOf(q) >= 0; };
+		var q = NuUtil.fold($('xaEffFind').value).trim(), only = $('xaEffOnly').checked;
+		var match = function (s) { return q === '' || NuUtil.fold(s).indexOf(q) >= 0; };
 		// levels legend
 		var lv = $('xaEffLevels'); lv.textContent = '';
 		data.levels.forEach(function (l) {

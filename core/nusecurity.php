@@ -226,6 +226,15 @@ final class NuSecurity
 
 	// ================================================================= password confirmation (sudo)
 
+	/** Forms of this page may need the password again when they are sent. */
+	private static bool $asks = false;
+
+	public static function reauthForms(?bool $set = null): bool
+	{
+		if ($set !== null) self::$asks = $set;
+		return self::$asks && self::reauthMinutes() > 0 && empty(NuAuth::user()['demo']);
+	}
+
 	/** Minutes a password confirmation is valid: reauth_minutes, in nuBuilder's developer mode (globeadmin + $nuConfigDevMode) reauth_minutes_dev. */
 	public static function reauthMinutes(): int
 	{
@@ -250,12 +259,15 @@ final class NuSecurity
 
 	/**
 	 * Dangerous page or action: without a recent password confirmation go to ?p=reauth, then back to $back (GET).
-	 * A POST that arrives too late is not carried out (it is sent again from the page after the confirmation).
+	 * A POST that arrives too late is not carried out (it is sent again from the page after the confirmation) – the edit forms of the page
+	 * ask before they are sent, so nothing typed is lost ($asks, nuapp.js). A page that asks only for its POST actions: reauthForms().
 	 */
 	public static function requireRecentAuth(string $back): void
 	{
+		if (!nu_is_post()) self::$asks = true;
 		if (self::recentAuth()) return;
 		if (!empty(NuAuth::user()['demo'])) return;            // demo mode refuses these actions anyway
+		if (nu_wants_json()) nu_json(['ok' => false, 'reauth' => true, 'error' => t('reauth_needed'), 'message' => t('reauth_needed')], 403);
 		if (nu_is_post()) nu_flash('warning', t('reauth_needed'));
 		$_SESSION[NuSess::REAUTH_NEXT] = NuAuth::validNext($back) ?? nu_url('home');
 		nu_redirect(nu_url('reauth'));
@@ -433,7 +445,8 @@ final class NuSecurity
 			$local = $ver !== '' ? self::localVersion($path) : null;
 			if ($local && $local['version'] !== '') $ver = $local['version'];
 			$base = preg_match('/^[0-9][0-9.]*[0-9]/', $ver, $bm) ? $bm[0] : '?';     // "2.6+git…" is compared as 2.6
-			$st = $ver === '' ? 'missing' : ($note !== '' ? 'warn' : ($base === '?' || ($min !== '' && version_compare($base, $min, '<')) ? 'old' : 'ok'));
+			if ($ver !== '' && $base === '?' && $note === '') $note = 'upd_libs_unread';   // not 'old' and not 'ok': nobody knows
+			$st = $ver === '' ? 'missing' : ($base !== '?' && $min !== '' && version_compare($base, $min, '<') ? 'old' : ($note !== '' ? 'warn' : 'ok'));
 			$l = ['name' => $name, 'version' => $ver, 'path' => $path, 'min' => $min, 'status' => $st, 'note' => $note, 'local' => $local ? $local['text'] : ''];
 		}
 		return $out;

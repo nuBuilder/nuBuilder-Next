@@ -1767,3 +1767,35 @@ T.export_exact = async (s) => {
 	}
 	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 };
+
+T.api_playground_exact = async (s) => {
+	// the answer as it came (large numbers), and variables without a value are named before anything is sent
+	const p = s.ga, re = /api\.php\/v1\//;
+	let sent = 0;
+	const raw = '{"id":9007199254740993,"price":1.10,"list":[],"o":{},"t":"a \\"q\\" {x}: [1,2]","n":[1,-2.50e3,null,true]}';
+	sql("INSERT INTO zzzzsys_nunext_api_client (zzzzsys_nunext_api_client_id, name, client_id, scopes, user_id, active, rate_limit, created_at) VALUES ('e2epgx','E2E exact','nk_e2epgx','[\"records:read\"]','"
+		+ sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_carla'") + "',1,100,NOW())");
+	try {
+		await p.route(re, (r) => { if (r.request().method() === 'OPTIONS') return r.continue(); sent++; return r.fulfill({status: 200, contentType: 'application/json', body: raw}); });
+		await open(p, 'index.php?p=apiplayground');
+		await p.selectOption('#apgClient', 'e2epgx');
+		await p.fill('#apgPath', '/v1/me');
+		await p.click('#apgSend');
+		await p.waitForFunction(() => /9007/.test(document.getElementById('apgResBody').textContent));
+		const txt = await p.textContent('#apgResBody');
+		expect(txt.includes('9007199254740993') && txt.includes('1.10') && txt.includes('-2.50e3') && txt.replace(/\s*\n\s*/g, '').replace(/": /g, '":').replace(/a \\"q\\" \{x\}: /, 'a \\"q\\" {x}: ') === raw, 'answer changed: ' + txt);
+		expect(/\n {2}"price"/.test(txt) && /"list": \[\]/.test(txt), 'indented: ' + txt);
+		await p.fill('#apgPath', '/v1/users/{{last_id}}'); await p.click('#apgSend');
+		for (let i = 0; i < 40 && sent < 2; i++) await p.waitForTimeout(50);
+		// missing variables: in the address, in the body, in a header
+		const before = sent, err = () => p.textContent('[data-for="path"]');
+		await p.fill('#apgPath', '/v1/users/{{ nobody_id }}'); await p.click('#apgSend'); await p.waitForTimeout(200);
+		expect(/\{\{nobody_id\}\}/.test(await err()), 'missing in the address: ' + await err());
+		await p.selectOption('#apgMethod', 'POST'); await p.fill('#apgPath', '/v1/users'); await p.click('#apgBodyTab'); await p.fill('#apgBody', '{"a": "{{one}}", "b": "{{two}}"}');
+		await p.click('#apgSend'); await p.waitForTimeout(200);
+		expect(/\{\{one\}\}, \{\{two\}\}/.test(await err()) && sent === before, 'missing in the body: ' + await err() + ' sent ' + (sent - before));
+		// Format keeps the numbers too
+		await p.fill('#apgBody', '{"id":9007199254740993}'); await p.click('#apgFormat');
+		expect(await p.inputValue('#apgBody') === '{\n  "id": 9007199254740993\n}', 'format: ' + await p.inputValue('#apgBody'));
+	} finally { await p.unroute(re); sql("DELETE FROM zzzzsys_nunext_api_client WHERE zzzzsys_nunext_api_client_id = 'e2epgx'"); p.errors.length = 0; }
+};

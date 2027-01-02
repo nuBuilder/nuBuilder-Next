@@ -30,7 +30,7 @@ if (!$readOnly && NuDemo::active()) NuBuilderApi::err(t('demo_not_available'), 4
 
 $db     = nu_db();
 $action = (string)($in['action'] ?? '');
-$formId = (string)($in['form_id'] ?? '');
+$formId = nu_scalar($in['form_id'] ?? '');
 
 const NB_FORM_FIELDS = ['sfo_type', 'sfo_code', 'sfo_description', 'sfo_group', 'sfo_status', 'sfo_breadcrumb_title', 'sfo_table', 'sfo_primary_key',
 	'sfo_browse_redirect_form_id', 'sfo_browse_rows_per_page', 'sfo_browse_row_height', 'sfo_browse_title_multiline', 'sfo_browse_autoresize_columns',
@@ -88,7 +88,7 @@ try {
 		$tb = NuDDL::validName((string)($in['table'] ?? '')) ? (string)$in['table'] : NuBuilderApi::form($formId)->table();
 		NuBuilderApi::out(['ok' => true, 'types' => (object)NuColumnChange::types($tb)]);
 	}
-	$draftId = (string)($in['draft_id'] ?? '');
+	$draftId = nu_scalar($in['draft_id'] ?? '');
 	if ($draftId !== '' && !str_starts_with($action, 'draft.publish') && $action !== 'draft.discard' && $action !== 'draft.diff' && $action !== 'draft.conflict') {
 		NuBuilderApi::form($formId);
 		NuBuilderApi::draft(NuDraftStore::open($draftId, $formId, (int)($in['rev'] ?? -1)), $action, $in);
@@ -162,7 +162,7 @@ try {
 			if ($force
 				&& trim((string)($in['confirm_code'] ?? '')) !== (string)(NuFormDraft::snapshotOf($d)['form']['sfo_code']
 					?? '')) NuBuilderApi::err(t('builder_draft_overwrite_type', (string)(NuFormDraft::snapshotOf($d)['form']['sfo_code'] ?? '')));
-			$r = NuFormDraft::publish($draftId, (string)($in['note'] ?? ''), $force, !empty($in['warnings_ok']));
+			$r = NuFormDraft::publish($draftId, (string)($in['note'] ?? ''), $force, !empty($in['warnings_ok']), is_numeric($in['rev'] ?? null) ? (int)$in['rev'] : null);
 			NuBuilderApi::out($r + ($r['ok'] ? NuBuilderApi::state($formId) : []));
 
 		case 'draft.discard':
@@ -179,6 +179,7 @@ try {
 
 		// --------------------------------------------------------------- read
 		case 'state':
+			NuBuilderApi::form($formId);                      // deleted meanwhile: says so
 			NuBuilderApi::out(['ok' => true] + NuBuilderApi::state($formId));
 
 		case 'tables':

@@ -543,8 +543,9 @@ if (!function_exists('nuRunQuery')) {
 	function nuSendEmailFromTemplate($template): array
 	{
 		$params = ['to' => $template['to'] ?? '', 'cc' => $template['cc'] ?? '', 'bcc' => $template['bcc'] ?? '',
-			'body' => nl2br((string)($template['body'] ?? '')), 'subject' => $template['subject'] ?? ''];
+			'subject' => $template['subject'] ?? ''];
 		foreach ($params as $k => $v) $params[$k] = nuReplaceHashVariables($v);
+		$params['body'] = NuEmailTemplate::body((string)($template['body'] ?? ''), NuPhp::$hash);
 		return nuSendEmail($params);
 	}
 }

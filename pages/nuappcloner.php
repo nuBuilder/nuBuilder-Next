@@ -137,7 +137,7 @@ $tip = static fn(string $text) => nu_info_tip($text);
 	$rows = NuAppClonerConfig::all($q);
 	?>
 	<div class="nuTitleBar mb-3">
-		<h1 class="h4 mb-0"><i class="bi bi-copy me-2"></i><?= h(t('ac_title')) ?><?= $tip(t('ac_configs_info')) ?></h1>
+		<h1 class="h4 mb-0"><i class="bi bi-copy me-2"></i><?= h(t('ac_title')) ?><?= NuListView::infoTip(t('ac_configs_info')) ?></h1>
 		<div class="d-flex flex-wrap gap-2"><?= nu_back_button() ?></div>
 	</div>
 	<?php if (count($rows) > 10 || $q !== ''): // the search only when there is something to search ?>

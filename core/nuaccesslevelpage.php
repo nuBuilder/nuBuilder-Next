@@ -137,6 +137,7 @@ final class NuAccessLevelPage
 				}
 			}
 
+			if (!$isNew && ($rev = NuRev::error('access', (string)$id)) !== '') $errors['rev'] = $rev;
 			if (!$errors) {
 				$newId = $db->transaction(static function (NuDB $db) use ($isNew, $id, $v, $rows, $existingById, $existing, $cloneId, $source, $hasDm, $hasFt) {
 					$head = [
@@ -198,7 +199,7 @@ final class NuAccessLevelPage
 				}
 				nu_redirect(nu_url('accesslevel', ['id' => $newId, 'tab' => in_array(nu_post('tab'), ['rights', 'start'], true) ? nu_post('tab') : null]));   // stays on the tab it was saved from
 			}
-			nu_flash('danger', t('err_check_form'));
+			nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 		}
 		return compact('canSave', 'v', 'errors', 'db', 'id', 'forms', 'existing', 'rows', 'row', 'isNew', 'cloneId', 'hasDm', 'hasFt', 'r');
 	}

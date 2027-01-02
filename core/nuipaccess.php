@@ -172,6 +172,23 @@ final class NuIpAccess
 		return $r;
 	}
 
+	/**
+	 * One user from that address: every level that counts now (main + additional ones not run out) with its answer, and the result – any level
+	 * that allows is enough, as at the sign-in. @return array{login: string, allowed: bool, levels: list<array{code: string, ok: bool, main: bool}>}|null null = no such user
+	 */
+	public static function testUser(string $login, string $ip, ?array $s = null): ?array
+	{
+		$s ??= self::settings();
+		$ip = self::ip($ip);
+		$u = $login === '' ? null : nu_db()->one('SELECT zzzzsys_user_id, sus_login_name, sus_zzzzsys_access_id FROM zzzzsys_user WHERE sus_login_name = ?', [$login]);
+		if (!$u) return null;
+		$levels = self::levelsOf((string)$u['zzzzsys_user_id']);
+		$codes = NuAcl::levelCodes();
+		return ['login' => (string)$u['sus_login_name'], 'allowed' => !$s['on'] || self::levelsAllow($levels, $ip, $s),
+			'levels' => array_map(static fn(string $a): array => ['code' => (string)($codes[$a] ?? $a), 'ok' => !$s['on'] || self::levelAllows($a, $ip, $s),
+				'main' => $a === (string)$u['sus_zzzzsys_access_id']], array_values(array_map('strval', $levels)))];
+	}
+
 	/** Switched off (nucron.php iprules off): the rules stay stored. @return bool was on */
 	public static function switchOff(string $by): bool
 	{

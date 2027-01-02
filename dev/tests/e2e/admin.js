@@ -1699,3 +1699,84 @@ T.file_manager_slow_net = async (s) => {
 		}
 	}
 };
+
+T.admin_data_server = async (s) => {
+	// own data next to the sample data, self-test, audit trail, pivot, calendar, notifications, registration, IP access, libraries, AI limit – in PHP
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const r = require('child_process').spawnSync('php', [path.join(__dirname, 'php', 'admindata.php'), SITE]);
+	expect(/^ok \d+/m.test(r.stdout.toString()), r.stdout.toString().slice(-1500) + r.stderr.toString().slice(-800));
+	s.result = r.stdout.toString().trim();
+};
+
+T.selftest_no_group = async (s) => {
+	// no group ticked is not "all groups"
+	const p = s.ga;
+	const r = await open(p, 'index.php?p=selftest');
+	if (r.status() === 404) { s.skip = 'developer mode off'; return; }
+	const runs = () => +sql("SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'selftest_run'");
+	const before = runs();
+	for (const c of await p.locator('input[name="groups[]"]').all()) await c.uncheck();
+	await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('input[name="groups[]"]').form.requestSubmit())]);
+	expect(runs() === before, 'the self-test ran');
+	expect(/at least one group/.test(await p.textContent('body')), 'message');
+};
+
+T.security_probe_unclear = async (s) => {
+	// files of the package: green only when every address gave a clear answer
+	const p = s.ga;
+	const go = async () => {
+		await open(p, 'index.php?p=securitycheck');
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=securitycheck'); }
+		await p.waitForFunction(() => { const c = document.getElementById('secProbe'); return c.querySelectorAll('.js-probe-list li').length === JSON.parse(c.getAttribute('data-urls')).length; }, null, {timeout: 20000});
+		await p.waitForTimeout(150);
+		return p.evaluate(() => { const b = document.querySelector('#secProbe .js-probe-summary'); return {cls: b.className, text: b.textContent, open: document.querySelectorAll('#secProbe li.sec-open').length}; });
+	};
+	const answer = (fn) => p.route(/[?&]probe=\d+/, fn);
+	try {
+		await answer((r) => r.fulfill({status: 403, body: 'no'}));
+		let b = await go();
+		expect(/text-bg-success/.test(b.cls) && b.text === '✓', 'all refused = green: ' + JSON.stringify(b));
+		await p.unroute(/[?&]probe=\d+/);
+		let n = 0;
+		await answer((r) => r.fulfill(n++ === 0 ? {status: 503, body: 'busy'} : {status: 403, body: 'no'}));
+		b = await go();
+		expect(/text-bg-warning/.test(b.cls) && /^1 not checked/.test(b.text) && b.open === 0, 'one 503: ' + JSON.stringify(b));
+		await p.unroute(/[?&]probe=\d+/);
+		n = 0;
+		await answer((r) => n++ === 0 ? r.abort() : r.fulfill({status: 403, body: 'no'}));
+		b = await go();
+		expect(/text-bg-warning/.test(b.cls) && /^1 not checked/.test(b.text), 'one without an answer: ' + JSON.stringify(b));
+	} finally { await p.unroute(/[?&]probe=\d+/); p.errors.length = 0; }
+};
+
+T.debug_delete_large = async (s) => {
+	// selected messages that are too large for Undo: asked before they are deleted
+	const p = s.ga, dump = path.join(os.tmpdir(), 'nunext-e2e-dbglarge.sql');
+	execSync(`mysqldump ${DB} zzzzsys_debug > ${dump}`);
+	const count = () => +sql('SELECT COUNT(*) FROM zzzzsys_debug').trim();
+	try {
+		sql('DELETE FROM zzzzsys_debug');
+		sql("INSERT INTO zzzzsys_debug (zzzzsys_debug_id, deb_message, deb_added) VALUES ('e2e_dl1', REPEAT('x', 6000000), UNIX_TIMESTAMP()), ('e2e_dl2', 'small', UNIX_TIMESTAMP())");
+		await open(p, 'index.php?p=debug');
+		await p.check('.debugSel[value="e2e_dl1"]');
+		await p.click('#debugDeleteSel');
+		await p.waitForSelector('#nuConfirm.show', {timeout: 5000});
+		expect(/too large to keep for Undo/.test(await p.textContent('#nuConfirm')) && count() === 2, 'asked first: ' + count());
+		await p.click('#nuConfirm .js-confirm-ok');
+		await p.waitForFunction(() => document.querySelectorAll('.debugRow').length === 1);
+		expect(count() === 1, 'deleted after the question: ' + count());
+		await p.check('.debugSel[value="e2e_dl2"]');
+		await p.click('#debugDeleteSel');
+		await p.waitForFunction(() => document.querySelectorAll('.debugRow').length === 0);
+		expect(count() === 0 && await p.locator('#nuConfirm.show').count() === 0, 'a small one without a question');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally { execSync(`mysql ${DB} < ${dump}`); }
+};
+
+// Column information per connection, audit rows in blocks, the same name saved twice at once, records too big for the recycle bin (dev/tests/php/coredata.php)
+T.core_data_server = async (s) => {
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const r = require('child_process').spawnSync('php', [path.join(__dirname, 'php', 'coredata.php'), SITE]);
+	expect(/^ok \d+/m.test(r.stdout.toString()), r.stdout.toString().slice(-1500) + r.stderr.toString().slice(-800));
+	s.result = r.stdout.toString().trim();
+};

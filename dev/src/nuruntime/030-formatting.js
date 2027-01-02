@@ -3,12 +3,12 @@
 
 	/** A stored date / date-time / time value that exists (2026-02-30 does not). */
 	function validDate(v) {
-		if (/^\d{2}:\d{2}(:\d{2})?$/.test(v)) return +v.substr(0, 2) < 24 && +v.substr(3, 2) < 60;
+		if (/^\d{2}:\d{2}(:\d{2})?$/.test(v)) return +v.substr(0, 2) < 24 && +v.substr(3, 2) < 60 && +(v.substr(6, 2) || 0) < 60;
 		var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(v);
 		if (!m) return false;
 		if (m[1] === '0000') return true;                                    // nuBuilder's empty date
 		var d = new Date(+m[1], +m[2] - 1, +m[3]);
-		return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && (m[4] === undefined || (+m[4] < 24 && +m[5] < 60));
+		return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && (m[4] === undefined || (+m[4] < 24 && +m[5] < 60 && +(m[6] || 0) < 60));
 	}
 	/** Applies the display format of an input and marks negative numbers / incomplete masks. */
 	function applyFormat(el, typing) {
@@ -27,7 +27,7 @@
 				el.classList.remove('nuNegative');
 				// said, unless the application's own hook deals with it: what was typed is gone
 				if (typeof window.nuFormatValueCleared !== 'function' && typeof window.nuFormatValueClearedGlobal !== 'function')
-					nuToast(String(M.date_cleared || '').replace('%s', before), 'warning', 8000, {cls: 'nuDateCleared'});
+					nuToast(String((/^\d+:\d+(:\d+)?$/.test(raw) ? M.time_cleared : M.date_cleared) || '').replace('%s', function () { return before; }), 'warning', 8000, {cls: 'nuDateCleared'});
 				return true;
 			}
 			var formatted = addFormatting(raw, f);

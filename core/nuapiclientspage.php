@@ -24,6 +24,7 @@ final class NuApiclientsPage
 					$errors += $ue;
 					$in['user_id'] = (string)$uid;
 				}
+				if ($client && ($rev = NuRev::error('client', (string)$id)) !== '') $errors['rev'] = $rev;
 				if (!$errors) {
 					[$newId, $e, $cred] = NuApiClient::save($in, $client ? $id : '');
 					$errors += $e;

@@ -1,0 +1,10 @@
+# Browser tests the CI job "browsers" runs with Firefox and WebKit (Safari's engine) on SQLite, after the smoke test: fields, masks, numbers,
+# dialogues, search, charts, theme – what depends on the browser and not on the server. One name per line.
+values_as_typed
+confirm_button
+confirm_keeps_edits
+chart_late_redraw
+recycle_too_big
+search_folds
+theme_choice_told
+help_search_late

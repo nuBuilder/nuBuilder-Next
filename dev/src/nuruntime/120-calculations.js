@@ -1,4 +1,19 @@
 	// =================================================================== calculations
+	var calculating = false;
+	/** A calculation reads the rows of a sub-form that could not be read from the database: no result instead of a total of nothing. */
+	function needRows(sf) {
+		if (calculating && ((N.subforms || {})[sf] || {}).failed) throw new Error(M.sf_failed);
+	}
+	/** A calculation without a result keeps the value the field has, says so at the field and is not saved (nuBuilder Forte stops there too). */
+	function calcState(el, error) {
+		var was = el.classList.contains('nuCalcError');
+		if (!error && !was) return;
+		if (error && !was) { reportError(error, 'calc ' + el.id); el.nuTitle = el.getAttribute('title'); }
+		el.classList.toggle('nuCalcError', !!error);
+		if (error) { el.setAttribute('title', String(M.calc_error).replace('%s', error)); el.setAttribute('aria-invalid', 'true'); return; }
+		el.removeAttribute('aria-invalid');
+		if (el.nuTitle) el.setAttribute('title', el.nuTitle); else el.removeAttribute('title');
+	}
 	api('nuTotal', function (path) {
 		path = String(path);
 		var dot = path.indexOf('.');
@@ -11,6 +26,7 @@
 		};
 		if (dot < 0) return toNum(g(path));
 		var sf = path.substring(0, dot), field = path.substring(dot + 1), sum = 0;
+		needRows(sf);
 		$('#' + sf + ' .nuSubformRow').each(function () {
 			var p = this.getAttribute('data-nu-prefix');
 			var del = g(p + 'nuDelete');
@@ -30,7 +46,11 @@
 			var formula = el.getAttribute('data-nu-formula');
 			if (!formula) return;
 			var v = 0;
-			try { v = new Function('return (' + formula + ');')(); } catch (x) { reportError(x.message, 'calc ' + el.id); }   // eslint-disable-line no-new-func
+			calculating = true;
+			try { v = new Function('return (' + formula + ');')(); }   // eslint-disable-line no-new-func
+			catch (x) { calcState(el, x.message); return; }
+			finally { calculating = false; }
+			calcState(el, '');
 			var fixed = addFormatting(v, el.getAttribute('data-nu-format'));
 			// the blank new row of a sub-form stays blank: its calc value does not make it an edited row (nuBuilder 4.9)
 			var blankRow = el.closest('.nuNewRow');

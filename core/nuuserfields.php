@@ -76,7 +76,7 @@ final class NuUserFields
 	}
 
 	/** The values table – created with the first field, in zzzzsys_user's collation (joins), MySQL and SQL Server. */
-	private static function ensureExt(): void
+	public static function ensureExt(): void
 	{
 		$db = nu_db();
 		if ($db->tableExists(self::EXT)) return;

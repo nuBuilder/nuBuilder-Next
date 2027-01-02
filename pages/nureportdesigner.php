@@ -28,7 +28,7 @@ $keys = ['save', 'saved', 'unsaved', 'undo', 'redo', 'zoom', 'grid', 'snap', 'pr
 	'add_field', 'add_label', 'add_box', 'add_line', 'add_image', 'align_left', 'align_center', 'align_right', 'align_top', 'align_middle', 'align_bottom',
 	'same_width', 'same_height', 'dist_h', 'dist_v', 'delete', 'duplicate', 'bring_front', 'send_back', 'props', 'nothing', 'selected_n',
 	'type', 'type_field', 'type_label', 'type_image', 'content_field', 'content_label', 'content_image', 'summary', 'sum_none', 'sum_sum', 'sum_avg',
-	'format', 'font', 'size', 'bold', 'italic', 'align', 'colors', 'color_text', 'color_back', 'color_border', 'border', 'position', 'left', 'top', 'width', 'height',
+	'format', 'font', 'font_missing', 'size', 'bold', 'italic', 'align', 'colors', 'color_text', 'color_back', 'color_border', 'border', 'position', 'left', 'top', 'width', 'height',
 	'rows_min', 'rows_max', 'rows_hint', 'zindex', 'band', 'band_height', 'band_break', 'band_color', 'page', 'paper', 'orientation', 'portrait', 'landscape',
 	'html', 'html_hint', 'groups', 'groups_hint', 'group_field', 'group_dir', 'asc', 'desc', 'group_add', 'group_remove', 'up', 'down', 'header', 'footer',
 	'b_report_header', 'b_report_footer', 'b_page_header', 'b_page_footer', 'b_detail', 'b_group_header', 'b_group_footer', 'criteria', 'system', 'sys_page',
@@ -41,7 +41,7 @@ $data = [
 	'id' => $id, 'code' => (string)$report['sre_code'], 'description' => (string)$report['sre_description'],
 	'source' => NuReport::sourceLabel((string)$report['sre_zzzzsys_php_id']), 'canSave' => $canSave,
 	'layout' => NuReport::layout((string)$report['sre_layout']), 'fonts' => NuReport::fonts(), 'formats' => NuReport::formats(), 'images' => $images,
-	'papers' => NuReport::PAPER, 'url' => nu_url('reportdesigner', ['id' => $id]), 'back' => nu_url('reports', ['id' => $id]), 'csrf' => nu_csrf_token(),
+	'seen' => NuRev::text((string)$report['sre_layout']), 'papers' => NuReport::PAPER, 'url' => nu_url('reportdesigner', ['id' => $id]), 'back' => nu_url('reports', ['id' => $id]), 'csrf' => nu_csrf_token(),
 	'tcpdf' => NuReport::tcpdfDir() !== null, 'msg' => $msg + ['ai' => t('rai_button_change'), 'ai_tip' => t('rai_button_tip')],
 ];
 header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");

@@ -69,7 +69,7 @@ if ($d && $wid !== '') {
 	<div class="card shadow-sm">
 		<div class="card-body">
 			<form method="post" action="<?= h(nu_url('dashboards', ['id' => $id, 'w' => $wid])) ?>" id="dashWForm" data-nu-focus-first novalidate data-nu-guard>
-				<?= nu_csrf_field() ?><input type="hidden" name="action" value="wsave">
+				<?= nu_csrf_field() ?><input type="hidden" name="action" value="wsave"><?= NuRev::field('widget', $w ? (string)$wid : '') ?>
 				<div class="row g-3">
 					<div class="col-md-3">
 						<label class="form-label" for="dType"><?= h(t('dash_type')) ?></label>
@@ -232,7 +232,7 @@ nu_layout_start(t('dash_title'), 'home');
 ?>
 <?php if ($d): ?>
 <form method="post" action="<?= h(nu_url('dashboards', ['id' => $id])) ?>" id="dashCopy"><?= nu_csrf_field() ?><input type="hidden" name="action" value="copy"></form>
-<form method="post" action="<?= h(nu_url('dashboards', ['id' => $id])) ?>" id="dashDelete" data-confirm="<?= h(t('dash_delete_confirm')) ?>"
+<form method="post" action="<?= h(nu_url('dashboards', ['id' => $id])) ?>" id="dashDelete" data-nu-drops-edits data-confirm="<?= h(t('dash_delete_confirm')) ?>"
 	data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger"><?= nu_csrf_field() ?><input type="hidden" name="action"
 	value="delete"></form>
 <?php endif; ?>
@@ -244,7 +244,7 @@ nu_layout_start(t('dash_title'), 'home');
 <div class="card shadow-sm">
 	<div class="card-body">
 		<form method="post" action="<?= h(nu_url('dashboards', ['id' => $d ? $id : 'new'])) ?>" id="dashForm" data-nu-focus-first novalidate data-nu-guard>
-			<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+			<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('dashboard', $d ? (string)$id : '') ?>
 			<?php // tabs General / Access levels
 			$dTab = (string)($_GET['tab'] ?? nu_post('tab')) === 'access' ? 'access' : '';
 			$nAcc = count(array_intersect($acc, array_map(fn($a) => (string)$a['zzzzsys_access_id'], $accessLevels))); ?>

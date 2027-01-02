@@ -19,8 +19,7 @@
 		try { if (v === undefined) return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); localStorage.setItem(RECENT_KEY, JSON.stringify(v)); } catch (e) { return []; }
 		return [];
 	}
-	/** Lower case without accents (é → e, ü → u), for matching. */
-	function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+	var norm = NuUtil.fold;                                        // for matching: lower case, no accents, ß = ss
 
 	function load() {
 		if (items) return Promise.resolve(items);

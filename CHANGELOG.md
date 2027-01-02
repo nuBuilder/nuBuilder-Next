@@ -3,6 +3,132 @@
 Every version, newest first. A new section is written by `dev/release.py`; the same text is shown on the update page
 (Admin tools → Update → Change history). Installation and overview: [README.md](README.md).
 
+## 0.8.1758 – Buttons as wide as their Width in every layout
+- **Buttons in the auto and grid layouts are as wide as their Width.** They were as wide as their text before, so buttons of the same *Width* got different sizes. Existing forms in these layouts
+  show their buttons in the stored width now.
+- *Width in the box* (fixed, fill, fit) works for buttons too; a style or class of the object still goes first.
+- A label that does not fit makes the button wider instead of being cut; a button is never wider than its column.
+- Help: the changed pages are translated into all languages.
+
+## 0.8.1757 – Application-wide review: nothing typed is lost
+- Access levels with rights on many forms: Save no longer loses rights. PHP reads only 1000 fields of a form (max_input_vars) and drops the others without a word – from about
+  90 forms on, the rights on the remaining forms were deleted. Forms with many fields are now sent in one piece, and a form that arrives incomplete is refused as a whole.
+  Please look at your access levels with many forms: the log shows the number of forms of each save.
+- Edit forms of the administration keep what you typed: when the session has ended, somebody else signed in, the page asks for the password again (Global code, dashboards,
+  settings … after 15 minutes), the connection is gone, an update runs or the form is larger than the server accepts, Save says so and sends nothing. A double click on
+  Save saves once.
+- Two people, one entry: users, access levels, procedures, reports and their layout, queries, e-mail templates, dashboards, help pages, permission items, projects, webhooks,
+  AI providers, API clients, data exports and user fields are no longer overwritten unseen. Save stops once, says who saved meanwhile and keeps your entries.
+- Report designer, start page editor, object table and API playground: after a new sign-in in another tab they save without reloading the page; the message is readable
+  (the start page editor showed "[object Object]").
+- Lists and dialogues: what was replaced on the page no longer stays in memory – each search or sort in a list kept the old list for as long as the page was open.
+- Texts: data export showed "csv_separator" and "csv_header" as labels, the form cloner "nav_reports", three messages their internal name.
+- REST API: a list where a single value belongs is refused (422); an access level could be created with the code "Array".
+- View mode is no longer offered for a record that does not exist; the page says that it is gone.
+- Security check: the link of "Passkeys" opens the setting, not the check.
+- Design mode: a form deleted by somebody else gives a clear message.
+- Look: chips and counts are no longer white spots in dark mode; information icons stay on the line of their switch label; the object column of the log is wide enough; code in
+  small text is at least 12 px; the "Getting ready" bar is shown on all pages; the filter count of the code search sits on its button on phones; breadcrumb of an admin role.
+- Development: 73 unused texts removed, a unit test for texts that are missing, a note in the error log in developer mode, new browser tests; several tests wait for the real page change.
+
+## 0.8.1756 – Values kept as typed, technical review
+- Recycle bin: a record too big for it (more than 8 MB with its sub-form rows) is no longer deleted for good without a word. Nothing is
+  deleted until you confirm "Delete for good"; the REST API answers 409 and takes ?permanent=1.
+- Rounding: numbers in forms are rounded half up on their digits – 1.005 becomes 1.01 and 2.675 becomes 2.68, as in lists and the
+  database. Long numbers keep all their digits. nuBuilder Forte's forms can show the last digit one lower.
+- Text masks keep accents that are stored as their own character, Thai tone marks and Arabic vowels; a letter and its marks take one
+  place. ß stays ß in a mask for capital letters (it became SS).
+- Time fields: seconds above 59 are refused with a message.
+- Charts: a chart that was resized and then replaced is no longer drawn over the new one; "No data" replaces the old chart.
+- Saved searches, pivots and code searches: the same new name saved in two windows at once gives one entry.
+- Deleting a record with many sub-form rows is several times faster while the audit trail is on.
+- Procedures by cron: --single never runs the same procedure twice at once on a server. A run whose log entry cannot be written says so.
+- A new installation, Reset database and an unattended update with database steps no longer stand still for one minute (since 0.8.1752).
+- A question that follows directly on another one is shown now.
+- Database layer: column information is kept per connection and read again after a roll back; on SQL Server the columns of the right
+  table are used when two schemas have a table of the same name; on SQLite only a single whole-number key counts as automatic.
+- The package no longer contains the unused Bootstrap 5.3.8.
+- Development: GitHub's tests also run with Firefox and WebKit (Safari's engine), and check the database layer on SQL Server.
+- New tests for all of these.
+
+## 0.8.1755 – No lost edits, keyboard, one search rule, readable colours
+- **Unsaved changes are not lost by another action of the page**: when something else is confirmed while a form has unsaved changes (e.g. *Remove login token*
+  while a user is being edited), the page asks first – *Keep editing* or *Discard changes and go on*. Deleting the record itself asks once, as before.
+- **Confirmations** send the button that was pressed, and each one is good for one time. *Reset progress* of the tutorial works again.
+- **Start page, *Make my view the layout's view***: the layout is saved and your own view cleared in one step – when the save fails, both stay as they are.
+  *Undo* brings both back.
+- **Side bar by keyboard**: the focus goes into the opened side bar, stays in it and returns to the button; the button tells the right state after the window
+  changed its width. A pin that could not be saved says so.
+- **Object menu on forms**: *Esc* gives up a typed position or size (Enter, leaving the field or a click outside saves it); after a refused save the form shows
+  the stored position again, and the cursor returns to where it was.
+- **Light / dark / automatic**: the chosen mode is told to screen readers.
+- **Search fields** of the pages, the start page, *Ctrl+K* and the help share one rule: *strasse* finds *Straße*, *lodz* finds *Łódź*; the help marks these
+  words too.
+- **Help**: a search that was cleared no longer shows its old number when the code reference has loaded.
+- **Guided tours**: a step whose element does not come says so and offers *Try again*.
+- **Themes and Branding**: text below a contrast of 4.5 : 1 is named with its contrast – now also white text on the accent colour, and colours a theme leaves open –
+  and one click takes the nearest readable shade. Existing colours stay as they are.
+- The language check of a release compares the placeholders of each translation by position and type.
+
+## 0.8.1754 – Your own data, correct numbers and results in the admin tools
+- **Your own data next to the sample data is safe**: the samples delete and replace only tables and user fields they created themselves. When your
+  application already has a table or user field with one of these names, the sample is not installed – the message names it and nothing is changed.
+- **Self-test** deletes exactly the records it made (before: every customer with a similar code); an interrupted run is cleaned up by the next one, and
+  at least one group must be ticked.
+- **AI assistant of procedures**: choosing another configuration starts a new conversation – code and answers of the one before are not sent to it. While
+  the tokens used this month cannot be read, a configuration with a monthly limit sends nothing.
+- **All objects as a table**: what you type while a save is running stays and is saved the next time; numbers such as 4.9 or 2e2 are refused instead of cut;
+  more than 2,000 changes at once are refused as a whole; the bar says how many ticked rows the filter hides.
+- **User form and registration** save in one step: when one part fails (permission items, an additional access level, a field), nothing is changed and no
+  half account is left. An interrupted confirmation or approval is put right by the housekeeping.
+- **Library packs**: *Install again* keeps the files it replaces until the self-test has passed; when it fails, they come back.
+- **Pivot**: records with an empty value and with NULL are one group, also for averages; a field taken away while the numbers were on their way no longer
+  brings the old table back.
+- **Dashboards**: only the answer for the period chosen last is shown; the automatic refresh waits while a request is running.
+- **Calendar with SQL**: the days in view are picked by the database – entries behind many older ones were missing – and it says when there are more entries
+  than it shows, also on dashboards.
+- **Notifications**: your own are found also behind many that are meant for others.
+- **Security check, files on the web**: green only when every address gave a clear answer; a server error, too many requests or no answer is shown as
+  *not checked*. Redirects are followed.
+- **Audit trail**: text is compared character by character (007 → 7 is a change); numbers and dates as values only in number and date columns.
+- **E-mail templates**: preview, test and sent e-mail use the same line breaks – also inside plain text values such as an address; fields inserted into the
+  body no longer get a double line break.
+- **API playground**: the answer is shown as the server sent it (large numbers keep every digit); variables without a value are named in the address, the
+  body and the headers, and nothing is sent.
+- **Code search** shows matches that go over several lines.
+- **Password rules** below the field say when a password is longer than 72 bytes.
+- **IP access**: *Test an address* also answers for one user, with each of the access levels that count.
+- **Libraries**: a version that cannot be read is a warning, and a version only known from the package list is marked so. **System info** says when the
+  server's part could not be read, also in the copied text.
+- **Debug results**: *Delete selected* asks first when the messages are too large for Undo.
+- 12 new and 2 extended browser tests, 39 checks in PHP and 3 unit tests cover these points, most of them on SQLite too.
+
+## 0.8.1753 – Values that are kept: review of forms, reports and integrations
+- **Forms:** a calculation that fails (missing function …) keeps the stored value, is marked red with the reason and is not saved – it used to
+  write 0.
+- **Sub-forms:** a rich text editor in a sub-form works and is saved. Rows that cannot be read from the database show a message with *Try again* instead
+  of an empty list, and totals of them are neither calculated nor saved. Helpers and events work from row 1000 on.
+- **Lookups and files in fields:** only the latest choice counts; an answer or a file that arrives late no longer replaces it or fills a
+  cleared field. A file that is too large is refused before it is read, and a save waits for a file that is still being read.
+- **SQL builder:** with `LEFT JOIN` the query starts with the first table again, as in nuBuilder Forte – with three tables or more, rows
+  without a match could be missing. The join shows the table whose rows all stay; a click turns it round. Saved queries do not change by
+  themselves: a note offers to create the SQL again.
+- **Report designer:** what is changed while a save is running stays marked as unsaved.
+- **Advanced search:** a condition filled in by half is marked, the limit of 20 conditions is shown, and conditions the list cannot use are
+  named next to the chips – they were left out without a word.
+- **Publishing a form draft** is one step: it publishes exactly the draft you see, or says that somebody changed it.
+- **Webhooks:** two runs at the same moment no longer send a call twice.
+- **Global code:** saving an old tab keeps the switches somebody else changed meanwhile.
+- **Uploads:** two files with the same name at the same moment get two names (the upload template is replaced when it was not edited). When
+  some files of an upload fail, a message names them.
+- **Project import:** nothing is deleted after an error or without a restore point; a restore point that could not be made is reported.
+- **Recycle bin:** rows or values that cannot be put back stay in the bin and can be restored later.
+- **Plugins and pages:** an update takes the place of the installed version only when it is complete; a page draft stays until the page is live.
+- **Hooks:** a save or delete stops when its check (`nu_before_save`, `nu_before_delete` …) cannot be read from the database.
+- **Reports:** sums of groups are calculated in one pass – much faster with many rows and groups. The designer says when a font is missing.
+- **E-mail:** an e-mail of nuBuilder Next whose recipient is invalid is an error, also when a copy could be sent.
+- **Design mode:** a drag the browser interrupts (touch) ends where it began.
+
 ## 0.8.1752 – App cloner, form cloner and core workflows
 - App cloner: *Files only* leaves every database alone; the target is recognised as this database also under another server name; *Add to it*
   keeps the views, functions, procedures, triggers and events that are there; an SQLite file is replaced only by a checked copy.

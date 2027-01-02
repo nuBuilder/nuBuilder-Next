@@ -111,7 +111,7 @@ $options = static function (string $selected, bool $withSystem = true) use ($for
 };
 $tableLabels = ['zzzzsys_form' => t('cl_t_form'), 'zzzzsys_tab' => t('cl_t_tab'), 'zzzzsys_browse' => t('cl_t_browse'), 'zzzzsys_object' => t('cl_t_object'),
 	'zzzzsys_event' => t('cl_t_event'), 'zzzzsys_php' => t('cl_t_php'), 'zzzzsys_select' => t('cl_t_select'), 'zzzzsys_select_clause' => t('cl_t_select'), 'zzzzsys_access_form' => t('cl_t_access'),
-	'zzzzsys_access_php' => t('cl_t_access'), 'zzzzsys_access_report' => t('cl_t_access'), 'zzzzsys_report' => t('nav_reports'), 'zzzzsys_email_template' => t('clr_g_emailtemplate')];
+	'zzzzsys_access_php' => t('cl_t_access'), 'zzzzsys_access_report' => t('cl_t_access'), 'zzzzsys_report' => t('rpt_title_list'), 'zzzzsys_email_template' => t('clr_g_emailtemplate')];
 
 nu_layout_start(t('cl_title'), 'forms', ['head' => nu_ts_head()]);
 $tip = static fn(string $text) => nu_info_tip($text);
@@ -154,7 +154,7 @@ $heading = $row ? nu_form_label((string)$row['clo_form_source']) : t('cl_new_set
 	$yes = static fn($v) => (string)$v === '1' ? '<i class="bi bi-check-lg" role="img" aria-label="' . h(t('yes')) . '"></i>' : '';
 	?>
 	<div class="nuTitleBar mb-3">
-		<h1 class="h4 mb-0"><i class="bi bi-files me-2"></i><?= h(t('cl_title')) ?><?= $tip(t('cl_configs_info')) ?></h1>
+		<h1 class="h4 mb-0"><i class="bi bi-files me-2"></i><?= h(t('cl_title')) ?><?= NuListView::infoTip(t('cl_configs_info')) ?></h1>
 		<div class="d-flex flex-wrap gap-2"><?= nu_back_button() ?></div>
 	</div>
 	<?php if (count($rows) > 10 || $q !== ''): // the search only when there is something to search ?>

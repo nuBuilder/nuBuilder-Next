@@ -110,7 +110,7 @@
 	<ol>
 		<li>JavaScript: <code>nuBeforeSaveGlobal()</code>, then the form's <code>nuBeforeSave()</code> – only <code>false</code> cancels (no return value saves). Input buttons are never validated.</li>
 		<li>Server: concurrent-edit check, validation of required / unique fields and masks.</li>
-		<li>PHP: global hook <code>nu_before_save</code>, then <strong>Before Save</strong> – <code>nuDisplayError()</code> stops the save; <code>#nuFORMdata#</code> holds the posted values.</li>
+		<li>PHP: global hook <code>nu_before_save</code>, then <strong>Before Save</strong> – <code>nuDisplayError()</code> stops the save; <code>#nuFORMdata#</code> holds the posted values. If the hook cannot be read from the database, nothing is saved.</li>
 		<li>Server: one transaction writes the record and its sub-form rows and records the audit trail.</li>
 		<li>PHP: <strong>After Save</strong> (<code>#RECORD_ID#</code> is the saved record; <code>nuReturnNewRecord()</code> opens another one).</li>
 		<li>JavaScript: the form reloads; <code>nuOnLoad()</code>, then <code>nuAfterSave()</code> / <code>nuAfterSaveGlobal()</code>. <em>Save &amp; Close</em>: <code>nuCloseAfterSaveGlobal()</code> returning <code>false</code> keeps the form open.</li>

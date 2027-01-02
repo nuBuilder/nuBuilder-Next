@@ -260,8 +260,8 @@
 		function evDirty() { return JSON.stringify(evState()) !== evStart; }
 		function changes() { return ev.checked ? [] : rows.filter(function (r) { return JSON.stringify(r.state()) !== start[r.l.id]; }); }
 		function filter() {
-			var s = q.value.trim().toLowerCase(), g = gsel ? gsel.value : '*';
-			rows.forEach(function (r) { r.tr.hidden = (s !== '' && r.tr.getAttribute('data-search').indexOf(s) < 0) || (g !== '*' && r.l.group !== g); });
+			var s = NuUtil.fold(q.value.trim()), g = gsel ? gsel.value : '*';
+			rows.forEach(function (r) { r.tr.hidden = (s !== '' && NuUtil.fold(r.tr.getAttribute('data-search')).indexOf(s) < 0) || (g !== '*' && r.l.group !== g); });
 			sync();
 		}
 		sortable(t, tb, rows);

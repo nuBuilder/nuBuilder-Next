@@ -4773,3 +4773,88 @@ T.design_all_tabs = async (s) => {
 		execSync('mysql ' + DB + ' < ' + keep);
 	}
 };
+
+// Design mode: a drag the browser takes away (pointercancel) ends where it began, and a second finger does not finish it
+T.design_drag_cancel = async (s) => {
+	const p = s.ga;
+	await open(p, 'index.php?p=form&f=sampleall&r=-1&design=1');
+	await p.waitForSelector('.nuDesignOverlay');
+	const r = await p.evaluate(() => {
+		const sent = []; const real = window.postMessage.bind(window);
+		window.postMessage = function (m, o) { if (m && (m.nuDesigner || m.nuDesignerBatch || m.nuDesignerMove || m.nuDesignerSpan)) { sent.push(m); return; } real(m, o); };
+		const w = [...document.querySelectorAll('#nuEditForm .nuWrap')].find((x) => x.offsetParent && x.querySelector(':scope > .nuDesignHandle'));
+		const handle = w.querySelector(':scope > .nuDesignHandle'), ov = w.querySelector(':scope > .nuDesignOverlay');
+		const state = () => [w.style.left, w.style.top, w.style.width, w.className.replace(/\s*nuDesign\S*/g, ''), document.querySelectorAll('.nuDesignGhost').length].join('|');
+		const ev = (t, el, id, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: id, button: 0, clientX: x, clientY: y }));
+		const b = w.getBoundingClientRect(), out = [];
+		for (const el of [handle, ov]) {
+			ev('pointerdown', el, 1, b.left + 5, b.top + 5); const a = state();
+			ev('pointermove', document, 1, b.left + 105, b.top + 65);
+			ev('pointermove', document, 2, b.left + 305, b.top + 5); ev('pointerup', document, 2, b.left + 305, b.top + 5);
+			const mid = sent.length;
+			ev('pointercancel', document, 1, b.left + 105, b.top + 65);
+			ev('pointermove', document, 1, b.left + 205, b.top + 65); ev('pointerup', document, 1, b.left + 205, b.top + 65);
+			out.push([mid, sent.length, a === state()]);
+		}
+		window.postMessage = real;
+		return out;
+	});
+	expect(JSON.stringify(r) === '[[0,0,true],[0,0,true]]', 'cancelled drag: ' + JSON.stringify(r));
+};
+
+T.object_menu_esc = async (s) => {
+	// object menu: Esc gives up a typed size, a click outside keeps it, a refused save shows the stored size again; the keyboard goes back to the field
+	const p = s.ga, F = 'samplecustomer', rec = sql('SELECT MIN(sample_customer_id) FROM sample_customer'), re = /[?&]p=builderapi/;
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-omesc.sql');
+	execSync('mysqldump ' + DB + ' zzzzsys_object zzzzsys_nunext_form_history > ' + keep);
+	const width = () => +sql(`SELECT sob_all_width FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = '${F}' AND sob_all_id = 'cus_name'`);
+	const shown = () => p.evaluate(() => Math.round(document.getElementById('nuw_cus_name').getBoundingClientRect().width));
+	const menu = async (v) => { await p.click('#label_cus_name', {button: 'right'}); await p.waitForSelector('.nuObjMenu .nuOmGeoInput'); await p.fill('.nuOmGeoInput[data-geo="width"]', String(v)); };
+	try {
+		await open(p, 'index.php?p=form&f=' + F + '&r=' + rec); await p.waitForSelector('#label_cus_name');
+		const w = width(), s0 = await shown();
+		await menu(w + 60); expect(await shown() === s0 + 60, 'the form follows while typing');
+		await p.keyboard.press('Escape'); await p.waitForTimeout(900);
+		expect(width() === w && await shown() === s0 && await p.locator('.nuObjMenu').count() === 0, 'Esc: stored ' + width() + ', shown ' + await shown());
+		expect(await p.evaluate(() => document.activeElement.id) === 'cus_name', 'focus after Esc: ' + await p.evaluate(() => document.activeElement.id));
+		await menu(w + 40); await p.mouse.click(5, 500); await p.waitForTimeout(900);
+		expect(width() === w + 40 && await shown() === s0 + 40, 'a click outside keeps it: ' + width());
+		await p.route(re, (r) => /objects\.geometry/.test(r.request().postData() || '') ? r.fulfill({json: {ok: false, error: 'refused'}}) : r.continue());
+		await menu(w + 90); await p.press('.nuOmGeoInput[data-geo="width"]', 'Enter'); await p.waitForTimeout(900);
+		expect(width() === w + 40 && await shown() === s0 + 40, 'refused: stored ' + width() + ', shown ' + await shown());
+		if (await p.locator('.nuOmGeoInput').count()) expect(+(await p.inputValue('.nuOmGeoInput[data-geo="width"]')) === w + 40, 'refused: the field');
+	} finally { await p.unroute(re); execSync('mysql ' + DB + ' < ' + keep); p.errors.length = 0; await p.evaluate(() => { if (window.nuNext) window.nuNext.edited = false; }); }
+};
+
+// buttons in the auto and grid layouts: as wide as the object's Width (they were as wide as their text), "Width in the box" counts, a style of the object
+// goes first, and a label that does not fit makes the button wider instead of being cut
+T.button_width_layouts = async (s) => {
+	const p = s.ga, H = "sob_all_zzzzsys_form_id = 'samplehome' AND sob_all_type = 'run'";
+	const cols = sql("SELECT GROUP_CONCAT(column_name) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'zzzzsys_object'").split(',');
+	const one = sql('SELECT MIN(zzzzsys_object_id) FROM zzzzsys_object WHERE ' + H);
+	const keep = sql('SELECT zzzzsys_object_id, IFNULL(HEX(sob_all_style), \'-\'), IFNULL(HEX(sob_all_style_type), \'-\'), IFNULL(HEX(sob_all_json), \'-\'), sob_all_width, HEX(sob_all_label), IFNULL(sob_all_height, 0) FROM zzzzsys_object WHERE ' + H).split('\n').map(l => l.split('\t'));
+	const hex = v => v === '-' ? 'NULL' : "CONVERT(UNHEX('" + v + "') USING utf8mb4)";
+	const widths = async l => { await open(p, 'index.php?p=form&f=samplehome&r=-1&layout=' + l); await p.waitForTimeout(500);
+		return p.evaluate(() => [...document.querySelectorAll('.nuRunButton')].filter(x => x.offsetParent).map(x => x.offsetWidth + (x.scrollWidth > x.clientWidth + 1 ? ' cut' : ''))); };
+	const all = (w, n) => w.length > 2 && w.every(x => x === String(n));
+	try {
+		sql("UPDATE zzzzsys_object SET sob_all_style = NULL, sob_all_style_type = NULL, sob_all_json = NULL, sob_all_width = 180 WHERE " + H);
+		for (const l of ['absolute', 'auto', 'grid']) { const w = await widths(l); expect(all(w, 180), l + ': ' + w.join(' ')); }
+		sql("UPDATE zzzzsys_object SET sob_all_style_type = 'CSS', sob_all_style = 'width: 150px;' WHERE " + H);
+		let w = await widths('auto'); expect(all(w, 150), 'style of the object: ' + w.join(' '));
+		sql("UPDATE zzzzsys_object SET sob_all_style_type = NULL, sob_all_style = NULL WHERE " + H);
+		sql("UPDATE zzzzsys_object SET sob_all_label = 'Customers of this year', sob_all_width = 120, sob_all_height = 26 WHERE zzzzsys_object_id = '" + one + "'");
+		w = await widths('auto'); expect(!w.some(x => /cut/.test(x)) && !w.includes('120'), 'long label: ' + w.join(' '));
+		sql("UPDATE zzzzsys_object SET sob_all_label = 'x', sob_all_width = 180 WHERE zzzzsys_object_id = '" + one + "'");
+		// in a box with a direction
+		const box = { zzzzsys_object_id: "'e2ebtnbox'", sob_all_type: "'contentbox'", sob_all_id: "'e2ebtnbox'", sob_all_label: "''", sob_all_json: `'{"nunext":{"stack":{"dir":"v"},"row":5,"col":10,"span":12}}'` };
+		sql('INSERT INTO zzzzsys_object (' + cols.join(',') + ') SELECT ' + cols.map(c => box[c] || c).join(',') + " FROM zzzzsys_object WHERE zzzzsys_object_id = '" + one + "'");
+		const size = z => sql(`UPDATE zzzzsys_object SET sob_all_json = '{"nunext":{"box":"e2ebtnbox","row":10,"col":10,"size":${z}}}' WHERE ` + H + " AND zzzzsys_object_id <> 'e2ebtnbox'");
+		size('{"w":"fixed","px":220}'); w = await widths('grid'); expect(all(w, 220), 'fixed in the box: ' + w.join(' '));
+		size('{"w":"fill"}'); w = await widths('grid'); expect(w.every(x => x === w[0]) && +w[0] > 400, 'fill in the box: ' + w.join(' '));
+		size('{"w":"fit"}'); w = await widths('grid'); expect(new Set(w).size > 2 && w.every(x => parseInt(x, 10) < 180), 'fit in the box: ' + w.join(' '));
+	} finally {
+		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id = 'e2ebtnbox'");
+		for (const k of keep) sql(`UPDATE zzzzsys_object SET sob_all_style = ${hex(k[1])}, sob_all_style_type = ${hex(k[2])}, sob_all_json = ${hex(k[3])}, sob_all_width = ${k[4] === 'NULL' ? 'NULL' : k[4]}, sob_all_label = ${hex(k[5])}, sob_all_height = ${k[6]} WHERE zzzzsys_object_id = '${k[0]}'`);
+	}
+};

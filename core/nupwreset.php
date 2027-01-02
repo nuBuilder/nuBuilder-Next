@@ -32,7 +32,7 @@ final class NuPwReset
 	{
 		$uid = (string)$user['zzzzsys_user_id'];
 		if ($uid === (string)($me['id'] ?? '')) return t('pwr_err_own');
-		if (!empty($me['demo']) || NuDemo::isDemoUser($uid)) return t('demo_blocked');
+		if (!empty($me['demo']) || NuDemo::isDemoUser($uid)) return t('demo_not_available');
 		if (class_exists('NuApiClient') && NuApiClient::isServiceUser($uid)) return t('pwr_err_service');
 		if (nu_is_expired($user['sus_expires_on'] ?? null)) return t('pwr_err_expired');
 		return null;

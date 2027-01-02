@@ -119,6 +119,7 @@ $levelOpts = static function (string $sel, bool $empty) use ($levels): string {
 $hasSecret = $s['client_secret'] !== '';
 $noKey = (string)nu_cfg('nuConfigSecretKey') === '' || !function_exists('sodium_crypto_secretbox');
 
+NuSecurity::reauthForms(true);                          // Save asks for the password when it was entered too long ago (nuapp.js)
 nu_layout_start(t('sso_title'), 'home', ['container' => 'nuContainer', 'settings' => 'security', 'settings_page' => 'sso']);
 ?>
 <?= nu_page_header(t('sso_title'), ['icon' => 'bi-person-badge', 'sub' => t('sso_hint'), 'buttons' => '<button class="btn nuBtnAct nuBtnSave" type="submit" form="ssoForm" data-nu-save><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button>']) ?>

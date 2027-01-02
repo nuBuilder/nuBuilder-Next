@@ -51,10 +51,11 @@ if ($id !== '') {
 		try { $values = (int)nu_db()->value('SELECT COUNT(*) FROM ' . NuUserFields::EXT . ' WHERE ' . NuDB::ident((string)$f['code']) . ' IS NOT NULL'); } catch (Throwable) { $values = 0; }
 	}
 	nu_body_class('nuRecPage');
+	NuSecurity::reauthForms(true);                          // Save asks for the password when it was entered too long ago (nuapp.js)
 	nu_layout_start($f ? NuUserFields::label($f) : t('uf_new'), 'users');
 	?>
 	<form method="post" action="<?= h(nu_url('userfields', ['id' => $id])) ?>" id="ufForm" data-nu-focus-first data-nu-guard novalidate>
-		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('user_field', $id === 'new' ? '' : (string)$id) ?>
 		<?= NuListView::crumbs([[t('nav_users'), nu_url('users')], [t('uf_title'), nu_url('userfields')], [$f ? NuUserFields::label($f) : t('uf_new')]]) ?>
 		<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 			<h1 class="h4 mb-0"><i class="bi bi-ui-checks me-2"></i><?= h($f ? NuUserFields::label($f) : t('uf_new')) ?></h1>
@@ -132,7 +133,7 @@ if ($id !== '') {
 		</fieldset>
 	</form>
 	<?php if ($canChange && $f): ?>
-		<form method="post" action="<?= h(nu_url('userfields', ['id' => $id])) ?>" id="ufDelete" data-confirm="<?= h(t('uf_delete_confirm', NuUserFields::label($f), $values)) ?>"
+		<form method="post" action="<?= h(nu_url('userfields', ['id' => $id])) ?>" id="ufDelete" data-nu-drops-edits data-confirm="<?= h(t('uf_delete_confirm', NuUserFields::label($f), $values)) ?>"
 			data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger"><?= nu_csrf_field() ?><input type="hidden" name="action"
 				value="delete"><input type="hidden" name="id" value="<?= h($id) ?>"></form>
 		<p class="small mt-3"><a href="<?= h(nu_url('userfields', ['csv' => $id])) ?>" id="ufCsv"><i class="bi bi-filetype-csv me-1"></i><?= h(t('uf_csv', $values)) ?></a></p>

@@ -11,10 +11,10 @@
 
 	// ---------------------------------------------------------------- filter (search in title, setting, value and description)
 	function filter() {
-		var words = (find.value || '').toLowerCase().split(/\s+/).filter(Boolean), c = cat.value, n = 0;
+		var words = NuUtil.fold(find.value).split(/\s+/).filter(Boolean), c = cat.value, n = 0;
 		rows.forEach(function (tr) {
 			var field = tr.querySelector('.setValue');
-			var text = (tr.textContent + ' ' + (field ? field.value : '')).toLowerCase();
+			var text = NuUtil.fold(tr.textContent + ' ' + (field ? field.value : ''));
 			var show = (!c || tr.getAttribute('data-category') === c) && (!statusValue() || tr.getAttribute('data-status') === statusValue())
 				&& words.every(function (w) { return text.indexOf(w) >= 0; });
 			tr.hidden = !show;

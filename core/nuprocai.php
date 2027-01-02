@@ -35,7 +35,7 @@ final class NuProcAi
 			'pai_paste', 'pai_paste_ph', 'pai_paste_use', 'pai_copied', 'pai_q_explain', 'pai_q_fix', 'pai_q_comments', 'pai_q_quote', 'pai_q_explain_req',
 			'pai_q_fix_req', 'pai_q_comments_req', 'pai_q_quote_req', 'pai_q_fix_none', 'pai_change_sel', 'pai_change_all', 'pai_syntax_ok', 'pai_syntax_bad',
 			'pai_apply', 'pai_applied', 'pai_show_all', 'pai_show_diff', 'pai_copy', 'pai_apply_note', 'pai_no_code', 'pai_same', 'pai_changed_since',
-			'pai_changed_ask', 'pai_waiting', 'pai_cancel', 'pai_failed', 'pai_new_chat', 'pai_no_provider', 'pai_setup', 'pai_password', 'pai_unlock',
+			'pai_changed_ask', 'pai_waiting', 'pai_cancel', 'pai_failed', 'pai_new_chat', 'pai_switched', 'pai_no_provider', 'pai_setup', 'pai_password', 'pai_unlock',
 			'pai_you', 'pai_ai', 'pai_lines', 'pai_too_big', 'pai_tip'] as $k) $msg[$k] = t($k);
 		$ai = NuAiProvider::available() ? NuAiProvider::usable('procedure') : [];
 		return [

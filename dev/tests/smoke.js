@@ -4,7 +4,8 @@
  * Opens every page as globeadmin (no 500, no PHP warnings), the security check, a read-only SQL preview, the login rate limit
  * for an unknown name (no cookies), the include guards of PHP files. Exit code 1 when something fails.
  */
-const { chromium } = require('playwright');
+// BROWSER=firefox | webkit: another engine than Chromium (the CI job "browsers")
+const engine = require('playwright')[process.env.BROWSER || 'chromium'];
 const BASE = process.env.BASE || 'http://127.0.0.1:8099/nunext/';
 const USER = process.env.ADMIN_USER || 'globeadmin';
 const PW = process.env.ADMIN_PW || 'nu';
@@ -24,7 +25,7 @@ async function login(ctx, user, pw) {
 }
 
 (async () => {
-	const b = await chromium.launch();
+	const b = await engine.launch();
 	const ctx = await b.newContext({ locale: 'en-GB' });
 	const p = await login(ctx, USER, PW);
 	ok('login', /p=home/.test(p.url()), p.url());

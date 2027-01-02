@@ -567,6 +567,9 @@ write the SELECT / COUNT + update / insert by hand again. `NuDB::tableExists()` 
   or of `$_POST` that are read directly go through `nu_scalar($v)` (text, '' for an array) – never `(string)$in['x']` on JSON. Reading the columns of
   many tables: `nu_db()->primeColumns([tables])` first. Plain text of HTML in scripts: `NuUtil.text(html)`, never `$('<div>').html(…).text()`.
 - Log every change: `NuLog::write('event_name', table, id, details)`; the log shows `t('ev_event_name')` – add that key.
+- **Edit forms of own pages** (0.8.1757): `data-nu-guard` on the form (asks before it is sent, sent once), `NuRev::field('<kind>', $id)` after `nu_csrf_field()` and `NuRev::error()` before the save –
+  a page that asks for the password only when saving: `NuSecurity::reauthForms(true)` before nu_layout_start();
+  a new kind = an entry in NuRev::KINDS (table, columns that are not on the page, tables with the record's rows). A button that opens a new tab: `formtarget="_blank"`.
 - **Secrets in the database**: a new table with secrets is either `zzzzsys_nunext_*` or goes into `NuDemo::HIDDEN_TABLES`; secret keys in
   `sus_json` are masked by `NuSecurity::demoMask` (LOGIN_TOKEN, 2FA_, OTP_, PASSWORD_, NUNEXT_AUTOLOGIN) – extend the pattern for new ones.
 - **Public links with a token** (one-time login, report PDF): random token, only its hash stored (`NuToken` or HMAC), limited time / use,
@@ -670,7 +673,7 @@ write the SELECT / COUNT + update / insert by hand again. `NuDB::tableExists()` 
   `<head>` – nutheme.js cannot use it): `NuUtil.el(tag, 'class' | {class, text, html, on<event>: fn, attributes …}, text | node | [children])`,
   `NuUtil.esc(v)`, `NuUtil.csrf()` (nuNext.csrf, else `<meta name="nu-csrf">` of nu_head, data-csrf, _csrf input), `NuUtil.post(url, body, {csrf,
   strict, raw, keepalive, signal, headers})` (an object goes as JSON; answers the parsed JSON, {ok: false, error: 'HTTP n'} when not JSON unless
-  strict), `NuUtil.toast(text, ok, {box, action: [label, fn], ms})`, `nuStore.get(k[, default]) / set / remove` (+ `nuStore.session.*`) instead
+  strict), `NuUtil.fold(text)` (what a person types is compared with it on BOTH sides – never `.toLowerCase().indexOf()` for labels), `NuUtil.toast(text, ok, {box, action: [label, fn], ms})`, `nuStore.get(k[, default]) / set / remove` (+ `nuStore.session.*`) instead
   of try { localStorage… } catch. Since 0.8.1646 (code audit) also `NuUtil.get(url, {signal})` (GET, JSON answer), `NuUtil.form(data[, multipart])`
   (request body from an object, arrays as name[]), `NuUtil.copy(text[, host])` (clipboard, Promise rejected when refused; host = an open dialogue),
   `NuUtil.save(blob | text, name[, type])` (download), `NuUtil.fileName(response[, fallback])` (X-Nu-File-Name / Content-Disposition; null = not a
@@ -722,7 +725,7 @@ write the SELECT / COUNT + update / insert by hand again. `NuDB::tableExists()` 
 - **Tabs**: plain Bootstrap `.nav-tabs`; the underline look (0.8.312: no boxes, grey text, selected = blue text + 2 px blue line below; before: nuBuilder boxes 0.8.266) comes from `nuapp.css` (`--nu-tab-*` variables, `--nu-tab-surface` = background the tabs sit on; dark mode included).
 - Confirmations: `<form data-confirm="text" data-confirm-ok="Delete" data-confirm-class="btn btn-danger">`. Combined with `data-nu-once`
   the OK of the dialog uses `requestSubmit()`, so the button still gets its spinner (update page → Install).
-- Unsaved-changes guard: `<form data-nu-guard>`. Send-once forms: `<form data-nu-once>` + `data-nu-busy="…"` on the button
+- Unsaved-changes guard: `<form data-nu-guard>`. Another form of the page (also after its data-confirm question) asks before it drops what was typed; the form that deletes the record itself or resets everything gets `data-nu-drops-edits`. Send-once forms: `<form data-nu-once>` + `data-nu-busy="…"` on the button
   (and check on the server, e.g. one-time token – see "Back up now" in `pages/nuupdate.php`).
 - **Bootstrap JavaScript only through `nuBs`** (`assets/js/nubs.js`, 0.8.244): `nuBs.modal(el[, opts])`, `.tooltip`, `.tooltipOf`,
   `.dropdown`, `.tab`, `.toast`, `.collapse`, `.ready()` – never `bootstrap.X…` in our JS (ESLint global `nuBs`; a new JS file that uses it starts with `/* global nuBs */`, for DeepSource, 0.8.939). Pages that load
@@ -795,14 +798,14 @@ Gotchas seen while testing:
   NU_VERSION back and remove its CHANGELOG.md section and manifest `changes` entry first (then run with `--no-checks`, the manifest
   signature test fails until the release re-signs it).
 
-## Where things stand (January 2027, 0.8.1752)
+## Where things stand (January 2027, 0.8.1758)
 **History of all versions with their technical notes: `dev/HISTORY.md`** (newest first; ~500 KB – never read it whole, `grep -n "0.8.1234\|keyword" dev/HISTORY.md`). "see 'Where things stand' 0.8.x" in this file means the entry there. Only the last gate and the versions since it stay here: after a gate move its list to the top of dev/HISTORY.md (the owner, 26 Dec 2026: this file is loaded by every session and helper agent – keep it short).
 
-Last gate 0.8.1752 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1749 (tag, zip and signature checked 2 Jan 2027).
+Last gate 0.8.1758 (smoke, e2e, compat, installer wizard, ZAP; pushed). Published: v0.8.1752 (tag, zip and signature checked 2 Jan 2027).
 
 **Open with the owner** (27 Dec 2026):
 - nuBuilder Forte of 27 Dec 2026 (security update): supported since 0.8.1703; its Forms form could not be saved (sbr_html without blanks) – fixed in Forte on 28 Dec 2026 (commit 6d4c98b), databases on ea80518 need Forte's update again.
 - Notifications on real phones (0.8.1697) are untested; a user was asked to try Android and iPhone – see TODO.md → "Sound and phone notifications".
 - Decisions that wait: TODO.md → "Decisions for the owner".
 
-Since the gate 0.8.1752: nothing yet.
+Since the gate 0.8.1758: nothing yet.

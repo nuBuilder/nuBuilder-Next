@@ -71,7 +71,7 @@ echo NuListView::crumbs([[t('aip_title'), nu_url('aiproviders')], [$title]]); ?>
 		<button class="btn nuBtnAct nuBtnSave" type="submit" form="aipForm" data-nu-save><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button>
 		<button class="btn nuBtnAct" type="submit" form="aipForm" name="do_test" value="1" id="aipTest" title="<?= h(t('aip_test_tip')) ?>"><i class="bi bi-send me-1"></i><?= h(t('aip_test')) ?></button>
 		<?php if ($prov): ?>
-			<form method="post" action="<?= h(nu_url('aiproviders', ['id' => $id])) ?>" data-confirm="<?= h(t('aip_delete_confirm', $prov['name'])) ?>"
+			<form method="post" action="<?= h(nu_url('aiproviders', ['id' => $id])) ?>" data-nu-drops-edits data-confirm="<?= h(t('aip_delete_confirm', $prov['name'])) ?>"
 				data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger">
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 				<button class="btn nuBtnAct nuBtnDel" type="submit" id="aipDelete"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button></form>
@@ -99,7 +99,7 @@ echo NuListView::crumbs([[t('aip_title'), nu_url('aiproviders')], [$title]]); ?>
 <div class="col-lg-8">
 <form method="post" action="<?= h(nu_url('aiproviders', ['id' => $prov ? $id : 'new'])) ?>" id="aipForm" data-nu-focus-first class="card shadow-sm" novalidate data-nu-guard autocomplete="off"
 	data-kinds="<?= h((string)json_encode($kinds)) ?>" data-msg="<?= h((string)json_encode(['none' => t('aip_models_none'), 'n' => t('aip_models_n')])) ?>">
-	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('ai', $prov ? (string)$id : '') ?>
 	<div class="card-body"><div class="row g-3">
 		<div class="col-md-8"><label class="form-label" for="aipName"><?= h(t('aip_name')) ?></label>
 			<input class="form-control<?= $inv('name') ?>" id="aipName" name="name" maxlength="100" required value="<?= h($v('name')) ?>"><?= $err('name') ?></div>

@@ -23,11 +23,11 @@
 	var chips = box.querySelectorAll('.updStChip'), area = '';
 
 	function apply() {
-		var words = (q ? q.value : '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+		var words = NuUtil.fold(q ? q.value : '').split(/\s+/).filter(Boolean), shown = 0;
 		box.querySelectorAll('.updStGrp').forEach(function (g) {
 			var inArea = !area || g.dataset.area === area, n = 0;
 			g.querySelectorAll('.updStRow').forEach(function (r) {
-				var hay = r.dataset.q || '';
+				var hay = NuUtil.fold(r.dataset.q);
 				var ok = inArea && words.every(function (w) { return hay.indexOf(w) >= 0; });
 				r.hidden = !ok;
 				if (ok) n++;

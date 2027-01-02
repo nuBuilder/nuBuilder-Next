@@ -732,6 +732,30 @@ final class NuHome
 		return true;
 	}
 
+	/**
+	 * "Make my view the layout's view": the layout is saved and the own view cleared in one step – both or neither. @return array errors
+	 */
+	public static function promoteView(array $view, string $login): array
+	{
+		$was = (string)self::current()['id'];
+		NuSchema::ensure();                                                      // not inside: a new table ends MySQL's transaction
+		try {
+			nu_db()->transaction(static function () use ($view, $login, $was): void {
+				$errors = self::saveView($view, $login);
+				foreach ($errors ? [] : array_unique([$was, (string)self::current()['id']]) as $id) {        // the built-in layout became a stored one
+					if (!self::setOverlay($id, null)) $errors = ['' => t('home_saved_err')];
+				}
+				if ($errors) throw new DomainException((string)json_encode($errors));       // nothing of it stays
+			});
+			return [];
+		} catch (Throwable $e) {
+			self::$current = self::$rows = null;
+			if ($e instanceof DomainException) return (array)json_decode($e->getMessage(), true);
+			error_log('nuBuilder Next start page view: ' . $e->getMessage());
+			return ['' => t('home_saved_err')];
+		}
+	}
+
 	/** The view of the current layout (View panel "for everyone" / a personal layout). @return array errors ('' key = refused) */
 	public static function saveView(array $view, string $login): array
 	{

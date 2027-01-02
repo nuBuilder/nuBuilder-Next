@@ -23,7 +23,7 @@
 <div class="doc-sub">
 <h3 id="ip-access-safe">Testing and getting back in</h3>
 <ul>
-<li><em>Test an address</em> shows, for the saved rules, whether the globeadmin and which access levels could work from an address.</li>
+<li><em>Test an address</em> shows, for the saved rules, whether the globeadmin and which access levels could work from an address. With a user's login name it also gives the answer for this user, with each of the access levels that count today (the main one and the additional ones that have not run out).</li>
 <li>Saving is refused when the new rules would block the address the globeadmin is using now; saving also asks for the password again.</li>
 <li>Locked out anyway (e.g. a new address at home)? On the server: <code>php nucron.php iprules off</code> switches IP access off; the rules stay stored, so switching it on again brings them back.</li>
 </ul>

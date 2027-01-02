@@ -465,7 +465,7 @@ final class NuProjectPackage
 
 	/**
 	 * Runs the import. $actions: key => add | replace | skip (missing keys: the proposal of check()). Only the globeadmin.
-	 * @return array{done: array<string, int>, deleted: array<string, int>, skipped: int, errors: list<string>, project: string, restore: string}
+	 * @return array{done: array<string, int>, deleted: array<string, int>, skipped: int, errors: list<string>, project: string, restore: string, restore_failed: bool}
 	 */
 	public static function import(array $pkg, array $actions): array
 	{
@@ -479,7 +479,8 @@ final class NuProjectPackage
 			$plan[$c['key']] = in_array($a, $c['actions'], true) ? $a : 'skip';
 		}
 		$want = static fn(string $kind, string $ref): string => $plan[$kind . '|' . $ref] ?? 'skip';
-		$res = ['done' => [], 'deleted' => [], 'skipped' => 0, 'errors' => [], 'project' => '', 'restore' => self::restorePoint($pkg, $plan)];
+		$restore = self::restorePoint($pkg, $plan);
+		$res = ['done' => [], 'deleted' => [], 'skipped' => 0, 'errors' => [], 'project' => '', 'restore' => (string)$restore, 'restore_failed' => $restore === null];
 		$ok = static function (string $kind) use (&$res): void { $res['done'][$kind] = ($res['done'][$kind] ?? 0) + 1; };
 		// 1. tables (views after the tables they may read)
 		$tables = array_values(array_filter((array)($pkg['tables'] ?? []), 'is_array'));
@@ -618,7 +619,10 @@ final class NuProjectPackage
 			catch (Throwable $e) { $res['errors'][] = t('prj_kind_setting') . ' ' . t('prj_set_' . $part) . ': ' . $e->getMessage(); }
 		}
 		// 8. parts that exist only here and were chosen "Delete" (after the forms of the package are in: they may use them)
-		self::deleteParts($pkg, $plan, $res);
+		// – not after an error (they may be what still works) and not when they could not be saved in a restore point first
+		$del = count(array_filter($plan, static fn($a) => $a === 'delete'));
+		if ($del && ($res['errors'] || $res['restore_failed'])) { $res['errors'][] = t($res['restore_failed'] ? 'prj_imp_no_delete_restore' : 'prj_imp_no_delete', $del); }
+		else self::deleteParts($pkg, $plan, $res);
 		// 9. the project: created (with notes and to-dos) or the items added to the existing one (not for the whole application)
 		$code = (string)$pkg['project']['code'];
 		$p = NuProject::byCode($code);
@@ -691,9 +695,9 @@ final class NuProjectPackage
 
 	/**
 	 * Restore point: the current versions of everything the import replaces, as a package in the backup folder (importing it undoes
-	 * the replacements; added parts stay). '' when nothing is replaced. @param array<string, string> $plan key => action
+	 * the replacements; added parts stay). '' when nothing is replaced, null when it could not be made. @param array<string, string> $plan key => action
 	 */
-	private static function restorePoint(array $pkg, array $plan): string
+	private static function restorePoint(array $pkg, array $plan): ?string
 	{
 		$items = [];
 		foreach ($plan as $key => $a) {
@@ -738,12 +742,12 @@ final class NuProjectPackage
 			$dir = NuUpdate::backupDir();
 			if (!is_dir($dir)) @mkdir($dir, 0775, true);
 			$name = 'project-restore-' . preg_replace('/[^A-Za-z0-9_.-]+/', '_', $code) . '-' . date('Ymd-His') . '.json';
-			if (@file_put_contents($dir . '/' . $name, self::json($back)) === false) return '';
+			if (@file_put_contents($dir . '/' . $name, self::json($back)) === false) return null;
 			@chmod($dir . '/' . $name, 0600);
 			return $name;
 		} catch (Throwable $ig) {
-			nu_ignored($ig, 'restore point of a project import');
-			return '';
+			error_log('nuBuilder Next restore point of a project import: ' . $ig->getMessage());
+			return null;
 		}
 	}
 

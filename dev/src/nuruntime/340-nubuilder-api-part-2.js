@@ -87,7 +87,7 @@
 	window.nuSubformRow = -1;
 	$(document).on('focusin', '[data-nu-prefix]', function () {
 		var p = this.getAttribute('data-nu-prefix') || '';
-		if (p) window.nuSubformRow = Number(p.slice(-3));
+		if (p) window.nuSubformRow = rowAt(p).n;
 	});
 	api('nuCurrentRow', function () { return window.nuSubformRow; });
 	// nuBuilder: $('#' + prefix + id).val – the value as shown in the field (formatted numbers stay formatted)

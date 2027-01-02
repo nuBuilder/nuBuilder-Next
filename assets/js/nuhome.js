@@ -817,7 +817,7 @@
 	// Where a change goes: a personal layout → the layout; a shared / the built-in layout → the person's own view (overlay), for
 	// "Start page layout" admins also the layout itself ("Everyone" – chosen anew each time the panel opens).
 	var vp = document.getElementById('nuHomeViewPanel'), viewBtn = document.getElementById('nuHomeViewBtn');
-	var VP = {open: false, everyone: false, scopeDev: 'all', scopeTab: 'all', more: false, snap: null, undone: false, saveT: 0, tab: store('nunext-home-cust-tab') || 'appearance'};
+	var VP = {open: false, everyone: false, scopeDev: 'all', scopeTab: 'all', more: false, snap: null, undone: false, saveT: 0, pend: false, tab: store('nunext-home-cust-tab') || 'appearance'};
 	if (VP.tab === 'content') VP.tab = 'appearance';            // the content tab edits the page: never opened by itself
 	var STYLES = ['large', 'cards', 'compact', 'list', 'launcher', 'panels', 'table'];
 	var DESCS = [['auto', 'bi-magic'], ['inline', 'bi-text-paragraph'], ['tooltip', 'bi-chat-square-text'], ['hovercard', 'bi-window'], ['info', 'bi-info-circle'], ['off', 'bi-eye-slash']];
@@ -867,12 +867,13 @@
 		drawPanel();
 		clearTimeout(VP.saveT);
 		var tg = target();
-		VP.saveT = setTimeout(function () { saveView(tg); }, 400);
+		VP.pend = true;
+		VP.saveT = setTimeout(function () { VP.pend = false; saveView(tg); }, 400);
 	}
 	function saveView(tg) {
 		var body = tg === 'layout' ? {action: 'view_layout', view: VD} : {action: 'view_me', view: VO ? VO.view : {}, sizes: VO ? VO.sizes : {}};
 		return post(body).then(function (j) {
-			if (!j.ok) { toast(j.message || t('home_saved_err'), false); return; }
+			if (!j.ok) { toast(j.message || t('home_saved_err'), false); return false; }
 			if (tg === 'me') VO = normOv(j.overlay);
 			else if (j.view) D.layout.view = j.view;
 			var s = vp && $('.nuHomeVpSaved', vp);
@@ -882,7 +883,7 @@
 				var snap = VP.snap;
 				toast(t('home_v_saved_everyone'), true, function () { VD = normView(snap); applyView(); drawPanel(); saveView('layout'); });
 			}
-		}).catch(function (e) { toast(t('home_saved_err') + ' ' + e.message, false); });
+		}).catch(function (e) { toast(t('home_saved_err') + ' ' + e.message, false); return false; });
 	}
 	// the two links of "Only me": first a dialog that says what happens (the page's #nuConfirm of core/nulayout.php)
 	function ask(title, text, okLabel, okClass, run) {
@@ -1267,11 +1268,26 @@
 	}
 	function makeLayoutView() {                                    // an admin's own view becomes the layout's view (for everyone)
 		if (!VO) return;
-		Object.assign(VD, VO.view);
-		SIZES.forEach(function (z) { if (Object.keys(VO.sizes[z]).length) VD.sizes[z] = Object.assign({}, layoutSize(z), VO.sizes[z]); });
-		VO = null;
-		applyView(); drawPanel();
-		saveView('layout').then(function () { post({action: 'view_me_clear'}); });
+		var own = clone(VO), was = clone(VD), next = clone(VD), waiting = VP.pend;
+		Object.assign(next, own.view);
+		SIZES.forEach(function (z) { if (Object.keys(own.sizes[z]).length) next.sizes[z] = Object.assign({}, layoutSize(z), own.sizes[z]); });
+		clearTimeout(VP.saveT); VP.pend = false;
+		// one step on the server: the layout saved and the own view cleared, or neither – the page follows its answer
+		post({action: 'view_layout', view: next, clear_me: true}).then(function (j) {
+			if (!j.ok) throw new Error(j.message || '');
+			var more = JSON.stringify(VO) !== JSON.stringify(own);               // changed again meanwhile: that stays the own view
+			VD = normView(j.view || next); D.layout.view = VD;
+			if (more) saveView('me'); else VO = null;
+			applyView(); drawPanel();
+			VP.undone = true;
+			toast(t('home_v_saved_everyone'), true, function () {
+				VD = normView(was); VO = own; applyView(); drawPanel();
+				saveView('layout').then(function (ok) { if (ok !== false) saveView('me'); });
+			});
+		}).catch(function (e) {
+			toast(t('home_v_make_failed') + (e.message ? ' ' + e.message : ''), false);
+			if (waiting) saveView('me');
+		});
 	}
 	function resetView() {
 		if (target() === 'me') { clearMine(); toast(t('home_v_reset_done'), true); return; }
@@ -1664,7 +1680,7 @@
 		} else search.removeAttribute('aria-activedescendant');
 	}
 	function filter() {
-		var q = search.value, P = window.nuPalette, words = (P ? P.norm(q) : q.toLowerCase()).split(/\s+/).filter(Boolean);
+		var q = search.value, P = window.nuPalette, words = NuUtil.fold(q).split(/\s+/).filter(Boolean);
 		var byId = {};
 		(palItems || []).forEach(function (it) { byId[it.id] = it; });
 		var first = null, onPage = {}, shownEls = [];
@@ -1674,7 +1690,7 @@
 		$$('[data-nu-tile]', view).forEach(function (a) {
 			var key = a.getAttribute('data-nu-tile'), it = byId['t:' + key];
 			onPage['t:' + key] = true;
-			var hay = it ? it.hay : (P ? P.norm(a.textContent) : a.textContent.toLowerCase());
+			var hay = it ? it.hay : NuUtil.fold(a.textContent);
 			var ok = words.every(function (w) { return hay.indexOf(w) >= 0; });
 			ok = ok && !a.hasAttribute('data-nu-js-hidden');                  // hidden by nuHome tile.hide()
 			box(a).hidden = !ok;
@@ -2109,7 +2125,7 @@
 			var i = info(k);
 			if (!i) return;
 			list.appendChild(el('div', {'class': 'list-group-item d-flex align-items-center gap-2 nuHomeAddItem', 'data-key': k,
-				'data-q': (i.label + ' ' + i.hint).toLowerCase()}, [tileIcon(i, true),
+				'data-q': NuUtil.fold(i.label + ' ' + i.hint)}, [tileIcon(i, true),
 				el('span', {'class': 'flex-grow-1 min-w-0'}, [el('span', {'class': 'd-block text-truncate', text: i.label}),
 					el('span', {'class': 'd-block small text-body-secondary text-truncate', text: i.own ? t('home_c_own') : i.hint})]),
 				i.own ? el('button', {type: 'button', 'class': 'btn btn-sm nuHeToolBtn', 'data-f': 'edt:' + k, title: t('home_edit_tile'), 'aria-label': t('home_edit_tile'),
@@ -2121,7 +2137,7 @@
 		var q = el('input', {type: 'search', 'class': 'form-control form-control-sm', id: 'nuHomeAddSearch', 'data-f': 'addq', placeholder: t('home_c_add_search'),
 			'aria-label': t('home_c_add_search'), value: VP.addQ || ''});
 		var filterAdd = function () {
-			var w = (VP.addQ || '').toLowerCase().split(/\s+/).filter(Boolean), n = 0;
+			var w = NuUtil.fold(VP.addQ).split(/\s+/).filter(Boolean), n = 0;
 			Array.prototype.forEach.call(list.children, function (r) {
 				var on = w.every(function (x) { return r.getAttribute('data-q').indexOf(x) >= 0; });
 				r.hidden = !on;
@@ -2375,7 +2391,7 @@
 			if (j.ok) { dirty = false; window.location.href = D.url; return; }
 			b.disabled = false;
 			if (j.demo) { window.alert(j.message); return; }              // demo mode: "Not available in the demo."
-			var msgs = Object.keys(j.errors || {}).map(function (k) { return ((L.custom[k] || {}).label || k) + ': ' + j.errors[k]; });
+			var msgs = Array.isArray(j.errors) ? j.errors : Object.keys(j.errors || {}).map(function (k) { return ((L.custom[k] || {}).label || k) + ': ' + j.errors[k]; });
 			window.alert(t('home_saved_err') + '\n' + msgs.join('\n'));
 		}).catch(function (e) { b.disabled = false; window.alert(t('home_saved_err') + ' ' + e.message); });
 	}

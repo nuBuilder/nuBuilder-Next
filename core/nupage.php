@@ -703,11 +703,16 @@ final class NuPage
 		if (file_exists($dst)) return ['ok' => false, 'message' => t('page_tpl_exists', self::shownFolder($code))];
 		if (!is_writable(self::dir())) return ['ok' => false, 'message' => t('page_tpl_not_writable', self::shownFolder($code))];
 		$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
-		if (!@mkdir($dst, 0755)) return ['ok' => false, 'message' => t('page_tpl_not_writable', self::shownFolder($code))];
-		foreach ($it as $f) {
-			$to = $dst . '/' . substr($f->getPathname(), strlen($src) + 1);
-			if ($f->isDir()) @mkdir($to, 0755);
-			elseif (!@copy($f->getPathname(), $to)) return ['ok' => false, 'message' => t('page_tpl_not_writable', self::shownFolder($code))];
+		$tmp = self::dir() . '/.nutemplate-' . bin2hex(random_bytes(4));           // the page's folder appears only when it is complete
+		$ok = @mkdir($tmp, 0755);
+		foreach ($ok ? $it : [] as $f) {
+			$to = $tmp . '/' . substr($f->getPathname(), strlen($src) + 1);
+			$ok = $f->isDir() ? @mkdir($to, 0755) : @copy($f->getPathname(), $to);
+			if (!$ok) break;
+		}
+		if (!$ok || !@rename($tmp, $dst)) {
+			NuPageVersion::remove($tmp);
+			return ['ok' => false, 'message' => t('page_tpl_not_writable', self::shownFolder($code))];
 		}
 		NuLog::write('page_template', self::TABLE, $code, ['folder' => self::shownFolder($code)]);
 		return ['ok' => true, 'message' => t('page_tpl_done', self::shownFolder($code))];

@@ -660,6 +660,15 @@ final class NuPlugin
 		$id = $c['manifest']['id'];
 		NuSecurity::protectDir(self::dir());
 		if (!is_writable(self::dir())) return t('plg_err_write');
+		$lock = @fopen(self::dir() . '/.lock-' . $id, 'c');               // the same plugin twice at once: one after the other
+		if ($lock) flock($lock, LOCK_EX);
+		try { return self::putZip($zip, $c, $id); }
+		finally { if ($lock) { flock($lock, LOCK_UN); fclose($lock); @unlink(self::dir() . '/.lock-' . $id); } }
+	}
+
+	/** Unpacks the package next to the installed plugin, checks it and only then changes the folders. */
+	private static function putZip(string $zip, array $c, string $id): ?string
+	{
 		$tmp = self::dir() . '/.tmp-' . bin2hex(random_bytes(6));
 		@mkdir($tmp, 0755);
 		$z = new ZipArchive();
@@ -674,9 +683,16 @@ final class NuPlugin
 				$in = $z->getStream($n);
 				$out = $in ? @fopen($to, 'wb') : false;
 				if (!$in || !$out) { self::rmTree($tmp); return t('plg_err_write'); }
-				stream_copy_to_stream($in, $out);
+				$n2 = stream_copy_to_stream($in, $out);
 				fclose($in);
-				fclose($out);
+				$closed = fclose($out);
+				clearstatcache(true, $to);
+				$size = (int)($z->statIndex($i)['size'] ?? -1);           // a full disk writes less without an error
+				if ($n2 !== $size || !$closed || filesize($to) !== $size) { self::rmTree($tmp); return t('plg_err_write_full'); }
+				if (str_ends_with(strtolower($rel), '.php')) {            // code that does not parse would only end a plugin that works
+					try { $tokens = token_get_all((string)file_get_contents($to), TOKEN_PARSE); unset($tokens); }
+					catch (ParseError $e) { self::rmTree($tmp); return t('plg_err_php', $rel . ' (' . $e->getLine() . '): ' . $e->getMessage()); }
+				}
 			}
 		} finally {
 			$z->close();

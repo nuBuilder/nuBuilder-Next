@@ -88,12 +88,13 @@ final class NuHelppagesPage
 					'format' => nu_post('format'), 'parent' => nu_post('parent'), 'sort_order' => nu_post('sort_order'), 'access' => (array)($_POST['access'] ?? []),
 					'keywords' => nu_post('keywords'), 'active' => nu_check('active') === '1'];
 				if ($isTr && !$row) $in['code'] = (string)$base['code'];
-				[$newId, $errors] = NuUserHelp::save($in, $row ? $id : '');
+				if ($row && ($rev = NuRev::error('help', (string)$id)) !== '') [$newId, $errors] = ['', ['rev' => $rev]];       // somebody else saved it since the page was opened
+				else [$newId, $errors] = NuUserHelp::save($in, $row ? $id : '');
 				if (!$errors) {
 					nu_flash('success', t('saved'));
 					nu_redirect(nu_url('helppages', ['id' => $newId]));
 				}
-				nu_flash('danger', t('err_check_form'));
+				nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 			}
 			if ($row && $action === 'delete') {
 				NuUserHelp::delete($id);

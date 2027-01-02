@@ -17,7 +17,7 @@
 	<tr><td>Temperature</td><td>0 to 2. Low values give exact, repeatable answers – right for forms and reports. Empty = the service's default (some models accept nothing else).</td></tr>
 	<tr><td>Max. answer length</td><td>In tokens. A whole form or report needs room – 8,000 or more. An answer cut at the limit is reported next to <em>Ask AI</em>.</td></tr>
 	<tr><td>Timeout</td><td>How long to wait, 10 to 900 seconds. A large report or small app can take a minute or two; the web server's own limit for one request must be at least as long.</td></tr>
-	<tr><td>Monthly token limit</td><td>Tokens in + out per calendar month. Once reached, requests with this configuration are refused until the next month.</td></tr>
+	<tr><td>Monthly token limit</td><td>Tokens in + out per calendar month. Once reached, requests with this configuration are refused until the next month, and also while the tokens used so far cannot be read. Two requests at the same moment can go slightly over the limit, because the tokens of a request are known only after its answer.</td></tr>
 	<tr><td>Extra instruction</td><td>Sent with every request as system instruction, e.g. "Field labels in German."</td></tr>
 	<tr data-level="detail"><td>Extra parameters</td><td>A JSON object merged into the request, for settings of the service not offered here (<code>{"top_p": 0.9}</code>). A value of <code>null</code> removes a parameter the page would send.</td></tr>
 	</tbody></table>
@@ -45,7 +45,7 @@
 	<ul>
 	<li>Describe what you want as before, then <em>Ask AI</em> instead of <em>Copy prompt</em>. While the service works, <em>Cancel</em> stops waiting.</li>
 	<li>The answer is put into the answer box and checked at once. If the check finds <strong>errors</strong> (an unknown column, a missing size), they are sent back to the AI <strong>once</strong>, and the corrected answer is checked again. If errors remain, they are listed – ask again or edit the answer.</li>
-	<li>The <a href="#procedure-ai">AI assistant of procedures</a> keeps a conversation: it shows each proposal as a list of changes, checks it (PHP syntax, tables, columns) and puts it into the editor only on <em>Apply</em>.</li>
+	<li>The <a href="#procedure-ai">AI assistant of procedures</a> keeps a conversation: it shows each proposal as a list of changes, checks it (PHP syntax, tables, columns) and puts it into the editor only on <em>Apply</em>. Choosing another configuration starts a new conversation: nothing of the one before is sent to it.</li>
 	<li>The help page draft, translations and the prompt generator have no such check: the answer is put into the answer box (the prompt generator shows it below the prompt) and you go on as with a pasted answer.</li>
 	<li><strong>What is sent</strong>: the prompt – your description, the structure it lists (tables, columns, the current form or layout) and nothing else. The context file is not sent; data rows only where a dialogue lets you tick them into the prompt.</li>
 	</ul>

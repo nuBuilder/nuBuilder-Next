@@ -14,7 +14,7 @@ trait NuListLog
 			'user' => self::col('login', 'login', t('user'), 'small'),
 			'event' => ['label' => t('log_event'), 'select' => ['event' => 'event'], 'sort' => 'event', 'text' => static fn($r) => self::eventLabel((string)$r['event']),
 				'html' => static fn($r) => self::logBadge((string)$r['event'])],
-			'object' => ['label' => t('log_object'), 'select' => ['object' => 'object', 'record_id' => 'record_id'], 'sort' => 'object', 'class' => 'small text-break',
+			'object' => ['label' => t('log_object'), 'select' => ['object' => 'object', 'record_id' => 'record_id'], 'sort' => 'object', 'class' => 'small text-break nuMinCol',
 				'text' => static fn($r) => $r['object'] . ((string)$r['record_id'] !== '' ? ' #' . $r['record_id'] : ''),
 				'html' => static function ($r): string {
 					$url = (string)$r['record_id'] !== '' ? self::logRecordUrl((string)$r['object'], (string)$r['record_id']) : '';

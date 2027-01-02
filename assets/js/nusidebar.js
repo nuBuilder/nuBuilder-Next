@@ -31,8 +31,9 @@
 		if (!document.body.classList.contains('nuSbOpen')) return;
 		document.body.classList.remove('nuSbOpen');
 		if (backdrop) { backdrop.remove(); backdrop = null; }
-		if (openBtn) openBtn.setAttribute('aria-expanded', 'false');
-		if (before && before.focus) before.focus();
+		state();
+		if (before && before.focus && document.contains(before)) before.focus();
+		else if (openBtn) openBtn.focus();
 	}
 	function open() {
 		before = document.activeElement;
@@ -41,10 +42,22 @@
 		backdrop.className = 'nuSbBackdrop';
 		backdrop.addEventListener('click', close);
 		document.body.appendChild(backdrop);
-		if (openBtn) openBtn.setAttribute('aria-expanded', 'true');
-		var first = sb.querySelector('.nuSbLink, .nuSbClose');
+		state();
+		var first = sb.querySelector('.nuSbLink[aria-current]') || sb.querySelector('.nuSbLink') || closeBtn;      // the page shown now, else the first entry
 		if (first) first.focus();
 	}
+	/** What the button left of the logo tells: the side bar is shown – as a drawer or as the pinned column. */
+	function state() {
+		if (openBtn) openBtn.setAttribute('aria-expanded', document.body.classList.contains('nuSbOpen') || isPinned() ? 'true' : 'false');
+	}
+	// while the drawer is open, Tab stays in it – the page lies behind the backdrop
+	document.addEventListener('keydown', function (e) {
+		if (e.key !== 'Tab' || e.defaultPrevented || !document.body.classList.contains('nuSbOpen')) return;
+		var l = Array.prototype.filter.call(sb.querySelectorAll('a[href], button:not([disabled]), input:not([type="hidden"]), [tabindex="0"]'), function (x) { return x.offsetWidth > 0; });
+		if (!l.length) return;
+		var i = l.indexOf(document.activeElement);
+		if (i < 0 || (e.shiftKey ? i === 0 : i === l.length - 1)) { e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus(); }
+	});
 	// ---------------------------------------------------------------- pinned: a column next to the page from 992 px
 	var shell = sb.closest('.nuShell'), pinBtn = document.getElementById('nuSbPin'), wide = window.matchMedia('(min-width: 992px)');
 	function isPinned() { return !!shell && shell.classList.contains('nuSbPinned') && wide.matches; }
@@ -54,7 +67,7 @@
 		pinBtn.title = label; pinBtn.setAttribute('aria-label', label);
 		pinBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
 		pinBtn.querySelector('i').className = 'bi ' + (on ? 'bi-pin-angle-fill' : 'bi-pin-angle');
-		if (openBtn) openBtn.setAttribute('aria-expanded', on || document.body.classList.contains('nuSbOpen') ? 'true' : 'false');
+		state();
 	}
 	function setPin(on) {
 		if (!shell) return;
@@ -63,11 +76,12 @@
 		showPin(on);
 		var fd = new FormData();
 		fd.append('_csrf', pinBtn.getAttribute('data-csrf') || ''); fd.append('action', 'pin'); fd.append('on', on ? '1' : '0');
-		fetch(pinBtn.getAttribute('data-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).catch(function () { /* stays for this page */ });
+		fetch(pinBtn.getAttribute('data-url'), {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); })
+			.catch(function () { if (window.NuUtil) NuUtil.toast(pinBtn.getAttribute('data-t-failed') || '', false); });      // holds for this page only
 		window.dispatchEvent(new Event('resize'));           // editors, charts and tables next to it take the new width
 	}
 	if (pinBtn) pinBtn.addEventListener('click', function () { setPin(!(shell && shell.classList.contains('nuSbPinned'))); });
-	if (openBtn && isPinned()) openBtn.setAttribute('aria-expanded', 'true');
+	state();
 
 	// the button left of the logo: drawer open / close – while pinned it unpins (the column goes away)
 	if (openBtn) openBtn.addEventListener('click', function () {
@@ -76,7 +90,7 @@
 	});
 	if (closeBtn) closeBtn.addEventListener('click', close);
 	document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-	wide.addEventListener('change', function () { if (wide.matches && shell && shell.classList.contains('nuSbPinned')) close(); });   // drawer → column
+	wide.addEventListener('change', function () { if (wide.matches && shell && shell.classList.contains('nuSbPinned')) close(); state(); });   // drawer → column, column → nothing
 
 	// ---------------------------------------------------------------- right-click / long press menu of "Recently used"
 	// On an entry: Remove from recently used (POST ?p=sidebar action forget, then reload); everywhere in the list: Clear recently used

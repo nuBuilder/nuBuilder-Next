@@ -587,7 +587,7 @@ if ($admin || $userPage) {
 			'saved_everyone', 'size_desktop', 'size_tablet', 'size_phone', 'style', 'list_cols', 'list_width', 'desc', 'lines', 'delay', 'nav', 'density',
 			'icons', 'group_colors', 'badges', 'badges_hint', 'actions', 'actions_hint', 'own_one', 'default', 'more', 'layout', 'store_personal',
 			'store_shared_user', 'undo_mine', 'store_shared_admin', 'applies_to', 'only_me', 'everyone', 'everyone_note', 'mine_count', 'mine_count_one',
-				'make_layout', 'make_layout_title', 'make_layout_text', 'make_layout_ok', 'undo_mine_title', 'undo_mine_text', 'undo_mine_ok',
+				'make_layout', 'make_layout_title', 'make_layout_text', 'make_layout_ok', 'make_failed', 'undo_mine_title', 'undo_mine_text', 'undo_mine_ok',
 			'settings_for', 'all_sizes', 'only_size', 'own_settings', 'same_all_sizes', 'only_size_note', 'style_large', 'style_large_hint', 'style_cards',
 			'style_cards_hint', 'style_compact', 'style_compact_hint', 'style_list', 'style_list_hint', 'style_launcher', 'style_launcher_hint', 'style_panels',
 			'style_panels_hint', 'style_table', 'style_table_hint', 'auto', 'readable', 'full', 'use_for', 'all_tabs', 'only_tab', 'same_all_tabs', 'tab_owner',

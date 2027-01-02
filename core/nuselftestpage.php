@@ -10,6 +10,7 @@ final class NuSelftestPage
 	{
 		if (nu_is_post() && nu_post('action') === 'run') {
 			$groups = array_values(array_intersect(array_map('strval', (array)($_POST['groups'] ?? [])), NuSelfTest::GROUPS));
+			if (!$groups && nu_post('format') !== 'json') { nu_flash('warning', t('st_err_group')); nu_redirect(nu_url('selftest')); }   // none ticked is not "all"
 			$res = NuSelfTest::run($groups);
 			if (nu_post('format') === 'json') {
 				header('Content-Type: application/json; charset=utf-8');

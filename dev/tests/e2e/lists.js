@@ -913,7 +913,7 @@ T.adv_search = async (s) => {
 		}
 		// a bad column / operator / value is left out (all rows)
 		await open(p, url({ m: 'all', c: [[99, 'eq', 'x'], [1, 'gt', '5'], [4, 'gt', 'abc']] }));
-		expect(await tot() === all && await p.locator('#nuAdvChips').count() === 0, 'invalid conditions not ignored');
+		expect(await tot() === all && await p.locator('.nuAdvChip').count() === 0 && /^3 /.test((await p.locator('.nuAdvDropped').innerText()).trim()), 'invalid conditions not ignored and named');
 		// chip ✕ removes one condition, Reset removes all
 		await open(p, url({ m: 'all', c: [[2, 'eq', 'GB'], [4, 'ge', '50000']] }));
 		await Promise.all([p.waitForNavigation(), p.locator('#nuAdvChips .nuAdvChip').nth(1).click()]);
@@ -2289,4 +2289,105 @@ T.record_focus_first = async (s) => {
 	expect(!bad.length, 'focus: ' + bad.join(' | '));
 	await open(p, 'index.php?p=dataexport&id=new');
 	expect(await p.evaluate(() => document.querySelector('#dxpForm .card').getBoundingClientRect().top - document.querySelector('.nuTitleBar').getBoundingClientRect().bottom) >= 8, 'gap below the buttons');
+};
+
+// Nothing of a search is dropped without a word: half filled-in rows are marked, at most 20 rows, conditions the list cannot use are named
+T.search_nothing_dropped = async (s) => {
+	const p = s.ga;
+	const adv = (n) => { const c = []; for (let i = 0; i < n - 1; i++) c.push([0, 'nempty', '', '']); c.push([0, 'eq', 'e2e_nothing', '']); return encodeURIComponent(JSON.stringify({ m: 'all', c })); };
+	await open(p, 'index.php?p=form&f=samplecustomer&adv=' + adv(20));
+	expect(await p.locator('.nuAdvDropped').count() === 0, '20 conditions are all used');
+	await open(p, 'index.php?p=form&f=samplecustomer&adv=' + adv(21));
+	expect(/^1 /.test((await p.locator('.nuAdvDropped').innerText()).trim()), 'the 21st condition is not named');
+	await open(p, 'index.php?p=form&f=samplecustomer&adv=' + encodeURIComponent(JSON.stringify({ m: 'all', c: [[99, 'eq', 'x', ''], [0, 'nempty', '', '']] })));
+	expect(await p.locator('.nuAdvDropped').count() === 1 && await p.locator('.nuAdvChip').count() === 1, 'a column that is gone is not named');
+	await open(p, 'index.php?p=users&adv=' + encodeURIComponent(JSON.stringify({ c: [['no_such_column', 'eq', 'x', '']] })));
+	expect(await p.locator('.nuAdvDropped').count() === 1, 'system list: not named');
+	await open(p, 'index.php?p=form&f=sampleorder');
+	await p.click('#nuAdvButton');
+	let ok = false;
+	for (let i = 0; i < 8 && !ok; i++) ok = await p.evaluate((k) => { const f = document.querySelector('.nuAdvField'); if (!f.options[k]) return false; f.value = f.options[k].value; f.dispatchEvent(new Event('change')); const op = document.querySelector('.nuAdvOp'); if (![...op.options].some(x => x.value === 'between')) return false; op.value = 'between'; op.dispatchEvent(new Event('change')); return true; }, i);
+	expect(ok, 'no column with between');
+	const url = p.url();
+	await p.evaluate(() => { const v = document.querySelector('.nuAdvVal'); v.value = v.type === 'date' ? '2026-01-01' : '5'; v.dispatchEvent(new Event('input')); });
+	await p.click('.nuAdvApply'); await p.waitForTimeout(300);
+	expect(p.url() === url && await p.locator('.nuAdvVal.is-invalid').count() === 2 && await p.locator('.nuAdvProblem').isVisible(), 'a half filled-in condition was sent');
+	for (let i = 0; i < 25 && await p.locator('.nuAdvAdd').isEnabled(); i++) await p.click('.nuAdvAdd');
+	expect(await p.locator('.nuAdvRow').count() === 20, 'rows: ' + await p.locator('.nuAdvRow').count());
+};
+
+// SQL builder: the first table keeps its rows with LEFT JOIN (as nuBuilder Forte), the join shows which one, a click turns it round
+T.sqlbuilder_left_join = async (s) => {
+	const p = s.ga;
+	for (const t of ['e2e_sj_lines', 'e2e_sj_orders', 'e2e_sj_cust']) sql('DROP TABLE IF EXISTS ' + t);
+	sql('CREATE TABLE e2e_sj_cust (id int)'); sql('CREATE TABLE e2e_sj_orders (customer int, id int)'); sql('CREATE TABLE e2e_sj_lines (order_id int, id int)');
+	sql('INSERT INTO e2e_sj_cust VALUES (1), (2)'); sql('INSERT INTO e2e_sj_orders VALUES (1, 10)'); sql('INSERT INTO e2e_sj_lines VALUES (10, 100)');
+	const box = (id, t, x) => ({ id, position: { top: 20, left: x }, tablename: t, alias: '', checkall: true, checkboxes: [] });
+	const json = JSON.stringify({ tables: [box('boxa', 'e2e_sj_cust', 20), box('boxb', 'e2e_sj_orders', 320), box('boxc', 'e2e_sj_lines', 620)], joins: { 'field_0_boxa--field_0_boxb': 'LEFT', 'field_1_boxb--field_0_boxc': 'LEFT' } });
+	const old = 'SELECT e2e_sj_cust.* FROM e2e_sj_orders LEFT JOIN e2e_sj_cust ON e2e_sj_cust.id = e2e_sj_orders.customer';
+	try {
+		sql(`INSERT INTO zzzzsys_select (zzzzsys_select_id, sse_description, sse_json, sse_sql, sse_edit) VALUES ('e2e_sj', 'e2e left join', '${json}', '${old}', '0')`);
+		await open(p, 'index.php?p=sqlbuilder&id=e2e_sj');
+		expect((await p.inputValue('#sse_sql')).trim() === old && await p.locator('#sqbOldOrder').isVisible(), 'stored SQL kept, with a hint');
+		await p.click('#sqbOldOrder button');
+		const q = async () => (await p.inputValue('#sse_sql')).replace(/\s+/g, ' ').trim();
+		expect(/FROM e2e_sj_cust LEFT JOIN e2e_sj_orders ON .* LEFT JOIN e2e_sj_lines ON/.test(await q()), 'order of the joins: ' + await q());
+		expect(sql('SELECT COUNT(*) FROM (SELECT e2e_sj_cust.id ' + (await q()).replace(/^.*? FROM/, 'FROM') + ') x').trim() === '2', 'both customers in the result');
+		const tags = () => p.$$eval('.sqbJoinBtn', (b) => b.map((x) => x.textContent));
+		expect((await tags())[0].endsWith('e2e_sj_cust') && (await tags())[1].endsWith('e2e_sj_orders'), 'the join names the kept table: ' + await tags());
+		await p.click('.sqbJoinBtn >> nth=0');
+		expect(/FROM e2e_sj_orders LEFT JOIN e2e_sj_cust/.test(await q()) && (await tags())[0].endsWith('e2e_sj_orders'), 'turned round: ' + await q());
+		await p.click('.sqbJoinBtn >> nth=0');
+		expect(/FROM e2e_sj_orders JOIN e2e_sj_cust/.test(await q()), 'plain join: ' + await q());
+	} finally {
+		sql("DELETE FROM zzzzsys_select WHERE zzzzsys_select_id = 'e2e_sj'");
+		for (const t of ['e2e_sj_lines', 'e2e_sj_orders', 'e2e_sj_cust']) sql('DROP TABLE IF EXISTS ' + t);
+	}
+};
+
+// Report designer: what is changed while a save runs is still unsaved; a second Ctrl+S then saves it
+T.report_designer_late_save = async (s) => {
+	const p = s.ga;
+	const keep = sql("SELECT HEX(sre_layout) FROM zzzzsys_report WHERE zzzzsys_report_id = 'sample_rpt_customers'").trim();
+	if (!keep) { s.skip = 'sample report missing'; return; }
+	await open(p, 'index.php?p=reportdesigner&id=sample_rpt_customers');
+	const posts = []; let go; const gate = new Promise((r) => { go = r; });
+	const hold = async (r) => { const d = r.request().postData() || ''; if (r.request().method() === 'POST' && /name="action"\s+save/.test(d)) { posts.push(d); if (posts.length === 1) await gate; } await r.continue(); };
+	await p.route('**/index.php**', hold);
+	const warns = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+	try {
+		await p.locator('.rdObj').first().click();
+		await p.keyboard.press('ArrowRight'); await p.keyboard.press('Control+s'); await p.waitForTimeout(200);
+		await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100);
+		go(); await p.waitForTimeout(700);
+		expect(posts.length === 1 && await warns() && await p.locator('.rdDirty').isVisible(), 'the later change counts as saved');
+		await p.keyboard.press('Control+s'); await p.waitForTimeout(900);
+		expect(posts.length === 2 && !await warns() && posts[0] !== posts[1], 'the second save');
+	} finally {
+		await p.unroute('**/index.php**', hold);
+		sql(`UPDATE zzzzsys_report SET sre_layout = X'${keep}' WHERE zzzzsys_report_id = 'sample_rpt_customers'`);
+		await p.goto('about:blank');
+	}
+};
+
+T.pivot_late_answer = async (s) => {
+	// the last field was taken away while the answer was on its way: the old table does not come back
+	const p = s.ga, re = /[?&]p=pivot/;
+	try {
+		await open(p, 'index.php?p=form&f=sampleorder');
+		await p.evaluate(() => { try { localStorage.removeItem('nunext-pivot-sampleorder'); } catch (e) { /* none */ } });
+		await p.click('#nuExportButton'); await p.click('#nuPivotOpen'); await p.waitForSelector('#nuPvDlg.show'); await p.waitForTimeout(300);
+		let late = 0;
+		await p.route(re, async (r) => { const a = await r.fetch(); if (/name="action"\r\n\r\nrun|action=run/.test(r.request().postData() || '')) { late++; await new Promise((ok) => setTimeout(ok, 1200)); } await r.fulfill({response: a}).catch(() => {}); });
+		await p.click('.nuPvZone[data-zone=rows] .nuPvAdd'); await p.click('.nuPvZone[data-zone=rows] .nuPvAddMenu button:text-is("Status")');
+		for (let i = 0; i < 40 && !late; i++) await p.waitForTimeout(50);
+		expect(late === 1, 'the request is on its way');
+		await p.locator('.nuPvZone[data-zone=rows] button[data-pv-del], .nuPvZone[data-zone=rows] .nuPvDel, .nuPvZone[data-zone=rows] .nuPvChip button').last().click();
+		await p.waitForTimeout(1900);
+		expect(await p.locator('#nuPvTable').count() === 0 && await p.locator('#nuPvOut .nuPvStart').count() === 1, 'the cleared pivot came back');
+		expect(await p.locator('#nuPvOut.nuPvBusy').count() === 0, 'still marked as busy');
+	} finally {
+		await p.unroute(re);
+		await p.evaluate(() => { try { localStorage.removeItem('nunext-pivot-sampleorder'); } catch (e) { /* none */ } });
+	}
 };

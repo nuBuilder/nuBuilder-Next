@@ -62,7 +62,7 @@ if ($id !== '') {
 	if (nu_is_post() && nu_post('action') === 'save') $clauses = json_decode((string)($_POST['clauses'] ?? '[]'), true) ?: [];
 	$schema = NuSqlSelect::schema(true);
 	$data = ['schema' => $schema, 'clauses' => $clauses, 'readonly' => $locked, 'url' => nu_url('sqlbuilder', ['id' => $id ?: 'new', 'clone' => $cloneId]), 'csrf' => nu_csrf_token(),
-		'msg' => array_combine(array_map(static fn($k) => $k, $keys = ['tables', 'search', 'system', 'alias', 'all', 'remove', 'join', 'left_join', 'join_toggle', 'join_delete',
+		'msg' => array_combine(array_map(static fn($k) => $k, $keys = ['tables', 'search', 'system', 'alias', 'all', 'remove', 'join', 'left_join', 'left_keeps', 'left_old', 'left_again', 'join_toggle', 'join_delete',
 			'clauses', 'clause_add', 'type', 'field', 'clause', 'sort', 'order', 'sql', 'manual', 'manual_hint', 'preview', 'rows', 'more', 'no_rows', 'missing_table',
 			'drag_hint', 'empty', 'run_failed', 'columns', 'add_table']), array_map(static fn($k) => t('sqb_' . $k), $keys)) + ['actions' => t('actions')]];
 	$foot = '<script type="application/json" id="sqbData">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>'
@@ -105,7 +105,7 @@ nu_layout_start(t('sqb_title'), 'forms', ['head' => '<link rel="stylesheet" href
 		<?php endif; ?>
 		<?php if ($q && $rights['delete'] && !$locked): ?>
 			<form method="post" action="<?= h(nu_url('sqlbuilder', ['id' => $id])) ?>"
-				data-confirm="<?= h(t('sqb_delete_confirm', (string)($q['sse_code'] ?: $q['sse_description']))) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
+				data-nu-drops-edits data-confirm="<?= h(t('sqb_delete_confirm', (string)($q['sse_code'] ?: $q['sse_description']))) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
 				data-confirm-class="btn btn-danger">
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 				<button class="btn nuBtnAct nuBtnDel" type="submit" id="sqbDelete"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button></form>
@@ -115,7 +115,7 @@ nu_layout_start(t('sqb_title'), 'forms', ['head' => '<link rel="stylesheet" href
 	<?php if ($used): ?><div class="small text-body-secondary mb-2"><i class="bi bi-file-earmark-richtext me-1"></i><?= h(t('sqb_used_by', implode(', ', array_column($used, 'sre_code')))) ?></div><?php endif; ?>
 	<form method="post" data-nu-focus-first action="<?= h(nu_url('sqlbuilder', ['id' => $id, 'clone' => $cloneId])) ?>"
 		id="nuRecordForm"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> data-nu-guard novalidate>
-		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('query', $q ? (string)$id : '') ?>
 		<input type="hidden" name="sse_json" id="sse_json" value="<?= h($v('sse_json')) ?>">
 		<input type="hidden" name="clauses" id="sqbClauses" value="">
 		<fieldset<?= $locked ? ' disabled' : '' ?>>

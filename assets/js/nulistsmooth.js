@@ -79,6 +79,7 @@
 			if (!cur) throw new Error('fallback');
 			var node = document.importNode(fresh, true), widths = colWidths(cur);
 			cur.replaceWith(node);
+			window.nuBs.drop(cur);
 			['nuLvData'].forEach(function (id) {             // the view editor's data next to the card
 				var a = document.getElementById(id), b = doc.getElementById(id);
 				if (a && b) a.replaceWith(document.importNode(b, true));

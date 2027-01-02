@@ -4,6 +4,7 @@
  *   NuUtil.el(tag, classOrAttrs, textOrChildren)  an element: 'cls' or {class, text, html, onclick …, other attributes}; a text, a node or a list
  *   NuUtil.esc(value)                             HTML-escaped text (& < > " ')
  *   NuUtil.text(html)                             the plain text of HTML, nothing in it runs
+ *   NuUtil.fold(text)                             for comparing what a person typed: lower case, no accents, ß = ss, ł = l, æ = ae … – both sides
  *   NuUtil.csrf()                                 the form token of the page
  *   NuUtil.post(url, body, opt)                   fetch POST with the token: an object goes as JSON; answers the parsed JSON
  *   NuUtil.toast(text, ok, opt)                   a short message bottom right (ok false = error); opt {box: id, action: [label, fn], ms}
@@ -17,6 +18,14 @@
 	var ESC = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
 	/** Plain text of HTML. In a document of its own: scripts and event attributes of the text never run (they do in $('<div>').html(…)). */
 	function text(html) { return new DOMParser().parseFromString(String(html === null || html === undefined ? '' : html), 'text/html').body.textContent; }
+
+	/** Text as a search compares it: "Straße" = "strasse", "Łódź" = "lodz", "Zürich" = "zurich"; other scripts stay. Fold both the words and the text. */
+	var FOLD = {'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'đ': 'd', 'ð': 'd', 'ł': 'l', 'þ': 'th', 'ı': 'i'};
+	function fold(s) {
+		s = String(s === null || s === undefined ? '' : s).toLowerCase();
+		if (!/[^\x00-\x7f]/.test(s)) return s;
+		return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ßæœøđðłþı]/g, function (c) { return FOLD[c]; });
+	}
 
 	function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
 
@@ -66,6 +75,7 @@
 		var json = body !== undefined && body !== null && typeof body === 'object' && !(body instanceof FormData) && !(body instanceof URLSearchParams) && !(body instanceof Blob);
 		if (json) h['Content-Type'] = 'application/json';
 		Object.keys(opt.headers || {}).forEach(function (k) { h[k] = opt.headers[k]; });
+		if (body instanceof FormData || body instanceof URLSearchParams) pack(body);
 		var o = {method: opt.method || 'POST', credentials: 'same-origin', headers: h, body: json ? JSON.stringify(body) : body};
 		if (opt.keepalive) o.keepalive = true;
 		if (opt.signal) o.signal = opt.signal;
@@ -75,8 +85,70 @@
 			return r.json().catch(function (e) {
 				if (opt.strict) throw e;
 				return {ok: false, error: 'HTTP ' + r.status};
+			}).then(function (d) {
+				// signed in again meanwhile (another tab): the same user's request goes once more with the new form token
+				if (r.status !== 400 || !d || !d.csrf || opt.again || !sameUser(d.user)) return refusal(r, d);
+				takeToken(d.csrf);
+				if (body && typeof body.has === 'function' && body.has('_csrf')) body.set('_csrf', d.csrf);
+				return post(url, body, Object.assign({}, opt, {csrf: d.csrf, again: true}));
 			});
 		});
+	}
+
+	/**
+	 * PHP reads a limited number of fields (max_input_vars, 1000 by default) and drops the others without a word: many fields go as one,
+	 * core/nupostdata.php reads them as if they had come one by one. Files stay as they are. d: FormData or URLSearchParams, changed in place.
+	 */
+	var PACK_FROM = 400;
+	function pack(d) {
+		var list = [], names = {}, files = [];
+		d.forEach(function (v, k) { if (typeof v === 'string') { list.push([k, v]); names[k] = 1; } });
+		if (list.length < PACK_FROM) return;
+		d.forEach(function (v, k) { if (typeof v !== 'string' && names[k]) files.push([k, v]); });
+		Object.keys(names).forEach(function (k) { d.delete(k); });
+		files.forEach(function (x) { d.append(x[0], x[1]); });
+		d.append('nu_packed', JSON.stringify(list));
+	}
+
+	/** Refused before the page's own code ran (no session, old token): its errors are {message, field} for the form runtime – plain texts here. */
+	function refusal(r, d) {
+		if ((r.status === 401 || r.status === 400) && d && Array.isArray(d.errors)) {
+			d.errors = d.errors.map(function (e) { return e && typeof e === 'object' && e.message ? String(e.message) : e; });
+		}
+		return d;
+	}
+
+	/** The user this page was made for ('' = not known: a page without it). */
+	function pageUser() {
+		var m = document.querySelector('meta[name="nu-csrf"]');
+		return (m && m.getAttribute('data-user')) || '';
+	}
+	function sameUser(id) { var u = pageUser(); return u === '' || u === String(id); }
+	/** A new form token, everywhere the page keeps the old one. */
+	function takeToken(t) {
+		var m = document.querySelector('meta[name="nu-csrf"]');
+		if (m) m.setAttribute('content', t);
+		if (window.nuNext && window.nuNext.csrf) window.nuNext.csrf = t;
+		document.querySelectorAll('[data-csrf]').forEach(function (e) { e.setAttribute('data-csrf', t); });
+		document.querySelectorAll('input[name="_csrf"]').forEach(function (e) { e.value = t; });
+	}
+	/**
+	 * Can a form of this page be sent now? Promise of {state}: 'ok' (the form token is fresh now; {reauth}: the password has to be
+	 * confirmed again where a page asks for it; {max}: bytes a form may have, {big}: the message about a larger one), 'ended' (the session; {login: address}), 'other'
+	 * ({name}: somebody else signed in), 'busy' ({text}: the server does not answer as usual, e.g. an update in progress), 'offline' (no
+	 * connection), 'unknown' (an answer that says nothing).
+	 */
+	function alive() {
+		return fetch('index.php?p=alive', {credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json'}}).then(function (r) {
+			return r.json().then(function (d) {
+				if (r.status === 401) return {state: 'ended', login: d.login || 'index.php?p=login'};
+				if (r.status >= 500) return {state: 'busy', text: (d.errors && d.errors[0] && d.errors[0].message) || 'HTTP ' + r.status};
+				if (!d.ok || !d.csrf) return {state: 'unknown'};
+				if (!sameUser(d.user)) return {state: 'other', name: d.name || ''};
+				takeToken(d.csrf);
+				return {state: 'ok', reauth: !!d.reauth, max: +d.max || 0, big: d.big || ''};
+			}, function () { return r.status >= 500 ? {state: 'busy', text: 'HTTP ' + r.status} : {state: 'unknown'}; });
+		}, function () { return {state: 'offline'}; });
 	}
 
 	/** GET with the session cookie, answer read as JSON (a page that is not JSON throws, like r.json()). */
@@ -151,7 +223,7 @@
 		return a;
 	}
 
-	window.NuUtil = {el: el, esc: esc, text: text, csrf: csrf, get: get, post: post, form: form, copy: copy, save: save, fileName: fileName, toast: toast, splitter: splitter};
+	window.NuUtil = {fold: fold, el: el, esc: esc, text: text, csrf: csrf, alive: alive, get: get, post: post, pack: pack, form: form, copy: copy, save: save, fileName: fileName, toast: toast, splitter: splitter};
 
 	function store(kind) {
 		var s = function () { try { return window[kind]; } catch (e) { return null; } };

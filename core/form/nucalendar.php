@@ -182,8 +182,25 @@ final class NuCalendar
 	{
 		$sql = rtrim(trim($sql), "; \n\r\t");
 		if ($sql === '') return ['events' => [], 'error' => t('dash_err_no_source')];
-		$res = NuDashboard::runSql('SELECT * FROM (' . $sql . ') nuC', $hash, self::MAX * 5);
-		return self::fromRows($res['columns'], $res['rows'], $from, $to, $allday);
+		$db = nu_db();
+		$all = 'SELECT * FROM (' . $sql . ') nuC';
+		$res = null;
+		if ($from !== '') {
+			try {
+				// the dates in view are picked by the database – the first rows of a long table held none of them
+				$cols = array_map('strtolower', array_map('strval', NuDashboard::runSql($all . ' WHERE 1 = 0', $hash, 1)['columns']));
+				if (in_array('start', $cols, true)) {
+					$s = $db->quoteName('start');
+					$day = $db->quote(substr($from, 0, 10));
+					$res = NuDashboard::runSql($all . " WHERE $s < " . $db->quote($db->stamp((int)strtotime($to))) . " AND ($s >= $day" . (in_array('end', $cols, true) ? ' OR ' . $db->quoteName('end') . " >= $day" : '')
+						. ') ORDER BY ' . $s, $hash, self::MAX * 5);
+				}
+			} catch (Throwable $ig) { nu_ignored($ig, 'calendar SQL without a date filter'); $res = null; }
+		}
+		$res ??= NuDashboard::runSql($all, $hash, self::MAX * 5);       // a source that cannot be filtered: its first rows, with the note
+		$out = self::fromRows($res['columns'], $res['rows'], $from, $to, $allday);
+		if (!empty($res['more'])) $out['more'] = true;
+		return $out;
 	}
 
 	/** Rows with named columns (SQL source, dashboard widget) → events inside [from, to). */

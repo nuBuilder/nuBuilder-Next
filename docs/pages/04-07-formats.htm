@@ -8,10 +8,11 @@
 <tbody>
 <tr><td>Date / time</td><td><code>dd.mm.yyyy hh:nn</code>, <code>dddd, dd.mm.yyyy</code></td><td>tokens dd mm yyyy yy mmm mmmm ddd dddd hh nn ss</td></tr>
 <tr><td>Number</td><td><code>$ 1,000.00</code>, <code>1000.0 %</code></td><td>prefix, separators, places, suffix; negative numbers with minus (after the prefix, as nuBuilder Forte: <code>€ -99,95</code>), brackets and/or red</td></tr>
-<tr><td>Text mask</td><td><code>CH99 9999 9999 9999 9999 9</code></td><td><code>9</code> digit, <code>a</code> letter, <code>A</code> upper-case letter, <code>*</code> letter or digit, <code>\</code> next character literally</td></tr>
+<tr><td>Text mask</td><td><code>CH99 9999 9999 9999 9999 9</code></td><td><code>9</code> digit, <code>a</code> letter, <code>A</code> upper-case letter, <code>*</code> letter or digit, <code>\</code> next character literally. A letter and its marks (an accent stored as its own character, Thai tone marks, Arabic vowels) take one place and stay together; <code>ß</code> stays <code>ß</code></td></tr>
 </tbody>
 </table>
 <p>When the pattern of a used format changes, the objects and list columns using it are updated. A format can only be deleted when it is unused. In the list, the <em>Used</em> number opens a menu of the forms using the format; a click opens the form (in design mode for form designers).</p>
+<p><strong>Rounding</strong>: a number with more places than its format is rounded half up, as on paper – <code>1.005</code> becomes 1.01, <code>2.675</code> becomes 2.68 – in fields, calculations, lists and the database alike. Long numbers keep all their digits. nuBuilder Forte's forms round the computer's binary number and can show the last digit one lower.</p>
 <p><strong>Typing or pasting numbers</strong>: a number field accepts numbers in other notations too – from Excel, calculators or PDFs – and shows them in its own format when you leave it; nothing is cleared.</p>
 <ul>
 <li>Currency signs, letters, <code>%</code>, spaces (also no-break and thin spaces) and apostrophes are ignored.</li>

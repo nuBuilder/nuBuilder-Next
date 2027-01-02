@@ -97,7 +97,7 @@ nu_layout_start($title, 'users', ['head' => $head]);
 			<?php endif; ?>
 			<?php if ($item && $rights['delete']): ?>
 				<form method="post" action="<?= h(nu_url('permissions', ['id' => $id])) ?>"
-					data-confirm="<?= h(t('perm_delete_confirm', (string)$item['pme_ident'], count($assigned))) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
+					data-nu-drops-edits data-confirm="<?= h(t('perm_delete_confirm', (string)$item['pme_ident'], count($assigned))) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
 					data-confirm-class="btn btn-danger">
 					<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 					<button class="btn nuBtnAct nuBtnDel" type="submit"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button>
@@ -110,7 +110,7 @@ nu_layout_start($title, 'users', ['head' => $head]);
 
 	<form method="post" data-nu-focus-first data-nu-guard id="nuRecordForm"
 		action="<?= h(nu_url('permissions', ['id' => $item ? $id : 'new', 'clone' => $cloneId])) ?>"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> novalidate>
-		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('permission', $item ? (string)$id : '') ?>
 		<fieldset<?= $locked ? ' disabled' : '' ?>>
 		<div class="row g-3">
 			<div class="col-lg-6">

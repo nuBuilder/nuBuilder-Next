@@ -326,11 +326,12 @@ final class NuFormDraft
 	 * Publish: the draft becomes the live form. @return array{ok: bool, version?: int, conflict?: bool, changes?: array,
 	 * errors?: list<string>, warnings?: list<string>}
 	 */
-	public static function publish(string $id, string $note, bool $force = false, bool $warningsOk = false): array
+	public static function publish(string $id, string $note, bool $force = false, bool $warningsOk = false, ?int $rev = null): array
 	{
 		$d = self::get($id);
 		if (!$d || !in_array($d['status'], [self::OPEN, self::REVIEW], true)) throw new RuntimeException(t('builder_draft_not_open'));
 		if (!self::canPublish()) throw new RuntimeException(t('err_forbidden'));
+		if ($rev !== null && (int)$d['rev'] !== $rev) throw new NuDraftRevException(t('builder_draft_rev', (string)$d['updated_by']));   // somebody changed it since it was shown
 		$note = trim($note);                                 // optional: empty = an automatic note with the number of changes, below
 		$formId = (string)$d['form_id'];
 		$live = NuFormSnapshot::capture($formId);
@@ -361,13 +362,30 @@ final class NuFormDraft
 				if (!array_key_exists($tid, $tabs) || $tabs[$tid] !== trim((string)$t['syt_title'])) return ['ok' => false, 'errors' => [t('builder_tabs_globeadmin')]];
 			}
 		}
-		$before = NuFormHistory::snapshot($formId, 'before publish');
-		nu_db()->transaction(static fn(NuDB $db) => NuFormSnapshot::apply($db, $formId, $snap));
-		NuFormMeta::forget($formId);
-		$version = self::latestVersion($formId) + 1;
-		NuFormHistory::snapshot($formId, 'published v' . $version . ' – ' . mb_substr($note, 0, 40));
-		nu_db()->update(self::TABLE, ['status' => self::PUBLISHED, 'note' => mb_substr($note, 0, 1000), 'published_at' => self::now(), 'published_by' => self::login(),
-			'version' => $version, 'history_id' => $before, 'updated_at' => self::now(), 'updated_by' => self::login()], 'zzzzsys_nunext_form_draft_id', $id);
+		NuSchema::ensure();                                  // may change tables – not in the transaction
+		try {
+			// one step: the draft and the live form are the ones checked above, then form, history, version and the draft's status together
+			$version = nu_db()->transaction(static function (NuDB $db) use ($id, $d, $formId, $live, $snap, $note): int {
+				$f = $db->lockRow('zzzzsys_form', 'zzzzsys_form_id', $formId);            // one publication of a form after the other
+				$now = $db->lockRow(self::TABLE, 'zzzzsys_nunext_form_draft_id', $id);
+				if (!$f || !$now || !in_array($now['status'], [self::OPEN, self::REVIEW], true)) throw new RuntimeException(t('builder_draft_not_open'));
+				if ((int)$now['rev'] !== (int)$d['rev'] || (string)$now['snapshot'] !== (string)$d['snapshot']
+					|| NuFormSnapshot::hash(NuFormSnapshot::capture($formId) ?? [], $live) !== NuFormSnapshot::hash($live)) {
+					throw new NuDraftRevException(t('builder_draft_rev', (string)$now['updated_by']));
+				}
+				$before = NuFormHistory::snapshot($formId, 'before publish');
+				NuFormSnapshot::apply($db, $formId, $snap);
+				NuFormMeta::forget($formId);
+				$version = self::latestVersion($formId) + 1;
+				NuFormHistory::snapshot($formId, 'published v' . $version . ' – ' . mb_substr($note, 0, 40));
+				$db->update(self::TABLE, ['status' => self::PUBLISHED, 'note' => mb_substr($note, 0, 1000), 'published_at' => self::now(), 'published_by' => self::login(),
+					'version' => $version, 'history_id' => $before, 'updated_at' => self::now(), 'updated_by' => self::login()], 'zzzzsys_nunext_form_draft_id', $id);
+				return $version;
+			});
+		} catch (Throwable $e) {
+			NuFormMeta::forget($formId);
+			throw $e;
+		}
 		$code = (string)($snap['form']['sfo_code'] ?? '');
 		NuLog::write($conflict ? 'form_draft_forced' : 'form_published', $code, $formId, ['draft' => $id, 'version' => $version, 'note' => mb_substr($note, 0, 200)]);
 		self::forgetPreview($id);

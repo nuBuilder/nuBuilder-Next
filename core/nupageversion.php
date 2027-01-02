@@ -176,15 +176,14 @@ final class NuPageVersion
 		if (!self::writable($code)) return ['ok' => false, 'message' => t('page_tpl_not_writable', NuPage::shownFolder($code))];
 		$folder = NuPage::folder($code);
 		$diff = self::diff($code);
-		$stamp = self::backup($code, 'publish');
-		if ($stamp === null) return ['ok' => false, 'message' => t('page_tpl_not_writable', NuPage::shownFolder($code))];
 		$draft = self::draftDir($code);
-		foreach (self::entries($draft) as $n) {
-			if (!@rename($draft . '/' . $n, $folder . '/' . $n)) {
-				self::restoreFrom($code, $folder . '/' . self::VERSIONS . '/' . $stamp);   // put the live files back
-				return ['ok' => false, 'message' => t('page_tpl_not_writable', NuPage::shownFolder($code))];
-			}
+		// a complete copy first (a full disk shows here, with the live page untouched); the draft stays until the page is live
+		$tmp = $folder . '/.nupublish-' . bin2hex(random_bytes(4));     // a dot name: never taken for a code entry
+		if (!self::copyEntries($draft, $tmp, true) || self::files($tmp) !== self::files($draft)) {
+			self::remove($tmp);
+			return ['ok' => false, 'message' => t('page_tpl_not_writable', NuPage::shownFolder($code))];
 		}
+		if (($stamp = self::goLive($code, $tmp, 'publish', $err)) === null) return ['ok' => false, 'message' => $err];
 		self::remove($draft);
 		self::flush($folder);
 		self::prune($code);
@@ -304,16 +303,7 @@ final class NuPageVersion
 				return ['ok' => false, 'message' => t('page_tpl_not_writable', NuPage::shownFolder($code))];
 			}
 		}
-		$stamp = self::entries($folder) ? self::backup($code, 'import') : '';
-		if ($stamp === null) { self::remove($tmp); return ['ok' => false, 'message' => t('page_tpl_not_writable', NuPage::shownFolder($code))]; }
-		foreach (self::entries($tmp) as $n) {
-			if (!@rename($tmp . '/' . $n, $folder . '/' . $n)) {
-				if ($stamp !== '') self::restoreFrom($code, $folder . '/' . self::VERSIONS . '/' . $stamp);
-				self::remove($tmp);
-				return ['ok' => false, 'message' => t('page_tpl_not_writable', NuPage::shownFolder($code))];
-			}
-		}
-		self::remove($tmp);
+		if (($stamp = self::goLive($code, $tmp, 'import', $err)) === null) return ['ok' => false, 'message' => $err];
 		self::flush($folder);
 		self::prune($code);
 		NuLog::write('page_imported', NuPage::TABLE, $code, ['version' => $stamp, 'files' => count($files)]);
@@ -321,6 +311,31 @@ final class NuPageVersion
 	}
 
 	// ------------------------------------------------------------------ helpers
+
+	/**
+	 * The code files prepared in $tmp (a dot folder of the page) become the live ones, the live ones a version. When that fails the live
+	 * files are put back – and when even that fails $err names the folder that holds them. $tmp is removed. @return string|null the stamp
+	 * ('' = there were no files before), null = not live
+	 * @param-out string $err
+	 */
+	private static function goLive(string $code, string $tmp, string $kind, ?string &$err): ?string
+	{
+		$folder = NuPage::dir() . '/' . $code;
+		$err = t('page_tpl_not_writable', NuPage::shownFolder($code));
+		$stamp = self::entries($folder) ? self::backup($code, $kind) : '';
+		if ($stamp === null) { self::remove($tmp); return null; }
+		foreach (self::entries($tmp) as $n) {
+			if (@rename($tmp . '/' . $n, $folder . '/' . $n)) continue;
+			if ($stamp !== '' && !self::restoreFrom($code, $folder . '/' . self::VERSIONS . '/' . $stamp)) {
+				$err = t('page_restore_failed', NuPage::shownFolder($code) . self::VERSIONS . '/' . $stamp . '/');
+				error_log('nuBuilder Next page ' . $code . ': ' . $err);
+			}
+			self::remove($tmp);
+			return null;
+		}
+		self::remove($tmp);
+		return $stamp;
+	}
 
 	/** Moves the live files into _versions/<stamp>/ (with .version.json). @return string|null the stamp */
 	private static function backup(string $code, string $kind): ?string
@@ -353,11 +368,12 @@ final class NuPageVersion
 		return self::copyEntries($src, $folder);
 	}
 
-	private static function copyEntries(string $from, string $to): bool
+	private static function copyEntries(string $from, string $to, bool $links = false): bool
 	{
 		if (!is_dir($to) && !@mkdir($to, 0755, true)) return false;
 		foreach (self::entries($from) as $n) {
 			$p = $from . '/' . $n;
+			if ($links && is_link($p)) { if (!@symlink((string)readlink($p), $to . '/' . $n)) return false; continue; }
 			if (is_file($p)) { if (!@copy($p, $to . '/' . $n)) return false; continue; }
 			if (!is_dir($p) || is_link($p)) continue;
 			$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($p, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
@@ -371,7 +387,7 @@ final class NuPageVersion
 		return true;
 	}
 
-	private static function remove(string $path): void
+	public static function remove(string $path): void
 	{
 		if (is_link($path) || is_file($path)) { @unlink($path); return; }
 		if (!is_dir($path)) return;

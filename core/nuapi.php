@@ -325,11 +325,17 @@ final class NuApi
 		return [$limit, $offset];
 	}
 
+	/** Fields that take a list or an object; every other one is a single value. */
+	private const LISTS = ['fields', 'permissions', 'audience', 'params', 'email', 'items', 'forms'];
+
 	/** Only the listed keys; other keys are an error (typos must not be ignored silently). */
 	private static function fields(array $in, array $allowed): array
 	{
 		$unknown = array_diff(array_keys($in), $allowed);
 		if ($unknown) throw new NuApiError(422, 'Unknown field(s).', array_fill_keys($unknown, 'not a field of this resource'));
+		// a list or an object where one value belongs was read as the text "Array" – and saved as the code of a new access level
+		$lists = array_keys(array_filter($in, static fn($v, $k) => is_array($v) && !in_array($k, self::LISTS, true), ARRAY_FILTER_USE_BOTH));
+		if ($lists) throw new NuApiError(422, 'Validation failed.', array_fill_keys($lists, 'must be a single value'));
 		return $in;
 	}
 

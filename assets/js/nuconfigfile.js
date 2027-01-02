@@ -136,11 +136,11 @@ function initInsert(cm) {
 	}
 
 	function render() {
-		var set = setNames(), com = commentedNames(), q = (search.value || '').toLowerCase().trim(), group = null, n = 0;
+		var set = setNames(), com = commentedNames(), q = NuUtil.fold(search.value).trim(), group = null, n = 0;
 		list.textContent = '';
 		cat.forEach(function (v) {
 			if (set[v.name]) return;
-			if (q && (v.name + ' ' + v.comment + ' ' + v.group).toLowerCase().indexOf(q) === -1) return;
+			if (q && NuUtil.fold(v.name + ' ' + v.comment + ' ' + v.group).indexOf(q) === -1) return;
 			if (v.group !== group) { group = v.group; list.appendChild(el('div', 'list-group-item small fw-semibold text-uppercase text-body-secondary bg-body-tertiary py-1', group)); }
 			var b = el('button', 'list-group-item list-group-item-action cfgInsItem');
 			b.type = 'button';

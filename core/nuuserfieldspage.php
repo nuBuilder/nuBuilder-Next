@@ -48,6 +48,7 @@ final class NuUserfieldsPage
 					if ($id !== 'new' && !$old) throw new RuntimeException(t('record_not_found'));
 					$in = $_POST;
 					[$row, $errors] = NuUserFields::check($in, $old);
+					if ($old && ($rev = NuRev::error('user_field', (string)$id)) !== '') $errors['rev'] = $rev;       // somebody else saved it since the page was opened
 					if (!$errors) {
 						if ($old) {
 							NuUserFields::update($id, $row);
@@ -57,7 +58,7 @@ final class NuUserfieldsPage
 						nu_flash('success', t('saved'));
 						nu_redirect(nu_url('userfields'));
 					}
-					nu_flash('danger', t('err_check_form'));
+					nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 				}
 			} catch (Throwable $e) {
 				error_log('nuBuilder Next user fields: ' . $e->getMessage());

@@ -1075,3 +1075,22 @@ T.odd_parameters = async (s) => {
 	const f = await p.evaluate(async () => (await fetch('index.php?p=cloner&refs=sampleorder&extra[]=table%7Csample_product')).text());
 	expect(/sample_product/.test(f), 'cloner: ' + f.slice(0, 200));
 };
+
+// Global code: saving an old tab keeps the switches somebody else changed meanwhile
+T.global_scope_merge = async (s) => {
+	const p = s.ga, scope = () => JSON.parse(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'custom_scope'").trim() || '{}');
+	const go = async () => {
+		await open(p, 'index.php?p=globalcode');
+		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=globalcode'); }
+	};
+	const del = () => sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id IN ('custom_js', 'custom_css', 'custom_scope')");
+	del();
+	try {
+		sql(`INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('custom_scope', '{"forms":1,"app":0,"login":0}')`);
+		await go();
+		sql(`UPDATE zzzzsys_nunext_setting SET setting_value = '{"forms":1,"app":1,"login":0}' WHERE zzzzsys_nunext_setting_id = 'custom_scope'`);   // another administrator
+		await p.evaluate(() => { const x = document.querySelector('input[name="scope[login]"]'); x.checked = true; x.dispatchEvent(new Event('change', { bubbles: true })); });
+		await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('[data-nu-save]').click())]);
+		expect(JSON.stringify(scope()) === '{"forms":1,"app":1,"login":1}', 'switches after the save: ' + JSON.stringify(scope()));
+	} finally { del(); }
+};

@@ -33,13 +33,36 @@
 		return (s.prefix || '') + '1' + (s.sep || '') + '000' + (places > 0 ? (s.dec || '.') + '0'.repeat(places) : '') + (s.suffix || '');
 	}
 
+	/**
+	 * The digits of a number without its sign, rounded half up to n places as on paper: '1.005' → '1.01', '2.675' → '2.68'. Works on the text, so
+	 * long numbers keep every digit; toFixed() would round the binary number (1.005 is stored as 1.00499…). The server does the same (NuFormat::fixed).
+	 */
+	function fixed(digits, places) {
+		var a = digits.split('.'), whole = a[0].replace(/^0+(?=\d)/, '') || '0', frac = a[1] || '';
+		// the rest of a calculation in binary numbers (1.15 * 3 = 3.4499999999999997): first back to the 15 digits such a number holds
+		if (frac.length > 10 && whole.length + frac.length > 15 && 15 - whole.length > places) return fixed(up(whole, frac, 15 - whole.length), places);
+		return up(whole, frac, places);
+	}
+	function up(whole, frac, places) {
+		var all = (whole + (frac + '0'.repeat(places)).slice(0, places)).split('');
+		if ((frac.charAt(places) || '0') >= '5') {
+			var i = all.length - 1;
+			while (i >= 0 && all[i] === '9') all[i--] = '0';
+			if (i >= 0) all[i] = String(+all[i] + 1); else all.unshift('1');
+		}
+		var t = all.join('');
+		return places ? t.slice(0, -places) + '.' + t.slice(-places) : t;
+	}
+
 	function formatNumber(v, p, negative) {
-		var n = parseFloat(String(v).replace(',', '.'));
-		if (String(v) === 'NaN') return '';                 // 0 / 0 in a calculation: empty, as nuBuilder Forte
-		if (isNaN(n) || !/^\s*-?[\d.,]+\s*$/.test(String(v))) return String(v);
-		var s = numberSpec(p), fixed = Math.abs(n).toFixed(s.places).split('.');
-		var body = s.prefix + fixed[0].replace(/\B(?=(\d{3})+(?!\d))/g, s.sep) + (s.places ? s.dec + fixed[1] : '') + s.suffix;
-		if (n >= 0 || (/brackets$/.test(negative || '') && +Math.abs(n).toFixed(s.places) === 0)) return body;   // "-0.0" as nuBuilder Forte
+		v = String(v);
+		if (v === 'NaN') return '';                         // 0 / 0 in a calculation: empty, as nuBuilder Forte
+		if (/^-?\d+(\.\d+)?e-\d+$/i.test(v)) v = Number(v).toFixed(20);      // 1e-7 of a calculation
+		var m = /^\s*(-?)(\d*\.?\d*)[\d.,]*\s*$/.exec(v.replace(',', '.'));
+		if (!m || !/\d/.test(m[2])) return v;
+		var s = numberSpec(p), n = parseFloat(m[1] + m[2]), txt = fixed(m[2], s.places), part = txt.split('.');
+		var body = s.prefix + part[0].replace(/\B(?=(\d{3})+(?!\d))/g, s.sep) + (s.places ? s.dec + part[1] : '') + s.suffix;
+		if (n >= 0 || (/brackets$/.test(negative || '') && !/[1-9]/.test(txt))) return body;   // "-0.0" as nuBuilder Forte
 		// minus after the prefix, as nuBuilder's addFormatting (€ -99,95); brackets around the whole value
 		return /brackets$/.test(negative || '') ? '(' + body + ')' : s.prefix + '-' + body.slice(s.prefix.length);
 	}
@@ -54,18 +77,24 @@
 		return out;
 	}
 
+	/** One place of a mask takes a letter together with its marks (an accent stored on its own, Thai tone marks and vowels above, Arabic vowels). */
+	function letters(value) { return String(value).match(/\P{M}\p{M}*|\p{M}+/gu) || []; }
+
 	function fits(kind, c) {
 		if (kind === '9') return /^\d$/.test(c);
-		if (kind === 'a' || kind === 'A') return /^\p{L}$/u.test(c);
-		if (kind === '*') return /^[\p{L}\p{N}]$/u.test(c);
+		if (kind === 'a' || kind === 'A') return /^\p{L}\p{M}*$/u.test(c);
+		if (kind === '*') return /^(\p{L}\p{M}*|\p{N})$/u.test(c);
 		return false;
 	}
 
-	/** @return {masked, raw, complete, fits}  fits: complete and no letter/digit of the value was dropped */
+	/** Upper case where it is still one letter: ß stays ß (not SS). */
+	function upper(c) { var u = c.toUpperCase(); return Array.from(u).length > Array.from(c).length ? c : u; }
+
+	/** @return {masked, raw, complete, fits}  fits: complete and no letter / digit / mark of the value was dropped */
 	function mask(value, m) {
-		var tokens = maskTokens(m), input = Array.from(String(value)), i = 0;
+		var tokens = maskTokens(m), input = letters(value), i = 0;
 		var out = '', raw = '', pending = '', filled = 0, slots = 0, dropped = 0;
-		var sig = /^[\p{L}\p{N}]$/u;
+		var sig = /[\p{L}\p{N}\p{M}]/u;
 		tokens.forEach(function (t) {
 			if (t[0] === 'L') {
 				if (i < input.length && input[i].toLowerCase() === t[1].toLowerCase()) i++;
@@ -75,7 +104,7 @@
 			slots++;
 			while (i < input.length && !fits(t[0], input[i])) { if (sig.test(input[i])) dropped++; i++; }
 			if (i >= input.length) return;
-			var c = t[0] === 'A' ? input[i].toUpperCase() : input[i];
+			var c = t[0] === 'A' ? upper(input[i]) : input[i];
 			out += pending + c;
 			pending = '';
 			raw += c;

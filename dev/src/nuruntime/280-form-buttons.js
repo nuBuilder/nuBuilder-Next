@@ -51,7 +51,7 @@
 		return used > room + 0.05;
 	}
 	function fitButtonPad(b) {
-		b.classList.remove('nuBtnTight', 'nuBtnTighter', 'nuBtnWrap');
+		b.classList.remove('nuBtnTight', 'nuBtnTighter', 'nuBtnWrap', 'nuBtnGrow');
 		if (!btnCut(b)) return;
 		// a button tall enough for two lines wraps its label, as in nuBuilder Forte (a 47 px button showed "Feedback Tool -…")
 		if (b.clientHeight >= 38) {
@@ -60,7 +60,14 @@
 			b.classList.remove('nuBtnWrap');
 		}
 		b.classList.add('nuBtnTight');
-		if (btnCut(b)) b.classList.add('nuBtnTighter');
+		if (!btnCut(b)) return;
+		b.classList.add('nuBtnTighter');
+		// auto / grid layout: there is room – wider, with the normal padding, instead of …
+		if (btnCut(b) && b.style.getPropertyValue('--nu-btn-own')) {
+			b.classList.replace('nuBtnTighter', 'nuBtnGrow');
+			b.classList.remove('nuBtnTight');
+			if (btnCut(b)) b.classList.add('nuBtnTighter');                     // the column is narrower than the label
+		}
 	}
 	function fitButtonTitle(b) {
 		if (!b.hasAttribute('data-nu-title0')) b.setAttribute('data-nu-title0', b.getAttribute('title') || '');

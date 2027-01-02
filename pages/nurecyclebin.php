@@ -57,6 +57,18 @@ if (($_GET['id'] ?? '') !== '') {
 		<dt class="col-sm-3"><?= h(t('rb_expires')) ?></dt><dd class="col-sm-9"><?= h(date(nu_dfmt('d.m.Y'), (int)strtotime((string)$e['expires_at']))) ?></dd>
 	</dl>
 </div></div>
+<?php if (!empty($d['restored'])): // only what a restore could not put back ?>
+<div class="alert alert-info" id="rbRest"><i class="bi bi-info-circle me-1" aria-hidden="true"></i><?= h(t('rb_rest')) ?></div>
+<?php foreach ((array)($d['late'] ?? []) as $l): ?>
+<div class="card shadow-sm mb-3 rbLate">
+	<div class="card-header fw-semibold"><?= h(t('rb_late')) ?> <code class="small"><?= h((string)($l['table'] ?? '') . ' ' . (string)($l['key'] ?? '')) ?></code></div>
+	<div class="table-responsive"><table class="table nu-table mb-0 small"><tbody>
+	<?php foreach ((array)($l['vals'] ?? []) as $k => $v): ?>
+		<tr><th class="text-nowrap fw-normal text-body-secondary"><code class="small"><?= h((string)$k) ?></code></th><td class="text-break"><?= h($val($v)) ?></td></tr>
+	<?php endforeach; ?>
+	</tbody></table></div>
+</div>
+<?php endforeach; endif; if (!empty($d['row'])): ?>
 <div class="card shadow-sm mb-3">
 	<div class="card-header fw-semibold"><?= h(t('rb_fields')) ?></div>
 	<div class="table-responsive"><table class="table nu-table mb-0 small" id="rbFields"><tbody>
@@ -65,6 +77,7 @@ if (($_GET['id'] ?? '') !== '') {
 	<?php endforeach; ?>
 	</tbody></table></div>
 </div>
+<?php endif; ?>
 <?php foreach ((array)($d['subs'] ?? []) as $sub): $rows = (array)($sub['rows'] ?? []); if (!$rows) continue; $keys = array_keys((array)$rows[0]); ?>
 <div class="card shadow-sm mb-3 rbSub">
 	<div class="card-header fw-semibold"><?= h(t('rb_sub_rows', count($rows))) ?> <code class="small"><?= h((string)$sub['table']) ?></code></div>

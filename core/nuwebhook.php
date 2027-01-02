@@ -23,6 +23,8 @@ final class NuWebhook
 	public const TRY = 'zzzzsys_nunext_webhook_try';
 	public const SETTING = 'webhook';
 	public const EVENTS = ['insert', 'update', 'delete'];
+	/** Seconds a claimed call belongs to the run that sends it (a send ends after TIMEOUT). */
+	private const CLAIM = 120;
 	public const BACKOFF = [60, 300, 1800, 7200, 43200];   // seconds before attempt 2 … 6
 	public const MAX_TRIES = 6;
 	public const KEEP_DAYS = 30;
@@ -317,18 +319,21 @@ final class NuWebhook
 	}
 
 	/**
-	 * One attempt of a call (claimed with a conditional UPDATE, so two runs never send it twice). @return array|null the result
-	 * {ok, code, ms, error}
+	 * One attempt of a call that is due. Claimed with ONE conditional UPDATE: the call must still be due when it is claimed – a second run
+	 * that had it on its list finds next_at moved on and leaves it (the count of attempts alone did not stop it). @return array|null the
+	 * result {ok, code, ms, error}
 	 */
 	public static function attempt(string $callId): ?array
 	{
 		$db = nu_db();
 		$c = $db->one('SELECT * FROM ' . self::CALL . ' WHERE ' . self::CALL . '_id = ?', [$callId]);
-		if (!$c || (string)$c['status'] !== 'pending') return null;
+		$now = date('Y-m-d H:i:s');
+		if (!$c || (string)$c['status'] !== 'pending' || substr(str_replace('T', ' ', (string)$c['next_at']), 0, 19) > $now) return null;
 		$n = (int)$c['attempts'] + 1;
 		// claim: next_at moves on, so a parallel run does not pick it up
-		$claimed = $db->run('UPDATE ' . self::CALL . ' SET attempts = ?, next_at = ? WHERE ' . self::CALL . "_id = ? AND status = 'pending' AND attempts = ?",
-			[$n, date('Y-m-d H:i:s', time() + 120), $callId, (int)$c['attempts']])->rowCount();
+		$until = date('Y-m-d H:i:s', time() + self::CLAIM);
+		$claimed = $db->run('UPDATE ' . self::CALL . ' SET attempts = ?, next_at = ? WHERE ' . self::CALL . "_id = ? AND status = 'pending' AND attempts = ? AND next_at <= ?",
+			[$n, $until, $callId, (int)$c['attempts'], $now])->rowCount();
 		if (!$claimed) return null;
 		$d = self::get((string)$c['webhook_id']);
 		$r = $d ? self::send($d, $callId, (string)$c['event'], (string)$c['body']) : ['ok' => false, 'code' => 0, 'ms' => 0, 'error' => t('wh_err_gone'), 'response' => ''];
@@ -338,7 +343,10 @@ final class NuWebhook
 		if ($r['ok']) $upd += ['status' => 'sent', 'sent_at' => date('Y-m-d H:i:s')];
 		elseif (!$d || $n >= self::MAX_TRIES || !empty($r['final'])) $upd += ['status' => 'failed'];
 		else $upd += ['next_at' => date('Y-m-d H:i:s', time() + self::BACKOFF[min($n, count(self::BACKOFF)) - 1])];
-		$db->update(self::CALL, $upd, self::CALL . '_id', $callId);
+		// a failure counts only while the claim is still ours (sent again by hand, or taken over after it ran out); delivered is delivered
+		$set = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($upd)));
+		$db->run('UPDATE ' . self::CALL . " SET $set WHERE " . self::CALL . '_id = ?' . ($r['ok'] ? '' : " AND status = 'pending' AND attempts = ? AND next_at = ?"),
+			[...array_values($upd), $callId, ...($r['ok'] ? [] : [$n, $until])]);
 		return $r;
 	}
 

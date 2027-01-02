@@ -30,7 +30,7 @@ const ROUTES = ['login', 'home', 'home&for=*', 'account', 'security', 'password'
 	'settings&s=code', 'settings&s=updates', 'settings&s=forte', 'branding', 'themes', 'securitycheck', 'securitycheck&tab=settings', 'ipaccess', 'externalapps', 'sso', 'signups', 'signups&tab=requests', 'signups&tab=invites',
 	'pwpolicy', 'globalcode', 'jquery', 'configfile', 'update', 'update&tab=backups', 'update&tab=history', 'update&tab=libraries', 'update&tab=system', 'update&tab=plugins', 'compat', 'hashfix', 'vendor', 'filemanager',
 	// forms at work
-	'form&f=samplecustomer', 'form&f=samplecustomer&r=-1', 'form&f=samplecustomer&r=sample_cus_1', 'form&f=samplecustomer&r=sample_cus_1&view=1', 'form&f=sampleorder&r=-1', 'form&f=sampleorder&r=sample_ord_1',
+	'form&f=samplecustomer', 'form&f=samplecustomer&r=-1', 'form&f=samplecustomer&r=sample_cus_01', 'form&f=samplecustomer&r=sample_cus_01&view=1', 'form&f=sampleorder&r=-1', 'form&f=sampleorder&r=sample_ord_1',
 	'form&f=sampleall&r=-1', 'form&f=samplecustomer&print=1', 'form&f=samplecustomer&r=-1&design=1', 'form&f=samplecustomer&design=1'];
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 const src = fs.readFileSync(AXE, 'utf8');

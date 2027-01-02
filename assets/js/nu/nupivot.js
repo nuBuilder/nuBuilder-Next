@@ -296,6 +296,7 @@
 	// ------------------------------------------------------------------ run + render
 	function saveView() { store('nunext-pivot-' + S.f, {spec: S.spec, view: VIEW}); }
 	function changed() {
+		seq++;                                             // an answer for the layout before is not shown any more
 		renderZones(); saveView();
 		clearTimeout(timer);
 		timer = setTimeout(run, 200);
@@ -303,7 +304,7 @@
 	function run() {
 		var out = D.querySelector('#nuPvOut');
 		D.querySelector('#nuPvDrill').hidden = true;
-		if (!S.spec.rows.length && !S.spec.cols.length) { R = null; out.innerHTML = ''; out.appendChild(el('div', 'nuPvStart', t('pv_start'))); return; }
+		if (!S.spec.rows.length && !S.spec.cols.length) { R = null; seq++; out.classList.remove('nuPvBusy'); out.innerHTML = ''; out.appendChild(el('div', 'nuPvStart', t('pv_start'))); return; }
 		var my = ++seq;
 		out.classList.add('nuPvBusy');
 		post('run', {spec: JSON.stringify(S.spec)}).then(function (d) {
@@ -311,7 +312,7 @@
 			out.classList.remove('nuPvBusy');
 			if (!d.ok) { R = null; out.innerHTML = ''; out.appendChild(el('div', 'alert alert-warning m-3', d.error || t('pv_err_query'))); return; }
 			R = d; setFormats(); render();
-		}).catch(function () { out.classList.remove('nuPvBusy'); });
+		}).catch(function () { if (my === seq) out.classList.remove('nuPvBusy'); });
 	}
 
 	function cellOf(rk, ck) { return R.cells[JSON.stringify(rk) + '|' + JSON.stringify(ck)] || null; }

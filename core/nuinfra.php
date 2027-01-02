@@ -445,8 +445,12 @@ final class NuSchema
 /** Login and change log (zzzzsys_nunext_log). Never throws – logging must not break the action it records. */
 final class NuLog
 {
+	/** Why the last write() is not in the log ('' = it is) – for who must say so (a run by cron). */
+	public static string $failed = '';
+
 	public static function write(string $event, string $object = '', string $recordId = '', array $details = [], ?array $user = null): void
 	{
+		self::$failed = '';
 		if ($event === 'login' && class_exists('NuPlugin', true)) {   // plugins: every successful sign-in passes here
 			$who = $user ?? NuAuth::user() ?? [];
 			NuPlugin::emit('login', ['user_id' => (string)($who['id'] ?? ''), 'login' => (string)($who['login'] ?? ''), 'via' => (string)($details['via'] ?? 'password')]);
@@ -467,6 +471,7 @@ final class NuLog
 				'details'       => $details ? json_encode($details, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) : null,
 			]);
 		} catch (Throwable $e) {
+			self::$failed = $e->getMessage();
 			error_log('nuBuilder Next log: ' . $e->getMessage());
 		}
 	}

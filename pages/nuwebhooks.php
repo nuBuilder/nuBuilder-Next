@@ -62,9 +62,8 @@ if ($id === '' && $callId === '') {
 				<h2 class="h6 mb-0"><i class="bi bi-gear me-1"></i><?= h(t('wh_settings')) ?></h2>
 				<div class="form-check form-switch mb-0">
 					<input class="form-check-input js-autosubmit" type="checkbox" role="switch" name="allow_private" value="1" id="whAllowPrivate"<?= $set['allow_private'] ? ' checked' : '' ?>>
-					<label class="form-check-label" for="whAllowPrivate"><?= h(t('wh_allow_private')) ?></label>
+					<label class="form-check-label" for="whAllowPrivate"><?= h(t('wh_allow_private')) ?></label><?= nu_info_tip(t('wh_allow_private_tip'), 'ms-1', true, '', 'webhooks-security') ?>
 				</div>
-				<?= nu_info_tip(t('wh_allow_private_tip'), '', true, '', 'webhooks-security') ?>
 			</div>
 		</form>
 	<?php }
@@ -154,7 +153,7 @@ echo $crumbs([[$title]]); ?>
 		<button class="btn nuBtnAct" type="submit" form="whForm" name="do_test" value="1" id="whTest" title="<?= h(t('wh_test_tip')) ?>"><i class="bi bi-send me-1"></i><?= h(t('wh_test')) ?></button>
 		<?php if ($hook): ?>
 			<a class="btn nuBtnAct" href="<?= h(nu_url('webhooks', ['tab' => 'calls', 'wh' => $id])) ?>" id="whCallsOf"><i class="bi bi-list-ul me-1"></i><?= h(t('wh_calls')) ?></a>
-			<form method="post" action="<?= h(nu_url('webhooks', ['id' => $id])) ?>" data-confirm="<?= h(t('wh_delete_confirm', $hook['name'])) ?>"
+			<form method="post" action="<?= h(nu_url('webhooks', ['id' => $id])) ?>" data-nu-drops-edits data-confirm="<?= h(t('wh_delete_confirm', $hook['name'])) ?>"
 				data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger">
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 				<button class="btn nuBtnAct nuBtnDel" type="submit" id="whDelete"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button></form>
@@ -178,7 +177,7 @@ echo $crumbs([[$title]]); ?>
 	</div>
 <?php endif; ?>
 <form method="post" action="<?= h(nu_url('webhooks', ['id' => $hook ? $id : 'new'])) ?>" id="whForm" data-nu-focus-first class="card shadow-sm" novalidate data-nu-guard>
-	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('webhook', $hook ? (string)$id : '') ?>
 	<div class="card-body"><div class="row g-3">
 		<div class="col-md-8"><label class="form-label" for="whName"><?= h(t('wh_name')) ?></label>
 			<input class="form-control<?= $inv('name') ?>" id="whName" name="name" maxlength="100" required value="<?= h($v('name')) ?>"><?= $err('name') ?></div>

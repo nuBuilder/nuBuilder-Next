@@ -46,8 +46,8 @@ final class NuLibraries
 			$found = self::detect($l);
 			$ver = $found === null ? '' : ($found !== '' ? $found : (string)$l['version']);
 			$out[] = ['name' => (string)$l['name'], 'version' => $ver, 'path' => NU_VENDOR . '/' . $l['dir'] . '/', 'license' => (string)$l['license'],
-				'use' => t('upd_libuse_' . $l['use']), 'kind' => 'bundled', 'note' => '', 'local' => '', 'url' => self::projectUrl($l),
-				'status' => $found === null ? 'missing' : ($found !== '' && $found !== (string)$l['version'] ? 'differs' : 'ok')];
+				'use' => t('upd_libuse_' . $l['use']), 'kind' => 'bundled', 'note' => $found === '' ? ($l['detect'] === '' ? 'upd_libs_listed' : 'upd_libs_unread') : '', 'local' => '', 'url' => self::projectUrl($l),
+				'status' => $found === null ? 'missing' : ($found === '' && $l['detect'] !== '' ? 'warn' : ($found !== '' && $found !== (string)$l['version'] ? 'differs' : 'ok'))];
 		}
 		foreach (NuSecurity::libraries() as $l) {
 			$path = (string)$l['path'];

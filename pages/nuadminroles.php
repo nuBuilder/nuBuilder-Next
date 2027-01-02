@@ -53,7 +53,7 @@ nu_body_class('nuRecPage');
 nu_layout_start(t('adm_title'), 'home', $canTest ? ['head' => nu_ts_head()] : []);
 ?>
 <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2">
-	<li class="breadcrumb-item"><a href="<?= h(nu_url('home')) ?>"><?= h(t('nav_home')) ?></a></li>
+	<li class="breadcrumb-item"><a href="<?= h(nu_url('users')) ?>"><?= h(t('nav_users')) ?></a></li>
 	<li class="breadcrumb-item"><a href="<?= h(nu_url('adminroles')) ?>"><?= h(t('adm_title')) ?></a></li>
 	<li class="breadcrumb-item active" aria-current="page"><?= h($title) ?></li>
 </ol></nav>
@@ -142,7 +142,7 @@ nu_layout_start(t('adm_title'), 'home', $canTest ? ['head' => nu_ts_head()] : []
 </form>
 <?php if (!$isNew): ?>
 <form method="post" action="<?= h(nu_url('adminroles', ['id' => $role['id']])) ?>" id="admDelete"
-	data-confirm="<?= h(t('adm_delete_confirm', $role['name'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger">
+	data-nu-drops-edits data-confirm="<?= h(t('adm_delete_confirm', $role['name'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger">
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 </form>
 <?php if ($canTest):

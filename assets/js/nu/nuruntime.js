@@ -87,6 +87,15 @@
 
 	// =================================================================== small helpers nuBuilder code uses
 	api('nuPad2', function (n, c) { return String(n).padStart(2, c === undefined || c === null ? '0' : String(c)); });
+	/** Sub-form id and row number of a row prefix (the row's own id): read from the row – its number has more than three digits from
+	 *  row 1000 on. Without that row the last three digits, as nuBuilder Forte. */
+	function rowAt(p) {
+		p = String(p || '');
+		var r = p ? document.getElementById(p) : null, n = r ? r.getAttribute('data-nu-row') : null;
+		if (n !== null && /^\d+$/.test(n)) return {sf: r.getAttribute('data-nu-subform') || p.slice(0, -n.length), n: parseInt(n, 10)};
+		return {sf: p.slice(0, -3), n: parseInt(p.slice(-3), 10)};
+	}
+	N.rowAt = rowAt;
 	api('nuPad3', function (n, c) { return String(n).padStart(3, c === undefined || c === null ? '0' : String(c)); });
 	api('nuPad4', function (n, c) { return String(n).padStart(4, c === undefined || c === null ? '0' : String(c)); });
 	// nuBuilder: texts in the user's language (zzzzsys_translate, sent with the page); "|text" is never translated
@@ -310,12 +319,12 @@
 
 	/** A stored date / date-time / time value that exists (2026-02-30 does not). */
 	function validDate(v) {
-		if (/^\d{2}:\d{2}(:\d{2})?$/.test(v)) return +v.substr(0, 2) < 24 && +v.substr(3, 2) < 60;
+		if (/^\d{2}:\d{2}(:\d{2})?$/.test(v)) return +v.substr(0, 2) < 24 && +v.substr(3, 2) < 60 && +(v.substr(6, 2) || 0) < 60;
 		var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(v);
 		if (!m) return false;
 		if (m[1] === '0000') return true;                                    // nuBuilder's empty date
 		var d = new Date(+m[1], +m[2] - 1, +m[3]);
-		return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && (m[4] === undefined || (+m[4] < 24 && +m[5] < 60));
+		return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && (m[4] === undefined || (+m[4] < 24 && +m[5] < 60 && +(m[6] || 0) < 60));
 	}
 	/** Applies the display format of an input and marks negative numbers / incomplete masks. */
 	function applyFormat(el, typing) {
@@ -334,7 +343,7 @@
 				el.classList.remove('nuNegative');
 				// said, unless the application's own hook deals with it: what was typed is gone
 				if (typeof window.nuFormatValueCleared !== 'function' && typeof window.nuFormatValueClearedGlobal !== 'function')
-					nuToast(String(M.date_cleared || '').replace('%s', before), 'warning', 8000, {cls: 'nuDateCleared'});
+					nuToast(String((/^\d+:\d+(:\d+)?$/.test(raw) ? M.time_cleared : M.date_cleared) || '').replace('%s', function () { return before; }), 'warning', 8000, {cls: 'nuDateCleared'});
 				return true;
 			}
 			var formatted = addFormatting(raw, f);
@@ -1442,6 +1451,21 @@
 	});
 
 	// =================================================================== calculations
+	var calculating = false;
+	/** A calculation reads the rows of a sub-form that could not be read from the database: no result instead of a total of nothing. */
+	function needRows(sf) {
+		if (calculating && ((N.subforms || {})[sf] || {}).failed) throw new Error(M.sf_failed);
+	}
+	/** A calculation without a result keeps the value the field has, says so at the field and is not saved (nuBuilder Forte stops there too). */
+	function calcState(el, error) {
+		var was = el.classList.contains('nuCalcError');
+		if (!error && !was) return;
+		if (error && !was) { reportError(error, 'calc ' + el.id); el.nuTitle = el.getAttribute('title'); }
+		el.classList.toggle('nuCalcError', !!error);
+		if (error) { el.setAttribute('title', String(M.calc_error).replace('%s', error)); el.setAttribute('aria-invalid', 'true'); return; }
+		el.removeAttribute('aria-invalid');
+		if (el.nuTitle) el.setAttribute('title', el.nuTitle); else el.removeAttribute('title');
+	}
 	api('nuTotal', function (path) {
 		path = String(path);
 		var dot = path.indexOf('.');
@@ -1454,6 +1478,7 @@
 		};
 		if (dot < 0) return toNum(g(path));
 		var sf = path.substring(0, dot), field = path.substring(dot + 1), sum = 0;
+		needRows(sf);
 		$('#' + sf + ' .nuSubformRow').each(function () {
 			var p = this.getAttribute('data-nu-prefix');
 			var del = g(p + 'nuDelete');
@@ -1473,7 +1498,11 @@
 			var formula = el.getAttribute('data-nu-formula');
 			if (!formula) return;
 			var v = 0;
-			try { v = new Function('return (' + formula + ');')(); } catch (x) { reportError(x.message, 'calc ' + el.id); }   // eslint-disable-line no-new-func
+			calculating = true;
+			try { v = new Function('return (' + formula + ');')(); }   // eslint-disable-line no-new-func
+			catch (x) { calcState(el, x.message); return; }
+			finally { calculating = false; }
+			calcState(el, '');
 			var fixed = addFormatting(v, el.getAttribute('data-nu-format'));
 			// the blank new row of a sub-form stays blank: its calc value does not make it an edited row (nuBuilder 4.9)
 			var blankRow = el.closest('.nuNewRow');
@@ -1543,6 +1572,7 @@
 	api('nuSubformObject', function (sf) {
 		// '' (or nothing) = the main form, as nuBuilder Forte (id nuBuilder4EditForm, one row)
 		if (sf === '' || sf === undefined || sf === null) return nuFORM.subform('');
+		needRows(sf);
 		var info = (N.subforms || {})[sf] || {fields: []};
 		var o = {id: sf, foreign_key: info.foreign_key, primary_key: info.primary_key, object_id: info.object_id, table: info.table,
 			fields: ['ID'].concat(info.fields).concat(['nuDelete']), rows: [], deleted: [], edited: [], columns: [], chartData: null, chartDataPivot: null};
@@ -1560,6 +1590,8 @@
 		});
 		return o;
 	});
+
+	$(document).on('click', '.nuSfRetry', function () { window.location.reload(); });      // its rows could not be read
 
 	// nuBuilder Forte's nuAddRow(sub-form[, setFocus]): the blank last row becomes a row (a change on its first field – it gets its edit
 	// mark, its afterinsertrow event ran when it was drawn) and a new blank row follows; the focus goes to that new row (before,
@@ -1599,6 +1631,7 @@
 		var row = g(sf + nuPad3(n));
 		nuNextRunDeferred(row);
 		initSelects(row);
+		if (!window.nuOnEditorLoad) $(row).find('textarea.nuEditor').each(function () { nuInitTinyMCE(this.id); });
 		fitButtons(row);
 		growTexts(row);
 		fitSubforms();
@@ -1612,7 +1645,7 @@
 		return $('#' + p + field);
 	});
 	api('nuSubformRowId', function (el) { return $(el).closest('.nuSubformRow').attr('data-nu-primary-key'); });
-	api('nuSubformRowNumber', function (id) { var p = $('#' + id).attr('data-nu-prefix') || ''; return parseInt(p.slice(-3), 10); });
+	api('nuSubformRowNumber', function (id) { var p = $('#' + id).attr('data-nu-prefix') || ''; return rowAt(p).n; });
 	api('nuSubformColumnArray', function (sf, field, includeDeleted) {
 		var o = nuSubformObject(sf), c = o.fields.indexOf(field), a = [];
 		o.rows.forEach(function (r, i) { if (includeDeleted || !o.deleted[i]) a.push(r[c]); });
@@ -1684,7 +1717,13 @@
 		return code ? {object: code.getAttribute('data-nu-object-id'), form: code.getAttribute('data-nu-lookup-form'), prefix: code.getAttribute('data-nu-prefix') || ''} : null;
 	}
 
+	// Only the latest choice of a lookup counts: each one (typed, picked, cleared, set by code) gets a number – an answer that arrives
+	// after a later one is left alone.
+	var lkSeq = {};
+	function lkNext(target) { lkSeq[target] = (lkSeq[target] || 0) + 1; return lkSeq[target]; }
+
 	function setLookup(target, res) {
+		lkNext(target);
 		var info = lookupInfo(target) || {prefix: ''};
 		var hidden = g(target);
 		if (!hidden) return;
@@ -1695,7 +1734,7 @@
 		$(hidden).trigger('change');
 		applyResult(res, info.prefix);
 		var field = hidden.getAttribute('data-nu-field');
-		var key = info.prefix ? info.prefix.replace(/\d{3}$/, '') + '.' + field : field;
+		var key = info.prefix ? rowAt(info.prefix).sf + '.' + field : field;
 		var js = ((N.events || {})[key] || {}).lookup;
 		if (res.pk && js) runSnippet(js, {target: hidden}, hidden);
 		calculate();
@@ -1708,7 +1747,9 @@
 		var info = lookupInfo(target);
 		if (!info) return;
 		window.nuLOOKUPSTATE[info.object] = 'looking';
+		var mine = lkNext(target);
 		return call('lookupid', {object_id: info.object, pk: pk, values: mainValues()}).then(function (res) {
+			if (lkSeq[target] !== mine) return;
 			window.nuLOOKUPSTATE[info.object] = 'found';
 			if (res.ok === false) { nuDisplayError(res); return; }
 			// no such record: the value set by code stays (e.g. 'N/A' of an After Browse), code and description are empty – as nuBuilder Forte
@@ -1737,7 +1778,10 @@
 		last.code = e.target.value;
 		last.hash = nuHashFromEditForm();
 		window.nuLOOKUPSTATE[last.object_id] = 'looking';
+		var mine = lkNext(t), field = e.target;
 		nuAjax(last, function (data) {
+			// a later choice, or the code is being typed anew: its own request follows when the field is left
+			if (lkSeq[t] !== mine || (field === document.activeElement && field.value !== last.code)) return;
 			window.nuSERVERRESPONSELU = data;
 			if (!nuDisplayError(data)) nuChooseOneLookupRecord(e, data);
 		});
@@ -1870,7 +1914,8 @@
 	/** A calculation whose result is not the stored value: saved with the record, as nuBuilder Forte (it writes every calculation) – the
 	 *  table then holds the total that the form shows. Not a reason to ask when leaving, and not in the blank row of a sub-form. */
 	function recalculated(el) {
-		return el.hasAttribute('data-nu-formula') && window.nuEnableCalculation !== false && el.value !== el.defaultValue && !el.closest('.nuNewRow');
+		return el.hasAttribute('data-nu-formula') && window.nuEnableCalculation !== false && el.value !== el.defaultValue && !el.closest('.nuNewRow')
+			&& !el.classList.contains('nuCalcError');
 	}
 
 	function subformPayload() {
@@ -1882,9 +1927,11 @@
 				info.fields.forEach(function (f) {
 					var el = g(p + f);
 					if (!el) return;
+					var noCalc = el.classList.contains('nuCalcError');                  // a calculation without a result: the stored value stays
+					if (newRow && noCalc) return;
 					if (newRow && untouchedNew(el)) return;                     // new row: as nuBuilder
 					values[f] = rawValue(el);
-					if (el.classList.contains('nuEdited') || (!newRow && recalculated(el))) edited.push(f);
+					if (!noCalc && el.classList.contains('nuEdited') || (!newRow && recalculated(el))) edited.push(f);
 				});
 				var del = g(p + 'nuDelete');
 				var pk = this.getAttribute('data-nu-primary-key') || '';
@@ -1968,6 +2015,7 @@
 	api('nuSaveAction', function (close) {      // nuBuilder: nuSaveAction(true) = Save & Close (back to the previous breadcrumb)
 		var then = N.afterSave; N.afterSave = null;       // set by the leave dialog: where to go after a successful save
 		if (N.saving) { if (close === true) N.saving.close = true; if (then) N.saving.then = then; return; }
+		if (N.reading) { N.afterRead = function () { if (then) N.afterSave = then; nuSaveAction(close); }; return; }   // a chosen file is still being read
 		syncEditors();
 		var incomplete = $('#nuEditForm input[data-nu-format^="T|"]').filter(function () {
 			if (this.closest('.nuSubformRow.nuRowDeleted')) return false;
@@ -2004,6 +2052,12 @@
 			if (!this.getAttribute('data-nu-prefix') && recalculated(this) && edited.indexOf(f) < 0) edited.push(f);
 		});
 		var values = mainValues(), untouched = [];
+		$('#nuEditForm .nuCalcError').each(function () {                    // a calculation without a result: the stored value stays
+			var f = this.getAttribute('data-nu-field');
+			if (this.getAttribute('data-nu-prefix')) return;
+			edited = edited.filter(function (x) { return x !== f; });
+			if (N.record_id === '-1' && !N.cloning) { delete values[f]; untouched.push(f); }
+		});
 		if (N.record_id === '-1' && !N.cloning) {                          // new record: untouched empty fields are not sent (as nuBuilder)
 			Object.keys(values).forEach(function (f) {
 				var el = g(f), o = (N.objects || {})[f];
@@ -2146,12 +2200,23 @@
 			buttons: {confirm: {text: M.delete, btnClass: 'btn-red', action: doDelete}, cancel: {text: M.cancel}}
 		});
 	}
-	function doDelete(force) {
-		if (force !== true && window.nuBeforeDelete && window.nuBeforeDelete() === false) return;
-		call('delete', N.cc ? (force === true ? {cc_force: 1} : {cc_h: N.cc.h}) : {}).then(function (res) {
+	/** Too big for the recycle bin: nothing was deleted – for good only after this question (again = the same request with recycle_skip). */
+	function askTooBig(big, again, cancelled) {
+		var text = ccFmt(M.rb_too_big, big.size, big.max), rows = big.rows ? [String(M.rb_sub_rows || '').replace('%d', big.rows)] : [];
+		if (typeof window.nuConfirmAsk === 'function') {
+			window.nuConfirmAsk(text, again, M.rb_remove, 'btn btn-danger', {title: M.delete_title, details: rows, cancelFirst: true, onCancel: cancelled});
+		} else if (window.confirm(text)) again();
+		else if (cancelled) cancelled();
+	}
+	function doDelete(force, permanent) {
+		if (force !== true && permanent !== true && window.nuBeforeDelete && window.nuBeforeDelete() === false) return;
+		var send = N.cc ? (force === true ? {cc_force: 1} : {cc_h: N.cc.h}) : {};
+		if (permanent === true) send.recycle_skip = 1;
+		call('delete', send).then(function (res) {
+			if (!res.ok && res.too_big) { askTooBig(res.too_big, function () { doDelete(force, true); }); return; }
 			if (!res.ok && res.conflict && res.conflict.delete) {            // changed since it was opened
 				var q = res.conflict.by ? ccFmt(M.cc_delete_by, res.conflict.by, res.conflict.at) : M.cc_delete_anon;
-				if (window.confirm(q)) doDelete(true);
+				if (window.confirm(q)) doDelete(true, permanent);
 				return;
 			}
 			if (!res.ok) { applyResult(res); return; }
@@ -2931,9 +2996,10 @@
 		e.preventDefault();
 		e.stopPropagation();
 		var btn = this, pk = btn.getAttribute('data-nu-pk');
-		var go = function () {
+		var go = function (permanent) {
 			btn.disabled = true;
-			call('delete', {record_id: pk}).then(function (res) {
+			call('delete', permanent === true ? {record_id: pk, recycle_skip: 1} : {record_id: pk}).then(function (res) {
+				if (!res.ok && res.too_big) { btn.disabled = false; askTooBig(res.too_big, function () { go(true); }); return; }
 				if (!res.ok) { btn.disabled = false; applyResult(res); return; }
 				try { sessionStorage.setItem('nuNextToast', JSON.stringify([M.deleted || 'Record deleted.', 'success', res.recycle ? {undo: res.recycle, t: Date.now()} : null])); } catch (x) { /* ignore */ }
 				window.location.reload();
@@ -3074,13 +3140,22 @@
 			builderCall('object.save', {object_id: o.object_id, fields: fields}).then(function () { N.edited = false; window.location.reload(); })
 				.catch(function (e) { nuMessage([esc(e.message)]); });
 		}
-		function close() {
+		/** A changed position / size is kept when the menu closes (click outside, scrolling, another window); undo = true (Esc): given up. */
+		function close(undo) {
 			if (menu) {
-				var c = menu.find('.nuOmGeo').data('nuOmGeoCommit');            // a changed position / size is not lost when the menu closes
+				var geo = menu.find('.nuOmGeo'), c = geo.data(undo === true ? 'nuOmGeoCancel' : 'nuOmGeoCommit');
 				if (c) c();
 				$(document).off('pointerup.nuOmGeo');
+				var back = undo === true && (menu[0].contains(document.activeElement) || document.activeElement === document.body) ? menu.data('nuOmFrom') : null;
 				menu.remove(); menu = null;
+				if (back && document.contains(back)) back.focus({preventScroll: true});
 			}
+		}
+		/** Where the keyboard goes on after Esc: the element that had the focus, else the object itself (a button, the field of a label). */
+		function from(el) {
+			var a = document.activeElement;
+			if (a && a !== document.body && !$(a).closest('.nuObjMenu').length) return a;
+			return el && /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(el.tagName) && !el.disabled ? el : null;
 		}
 
 		function item(icon, text, onClick, opt) {
@@ -3116,7 +3191,7 @@
 			var wrap = document.getElementById('nuw_' + id);
 			if (o.top === undefined || !wrap || !wrap.classList.contains('nuAbs')) return $();
 			var el = document.getElementById(id);
-			var saved = {top: o.top, left: o.left, width: o.width, height: o.height}, pending = null, down = false;
+			var saved = {top: o.top, left: o.left, width: o.width, height: o.height}, pending = null, down = false, sent = 0;
 			var apply = function (k, v) {
 				if (k === 'height') {
 					wrap.style.height = v + 'px';
@@ -3129,9 +3204,16 @@
 				var same = Object.keys(f).every(function (k) { return f[k] === saved[k]; });
 				if (same) return;
 				if (N.objMenuHook) { N.objMenuHook('save', o, {sob_all_top: f.top, sob_all_left: f.left, sob_all_width: f.width, sob_all_height: f.height}); return; }
+				var my = ++sent;
 				builderCall('objects.geometry', {items: [$.extend({object_id: o.object_id}, f)]}).then(function () {
 					Object.keys(f).forEach(function (k) { saved[k] = o[k] = f[k]; });   // no message: a series of clicks would show one per click
-				}).catch(function (e) { nuMessage([esc(e.message)]); });
+				}).catch(function (e) {
+					if (my === sent && !pending) restore();                       // not saved: the form shows what is stored
+					nuMessage([esc(e.message)]);
+				});
+			};
+			var restore = function () {
+				Object.keys(saved).forEach(function (k) { apply(k, saved[k]); li.find('[data-geo="' + k + '"]').val(saved[k]); });
 			};
 			// several clicks on a spin arrow in a row: one save 700 ms after the last release
 			var timer = null;
@@ -3156,6 +3238,7 @@
 			});
 			$(document).on('pointerup.nuOmGeo', function () { if (down) { down = false; later(); } });
 			li.data('nuOmGeoCommit', function () { clearTimeout(timer); commit(); });
+			li.data('nuOmGeoCancel', function () { clearTimeout(timer); if (pending) { pending = null; restore(); } });
 			return $().add(divider()).add(li);
 		}
 
@@ -3385,9 +3468,10 @@
 				divider(), actions[1],
 				geoRows(id, o)
 			).appendTo('body');
-			placeMenu(x, y);
+			placeMenu(x, y, document.getElementById(id));
 		}
-		function placeMenu(x, y) {
+		function placeMenu(x, y, el) {
+			menu.data('nuOmFrom', from(el));
 			// inside the window
 			// phones: the long press selected a word – the browser's search sheet then covers the bottom; drop the selection
 			// and fit the menu into the visible part of the window (visualViewport), not the layout height
@@ -3603,7 +3687,7 @@
 			var list = menu.find('button:visible').toArray(), i = list.indexOf(act);
 			if (e.key === 'Escape') {
 				var sub = inMenu ? $(act).closest('.nuOmSubWrap.nuOmOpen') : $();
-				if (sub.length) { sub.removeClass('nuOmOpen'); sub.find('> button').attr('aria-expanded', 'false').trigger('focus'); } else close();
+				if (sub.length) { sub.removeClass('nuOmOpen'); sub.find('> button').attr('aria-expanded', 'false').trigger('focus'); } else close(true);
 			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 				if (list.length) list[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
 			} else if (e.key === 'ArrowRight' && $(act).hasClass('nuOmHasSub')) {
@@ -3613,7 +3697,7 @@
 				if (w.length) { w.removeClass('nuOmOpen'); w.find('> button').attr('aria-expanded', 'false').trigger('focus'); }
 			}
 		}, true);
-		$(window).on('scroll resize blur', close);
+		$(window).on('scroll resize blur', function () { close(); });
 		$('body').addClass('nuObjMenuOn');
 	})();
 
@@ -3789,20 +3873,37 @@
 		box.prepend(parts).removeClass('d-none');
 	}
 
+	// only the file chosen last counts: a large one that is read more slowly must not replace it
+	var fileSeq = {};
+	function fileNext(id) { fileSeq[id] = (fileSeq[id] || 0) + 1; return fileSeq[id]; }
+
 	api('nuChangeFile', function (event) {
 		var input = event.target, dataId = input.id.replace(/_file$/, ''), data = g(dataId);
 		var file = input.files && input.files[0];
 		if (!file || !data) return;
-		var maxKB = +(N.fileMaxKB || 300);
+		var maxKB = +(N.fileMaxKB || 300), mine = fileNext(dataId);
+		if (!window.nuOnFileLoad && file.size > maxKB * 1024) {             // before it is read; code of the form sets its own limit
+			nuMessage(M.error || 'Error', [(M.file_too_large || 'File too large').replace('%d', maxKB)]);
+			input.value = '';
+			return;
+		}
 		var reader = new FileReader();
+		N.reading = (N.reading || 0) + 1;
+		var done = function () {                                            // a save asked for while the file was read goes on now
+			N.reading--;
+			var go2 = N.reading ? null : N.afterRead;
+			if (go2) { N.afterRead = null; setTimeout(go2, 0); }
+		};
+		reader.onerror = function () {
+			N.afterRead = null; done();                                      // not saved without the file – the message says why
+			if (fileSeq[dataId] === mine) { input.value = ''; nuMessage(M.error || 'Error', [esc(String(M.file_read_failed).replace('%s', file.name))]); }
+		};
 		reader.onload = function () {
+			done();
+			if (fileSeq[dataId] !== mine) return;                            // another file was chosen or the file removed meanwhile
 			var json = JSON.stringify({file: btoa(reader.result), name: file.name, size: file.size, type: file.type});
 			if (window.nuOnFileLoad) {
 				if (window.nuOnFileLoad(event, input.id, json) === false) return;
-			} else if (file.size > maxKB * 1024) {
-				nuMessage(M.error || 'Error', [(M.file_too_large || 'File too large').replace('%d', maxKB)]);
-				input.value = '';
-				return;
 			}
 			data.value = json;
 			markEdited(data);
@@ -3817,6 +3918,7 @@
 	$(document).on('click', '.nuFileRemove', function () {
 		var field = this.closest('.nuFileField'), data = g(field.getAttribute('data-nu-file-for'));
 		if (!data) return;
+		fileNext(data.id);
 		data.value = '';
 		markEdited(data);
 		$(data).trigger('change');
@@ -3876,6 +3978,15 @@
 		m.textContent = text;
 		m.hidden = false;
 	}
+	/** The chart of an element is replaced or gone: no late redraw of it. */
+	function chartEnd(el) {
+		var st = el._nuChart;
+		if (!st) return;
+		if (st.ro) st.ro.disconnect();
+		clearTimeout(st.timer);
+		el._nuChart = null;
+		el.textContent = '';
+	}
 	function chartColours() {
 		var cs = getComputedStyle(document.body);
 		var fg = cs.color, muted = cs.getPropertyValue('--bs-secondary-color').trim() || fg, grid = cs.getPropertyValue('--bs-border-color').trim() || '#dee2e6';
@@ -3892,17 +4003,20 @@
 		var data;
 		try { data = chartData(dataArray); } catch (e) { reportError(e.message, 'nuChart ' + id); data = null; }
 		var isTable = data && typeof data.getNumberOfRows === 'function';
+		var turn = el._nuChartTurn || 0;
 		if (!isTable && (!Array.isArray(data) || data.length < 2)) {
+			chartEnd(el);                                            // not the old chart above "no data", nor one that still waits for the library
+			el._nuChartTurn = turn + 1;
 			chartMessage(el, (M.chart_no_data || 'No data for the chart') + (typeof dataArray === 'string' && dataArray.trim() ? ': ' + dataArray.trim() : ''), 'muted');
 			return Promise.resolve(null);
 		}
 		return loadGoogleCharts().then(function () {
+			if ((el._nuChartTurn || 0) !== turn) return null;
 			var base = {title: chartTitle || '', hAxis: {title: xAxisTitle || ''}, vAxis: {title: yAxisTitle || ''}, isStacked: !!isStacked && isStacked !== 'false'};
 			if (seriesType) base.seriesType = seriesType;
 			var opts = $.extend(true, chartColours(), base, options || {});
 			var table = isTable ? data : google.visualization.arrayToDataTable(data);
-			var st = el._nuChart;
-			if (st && st.ro) st.ro.disconnect();
+			chartEnd(el);
 			el.textContent = '';
 			var wrapper = new google.visualization.ChartWrapper({chartType: chartType || 'ColumnChart', dataTable: table, containerId: id, options: opts});
 			var first = true;
@@ -3910,9 +4024,10 @@
 				if (first && typeof window.nuChartOnReady === 'function') { first = false; try { window.nuChartOnReady(id, wrapper); } catch (x) { reportError(x.message, 'nuChartOnReady'); } }
 			});
 			google.visualization.events.addListener(wrapper, 'error', function (e) { reportError(e.message, 'nuChart ' + id); });
-			if (chartEls.indexOf(el) < 0) chartEls.push(el);
-			st = el._nuChart = {wrapper: wrapper, base: $.extend(true, {}, base, options || {}), w: 0, h: 0, timer: null};
+			chartEls = chartEls.filter(function (x) { return x !== el && x.isConnected; }).concat(el);   // removed charts are not kept in memory
+			var st = el._nuChart = {wrapper: wrapper, base: $.extend(true, {}, base, options || {}), w: 0, h: 0, timer: null};
 			var draw = function () {
+				if (el._nuChart !== st) return;                          // replaced meanwhile
 				var r = el.getBoundingClientRect();
 				if (!r.width || !r.height) return;                       // hidden tab: drawn when it is shown
 				if (Math.abs(r.width - st.w) < 2 && Math.abs(r.height - st.h) < 2) return;
@@ -4005,7 +4120,7 @@
 		return used > room + 0.05;
 	}
 	function fitButtonPad(b) {
-		b.classList.remove('nuBtnTight', 'nuBtnTighter', 'nuBtnWrap');
+		b.classList.remove('nuBtnTight', 'nuBtnTighter', 'nuBtnWrap', 'nuBtnGrow');
 		if (!btnCut(b)) return;
 		// a button tall enough for two lines wraps its label, as in nuBuilder Forte (a 47 px button showed "Feedback Tool -…")
 		if (b.clientHeight >= 38) {
@@ -4014,7 +4129,14 @@
 			b.classList.remove('nuBtnWrap');
 		}
 		b.classList.add('nuBtnTight');
-		if (btnCut(b)) b.classList.add('nuBtnTighter');
+		if (!btnCut(b)) return;
+		b.classList.add('nuBtnTighter');
+		// auto / grid layout: there is room – wider, with the normal padding, instead of …
+		if (btnCut(b) && b.style.getPropertyValue('--nu-btn-own')) {
+			b.classList.replace('nuBtnTighter', 'nuBtnGrow');
+			b.classList.remove('nuBtnTight');
+			if (btnCut(b)) b.classList.add('nuBtnTighter');                     // the column is narrower than the label
+		}
 	}
 	function fitButtonTitle(b) {
 		if (!b.hasAttribute('data-nu-title0')) b.setAttribute('data-nu-title0', b.getAttribute('title') || '');
@@ -5849,6 +5971,8 @@
 			if (!warned.tinymce) { warned.tinymce = true; console.warn('nuBuilder Next: TinyMCE not found – install its library pack (Update → Libraries)'); }
 			return;
 		}
+		var inRow = !!box.closest('.nuSubformRow');                         // narrow: one row of buttons, no menu bar
+		if (inRow && !toolbar) toolbar = 'minimal';
 		var plugins = typeof options === 'string' ? options : null;
 		if (plugins) options = undefined;
 		var ro = ta.readOnly || ta.getAttribute('data-nu-readonly') === '1';
@@ -5856,7 +5980,7 @@
 		$(ta).hide();
 		// height: the designed height; an editor that is the lowest object of its tab takes the free height of the
 		// window instead (below it only the form's legend, which stays visible), 250–800 px – e.g. the notes form
-		var wrap = box.closest('.nuWrap'), pane = box.closest('.nuTabPane') || document;
+		var wrap = box.closest('.nuSubformRow') ? null : box.closest('.nuWrap'), pane = box.closest('.nuTabPane') || document;
 		var prect = box.parentNode.getBoundingClientRect();
 		// designed height: the editor's own box, otherwise the space its wrapper reserves below the editor's top (absolute layout)
 		var inWrap = wrap ? Math.floor(wrap.getBoundingClientRect().bottom - prect.top) : 0;
@@ -5896,7 +6020,7 @@
 				? bar('undo redo | bold italic underline strikethrough | link | bullist numlist | blocks | alignleft aligncenter alignright | forecolor backcolor | fullscreen')
 				: (toolbar
 					|| bar('undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image table charmap emoticons | fullscreen preview code')),
-			toolbar_groups: toolbarGroups || {}, menubar: menubar || 'file edit view insert format tools table help', contextmenu: contextmenu || 'link image table',
+			toolbar_groups: toolbarGroups || {}, menubar: menubar || inRow ? menubar || false : 'file edit view insert format tools table help', contextmenu: contextmenu || 'link image table',
 			// phones (TinyMCE's own detection – tablets keep the desktop set): no menu bar, ONE toolbar row that scrolls sideways
 			// (a drawer of more rows took most of the editor's height), the most used buttons first.
 			// A toolbar or mobile set of the form's code is kept as given
@@ -6086,7 +6210,7 @@
 	window.nuSubformRow = -1;
 	$(document).on('focusin', '[data-nu-prefix]', function () {
 		var p = this.getAttribute('data-nu-prefix') || '';
-		if (p) window.nuSubformRow = Number(p.slice(-3));
+		if (p) window.nuSubformRow = rowAt(p).n;
 	});
 	api('nuCurrentRow', function () { return window.nuSubformRow; });
 	// nuBuilder: $('#' + prefix + id).val – the value as shown in the field (formatted numbers stay formatted)
@@ -6528,6 +6652,7 @@
 			document.querySelectorAll('body > .tooltip').forEach(function (t) { t.remove(); });
 			var node = document.importNode(fresh, true);
 			cur.replaceWith(node);
+			nuBs.drop(cur);
 			N.browse = data.browse;
 			N.adv = data.adv;
 			if (data.ps) N.ps = data.ps;                           // the new page's scope of hash variables (nuSetProperty …)

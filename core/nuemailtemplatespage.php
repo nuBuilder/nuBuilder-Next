@@ -62,7 +62,11 @@ final class NuEmailTemplatesPage
 				if ($tpl && (string)$tpl['emt_template'] === '1') {                // nuBuilder's templates are read-only – clone them
 					$errors['_'] = t('emt_err_template');
 				} else {
-					[$newId, $errors] = NuEmailTemplate::save($in, $tpl ? $id : '');
+					if ($tpl && ($rev = NuRev::error('template', (string)$id)) !== '') {
+						[$newId, $errors] = ['', ['_' => $rev]];       // somebody else saved it since the page was opened
+					} else {
+						[$newId, $errors] = NuEmailTemplate::save($in, $tpl ? $id : '');
+					}
 					if (!$errors) {
 						NuLog::write($tpl ? 'email_template_changed' : 'email_template_created', $T, (string)$newId,
 							$tpl ? ['fields' => NuLog::diff($tpl, $db->one("SELECT * FROM $T WHERE zzzzsys_email_template_id = ?", [$newId]) ?? [])] : ['code' => $in['emt_code']] + ($src ? ['clone_of' => $cloneId] : []));

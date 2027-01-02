@@ -104,7 +104,17 @@
 	// ------------------------------------------------------------------ provider + password
 	function cfg() { for (var i = 0; i < configs.length; i++) if (configs[i].id === sel.value) return configs[i]; return null; }
 	function syncLock() { var c = cfg(); lockBox.hidden = !(c && c.locked); askBtn.disabled = !c || c.locked || !!ctl; }
-	sel.addEventListener('change', function () { nuStore.set(CFG_STORE, sel.value); syncLock(); });
+	// another provider starts a new conversation: what was said before (code, tables, test results) is not sent to it
+	sel.addEventListener('change', function () {
+		nuStore.set(CFG_STORE, sel.value);
+		if (ctl) ctl.abort();
+		if (hist.length) {
+			hist = []; pending = null; pasteBox.hidden = true;
+			log.appendChild(el('div', {'class': 'nuPaiNewConv small text-body-secondary border-top pt-2 mt-2', text: fmt(M.pai_switched, sel.options[sel.selectedIndex].text)}));
+			log.scrollTop = log.scrollHeight;
+		}
+		syncLock();
+	});
 	$('#procAiUnlock').addEventListener('click', function () {
 		var pw = $('#procAiPw');
 		post(D.ask, {action: 'unlock', feature: 'procedure', provider: sel.value, password: pw.value}).then(function (d) {
@@ -209,18 +219,21 @@
 		req.value = '';
 		ctl = window.AbortController ? new AbortController() : {abort: function () {}, signal: undefined};
 		busy(true); say(M.pai_waiting);
-		var wait = addWait();
+		var wait = addWait(), prov = sel.value, conv = hist, mine = ctl;   // the provider and conversation it was asked in
 		promptOf(t).then(function (p) {
 			if (!p.ok) throw new Error(p.error || M.pai_failed);
-			return post(D.ask, {action: 'ask', feature: 'procedure', provider: sel.value, prompt: p.prompt, history: JSON.stringify(hist)}, ctl.signal)
+			if (conv !== hist || (mine.signal && mine.signal.aborted)) throw new DOMException('', 'AbortError');
+			return post(D.ask, {action: 'ask', feature: 'procedure', provider: prov, prompt: p.prompt, history: JSON.stringify(conv)}, mine.signal)
 				.then(function (d) {
+					if (conv !== hist) throw new DOMException('', 'AbortError');
 					if (!d.ok) throw new Error(d.error || M.pai_failed);
 					hist.push(['user', p.prompt], ['assistant', d.text]);
 					wait.remove(); say(d.note || ''); busy(false);
 					answer(d.text, t);
 				});
 		}).catch(function (e) {
-			wait.remove(); busy(false);
+			wait.remove();
+			if (ctl === mine) busy(false);
 			say(e && e.name === 'AbortError' ? M.pai_cancel : (e && e.message) || M.pai_failed, !(e && e.name === 'AbortError'));
 		});
 	}

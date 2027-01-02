@@ -164,7 +164,7 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 			<?php endif; ?>
 			<?php if ($rights['delete']): ?>
 				<form method="post" action="<?= h(nu_url('accesslevel', ['id' => $id])) ?>"
-					data-confirm="<?= h(t('access_delete_confirm', $existing['sal_code']) . ($expiredMain ? ' ' . t('access_delete_expired', count($expiredMain)) : '')) ?>"
+					data-nu-drops-edits data-confirm="<?= h(t('access_delete_confirm', $existing['sal_code']) . ($expiredMain ? ' ' . t('access_delete_expired', count($expiredMain)) : '')) ?>"
 					data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger">
 					<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 					<?php if ($activeCount): // still in use by users who can sign in: the button says why instead of doing nothing ?>
@@ -186,7 +186,7 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 
 <form method="post" data-nu-focus-first data-nu-guard id="nuRecordForm"
 	action="<?= h(nu_url('accesslevel', $isNew ? ($cloneId !== '' ? ['clone' => $cloneId] : []) : ['id' => $id])) ?>"<?= $isNew && $cloneId !== '' ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> novalidate>
-	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('access', $isNew ? '' : (string)$id) ?>
 	<fieldset<?= $ro ?>>
 	<?php
 	// tab General / Form rights: ?tab=rights, the tab it was saved from; an error opens the tab that shows it (General first)
@@ -555,7 +555,7 @@ nu_layout_start($title, 'access', ['head' => '<link rel="stylesheet" href="' . n
 					<div class="col-6 col-md-2">
 						<select class="form-select form-select-sm" id="amType" aria-label="<?= h(t('am_type')) ?>">
 							<option value="*"><?= h(t('am_all_types')) ?></option>
-							<?php foreach ($pickTypes as $ty): ?><option value="<?= h($ty) ?>"><?= h(t('form_type_' . $ty) !== 'form_type_' . $ty ? t('form_type_' . $ty) : $ty) ?></option><?php endforeach; ?>
+							<?php foreach ($pickTypes as $ty): ?><option value="<?= h($ty) ?>"><?= h(nu_text_has('form_type_' . $ty) ? t('form_type_' . $ty) : $ty) ?></option><?php endforeach; ?>
 						</select>
 					</div>
 					<div class="col-6 col-md-3">

@@ -95,6 +95,14 @@
 		ring.hidden = false;
 		ring.style.left = r.left - 4 + 'px'; ring.style.top = r.top - 4 + 'px'; ring.style.width = r.width + 8 + 'px'; ring.style.height = r.height + 8 + 'px';
 	}
+	/** What the step points at did not come: say so, with Try again – Next goes on without it, End tour ends. */
+	function missing() {
+		if (!card || card.querySelector('.nuTourMissing')) return;
+		var row = card.querySelector('.nuTourBtns');
+		card.insertBefore(NuUtil.el('p', { class: 'nuTourText nuTourMissing', role: 'status' }, t('missing')), row);
+		row.insertBefore(button(t('retry'), 'btn-outline-secondary nuTourRetry', show), row.children[1] || null);
+		place();
+	}
 	function openTab(name) {
 		var tab = Array.prototype.find.call(document.querySelectorAll('.nuTab'), function (x) { return x.textContent.trim() === name; });
 		if (tab) tab.click();
@@ -124,7 +132,7 @@
 			place();
 		};
 		found();
-		timer = setInterval(function () { if (!target && ++tries > 40) { clearInterval(timer); return; } found(); }, 250);
+		timer = setInterval(function () { if (!target && ++tries > 40) { clearInterval(timer); if (st.el) missing(); return; } found(); }, 250);
 		card.focus({ preventScroll: true });
 	}
 	window.addEventListener('resize', place);

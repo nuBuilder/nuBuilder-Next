@@ -21,9 +21,9 @@
 	});
 	var f = document.getElementById('ipaLvFilter');
 	if (f) f.addEventListener('input', function () {
-		var q = f.value.trim().toLowerCase();
+		var q = NuUtil.fold(f.value.trim());
 		document.querySelectorAll('#ipaLevels tr[data-ipa-level]').forEach(function (tr) {
-			tr.hidden = q !== '' && (tr.getAttribute('data-ipa-text') || '').indexOf(q) < 0;
+			tr.hidden = q !== '' && NuUtil.fold(tr.getAttribute('data-ipa-text')).indexOf(q) < 0;
 		});
 	});
 }());

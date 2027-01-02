@@ -2379,7 +2379,7 @@ T.options_menu_no_dups = async (s) => {
 	try {
 		q = await login('sample_anna', 'Test1234!');
 		const info = [];
-		for (const url of ['index.php?p=form&f=samplecustomer', 'index.php?p=form&f=samplecustomer&r=sample_cus_1']) {
+		for (const url of ['index.php?p=form&f=samplecustomer', 'index.php?p=form&f=samplecustomer&r=sample_cus_01']) {
 			await open(q, url);
 			const r = await q.evaluate(() => ({ opt: !!document.getElementById('nuOptions'), docs: !!document.getElementById('nuMenuDocs'),
 				acts: (window.nuNext.shortcutActions ? window.nuNext.shortcutActions() : []).filter((a) => a[3] > 0).map((a) => a[1]), audit: !!window.nuNext.audit }));
@@ -2738,7 +2738,7 @@ T.forte_frame_relative = async (s) => {
 // a form opened from tab 3 of another form, then Back → tab 3 again
 T.back_keeps_tab = async (s) => {
 	const p = s.ga;
-	await open(p, 'index.php?p=form&f=samplecustomer&r=sample_cus_1');
+	await open(p, 'index.php?p=form&f=samplecustomer&r=sample_cus_01');
 	await p.click('.nuTab[data-nu-tab="2"]');
 	await p.waitForTimeout(300);
 	await Promise.all([p.waitForNavigation(), p.evaluate(() => nuForm('sampleorder', 'sample_ord_1'))]);
@@ -2754,7 +2754,7 @@ T.back_keeps_tab = async (s) => {
 	expect(await p.$eval('.nuTab.active', (t) => t.getAttribute('data-nu-tab')) === '2', 'nuOpenPreviousBreadcrumb keeps the tab');
 	// opened anew (not going back): first tab
 	await open(p, 'index.php?p=home');
-	await open(p, 'index.php?p=form&f=samplecustomer&r=sample_cus_1');
+	await open(p, 'index.php?p=form&f=samplecustomer&r=sample_cus_01');
 	expect(await p.$eval('.nuTab.active', (t) => t.getAttribute('data-nu-tab')) === '0', 'opened anew starts on the first tab');
 };
 
@@ -3527,4 +3527,287 @@ T.meanwhile_rights = async (s) => {
 		sql(`DELETE FROM sample_customer WHERE sample_customer_id LIKE 'e2emw%'; DELETE FROM zzzzsys_php WHERE zzzzsys_php_id IN ('${F}_BD', '${F}_BS'); UPDATE zzzzsys_object SET sob_all_access = '${acc}' WHERE zzzzsys_object_id = 'sample_customer_o4'`);
 		sql(`UPDATE zzzzsys_browse SET sbr_json = ${bj === '' ? 'NULL' : `'${bj}'`} WHERE zzzzsys_browse_id = 'sample_customer_b3'`);
 	}
+};
+
+// A value is never replaced without a word: a calculation that fails keeps the stored one, a late answer does not touch a later choice, a rich
+// text in a sub-form row is saved, rows that could not be read are not an empty list, a save waits for the file that is still being read
+T.values_kept = async (s) => {
+	const p = s.ga, O = 'sample_ord_1', url = 'index.php?p=form&f=sampleorder&r=' + O;
+	const one = (q) => sql(q).trim();
+	if (one(`SELECT COUNT(*) FROM sample_order WHERE sample_order_id = '${O}'`) !== '1') { s.skip = 'sample order missing'; return; }
+	const keep = path.join(os.tmpdir(), 'nunext-e2e-vk-' + process.pid + '.sql');
+	execSync('mysqldump ' + DB + ' sample_order sample_order_item zzzzsys_form zzzzsys_object > ' + keep);
+	try {
+		// 1. a calculation that fails: stored value, error at the field, nothing saved for it; it works again when the formula does
+		sql('ALTER TABLE sample_order ADD COLUMN ord_qty_total decimal(15,2)');
+		sql(`UPDATE sample_order SET ord_qty_total = 42 WHERE sample_order_id = '${O}'`);
+		sql("UPDATE zzzzsys_object SET sob_calc_formula = 'e2eMissingFn(1)' WHERE zzzzsys_object_id = 'sample_order_o6'");
+		await open(p, url);
+		const c = await p.evaluate(() => { const e = document.getElementById('ord_qty_total'); return [parseFloat(e.value), e.classList.contains('nuCalcError'), e.getAttribute('aria-invalid'), /e2eMissingFn/.test(e.title)]; });
+		expect(JSON.stringify(c) === '[42,true,"true",true]', 'failed calculation: ' + JSON.stringify(c));
+		await setField(p, '#ord_note', 'e2e calc'); await save(p);
+		expect(parseFloat(one(`SELECT ord_qty_total FROM sample_order WHERE sample_order_id = '${O}'`)) === 42, 'a failed calculation was saved');
+		expect(one(`SELECT ord_note FROM sample_order WHERE sample_order_id = '${O}'`) === 'e2e calc', 'the other field was not saved');
+		sql("UPDATE zzzzsys_object SET sob_calc_formula = 'nuTotal(''sample_items.ori_qty'')' WHERE zzzzsys_object_id = 'sample_order_o6'");
+		// 2. the rows cannot be read: message, no total, the stored total stays
+		const sfSql = sql("SELECT COALESCE(sfo_browse_sql, '') FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleorderitem'");
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = 'SELECT * FROM e2e_no_table' WHERE zzzzsys_form_id = 'sampleorderitem'");
+		await open(p, url);
+		expect(await p.locator('#sample_items .nuSfFailed .nuSfRetry').isVisible(), 'no message about the unread rows');
+		expect(await p.evaluate(() => parseFloat(document.getElementById('ord_qty_total').value)) === 42, 'a total of rows that were not read');
+		sql("UPDATE zzzzsys_form SET sfo_browse_sql = '" + sfSql.trim().replace(/'/g, "''") + "' WHERE zzzzsys_form_id = 'sampleorderitem'");
+		await Promise.all([p.waitForNavigation(), p.click('.nuSfRetry')]);
+		expect(await p.locator('.nuSfFailed').count() === 0 && await p.evaluate(() => !document.getElementById('ord_qty_total').classList.contains('nuCalcError')), 'after Try again');
+		// 3. row numbers from 1000 on
+		const nr = await p.evaluate(() => {
+			const row = document.createElement('div'); row.id = 'sample_items1000'; row.setAttribute('data-nu-row', '1000'); row.setAttribute('data-nu-subform', 'sample_items');
+			const inp = document.createElement('input'); inp.id = 'sample_items1000x'; inp.setAttribute('data-nu-prefix', 'sample_items1000'); row.appendChild(inp); document.body.appendChild(row);
+			const r = window.nuSubformRowNumber('sample_items1000x'); inp.focus(); const cur = window.nuCurrentRow(); row.remove(); return [r, cur];
+		});
+		expect(nr.join() === '1000,1000', 'row 1000: ' + nr);
+		// 4. lookup: the later choice stays when the earlier answer arrives last; a cleared one stays empty
+		const codes = one("SELECT cus_code FROM sample_customer WHERE cus_code <> '' ORDER BY cus_code LIMIT 2").split(/\s+/);
+		await p.route(/p=formapi/, async (r) => { const d = r.request().postData() || ''; if (d.includes(codes[0]) && /lookup/i.test(d)) await new Promise(x => setTimeout(x, 900)); await r.continue(); });
+		const type = (a, b) => p.evaluate(([x, y]) => { const e = document.getElementById('ord_sample_customer_idcode'); e.value = x; $(e).trigger('change'); setTimeout(() => { e.value = y; $(e).trigger('change'); }, 80); }, [a, b]);
+		await type(codes[0], codes[1]); await p.waitForTimeout(1700);
+		expect(await p.inputValue('#ord_sample_customer_idcode') === codes[1], 'the late answer replaced the later choice');
+		expect(await p.inputValue('#ord_sample_customer_id') === one(`SELECT sample_customer_id FROM sample_customer WHERE cus_code = '${codes[1]}'`), 'key of the later choice');
+		await type(codes[0], ''); await p.waitForTimeout(1700);
+		expect(await p.inputValue('#ord_sample_customer_idcode') === '' && await p.inputValue('#ord_sample_customer_id') === '', 'the late answer filled a cleared lookup');
+		await p.unroute(/p=formapi/);
+		await type('', codes[0]); await p.waitForTimeout(900);
+		expect(await p.inputValue('#ord_sample_customer_id') !== '', 'a lookup still works');
+		// 5. rich text in a sub-form: an existing and a new row
+		sql('ALTER TABLE sample_order_item ADD COLUMN ori_e2e longtext');
+		const tab = one("SELECT sob_all_zzzzsys_tab_id FROM zzzzsys_object WHERE sob_all_zzzzsys_form_id = 'sampleorderitem' LIMIT 1");
+		sql(`INSERT INTO zzzzsys_object (zzzzsys_object_id, sob_all_zzzzsys_form_id, sob_all_zzzzsys_tab_id, sob_all_table, sob_all_type, sob_all_id, sob_all_label, sob_all_order, sob_all_width, sob_all_height, sob_all_access)
+			VALUES ('e2e_sfed', 'sampleorderitem', '${tab}', 'sample_order_item', 'editor', 'ori_e2e', 'Ed', 90, 300, 80, '0')`);
+		const n0 = +one(`SELECT COUNT(*) FROM sample_order_item WHERE ori_sample_order_id = '${O}'`);
+		await open(p, url);
+		const pad = (n) => String(n).padStart(3, '0');
+		const write = (id, html) => p.evaluate(async ([i, h]) => {
+			for (let k = 0; k < 60 && window.tinymce && !(tinymce.get(i + '_container') && tinymce.get(i + '_container').initialized); k++) await new Promise(r => setTimeout(r, 100));
+			const ed = window.tinymce && tinymce.get(i + '_container'), ta = document.getElementById(i);
+			if (ed) { ed.setContent(h); ed.fire('change'); } else { ta.value = h; $(ta).trigger('input').trigger('change'); }
+		}, [id, html]);
+		await write('sample_items000ori_e2e', '<p>e2e old row</p>');
+		await write('sample_items' + pad(n0) + 'ori_e2e', '<p>e2e new row</p>');
+		await p.evaluate((n) => { const e = document.getElementById('sample_items' + n + 'ori_qty'); e.value = '2'; $(e).trigger('change'); }, pad(n0));
+		expect(await p.locator('#sample_items' + pad(n0 + 1)).count() === 1, 'no next blank row after the rich text');
+		await save(p);
+		expect(one("SELECT COUNT(*) FROM sample_order_item WHERE ori_e2e LIKE '%e2e old row%'") === '1' && one("SELECT COUNT(*) FROM sample_order_item WHERE ori_e2e LIKE '%e2e new row%'") === '1', 'rich text of the sub-form rows not saved');
+		// 6. files in a field: the last one chosen counts, too large is said before reading, a save waits
+		const all = one('SELECT sample_all_id FROM sample_all ORDER BY sample_all_id LIMIT 1');
+		await open(p, 'index.php?p=form&f=sampleall&r=' + all);
+		const f = await p.evaluate(async () => {
+			const Real = window.FileReader, q = {}; let reads = 0;
+			window.FileReader = function () { const r = new Real(), me = { readAsDataURL(x) { reads++; r.onload = () => { me.result = r.result; q[x.name] = () => me.onload(); }; r.readAsDataURL(x); } }; return me; };
+			const i = document.querySelector('.nuFileInput'), data = document.getElementById(i.id.replace(/_file$/, ''));
+			const pick = (n, size) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(size || 3)], n, { type: 'text/plain' })); i.files = d.files; window.nuChangeFile({ target: i }); };
+			const name = () => { try { return JSON.parse(data.value).name; } catch (e) { return ''; } };
+			pick('first.txt'); pick('second.txt'); await new Promise(r => setTimeout(r, 200));
+			q['second.txt'](); q['first.txt'](); const a = name();
+			const before = reads; pick('big.bin', 400 * 1024); const b = [reads - before, name()]; $('#nuMessageDiv').remove();
+			pick('third.txt'); await new Promise(r => setTimeout(r, 200)); document.querySelector('.nuFileRemove').click(); q['third.txt'](); const c2 = name();
+			window.FileReader = Real; return [a, ...b, c2];
+		});
+		expect(JSON.stringify(f) === '["second.txt",0,"second.txt",""]', 'files in a field: ' + JSON.stringify(f));
+		await p.evaluate(() => { const i = document.querySelector('.nuFileInput'), d = new DataTransfer(); d.items.add(new File(['e2e waits'], 'waits.txt', { type: 'text/plain' })); i.files = d.files; window.nuChangeFile({ target: i }); });
+		await save(p);
+		const fld = await p.evaluate(() => document.querySelector('.nuFileInput').id.replace(/_file$/, ''));
+		expect(/waits\.txt/.test(one(`SELECT ${fld} FROM sample_all WHERE sample_all_id = '${all}'`)), 'the save did not wait for the file');
+	} finally {
+		sql("DELETE FROM zzzzsys_object WHERE zzzzsys_object_id = 'e2e_sfed'");
+		execSync('mysql ' + DB + ' < ' + keep);
+		fs.unlinkSync(keep);
+	}
+};
+
+// Two at once and half-done work on the server: webhooks, recycle bin, draft publishing, hooks, project import, pages, plugins (dev/tests/php/halfdone.php)
+T.half_done_server = async (s) => {
+	if (!SITE) { s.skip = 'needs SITE'; return; }
+	const r = require('child_process').spawnSync('php', [path.join(__dirname, 'php', 'halfdone.php'), SITE]);
+	expect(/^ok \d+/m.test(r.stdout.toString()), r.stdout.toString().slice(-1500) + r.stderr.toString().slice(-800));
+	s.result = r.stdout.toString().trim();
+};
+
+T.object_grid_late_save = async (s) => {
+	// typed while the save is running: stays and counts as changed; hidden selected rows are named; no half numbers; too many changes are refused as a whole
+	const p = s.ga, re = /[?&]p=builderapi/;
+	sql("DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder'");
+	try {
+		await open(p, 'index.php?p=objectgrid&f=sampleorder');
+		await p.waitForSelector('#ogTable tbody tr[data-id]');
+		const nid = await p.$$eval('#ogTable [data-og-f=sob_all_id]', (e) => e.find((x) => x.value === 'ord_note').closest('tr').getAttribute('data-id'));
+		const cell = (f) => p.locator('#ogTable tbody tr[data-id="' + nid + '"] [data-og-f=' + f + ']');
+		const count = () => p.$eval('#ogCount', (e) => e.textContent);
+		const was = await cell('sob_all_width').inputValue();
+		// numbers
+		for (const v of ['4.9', '2e2', '12345678']) {
+			await cell('sob_all_width').fill(v); await cell('sob_all_width').press('Tab');
+			expect(await cell('sob_all_width').inputValue() === was && await count() === '0' && await p.locator('#ogMsg.text-danger').count() === 1, v + ' taken: ' + await cell('sob_all_width').inputValue());
+		}
+		// selected rows outside the filter
+		await p.locator('#ogTable tbody tr .ogSel').nth(0).check(); await p.locator('#ogTable tbody tr .ogSel').nth(1).check();
+		await p.fill('#ogSearch', 'ord_note'); await p.waitForTimeout(200);
+		const txt = await p.textContent('#ogSelN');
+		expect(/\(\d+ hidden by the filter\)/.test(txt), 'hidden rows named: ' + txt);
+		await p.click('#ogBulkClear'); await p.fill('#ogSearch', ''); await p.waitForTimeout(200);
+		// a late answer
+		let sent = 0;
+		await p.route(re, async (r) => { const a = await r.fetch(); if (/objects\.batch/.test(r.request().postData() || '')) { sent++; await new Promise((ok) => setTimeout(ok, 1200)); } await r.fulfill({response: a}); });
+		await cell('sob_all_width').fill('120'); await cell('sob_all_width').press('Tab');
+		await p.click('#ogSave');
+		for (let i = 0; i < 60 && !sent; i++) await p.waitForTimeout(50);
+		await cell('sob_all_width').fill('150'); await cell('sob_all_width').press('Tab');
+		await cell('sob_all_label').fill('Typed meanwhile'); await cell('sob_all_label').press('Tab');
+		await p.keyboard.press('Control+s');                     // a second save while the first runs: nothing is sent
+		await p.waitForTimeout(1900);
+		expect(sent === 1, 'saved twice: ' + sent);
+		expect(await cell('sob_all_width').inputValue() === '150' && await cell('sob_all_label').inputValue() === 'Typed meanwhile', 'typed values lost: ' + await cell('sob_all_width').inputValue());
+		expect(await count() === '1' && await p.isEnabled('#ogSave'), 'still counts as changed: ' + await count());
+		await p.unroute(re);
+		await p.click('#ogSave');
+		await p.waitForFunction(() => document.getElementById('ogCount').textContent === '0');
+		expect(/"sob_all_width":"?150/.test(sql("SELECT snapshot FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder' AND status = 'open'")), 'second save stored');
+		// the server: more than 2000 changes at once = none of them
+		const big = await p.evaluate(async (nid) => {
+			const items = Array.from({length: 2001}, () => ({id: nid, fields: {sob_all_width: 77}}));
+			const r = await fetch('index.php?p=builderapi', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': NuUtil.csrf()}, body: JSON.stringify({action: 'objects.batch', form_id: 'sampleorder', force_live: 1, live_ok: 1, items})});
+			return {st: r.status, j: await r.json().catch(() => ({}))};
+		}, nid);
+		expect(!big.j.ok && /2001/.test(big.j.error || ''), 'too many changes: ' + JSON.stringify(big).slice(0, 200));
+	} finally {
+		await p.unroute(re).catch(() => {});
+		sql("DELETE FROM zzzzsys_nunext_form_draft WHERE form_id = 'sampleorder'");
+	}
+};
+
+T.recycle_too_big = async (s) => {
+	// a record too big for the recycle bin: nothing is deleted before the user said "for good"; Cancel leaves it, also from the list's row button
+	const p = s.ga, keep = path.join(os.tmpdir(), 'nunext-e2e-rbig-' + process.pid + '.sql');
+	execSync('mysqldump ' + DB + ' sample_order sample_order_item zzzzsys_form > ' + keep);
+	const left = () => sql("SELECT COUNT(*) FROM sample_order WHERE sample_order_id = 'sample_ord_1'") + '/' + sql("SELECT COUNT(*) FROM sample_order_item WHERE ori_sample_order_id = 'sample_ord_1'");
+	const bin = () => sql("SELECT COUNT(*) FROM zzzzsys_nunext_recycle WHERE record_id = 'sample_ord_1'");
+	const n0 = left();
+	try {
+		const js = JSON.parse(sql("SELECT sfo_json FROM zzzzsys_form WHERE zzzzsys_form_id = 'sampleorder'") || '{}');
+		js.nunext = Object.assign(js.nunext || {}, { recycle: { days: 30 } });
+		sql("UPDATE zzzzsys_form SET sfo_json = '" + JSON.stringify(js).replace(/'/g, "''") + "' WHERE zzzzsys_form_id = 'sampleorder'");
+		sql('ALTER TABLE sample_order_item ADD COLUMN e2e_big LONGTEXT');
+		await open(p, 'index.php?p=form&f=sampleorder&r=sample_ord_1');
+		sql("UPDATE sample_order_item SET e2e_big = REPEAT('x', 9000000) WHERE sample_order_item_id = (SELECT i FROM (SELECT MIN(sample_order_item_id) AS i FROM sample_order_item WHERE ori_sample_order_id = 'sample_ord_1') z)");
+		const ask = async () => {
+			await p.click('#nuDeleteButton');
+			await p.waitForSelector('#nuConfirm.show');
+			await p.click('#nuConfirm.show .js-confirm-ok');
+			await p.waitForFunction(() => /9 MB/.test((document.querySelector('#nuConfirm.show') || {}).textContent || ''), null, { timeout: 10000 });
+			await p.waitForTimeout(400);
+			return (await p.textContent('#nuConfirm.show')).replace(/\s+/g, ' ');
+		};
+		const text = await ask();
+		expect(/recycle bin/.test(text) && /8 MB/.test(text) && /Sub-form rows \(\d+\)/.test(text) && /Delete for good/.test(text), 'the question: ' + text.slice(0, 300));
+		expect(left() === n0, 'nothing deleted before the answer: ' + left());
+		await p.click('#nuConfirm.show [data-bs-dismiss="modal"]:not(.btn-close)');
+		await p.waitForTimeout(600);
+		expect(left() === n0 && /r=sample_ord_1/.test(p.url()), 'Cancel leaves the record: ' + left());
+		await ask();
+		await Promise.all([p.waitForNavigation(), p.click('#nuConfirm.show .js-confirm-ok')]);
+		expect(left() === '0/0' && bin() === '0', 'deleted for good: ' + left() + ', in the bin: ' + bin());
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_nunext_log WHERE event = 'recycle_too_big' AND record_id = 'sample_ord_1'") === '1', 'said in the log');
+		expect(await p.locator('#nuToasts .nuToastAct').count() === 0, 'no Undo for it');
+	} finally {
+		sql("DELETE FROM zzzzsys_nunext_log WHERE event = 'recycle_too_big'");
+		execSync('mysql ' + DB + ' < ' + keep);
+		fs.unlinkSync(keep);
+	}
+};
+
+T.values_as_typed = async (s) => {
+	// what is typed is what is stored: accents and tone marks in text masks, commercial rounding as in the list, no seconds above 59
+	const p = s.ga, keep = path.join(os.tmpdir(), 'nunext-e2e-vals-' + process.pid + '.sql');
+	execSync('mysqldump ' + DB + ' sample_customer sample_product zzzzsys_object > ' + keep);
+	const hex = (c) => sql("SELECT HEX(" + c + ") FROM sample_customer WHERE sample_customer_id = 'e2e_vals'").toUpperCase();
+	const save = async () => { await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#nuSaveButton')]); await p.waitForTimeout(300); };
+	try {
+		sql("INSERT INTO sample_customer (sample_customer_id, cus_code, cus_name) VALUES ('e2e_vals', 'VALS', 'x')");
+		sql("UPDATE zzzzsys_object SET sob_input_format = 'T|aaaaaa' WHERE sob_all_zzzzsys_form_id = 'samplecustomer' AND sob_all_id = 'cus_name'");
+		sql("UPDATE zzzzsys_object SET sob_input_format = 'T|AA' WHERE sob_all_zzzzsys_form_id = 'samplecustomer' AND sob_all_id = 'cus_code'");
+		await open(p, 'index.php?p=form&f=samplecustomer&r=e2e_vals');
+		await p.fill('#cus_name', 'Ame\u0301lie'); await p.press('#cus_name', 'Tab');
+		await p.fill('#cus_code', '\u0e01\u0e49\u00df'); await p.press('#cus_code', 'Tab');
+		await save();
+		expect(hex('cus_name') === '416D65CC816C6965', 'the accent stored on its own is kept: ' + hex('cus_name'));
+		expect(hex('cus_code') === 'E0B881E0B989C39F', 'tone mark and ß are kept: ' + hex('cus_code'));
+		await open(p, 'index.php?p=form&f=samplecustomer&r=e2e_vals');
+		expect(await p.inputValue('#cus_name') === 'Ame\u0301lie' && await p.inputValue('#cus_code') === '\u0e01\u0e49\u00df', 'shown again as typed');
+		// a code with fewer letters than places stays incomplete
+		expect(await p.evaluate(() => !NuFormatLib.maskComplete('\u0e01\u0e49', 'T|AA') && NuFormatLib.maskComplete('\u0e01\u0e49', 'T|A')), 'a letter with its mark is one place');
+
+		// numbers: form, list and database agree
+		sql("INSERT INTO sample_product (sample_product_id, pro_code, pro_name, pro_price) VALUES ('e2e_vals', 'VALS', 'Rounding', 1)");
+		await open(p, 'index.php?p=form&f=sampleproduct&r=e2e_vals');
+		for (const [typed, shown] of [['1.005', 'USD 1.01'], ['2.675', 'USD 2.68'], ['-1.255', '(USD 1.26)'], ['999999.995', 'USD 1,000,000.00'], ['1.0049', 'USD 1.00']]) {
+			await p.fill('#pro_price', typed); await p.press('#pro_price', 'Tab');
+			expect(await p.inputValue('#pro_price') === shown, typed + ' is shown as ' + await p.inputValue('#pro_price'));
+		}
+		await p.fill('#pro_price', '2.675'); await p.press('#pro_price', 'Tab');
+		await save();
+		expect(sql("SELECT pro_price FROM sample_product WHERE sample_product_id = 'e2e_vals'") === '2.68', 'stored: ' + sql("SELECT pro_price FROM sample_product WHERE sample_product_id = 'e2e_vals'"));
+		const lib = await p.evaluate(() => [NuFormatLib.add('9007199254740993', 'N|1,000'), NuFormatLib.add(1.15 * 3, 'N|1000.0'), NuFormatLib.add('1e-7', 'N|1000.00'), NuFormatLib.add('abc', 'N|1000.00')]);
+		expect(JSON.stringify(lib) === JSON.stringify(['9,007,199,254,740,993', '3.5', '0.00', 'abc']), 'long numbers and results of calculations: ' + JSON.stringify(lib));
+
+		// times and dates with a time
+		// (the field is on the second tab: its value is set, the change event as after typing)
+		for (const [fmt, good, bad, word] of [['hh:nn:ss', '23:59:58', '23:59:99', 'time'], ['dd.mm.yyyy hh:nn:ss', '29.02.2024 10:20:59', '29.02.2024 10:20:60', 'date']]) {
+			sql("UPDATE zzzzsys_object SET sob_input_format = 'D|" + fmt + "' WHERE sob_all_zzzzsys_form_id = 'samplecustomer' AND sob_all_id = 'cus_since'");
+			await open(p, 'index.php?p=form&f=samplecustomer&r=e2e_vals');
+			const type = async (v) => { await p.evaluate((x) => { document.getElementById('cus_since').value = x; }, v); await p.evaluate(() => { const f = document.getElementById('cus_since'); f.dispatchEvent(new Event('change', { bubbles: true })); }); return p.inputValue('#cus_since'); };
+			expect(await type(good) === good, good + ' stays: ' + await p.inputValue('#cus_since'));
+			expect(await type(bad) === '', bad + ' is refused: ' + await p.inputValue('#cus_since'));
+			await p.waitForSelector('#nuToasts .nuDateCleared');
+			expect(new RegExp('not a valid ' + word).test(await p.textContent('#nuToasts')), 'said: ' + (await p.textContent('#nuToasts')).trim());
+			await p.evaluate(() => { window.nuNext.edited = false; });
+		}
+	} finally {
+		execSync('mysql ' + DB + ' < ' + keep);
+		fs.unlinkSync(keep);
+	}
+};
+
+T.chart_late_redraw = async (s) => {
+	// a chart that was resized and then replaced is not drawn again over the new one; "no data" does not stand under the old chart
+	const p = s.ga;
+	await open(p, 'index.php?p=form&f=samplecustomer&r=-1');
+	const r = await p.evaluate(async () => {
+		const draws = [], wait = (ms) => new Promise(ok => setTimeout(ok, ms)), data = [['a', 'b'], ['x', 1]];
+		let ready = null;
+		window.google = { charts: { load() {}, setOnLoadCallback(f) { ready = f; } }, visualization: { arrayToDataTable: d => d, events: { addListener() {} },
+			ChartWrapper: function (o) { this.draw = () => { draws.push(o.options.title); const i = document.createElement('i'); i.textContent = o.options.title; document.getElementById(o.containerId).replaceChildren(i); }; this.setOptions = () => {}; } } };
+		const el = document.createElement('div');
+		el.id = 'e2eChart'; el.style.width = '300px'; el.style.height = '200px';
+		document.querySelector('#nuEditForm').appendChild(el);
+		const out = {};
+		const first = nuChart('e2eChart', 'ColumnChart', data, 'early');           // waits for the library …
+		await nuChart('e2eChart', 'ColumnChart', [], 'none');                      // … meanwhile there is nothing to show
+		ready(); await first; await wait(50);
+		out.early = el.textContent.indexOf('early') < 0 && draws.length === 0;
+		await nuChart('e2eChart', 'ColumnChart', data, 'first'); await wait(300);
+		draws.length = 0;
+		el.style.width = '400px'; await wait(50);                                  // the redraw of the first one is waiting
+		await nuChart('e2eChart', 'ColumnChart', data, 'second'); await wait(400);
+		out.order = draws.join();
+		out.shown = el.textContent;
+		draws.length = 0;
+		el.style.width = '350px'; await wait(300);
+		out.resized = draws.join();
+		el.style.width = '300px'; await wait(50);
+		await nuChart('e2eChart', 'ColumnChart', [], 'none'); await wait(300);
+		out.none = el.textContent.indexOf('second') < 0 && !!el.querySelector('.nuChartMsg');
+		window.nuNext.edited = false;
+		return out;
+	});
+	expect(r.order === 'second' && r.shown === 'second', 'the old chart is not drawn over the new one: ' + JSON.stringify(r));
+	expect(r.resized === 'second', 'a resize still redraws: ' + JSON.stringify(r));
+	expect(r.early && r.none, 'no data: the old chart is gone: ' + JSON.stringify(r));
 };

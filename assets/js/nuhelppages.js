@@ -143,9 +143,9 @@
 			document.body.appendChild(dlg);
 			var list = dlg.querySelector('#uhLinkList'), filter = dlg.querySelector('#uhLinkFilter');
 			var draw = function () {
-				var q = filter.value.trim().toLowerCase();
+				var q = NuUtil.fold(filter.value.trim());
 				list.textContent = '';
-				links.filter(function (l) { return !q || l.title.toLowerCase().indexOf(q) >= 0; }).forEach(function (l) {
+				links.filter(function (l) { return !q || NuUtil.fold(l.title).indexOf(q) >= 0; }).forEach(function (l) {
 					var b = document.createElement('button');
 					b.type = 'button'; b.className = 'list-group-item list-group-item-action'; b.textContent = l.title;
 					b.addEventListener('click', function () {
@@ -196,10 +196,10 @@
 				nuBs.modal(dlg).hide();
 			};
 			var draw = function () {
-				var q = filter.value.trim().toLowerCase();
+				var q = NuUtil.fold(filter.value.trim());
 				grid.textContent = '';
 				var shown = list.filter(function (im) {
-					var u = Object.keys(im.used).map(function (c) { return im.used[c] + ' ' + c; }).join(' ').toLowerCase();
+					var u = NuUtil.fold(Object.keys(im.used).map(function (c) { return im.used[c] + ' ' + c; }).join(' '));
 					return !q || u.indexOf(q) >= 0 || im.at.indexOf(q) >= 0;
 				});
 				if (!shown.length) { var n = document.createElement('div'); n.className = 'text-body-secondary small'; n.textContent = tx('img-none'); grid.appendChild(n); return; }

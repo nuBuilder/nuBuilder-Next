@@ -154,7 +154,7 @@ final class NuNotify
 	{
 		$people = self::people();
 		$logins = array_change_key_case(array_column($people, 'id', 'login'));
-		$list = static fn($v) => array_values(array_unique(array_filter(array_map(static fn($x) => mb_substr(trim((string)$x), 0, 100), is_array($v) ? $v : (is_string($v) && $v !== '' ? explode(',', $v) : [])),
+		$list = static fn($v) => array_values(array_unique(array_filter(array_map(static fn($x) => mb_substr(trim(nu_scalar($x)), 0, 100), is_array($v) ? $v : (is_string($v) && $v !== '' ? explode(',', $v) : [])),
 			static fn($x) => $x !== '')));
 		$aud = ['all' => !empty($in['all']) && $in['all'] !== '0'];
 		foreach (self::AUD_KEYS as $k) $aud[$k] = $list($in[$k] ?? ($k === 'access' ? ($in['access_levels'] ?? []) : []));
@@ -245,6 +245,10 @@ final class NuNotify
 		return self::$mine = self::mineRows('n.*', $max);
 	}
 
+	/** Rows read at a time and at most, when the signed-in user's notifications are looked for. */
+	private const STEP = 300;
+	private const SCAN = 9000;
+
 	/** The columns the top bar's count needs – no title, no text. */
 	private const LIGHT = 'n.zzzzsys_nunext_notification_id, n.audience, n.mode, n.must_confirm';
 	private static ?array $light = null;
@@ -272,20 +276,32 @@ final class NuNotify
 		$p = self::me();
 		if (!$p || !self::ready()) return [];
 		$now = self::now();
-		$rows = nu_db()->page('SELECT ' . $cols . ', s.recipient AS s_recipient, s.read_at, s.hidden_at, s.confirmed_at FROM ' . self::T . ' n LEFT JOIN ' . self::U
-			. " s ON s.notification_id = n.zzzzsys_nunext_notification_id AND s.user_id = ? WHERE n.status = 'published' AND (n.publish_at IS NULL OR n.publish_at <= ?)"
-			. ' AND (n.expires_at IS NULL OR n.expires_at > ?)', [$p['id'], $now, $now], 'n.pinned DESC, n.publish_at DESC, n.created_at DESC', $max, 0);
 		$demo = NuDemo::active() ? (array)($_SESSION[NuSess::NOTIFY] ?? []) : null;
 		$out = [];
-		foreach ($rows as $r) {
-			$aud = json_decode((string)$r['audience'], true);
-			$ok = $r['mode'] === 'fixed' ? (string)$r['s_recipient'] === '1' : self::matches(is_array($aud) ? $aud : [], $p);
-			if (!$ok) continue;
-			$id = (string)$r['zzzzsys_nunext_notification_id'];
-			if ($demo !== null) foreach (['read_at', 'hidden_at', 'confirmed_at'] as $k) if (array_key_exists($k, (array)($demo[$id] ?? []))) $r[$k] = $demo[$id][$k];
-			$out[$id] = $r;
+		// whom it is for is worked out here, so the list is read in steps until $max of MINE are found – not the newest 300 of everybody's
+		for ($off = 0; $off < self::SCAN && count($out) < $max; $off += self::STEP) {
+			$rows = self::liveRows($cols, $p['id'], $now, $off);
+			foreach ($rows as $r) {
+				if (count($out) >= $max) break;
+				$aud = json_decode((string)$r['audience'], true);
+				$ok = $r['mode'] === 'fixed' ? (string)$r['s_recipient'] === '1' : self::matches(is_array($aud) ? $aud : [], $p);
+				if (!$ok) continue;
+				$id = (string)$r['zzzzsys_nunext_notification_id'];
+				if ($demo !== null) foreach (['read_at', 'hidden_at', 'confirmed_at'] as $k) if (array_key_exists($k, (array)($demo[$id] ?? []))) $r[$k] = $demo[$id][$k];
+				$out[$id] = $r;
+			}
+			if (count($rows) < self::STEP) break;
 		}
 		return $out;
+	}
+
+	/** One step of mineRows(). */
+	private static function liveRows(string $cols, string $uid, string $now, int $off): array
+	{
+		return nu_db()->page('SELECT ' . $cols . ', s.recipient AS s_recipient, s.read_at, s.hidden_at, s.confirmed_at FROM ' . self::T . ' n LEFT JOIN ' . self::U
+			. " s ON s.notification_id = n.zzzzsys_nunext_notification_id AND s.user_id = ? WHERE n.status = 'published' AND (n.publish_at IS NULL OR n.publish_at <= ?)"
+			. ' AND (n.expires_at IS NULL OR n.expires_at > ?) AND (n.mode <> \'fixed\' OR s.recipient = \'1\')', [$uid, $now, $now],
+			'n.pinned DESC, n.publish_at DESC, n.created_at DESC, n.zzzzsys_nunext_notification_id', self::STEP, $off);
 	}
 
 	/** One notification for the bell / page (escaped HTML where needed). */
@@ -458,6 +474,8 @@ final class NuNotify
 	public static function validate(array $in, bool $own): array
 	{
 		$e = [];
+		// JSON of the REST API: a list where one value belongs
+		foreach (['title', 'body', 'format', 'level', 'link', 'mode', 'publish_at', 'expires_at', 'pinned', 'must_confirm', 'email'] as $k) if (isset($in[$k])) $in[$k] = nu_scalar($in[$k]);
 		$title = mb_substr(trim((string)($in['title'] ?? '')), 0, 200);
 		if ($title === '') $e['title'] = t('err_required');
 		$level = isset(self::LEVELS[(string)($in['level'] ?? '')]) ? (string)$in['level'] : 'info';

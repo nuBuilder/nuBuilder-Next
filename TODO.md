@@ -48,6 +48,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       windows, downloads) marked "not runnable" in the entry.
 
 ## SQL Server
+- [ ] **Database layer** (0.8.1756) – the CI job "mssql" runs dev/tests/php/sqlserver.php (same table name in two schemas, rows in blocks, size of a column): look at its first run after the push.
+- [ ] **SQL Server, please verify** (0.8.1754) – pivot with an empty group, a calendar object with SQL, Debug results → *Delete selected* with a very long message.
 
 - [ ] **Reset database, clean installation** (0.8.1438) – please verify on SQL Server: Settings → Reset database offers only "nuBuilder Next: clean installation"; Check lists the tables, the run deletes them (foreign keys first), builds the database from install/schema_mssql.sql, you stay signed in, the sample application installs when ticked; `php nucron.php reset --clean --yes` likewise.
 - [ ] **Row details child tables** (0.8.1316) – NuRowDetails::candidates finds child tables by column name only (no foreign key query on SQL Server); rows read with OFFSET / FETCH, names in [brackets]; untested there
@@ -142,6 +144,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 
 ## Sign-in and security
 
+- [ ] **Edit forms of the administration** (0.8.1757) – please verify on the live server: open a procedure, sign out in another tab, change something and press Save (question, entries stay), sign in
+  in the other tab, Save again. Tested here with PHP's built-in server; a proxy that answers `index.php?p=alive` from a cache would show an ended session too late (the answer says `no-store`).
 - [ ] **External PHP programs on a live server** (0.8.1706) – please verify with a program of your own: sign in only to nuBuilder Next, open the program, sign out. Tested here with
   PHP's file sessions; other session storage (Redis, database) and SQL Server are untested.
 - [ ] **Security fixes of 0.8.1632** – please verify on the live server: the installer's check "Protected folders" (ok on Apache with
@@ -192,6 +196,7 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Fingerprint sign-in on phones** (0.8.1681) – please verify on a real phone (Android and iPhone): the card after the sign-in, *Set up*, the next sign-in with *Sign in with a passkey*.
 
 ## Forms and design mode
+- [ ] **Values that are kept** (0.8.1753) – please look at a form with a calculation that has an error (red border, old value stays) and at a saved SQL builder query with LEFT JOIN over three tables or more: a yellow note offers *Create the SQL again* when rows may be missing.
 
 - [ ] **Objects on all tabs** (0.8.1729) – please verify on real forms: *Layout → Show on → All tabs* above and below the tabs, with fixed positions and
   with form code that moves objects; the folded area on a phone; the switch for scrolling. Open idea: a read-only line with the key facts of the view mode above the tabs.
@@ -366,7 +371,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
       filter, access → tab; reports Source type / source filters + links; SQL builder and e-mail templates as system lists; files Type /
       Used filters; items Form filter; formats Used → menu of the forms.
 - [ ] **[hidden] beats .d-flex / .d-block** (0.8.687, global CSS): watch for anything that relied on the old behaviour.
-- [ ] **Browsers**: Safari (ApexCharts on the start page, CSP style-src-attr), phones with real touch (long tap menus, side bar, design mode).
+- [ ] **Browsers**: Safari on a real Mac / iPhone (ApexCharts on the start page, CSP style-src-attr), phones with real touch (long tap menus, side bar, design mode).
+      The main pages and a save, delete and design run were looked at in WebKitGTK 2.52 (0.8.1756) – no script errors; Firefox and WebKit run in the CI job "browsers" from the next push on.
 - [ ] **Real data**: list views of every system list (default columns, sort, filters, print), `#USER_PERMISSIONS#` with real permission
       items, sub-form link columns without an index on forms made before 0.8.366.
 - [ ] **Code dot on tabs** (0.8.1133) – list side pane PHP / JavaScript and the procedure form's JS tab show a dot while they hold code; follows typing.
@@ -382,6 +388,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Use of space** (0.8.1678 / 0.8.1679) – please verify in your own forms: sub-forms at the end of a tab and text fields that grow (automatic and grid layouts), dashboards in forms on a phone.
 
 ## Users, access levels and permissions
+- [ ] **User form in one step, please verify** (0.8.1754) – on the live server save a user with permission items, an additional access level and own fields; on SQL Server
+      too (the undo for MyISAM user tables is tested on MySQL / MariaDB and SQLite only).
 - [ ] **Help pages: language, picture library, prefilled translations; own levels on new installations** (0.8.1557) – a new page has the default language; that language is not offered as a translation; a new translation starts as a copy; Insert → Picture from the library; a new installation has *Users hand out only their own access levels* on.
 - [ ] **Admin role form, changed rights marked** (0.8.1323) – change a few rights of an existing role: the rows stay marked (old level shown) until Save; Show changes only / Undo all.
 - [ ] **Access level Users search, notification editor on wide screens, lighter greys** (0.8.1297–0.8.1299) – please verify: the search in an access level's Users card, the notification editor from 1400 px (preview, summary, buttons in the side column), the light grey badges and the light blue chosen filter buttons on the pages used every day (also dark mode)
@@ -466,6 +474,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **Tom Select 2.7.0** (0.8.1131) – searchable selects in light / dark (caret, empty option first, search with ß / umlauts).
 
 ## Update page, backups and admin tools
+- [ ] **Side bar and questions with a screen reader, please verify** (0.8.1755) – NVDA / VoiceOver: the side bar opened from the keyboard, the chosen light / dark mode, the question
+      about unsaved changes after a confirmation; on a phone the side bar and a guided tour.
 - [ ] **Update all library packs** (0.8.1716) – please verify on the live server: Update → Libraries → *Update all* with several packs from GitHub in one go (time limit of the server), then a test e-mail, an upload and a PDF report
 - [ ] **Sort by any column** (0.8.1607) – please verify on the live server: Users → *Newest first*, *Sort by* → Created on a phone; users from before the update got their created date from the log.
 - [ ] **Plugins, please verify** (0.8.1364) – on a live server: upload into plugins/ (folder rights of the web server; with an unwritable folder the copy by FTP), a plugin's tables on SQL Server (dropping them with Remove), a fatal PHP error inside a plugin's file (switched off at the end of the request), and a real third-party plugin against the API – which events / hooks are still missing.
@@ -505,6 +515,8 @@ Older "please verify" sections (up to 0.8.677) are unchanged in `dev/TODO-archiv
 - [ ] **File Manager editor on phones** (0.8.1253) – please verify: opening a file for editing on a phone no longer pops up the on-screen keyboard.
 
 ## Samples
+- [ ] **Samples on a live installation, please verify** (0.8.1754) – *Refresh* of a sample installed by an older version (its tables are recognised by their columns),
+      then *Remove*: nothing of the sample is left and nothing else is gone.
 - [ ] **Rental sample, please verify** (0.8.1732) – Settings → Sample data → Equipment rental: the walk in the help (*The equipment rental*); on a real phone as rnt_wanda: handover with the camera, and the
       QR code of a machine; SQL Server: install, dashboards, both reports.
 - [ ] **Rental sample, second version, please verify** (0.8.1733) – the availability board on a real phone (tap the first and the last day) and on SQL Server; the webhook with a receiver of your own.

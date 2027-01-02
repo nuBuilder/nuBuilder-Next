@@ -13,6 +13,7 @@ final class NuDB
 
 	public function __construct(array $c)
 	{
+		$this->no   = ++self::$connections;
 		$this->type = strtolower((string)($c['type'] ?: 'mysql'));
 		$port       = trim((string)($c['port'] ?? ''));
 
@@ -169,6 +170,7 @@ final class NuDB
 		if (in_array($verb, ['IF', 'EXEC', 'EXECUTE', 'BEGIN', 'DECLARE'], true)) $verb = '';
 		if ($verb === '' || $verb === 'CREATE' || $verb === 'DROP' || $verb === 'RENAME' || $verb === 'ALTER') {
 			$this->tableCache = [];
+			$this->forgetChanged($sql);
 			if (isset($_SESSION[NuSess::ROW_DETAILS_FOUND])) unset($_SESSION[NuSess::ROW_DETAILS_FOUND]);   // NuRowDetails::candidates: tables changed
 		}
 		if (($verb === '' || stripos($sql, 'zzzzsys_nunext_setting') !== false) && function_exists('nu_setting_forget')) nu_setting_forget();
@@ -279,6 +281,41 @@ final class NuDB
 		$this->run($sql, $row);
 	}
 
+	/**
+	 * Rows (all with the same columns) cut into blocks for insertMany(): at most 2000 values and about 1 MB each – SQL Server takes 2100
+	 * parameters, MySQL a statement of max_allowed_packet.
+	 * @param list<array<string, mixed>> $rows @return list<list<array<string, mixed>>>
+	 */
+	public static function blocks(array $rows): array
+	{
+		if (!$rows) return [];
+		$max = max(1, intdiv(2000, count(reset($rows))));
+		$out = [];
+		$cur = [];
+		$bytes = 0;
+		foreach ($rows as $r) {
+			$len = 0;
+			foreach ($r as $v) $len += is_string($v) ? strlen($v) : 8;
+			if ($cur && (count($cur) >= $max || $bytes + $len > 1048576)) { $out[] = $cur; $cur = []; $bytes = 0; }
+			$cur[] = $r;
+			$bytes += $len;
+		}
+		$out[] = $cur;
+		return $out;
+	}
+
+	/** One INSERT with several rows, all with the columns of the first one (see blocks()). */
+	public function insertMany(string $table, array $rows): void
+	{
+		if (!$rows) return;
+		$keys = array_keys(reset($rows));
+		$one = '(' . implode(', ', array_fill(0, count($keys), '?')) . ')';
+		$params = [];
+		foreach ($rows as $r) foreach ($keys as $k) $params[] = $r[$k] ?? null;
+		$this->run('INSERT INTO ' . self::word($table) . ' (' . implode(', ', array_map([self::class, 'word'], array_map('strval', $keys))) . ') VALUES '
+			. implode(', ', array_fill(0, count($rows), $one)), $params);
+	}
+
 	public function update(string $table, array $row, string $pk, string $id): int
 	{
 		if (!$row) return 0;
@@ -374,7 +411,11 @@ final class NuDB
 		} catch (Throwable $e) {
 			if ($this->sqTx) { $this->sqTx = false; try { $this->pdo->exec('ROLLBACK'); } catch (Throwable $ig) { nu_ignored($ig, 'sqlite rollback'); } }
 			elseif ($this->pdo->inTransaction()) $this->pdo->rollBack();
-			if (NuMemo::$writes !== $mark) NuMemo::forget();    // something was written and is gone again: so may be what was read after it
+			if (NuMemo::$writes !== $mark) {                    // something was written and is gone again: so may be what was read after it –
+				NuMemo::forget();                               // tables and columns too (SQLite and SQL Server take DDL back)
+				$this->tableCache = [];
+				unset(self::$columnCache[$this->no]);
+			}
 			throw $e;
 		}
 	}
@@ -566,32 +607,68 @@ final class NuDB
 	 */
 	private static array $columnCache = [];
 
+	/** Number of this connection: the same table name on two connections (copying an application) is two tables. */
+	private int $no = 0;
+	private static int $connections = 0;
+
+	/** The columns of a table were changed another way than by a CREATE / ALTER / DROP / RENAME through run() – on every connection. */
 	public static function forgetColumns(string $table): void
 	{
 		if ($table === '') { self::$columnCache = []; return; }     // '' = all tables (Reset database)
-		unset(self::$columnCache[strtolower($table)]);
+		foreach (array_keys(self::$columnCache) as $no) unset(self::$columnCache[$no][strtolower($table)]);
+	}
+
+	/** A statement of this connection changed tables: what was read about the one it names, or about all when that is not clear. */
+	private function forgetChanged(string $sql): void
+	{
+		if (preg_match('/^\s*(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:UNIQUE\s+|FULLTEXT\s+)?(?:INDEX|TRIGGER|PROCEDURE|FUNCTION|EVENT|USER)\b/i', $sql) === 1) return;
+		if (preg_match('/^\s*(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?(?:TABLE|VIEW)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?[`"\[]?(\w+)[`"\]]?\s*(?![.,\w])/i', $sql, $m)
+			&& preg_match('/\bRENAME\s+(?!COLUMN\b)/i', $sql) !== 1) unset(self::$columnCache[$this->no][strtolower($m[1])]);
+		else unset(self::$columnCache[$this->no]);
 	}
 
 	public function columns(string $table): array
 	{
 		$key = strtolower($table);
-		if (isset(self::$columnCache[$key])) return self::$columnCache[$key];
+		if (isset(self::$columnCache[$this->no][$key])) return self::$columnCache[$this->no][$key];
 
 		$rows = match ($this->type) {
 			'mysql'  => $this->all("SELECT COLUMN_NAME AS n, DATA_TYPE AS t, EXTRA AS x, CHARACTER_MAXIMUM_LENGTH AS l, IS_NULLABLE AS u FROM information_schema.COLUMNS
 				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", [$table]),
-			'sqlsrv' => $this->all("SELECT c.COLUMN_NAME AS n, c.DATA_TYPE AS t,
-				CASE WHEN COLUMNPROPERTY(OBJECT_ID(c.TABLE_SCHEMA + '.' + c.TABLE_NAME), c.COLUMN_NAME, 'IsIdentity') = 1 THEN 'auto_increment' ELSE '' END AS x,
-				c.CHARACTER_MAXIMUM_LENGTH AS l, c.IS_NULLABLE AS u
-				FROM INFORMATION_SCHEMA.COLUMNS c WHERE c.TABLE_NAME = ? ORDER BY c.ORDINAL_POSITION", [$table]),
+			'sqlsrv' => $this->sqlsrvColumns($table),
 			default  => array_map(static fn($r) => ['n' => $r['name'], 't' => strtolower((string)preg_replace('/\s*\(.*$/', '', (string)$r['type'])),
-				'x' => (int)$r['pk'] === 1 && strtolower(trim((string)$r['type'])) === 'integer' ? 'auto_increment' : '', 'l' => preg_match('/\((\d+)\)/', (string)$r['type'], $m) ? (int)$m[1] : null, 'u' => $r['notnull'] ? 'NO' : 'YES'],
-				$this->all('PRAGMA table_info(' . self::word($table) . ')')),
+				'x' => $r['auto'] ? 'auto_increment' : '', 'l' => preg_match('/\((\d+)\)/', (string)$r['type'], $m) ? (int)$m[1] : null, 'u' => $r['notnull'] ? 'NO' : 'YES'],
+				$this->sqliteColumns($table)),
 		};
 
 		$cols = [];
 		foreach ($rows as $r) $cols[(string)$r['n']] = self::columnInfo($r);
-		return self::$columnCache[$key] = $cols;
+		return self::$columnCache[$this->no][$key] = $cols;
+	}
+
+	/**
+	 * SQL Server: a table of the same name may exist in several schemas – the one a statement without schema means (OBJECT_ID resolves it
+	 * the same way); all of them only when the server does not say.
+	 */
+	private function sqlsrvColumns(string $table): array
+	{
+		$sql = "SELECT c.COLUMN_NAME AS n, c.DATA_TYPE AS t,
+			CASE WHEN COLUMNPROPERTY(OBJECT_ID(QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)), c.COLUMN_NAME, 'IsIdentity') = 1 THEN 'auto_increment' ELSE '' END AS x,
+			c.CHARACTER_MAXIMUM_LENGTH AS l, c.IS_NULLABLE AS u
+			FROM INFORMATION_SCHEMA.COLUMNS c WHERE c.TABLE_NAME = ?";
+		return $this->all($sql . " AND OBJECT_ID(QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)) = OBJECT_ID(QUOTENAME(?)) ORDER BY c.ORDINAL_POSITION", [$table, $table])
+			?: $this->all($sql . ' ORDER BY c.ORDINAL_POSITION', [$table]);
+	}
+
+	/** SQLite: table_info + auto – only a single INTEGER key numbers itself, not part of a key of several columns nor a table WITHOUT ROWID. */
+	private function sqliteColumns(string $table): array
+	{
+		$rows = $this->all('PRAGMA table_info(' . self::word($table) . ')');
+		$keys = array_filter($rows, static fn(array $r): bool => (int)$r['pk'] > 0);
+		$one = count($keys) === 1 && strtolower(trim((string)reset($keys)['type'])) === 'integer'
+			&& preg_match('/\bWITHOUT\s+ROWID\b[^)]*$/i', (string)$this->value("SELECT sql FROM sqlite_master WHERE type = 'table' AND LOWER(name) = LOWER(?)", [$table])) !== 1;
+		foreach ($rows as $i => $r) $rows[$i]['auto'] = $one && (int)$r['pk'] > 0;
+		return $rows;
 	}
 
 	/** One entry of columns(): row with n (name), t (type), x (auto_increment), l (length). */
@@ -613,7 +690,7 @@ final class NuDB
 	{
 		if ($this->type !== 'mysql') return;
 		$want = [];
-		foreach ($tables as $t) if (!isset(self::$columnCache[strtolower((string)$t)])) $want[strtolower((string)$t)] = (string)$t;
+		foreach ($tables as $t) if (!isset(self::$columnCache[$this->no][strtolower((string)$t)])) $want[strtolower((string)$t)] = (string)$t;
 		if (count($want) < 3) return;
 		foreach (array_chunk($want, 500, true) as $chunk) {
 			$found = [];
@@ -625,7 +702,7 @@ final class NuDB
 			foreach ($chunk as $key => $t) {
 				$hit = $found[$t] ?? null;
 				if ($hit === null) foreach ($found as $name => $c) if (strtolower((string)$name) === $key) { $hit = $c; break; }
-				if ($hit !== null) self::$columnCache[$key] = $hit;
+				if ($hit !== null) self::$columnCache[$this->no][$key] = $hit;
 			}
 		}
 	}
@@ -706,6 +783,16 @@ final class NuDB
 	{
 		$n = self::ident($name);
 		return $this->type === 'sqlsrv' ? "[$n]" : "`$n`";
+	}
+
+	/** Bytes of a column's value as text (for SUM: a large integer). $type: data type from columns(). */
+	public function byteLength(string $column, string $type = ''): string
+	{
+		return match ($this->type) {
+			'sqlsrv' => "CAST(DATALENGTH($column) AS BIGINT)" . (in_array(strtolower($type), ['nchar', 'nvarchar', 'ntext'], true) ? ' / 2' : ''),
+			'sqlite' => "LENGTH(CAST($column AS BLOB))",
+			default  => "OCTET_LENGTH($column)",
+		};
 	}
 
 	/** Savepoints: one statement each. */

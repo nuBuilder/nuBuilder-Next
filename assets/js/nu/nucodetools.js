@@ -687,10 +687,10 @@
 			btn.setAttribute('aria-expanded', 'true');
 			document.addEventListener('pointerdown', outside, true);
 			function items() {
-				var q = search.value.trim().toLowerCase();
-				if (tab === 'sn') return snippets.filter(function (x) { return !q || (x[0] + ' ' + (x[1] || '')).toLowerCase().indexOf(q) >= 0; });
+				var q = NuUtil.fold(search.value.trim());
+				if (tab === 'sn') return snippets.filter(function (x) { return !q || NuUtil.fold(x[0] + ' ' + (x[1] || '')).indexOf(q) >= 0; });
 				if (!data) return [];
-				var a = data.items.filter(function (it) { return (!group || it.g === group) && (!q || (it.n + ' ' + it.s + ' ' + it.d).toLowerCase().indexOf(q) >= 0); });
+				var a = data.items.filter(function (it) { return (!group || it.g === group) && (!q || NuUtil.fold(it.n + ' ' + it.s + ' ' + it.d).indexOf(q) >= 0); });
 				if (q) a.sort(function (x, y) {                                                      // names starting with the text first
 					var sx = x.short.toLowerCase().indexOf(q) === 0 ? 0 : (x.n.toLowerCase().indexOf(q) >= 0 ? 1 : 2), sy = y.short.toLowerCase().indexOf(q) === 0 ? 0 : (y.n.toLowerCase().indexOf(q) >= 0 ? 1 : 2);
 					return sx - sy || x.n.localeCompare(y.n);

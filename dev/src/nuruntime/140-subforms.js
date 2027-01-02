@@ -2,6 +2,7 @@
 	api('nuSubformObject', function (sf) {
 		// '' (or nothing) = the main form, as nuBuilder Forte (id nuBuilder4EditForm, one row)
 		if (sf === '' || sf === undefined || sf === null) return nuFORM.subform('');
+		needRows(sf);
 		var info = (N.subforms || {})[sf] || {fields: []};
 		var o = {id: sf, foreign_key: info.foreign_key, primary_key: info.primary_key, object_id: info.object_id, table: info.table,
 			fields: ['ID'].concat(info.fields).concat(['nuDelete']), rows: [], deleted: [], edited: [], columns: [], chartData: null, chartDataPivot: null};
@@ -19,6 +20,8 @@
 		});
 		return o;
 	});
+
+	$(document).on('click', '.nuSfRetry', function () { window.location.reload(); });      // its rows could not be read
 
 	// nuBuilder Forte's nuAddRow(sub-form[, setFocus]): the blank last row becomes a row (a change on its first field – it gets its edit
 	// mark, its afterinsertrow event ran when it was drawn) and a new blank row follows; the focus goes to that new row (before,
@@ -58,6 +61,7 @@
 		var row = g(sf + nuPad3(n));
 		nuNextRunDeferred(row);
 		initSelects(row);
+		if (!window.nuOnEditorLoad) $(row).find('textarea.nuEditor').each(function () { nuInitTinyMCE(this.id); });
 		fitButtons(row);
 		growTexts(row);
 		fitSubforms();
@@ -71,7 +75,7 @@
 		return $('#' + p + field);
 	});
 	api('nuSubformRowId', function (el) { return $(el).closest('.nuSubformRow').attr('data-nu-primary-key'); });
-	api('nuSubformRowNumber', function (id) { var p = $('#' + id).attr('data-nu-prefix') || ''; return parseInt(p.slice(-3), 10); });
+	api('nuSubformRowNumber', function (id) { var p = $('#' + id).attr('data-nu-prefix') || ''; return rowAt(p).n; });
 	api('nuSubformColumnArray', function (sf, field, includeDeleted) {
 		var o = nuSubformObject(sf), c = o.fields.indexOf(field), a = [];
 		o.rows.forEach(function (r, i) { if (includeDeleted || !o.deleted[i]) a.push(r[c]); });

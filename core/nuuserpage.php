@@ -84,6 +84,7 @@ final class NuUserPage
 		}
 		// the role first: a refused one must not leave the rest of the page saved
 		if ($admRoleMay && $admRoleSel !== $admRoleCur && ($ae = NuAdmin::assignError($isNew ? '' : $id, $admRoleSel)) !== '') $errors['admin_role'] = $ae;
+		if (!$isNew && ($rev = NuRev::error('user', (string)$id)) !== '') $errors['rev'] = $rev;
 		// welcome e-mail edited in the preview: it must keep the set-password link when it had one
 		$wEdit = $welcome && nu_post('welcome_edit') === '1' && !NuWelcome::hasProcedure();
 		$wHtml = $wEdit ? str_replace("\r\n", "\n", (string)($_POST['welcome_html'] ?? '')) : '';
@@ -118,47 +119,68 @@ final class NuUserPage
 			if (!$newHash && $isNew) $newHash = NuAuth::hash(bin2hex(random_bytes(24)));   // welcome e-mail without password: unknown random one
 			if ($newHash) $row['sus_login_password'] = $newHash;
 
-			if ($isNew) {
-				$id  = nu_id();
-				$row = ['zzzzsys_user_id' => $id] + $row;
-				if ($source) {                                     // clone: carry over the fields this screen does not show
-					$row['sus_permission'] = $source['sus_permission'];
-					$row['sus_json']       = NuUserJson::forClone($source['sus_json'] ?? null);   // without login token, 2FA and password data
-				}
-				$db->insert('zzzzsys_user', $row);
-				if ($langVariant !== '' || $cloneId !== '') NuUserJson::set($id, 'NUNEXT_LANG_VARIANT', $langVariant);
-				if ($pw !== '') NuUserJson::passwordChanged($id, 'admin');   // not for the random one of a welcome e-mail
-				$ufDiff = NuUserFields::save($id, $ufNew);
-				foreach (NuUserAccess::save($id, $v['sus_zzzzsys_access_id'], $xaSel) as $xc => $xd) $ufDiff['access_extra:' . $xc] = $xd;
-				NuLog::write('user_created', 'zzzzsys_user', $id, ['fields' => NuLog::diff([], array_diff_key($row, ['sus_login_password' => 1])) + $ufDiff]);
-				NuUserJson::stamp($id, true, 'form');
-				if ($permItems) NuPermission::setUser($id, $permSel);
-				$pa = array_values(array_intersect_key(array_column($permItems, 'pme_ident', 'zzzzsys_permission_item_id'), array_flip($permSel)));
-				if ($pa) NuLog::write('user_permissions', 'zzzzsys_user', $id, ['login' => $v['sus_login_name'], 'added' => $pa, 'removed' => []]);
-				nu_flash('success', t('user_created', $v['sus_login_name']));
-				if ($admRoleMay && $admRoleSel !== '' && ($ae = NuAdmin::assign($id, $admRoleSel)) !== '') nu_flash('warning', t('adm_role_field') . ': ' . $ae);
-			} else {
-				$db->update('zzzzsys_user', $row, 'zzzzsys_user_id', $id);   // sus_permission / sus_json stay untouched
-				if ($newHash) NuUserJson::passwordChanged($id, $id === $me['id'] ? 'user' : 'admin');
-				$changes = NuLog::diff($existing, array_diff_key($row, ['sus_login_password' => 1]));
-				if ($langVariant !== $langVariantOld && NuUserJson::set($id, 'NUNEXT_LANG_VARIANT', $langVariant)) $changes['language_variant'] = [$langVariantOld, $langVariant];
-				if ($newHash) $changes['sus_login_password'] = ['…', '(' . t('log_new_password') . ')'];
-				$changes += NuUserFields::save($id, $ufNew);            // custom fields: "field:<code>" in the log
-				if (isset($_POST['xa_sent']) || $v['sus_zzzzsys_access_id'] !== (string)$existing['sus_zzzzsys_access_id']) {   // additional levels
-					foreach (NuUserAccess::save($id, $v['sus_zzzzsys_access_id'], $xaSel) as $xc => $xd) $changes['access_extra:' . $xc] = $xd;
-				}
-				if ($changes) NuLog::write('user_updated', 'zzzzsys_user', $id, ['fields' => $changes]);
-				$permChanged = false;
-				if ($permItems && isset($_POST['perm_sent'])) {
-					[$pa, $pr] = NuPermission::setUser($id, $permSel);
-					if ($pa || $pr) NuLog::write('user_permissions', 'zzzzsys_user', $id, ['login' => $v['sus_login_name'], 'added' => $pa, 'removed' => $pr]);
-					$permChanged = (bool)($pa || $pr);
-				}
-				if ($changes || $permChanged) NuUserJson::stamp($id, false, 'form');   // created / last changed stamps
-				if ($newHash && $id === $me['id']) NuAuth::refreshFingerprint($newHash);
-				if ($admRoleMay && $admRoleSel !== $admRoleCur && ($ae = NuAdmin::assign($id, $admRoleSel)) !== '') nu_flash('warning', t('adm_role_field') . ': ' . $ae);
-				nu_flash('success', t('saved'));
+			// the tables first (they may be made here), then everything in one step: an error in between leaves no half saved user
+			NuSchema::ensure();
+			NuPermission::ensureTables();
+			if ($ufNew) NuUserFields::ensureExt();
+			if ($admRoleMay) NuAdmin::ensure();
+			$notes = [];
+			$wasNew = $isNew;
+			$oldId = $id;
+			try {
+				$db->transaction(static function (NuDB $db) use (&$id, &$row, &$notes, $isNew, $source, $langVariant, $langVariantOld, $cloneId, $pw, $newHash, $ufNew, $v, $xaSel, $permItems, $permSel,
+					$admRoleMay, $admRoleSel, $admRoleCur, $me, $existing): void {
+					if ($isNew) {
+						$id  = nu_id();
+						$row = ['zzzzsys_user_id' => $id] + $row;
+						if ($source) {                                     // clone: carry over the fields this screen does not show
+							$row['sus_permission'] = $source['sus_permission'];
+							$row['sus_json']       = NuUserJson::forClone($source['sus_json'] ?? null);   // without login token, 2FA and password data
+						}
+						$db->insert('zzzzsys_user', $row);
+						if ($langVariant !== '' || $cloneId !== '') NuUserJson::set($id, 'NUNEXT_LANG_VARIANT', $langVariant);
+						if ($pw !== '') NuUserJson::passwordChanged($id, 'admin');   // not for the random one of a welcome e-mail
+						$ufDiff = NuUserFields::save($id, $ufNew);
+						foreach (NuUserAccess::save($id, $v['sus_zzzzsys_access_id'], $xaSel) as $xc => $xd) $ufDiff['access_extra:' . $xc] = $xd;
+						NuLog::write('user_created', 'zzzzsys_user', $id, ['fields' => NuLog::diff([], array_diff_key($row, ['sus_login_password' => 1])) + $ufDiff]);
+						NuUserJson::stamp($id, true, 'form');
+						if ($permItems) NuPermission::setUser($id, $permSel);
+						$pa = array_values(array_intersect_key(array_column($permItems, 'pme_ident', 'zzzzsys_permission_item_id'), array_flip($permSel)));
+						if ($pa) NuLog::write('user_permissions', 'zzzzsys_user', $id, ['login' => $v['sus_login_name'], 'added' => $pa, 'removed' => []]);
+						$notes[] = ['success', t('user_created', $v['sus_login_name'])];
+						if ($admRoleMay && $admRoleSel !== '' && ($ae = NuAdmin::assign($id, $admRoleSel)) !== '') throw new RuntimeException(t('adm_role_field') . ': ' . $ae);
+					} else {
+						$db->update('zzzzsys_user', $row, 'zzzzsys_user_id', $id);   // sus_permission / sus_json stay untouched
+						if ($newHash) NuUserJson::passwordChanged($id, $id === $me['id'] ? 'user' : 'admin');
+						$changes = NuLog::diff($existing, array_diff_key($row, ['sus_login_password' => 1]));
+						if ($langVariant !== $langVariantOld && NuUserJson::set($id, 'NUNEXT_LANG_VARIANT', $langVariant)) $changes['language_variant'] = [$langVariantOld, $langVariant];
+						if ($newHash) $changes['sus_login_password'] = ['…', '(' . t('log_new_password') . ')'];
+						$changes += NuUserFields::save($id, $ufNew);            // custom fields: "field:<code>" in the log
+						if (isset($_POST['xa_sent']) || $v['sus_zzzzsys_access_id'] !== (string)$existing['sus_zzzzsys_access_id']) {   // additional levels
+							foreach (NuUserAccess::save($id, $v['sus_zzzzsys_access_id'], $xaSel) as $xc => $xd) $changes['access_extra:' . $xc] = $xd;
+						}
+						if ($changes) NuLog::write('user_updated', 'zzzzsys_user', $id, ['fields' => $changes]);
+						$permChanged = false;
+						if ($permItems && isset($_POST['perm_sent'])) {
+							[$pa, $pr] = NuPermission::setUser($id, $permSel);
+							if ($pa || $pr) NuLog::write('user_permissions', 'zzzzsys_user', $id, ['login' => $v['sus_login_name'], 'added' => $pa, 'removed' => $pr]);
+							$permChanged = (bool)($pa || $pr);
+						}
+						if ($changes || $permChanged) NuUserJson::stamp($id, false, 'form');   // created / last changed stamps
+						if ($admRoleMay && $admRoleSel !== $admRoleCur && ($ae = NuAdmin::assign($id, $admRoleSel)) !== '') throw new RuntimeException(t('adm_role_field') . ': ' . $ae);
+						$notes[] = ['success', t('saved')];
+					}
+				});
+			} catch (Throwable $e) {
+				error_log('nuBuilder Next user form: ' . $e->getMessage());
+				self::undo($db, $wasNew, $id, $existing, $row);
+				$id = $oldId;
+				$errors['save'] = t('user_err_save') . ($e instanceof RuntimeException && !$e instanceof PDOException ? ' ' . $e->getMessage() : '');
+				nu_flash('danger', $errors['save']);
+				return compact('v', 'errors', 'langVariant', 'admRoleSel', 'welcome', 'permSel', 'xaSel', 'ufVals', 'ufErr');
 			}
+			foreach ($notes as [$type, $text2]) nu_flash($type, $text2);
+			if (!$isNew && $newHash && $id === $me['id']) NuAuth::refreshFingerprint($newHash);
 			if ($welcome) {                                        // after the save, like nuBuilder's After Save
 				$saved = $db->one('SELECT * FROM zzzzsys_user WHERE zzzzsys_user_id = ?', [$id]);
 				if ($saved && $wEdit) {                            // the e-mail edited in the preview; cc / bcc of the chosen template, as previewed
@@ -172,6 +194,25 @@ final class NuUserPage
 			nu_redirect(nu_url('user', ['id' => $id, 'tab' => nu_post('tab') === 'perm' ? 'perm' : null]));   // stays on the tab it was saved from
 		}
 		return compact('v', 'errors', 'langVariant', 'admRoleSel', 'welcome', 'permSel', 'xaSel', 'ufVals', 'ufErr');
+	}
+
+	/**
+	 * nuBuilder Forte's zzzzsys_user may be a MyISAM table, which takes no part in a rollback: a new user is removed, an existing one gets the
+	 * row it had – only while the row holds what was written here. The other tables were rolled back.
+	 */
+	private static function undo(NuDB $db, bool $isNew, string $id, mixed $existing, array $row): void
+	{
+		try {
+			if ($isNew) $db->run('DELETE FROM zzzzsys_user WHERE zzzzsys_user_id = ?', [$id]);
+			elseif (is_array($existing) && $existing) {
+				$now = $db->one('SELECT * FROM zzzzsys_user WHERE zzzzsys_user_id = ?', [$id]) ?? [];
+				$same = static fn(array $x): bool => !array_filter($row, static fn($v, $k) => !in_array($k, ['sus_expires_on', 'zzzzsys_user_id'], true) && (string)($x[$k] ?? '') !== (string)$v, ARRAY_FILTER_USE_BOTH);
+				if ($same($existing) || !$same($now)) return;                                 // nothing written, or rolled back already
+				$cols = array_intersect_key($existing, $db->columns('zzzzsys_user'));
+				unset($cols['zzzzsys_user_id']);
+				$db->update('zzzzsys_user', $cols, 'zzzzsys_user_id', $id);
+			}
+		} catch (Throwable $ig) { error_log('nuBuilder Next user form, undo: ' . $ig->getMessage()); }
 	}
 
 	/** Checks of the login name, the code, the full name and the access level (restricted admins: not their own level, no admin-equivalent one). */

@@ -55,11 +55,12 @@
 	dlg.addEventListener('show.bs.modal', function () {
 		var b = browser();
 		NuUtil.get(dlg.getAttribute('data-url')).then(function (d) {
-			sections = (d && d.ok ? d.sections : []).concat([b]);
+			if (!d || !d.ok || !d.sections) throw new Error('no data');
+			sections = d.sections.concat([b]);
 			draw(sections);
 		}).catch(function () {
-			sections = [b];
-			draw(sections);
+			sections = [{title: T.error || 'Error', rows: []}, b];          // also in the copied text: this is not everything
+			draw([b]);
 			body.insertBefore(el('div', 'alert alert-warning py-2', T.error || 'Error'), body.firstChild);
 		});
 	});

@@ -376,12 +376,12 @@ final class NuAiProvider
 
 	// ================================================================= usage
 
-	/** Tokens (in + out) of a configuration in the current month. */
-	public static function monthTokens(string $id): int
+	/** Tokens (in + out) of a configuration in the current month; null = the usage cannot be read (that is not "nothing used"). */
+	public static function monthTokens(string $id): ?int
 	{
 		try {
 			return (int)nu_db()->value('SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ' . self::CALL . ' WHERE provider_id = ? AND created_at >= ?', [$id, date('Y-m-01 00:00:00')]);
-		} catch (Throwable) { return 0; }
+		} catch (Throwable $e) { error_log('nuBuilder Next AI usage: ' . $e->getMessage()); return null; }
 	}
 
 	/** @return array{calls: int, tokens_in: int, tokens_out: int, errors: int} of the current month */
@@ -427,7 +427,9 @@ final class NuAiProvider
 		$messages = array_values(array_filter($messages, static fn($m) => is_array($m) && trim((string)($m[1] ?? '')) !== ''));
 		if (!$messages || $messages[0][0] !== 'user') return $fail(t('aip_err_empty'));
 		if (array_sum(array_map(static fn($m) => strlen((string)$m[1]), $messages)) > self::MAX_PROMPT) return $fail(t('aip_err_too_long'));
-		if ($d['month_limit'] > 0 && self::monthTokens($id) >= $d['month_limit']) return $fail(t('aip_err_limit', number_format($d['month_limit'], 0, '.', "'")));
+		$used = $d['month_limit'] > 0 ? self::monthTokens($id) : 0;
+		if ($used === null) return $fail(t('aip_err_usage'));
+		if ($d['month_limit'] > 0 && $used >= $d['month_limit']) return $fail(t('aip_err_limit', number_format($d['month_limit'], 0, '.', "'")));
 		$ak = self::apiKey($d);
 		if ($ak === null) return $fail(t('aip_err_locked'));
 		if ($ak === '' && $d['api_key'] !== '' && !str_starts_with($d['api_key'], 'pw:')) return $fail(t('aip_err_key'));

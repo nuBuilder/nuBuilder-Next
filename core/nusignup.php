@@ -258,14 +258,24 @@ final class NuSignup
 		}
 		$id = nu_id();
 		$days = self::settings()['expire_days'];
-		$db->insert('zzzzsys_user', ['zzzzsys_user_id' => $id, 'sus_login_name' => $login, 'sus_email' => $email, 'sus_name' => (string)$r['name'], 'sus_zzzzsys_access_id' => $access,
-			'sus_login_password' => (string)$r['pw_hash'], 'sus_change_password' => '0', 'sus_language' => (string)$r['lang'] !== '' ? (string)$r['lang'] : null]
-			+ ($days > 0 ? ['sus_expires_on' => $db->datetime(date('Y-m-d', time() + $days * 86400))] : []));
-		$def = array_filter(NuUserFields::defaults(['sus_login_name' => $login, 'sus_email' => $email, 'sus_name' => (string)$r['name']]), static fn($x) => (string)$x !== '');
-		NuUserFields::save($id, array_filter($vals, static fn($x) => $x !== '') + $def);
-		NuUserJson::stamp($id, true, 'signup');
-		NuUserJson::passwordChanged($id, 'signup');
-		$db->update(self::T, ['status' => 'done', 'user_id' => $id, 'pw_hash' => null, 'decided_at' => date('Y-m-d H:i:s')], 'zzzzsys_nunext_signup_id', (string)$r['zzzzsys_nunext_signup_id']);
+		NuSchema::ensure();
+		// account, its data and the request in one step: a request that is still open has no account
+		try {
+			$db->transaction(static function (NuDB $db) use ($id, $days, $login, $email, $access, $vals, $r): void {
+				$db->insert('zzzzsys_user', ['zzzzsys_user_id' => $id, 'sus_login_name' => $login, 'sus_email' => $email, 'sus_name' => (string)$r['name'], 'sus_zzzzsys_access_id' => $access,
+					'sus_login_password' => (string)$r['pw_hash'], 'sus_change_password' => '0', 'sus_language' => (string)$r['lang'] !== '' ? (string)$r['lang'] : null]
+					+ ($days > 0 ? ['sus_expires_on' => $db->datetime(date('Y-m-d', time() + $days * 86400))] : []));
+				$def = array_filter(NuUserFields::defaults(['sus_login_name' => $login, 'sus_email' => $email, 'sus_name' => (string)$r['name']]), static fn($x) => (string)$x !== '');
+				NuUserFields::save($id, array_filter($vals, static fn($x) => $x !== '') + $def);
+				NuUserJson::stamp($id, true, 'signup');
+				NuUserJson::passwordChanged($id, 'signup');
+				$db->update(self::T, ['status' => 'done', 'user_id' => $id, 'pw_hash' => null, 'decided_at' => date('Y-m-d H:i:s')], 'zzzzsys_nunext_signup_id', (string)$r['zzzzsys_nunext_signup_id']);
+			});
+		} catch (Throwable $e) {
+			// nuBuilder Forte's user table may be MyISAM, which is not rolled back
+			try { $db->run('DELETE FROM zzzzsys_user WHERE zzzzsys_user_id = ?', [$id]); } catch (Throwable $ig) { nu_ignored($ig, 'registration, undo'); }
+			throw $e;
+		}
 		NuLog::write('signup_created', 'zzzzsys_user', $id, ['login' => $login, 'access' => (string)(NuAcl::level($access)['sal_code'] ?? $access)]);
 		return $login;
 	}
@@ -311,7 +321,7 @@ final class NuSignup
 		if (!self::canDecide()) return t('err_forbidden');
 		$db = nu_db();
 		$by = mb_substr(NuAuth::actor(''), 0, 50);
-		if ($db->run('UPDATE ' . self::T . " SET status = 'busy', decided_by = ? WHERE zzzzsys_nunext_signup_id = ? AND status = 'waiting'", [$by, $id])->rowCount() !== 1) return t('su_err_decided');
+		if ($db->run('UPDATE ' . self::T . " SET status = 'busy', decided_by = ?, decided_at = ? WHERE zzzzsys_nunext_signup_id = ? AND status = 'waiting'", [$by, date('Y-m-d H:i:s'), $id])->rowCount() !== 1) return t('su_err_decided');
 		$r = (array)$db->one('SELECT * FROM ' . self::T . ' WHERE zzzzsys_nunext_signup_id = ?', [$id]);
 		$login = '';
 		if ($approve) {
@@ -319,7 +329,7 @@ final class NuSignup
 				if (self::userOf((string)$r['email'])) throw new RuntimeException(t('su_err_exists'));
 				$login = self::create($r);
 			} catch (Throwable $e) {
-				$db->run('UPDATE ' . self::T . " SET status = 'waiting', decided_by = NULL WHERE zzzzsys_nunext_signup_id = ? AND status = 'busy'", [$id]);
+				$db->run('UPDATE ' . self::T . " SET status = 'waiting', decided_by = NULL, decided_at = NULL WHERE zzzzsys_nunext_signup_id = ? AND status = 'busy'", [$id]);
 				if (!$e instanceof RuntimeException) error_log('nuBuilder Next registration: ' . $e->getMessage());
 				return $e instanceof RuntimeException ? $e->getMessage() : t('err_unexpected');
 			}
@@ -334,6 +344,23 @@ final class NuSignup
 			else self::mail((string)$r['email'], (string)$r['name'], 'su_no', [], '', '', $comment);
 		});
 		return '';
+	}
+
+	/** Requests whose confirmation or approval was interrupted (an hour ago or more): done when the account is there, else open again. */
+	public static function recover(): int
+	{
+		$db = nu_db();
+		$n = 0;
+		foreach ($db->all('SELECT * FROM ' . self::T . " WHERE status = 'busy' AND COALESCE(decided_at, confirmed_at, created_at) < ?", [date('Y-m-d H:i:s', time() - 3600)]) as $r) {
+			$u = self::userOf((string)$r['email']);
+			$byHand = (string)($r['decided_by'] ?? '') !== '';                  // an approval; else the visitor's own confirmation
+			$set = $u ? ['status' => 'done', 'user_id' => (string)$u['zzzzsys_user_id'], 'pw_hash' => null] : ($byHand
+				? ['status' => 'waiting', 'decided_by' => null, 'decided_at' => null] : ['status' => 'mail', 'created_at' => date('Y-m-d H:i:s')]);
+			$db->update(self::T, $set, 'zzzzsys_nunext_signup_id', (string)$r['zzzzsys_nunext_signup_id']);
+			NuLog::write('signup_recovered', self::T, (string)$r['zzzzsys_nunext_signup_id'], ['email' => (string)$r['email'], 'status' => $set['status']]);
+			$n++;
+		}
+		return $n;
 	}
 
 	/** Requests of the page: waiting first, then the newest ("known" = an address that had an account: not shown). */
@@ -390,7 +417,8 @@ final class NuSignup
 		$db = nu_db();
 		if (!$db->tableExists(self::T)) return 0;
 		$old = date('Y-m-d H:i:s', time() - self::KEEP_DAYS * 86400);
-		return $db->run('DELETE FROM ' . self::T . " WHERE (status IN ('mail', 'known', 'busy') AND created_at < ?) OR (status IN ('done', 'rejected') AND created_at < ?)",
+		self::recover();
+		return $db->run('DELETE FROM ' . self::T . " WHERE (status IN ('mail', 'known') AND created_at < ?) OR (status IN ('done', 'rejected') AND created_at < ?)",
 			[date('Y-m-d H:i:s', time() - 172800), $old])->rowCount() + $db->run('DELETE FROM ' . self::I . ' WHERE expires_at < ?', [$old])->rowCount();
 	}
 }

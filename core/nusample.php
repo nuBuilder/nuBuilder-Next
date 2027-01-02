@@ -85,6 +85,8 @@ final class NuSample
 		'zzzzsys_format' => 'zzzzsys_format_id', 'zzzzsys_file' => 'zzzzsys_file_id', 'zzzzsys_form' => 'zzzzsys_form_id',
 	];
 
+	/** Key of this sample in the list of what samples made (NuSampleOwn). */
+	private const OWN = 'sales';
 	/** Data tables, in creation order (removed in reverse). */
 	private const TABLES = ['sample_customer', 'sample_product', 'sample_order', 'sample_order_item', 'sample_all', 'sample_all_line'];
 	/** Link columns of the sample tables (sub-forms, lookups) – indexed. */
@@ -125,7 +127,7 @@ final class NuSample
 		foreach (['zzzzsys_user' => 'users', 'zzzzsys_access' => 'access', 'zzzzsys_form' => 'forms', 'zzzzsys_object' => 'objects', 'zzzzsys_php' => 'php', 'zzzzsys_format' => 'formats'] as $t => $k) {
 			$counts[$k] = $db->tableExists($t) ? (int)$db->value('SELECT COUNT(*) FROM ' . $t . ' WHERE ' . self::condition($t)) : 0;
 		}
-		$tables = array_values(array_filter(self::TABLES, static fn($t) => $db->tableExists($t)));
+		$tables = self::ownTables((bool)$form || array_sum($counts) > 0);
 		return [
 			'installed' => (bool)$form, 'version' => (int)($info['version'] ?? 0), 'current' => self::VERSION,
 			'when' => (string)($info['installed'] ?? ''), 'counts' => $counts, 'tables' => $tables,
@@ -156,8 +158,8 @@ final class NuSample
 		nu_time_limit(300);
 		$db = nu_db();
 		$st = self::status();
+		NuSampleOwn::foreign(array_flip(self::TABLES), $st['tables']);          // somebody else's table: nothing is removed
 		if ($st['installed'] || $st['leftovers']) self::remove(true);
-		foreach (self::TABLES as $t) if ($db->tableExists($t)) throw new RuntimeException(t('smp_err_table_exists', $t));
 		NuFile::ensureTable();                                   // older nuBuilder Next install scripts did not create these
 		NuFormat::ensureTable();
 		NuPermission::ensureTables();
@@ -167,8 +169,10 @@ final class NuSample
 
 		$def = self::definition();
 		$created = [];
+		NuSampleOwn::add(self::OWN);
 		try {
 			foreach ($def['tables'] as $name => $spec) {               // DDL outside the transaction (MySQL commits it anyway)
+				NuSampleOwn::add(self::OWN, 'tables', $name);
 				NuDDL::createTable($name, $name . '_id', $spec['columns'], !empty($spec['audit']));
 				$created[] = $name;
 			}
@@ -184,7 +188,7 @@ final class NuSample
 			});
 		} catch (Throwable $e) {
 			foreach (array_reverse($created) as $t) { try { NuDDL::dropTable($t); } catch (Throwable $ig) { nu_ignored($ig); } }
-			try { self::deleteRows(); } catch (Throwable $ig) { nu_ignored($ig); }
+			try { self::deleteRows(); NuSampleOwn::forget(self::OWN); } catch (Throwable $ig) { nu_ignored($ig); }
 			throw $e;
 		}
 		NuLog::write('sample_installed', 'sample', '', ['version' => self::VERSION]);
@@ -195,12 +199,10 @@ final class NuSample
 	{
 		if (!$forRefresh && ($b = self::blockingUsers())) throw new RuntimeException(t('smp_err_blocking', implode(', ', $b)));
 		$db = nu_db();
-		$known = self::status();
+		$own = self::status()['tables'];                        // only what the sample made – a stranger's table called sample_customer stays
 		self::deleteRows();
-		// own tables only when the sample set was installed (a stranger's table called sample_customer is never dropped)
-		if ($known['installed'] || $known['leftovers']) {
-			foreach (array_reverse(self::TABLES) as $t) if ($db->tableExists($t) && self::looksLikeOurs($t)) NuDDL::dropTable($t);
-		}
+		foreach (array_reverse($own) as $t) if ($db->tableExists($t)) NuDDL::dropTable($t);
+		NuSampleOwn::forget(self::OWN);
 		if (!$forRefresh) NuLog::write('sample_removed', 'sample');
 	}
 
@@ -243,10 +245,12 @@ final class NuSample
 		return '(' . $c . ')';
 	}
 
-	/** The table has the primary key the sample set gives it. */
-	private static function looksLikeOurs(string $t): bool
+	/** The tables the sample set made (NuSampleOwn). @param bool $there its rows are in the database @return list<string> */
+	private static function ownTables(bool $there): array
 	{
-		return isset(nu_db()->columns($t)[$t . '_id']);
+		$db = nu_db();
+		foreach (self::TABLES as $t) if ($db->tableExists($t)) return NuSampleOwn::tables(self::OWN, self::definition()['tables'], $there);
+		return [];
 	}
 
 	private static function password(): string

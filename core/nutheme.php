@@ -427,18 +427,33 @@ final class NuTheme
 		exit;
 	}
 
-	/** Contrast warnings: [text key of the pair, ratio, mode] for pairs below 4.5 : 1 (3 : 1 for buttons). */
+	/** A contrast of 4.5 : 1 or more is easy to read (WCAG, text of normal size). */
+	public const READABLE = 4.5;
+
+	/**
+	 * Pairs that are hard to read (below 4.5 : 1): [text key, background key, ratio, light | dark, key to change, its colour that is just readable].
+	 * Without an own text colour the text on the accent and on form buttons is black or white, as NuBranding::onColor() picks it; there a
+	 * slightly darker (or lighter) background is offered, elsewhere another shade of the text.
+	 * @return list<array{0: string, 1: string, 2: float, 3: string, 4: string, 5: string}>
+	 */
 	public static function warnings(array $v, array $d): array
 	{
-		$pairs = [['text', 'page_bg', 4.5], ['text', 'surface', 4.5], ['btn_text', 'btn_bg', 4.5], ['fbtn_text', 'fbtn_bg', 3], ['nav_text', 'nav_bg', 4.5],
-			['th_text', 'th_bg', 4.5], ['input_text', 'input_bg', 4.5], ['label', 'surface', 4.5]];
+		$pairs = [['text', 'page_bg', 0], ['text', 'surface', 0], ['btn_text', 'btn_bg', 1], ['', 'accent', 1], ['fbtn_text', 'fbtn_bg', 1], ['nav_text', 'nav_bg', 0],
+			['th_text', 'th_bg', 0], ['input_text', 'input_bg', 0], ['label', 'surface', 0]];
 		$out = [];
-		foreach (['light' => $v, 'dark' => $d + $v] as $mode => $vals) {
-			foreach ($pairs as [$a, $b, $min]) {
-				if (empty($vals[$a]) || empty($vals[$b])) continue;
-				if ($mode === 'dark' && empty($d[$a]) && empty($d[$b])) continue;
-				$r = NuBranding::contrast($vals[$a], $vals[$b]);
-				if ($r < $min) $out[] = [$a, $b, round($r, 1), $mode];
+		// the two modes do not share colours; what a theme leaves open is nuBuilder Next's own page, card and text colour
+		$open = ['page_bg' => 1, 'surface' => 1, 'text' => 1];
+		foreach (['light' => [$v, self::DEFAULTS['v']], 'dark' => [$d, self::DEFAULTS['d']]] as $mode => [$own, $def]) {
+			$vals = array_filter($own) + array_intersect_key($def, $open);
+			foreach ($pairs as [$a, $b, $ground]) {
+				$bg = (string)($vals[$b] ?? '');
+				$tx = (string)($vals[$a] ?? '');
+				if ($bg !== '' && $tx === '' && in_array($b, ['accent', 'fbtn_bg'], true)) $tx = NuBranding::onColor($bg) === '#fff' ? '#ffffff' : '#000000';
+				if ($bg === '' || $tx === '' || (empty($own[$a]) && empty($own[$b]))) continue;
+				$r = NuBranding::contrast($tx, $bg);
+				if ($r >= self::READABLE) continue;
+				[$key, $from, $to] = $ground ? [$b, $bg, $tx] : [$a, $tx, $bg];        // what changes, and what it is read against
+				$out[] = [$a === '' ? 'text' : $a, $b, floor($r * 10) / 10, $mode, $key, NuBranding::readable($from, $to, self::READABLE, NuBranding::luminance($to) > .18 ? '#000000' : '#ffffff')];
 			}
 		}
 		return $out;

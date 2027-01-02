@@ -28,6 +28,8 @@ final class NuProcedure
 	 * nu_debug_result_added (after a Debug result). Like nuBuilder's eval(nuProcedure()): the procedure with that code, without
 	 * procedure rights or status, in the request's PHP context (its errors and JavaScript join the request). nu_after_save,
 	 * nu_before_browse and nu_after_delete are only reserved names, in nuBuilder too.
+	 * A check before something (nu_before_…, password policy) that cannot be read from the database is not taken for one that does not
+	 * exist: it stops with a message, so nothing is saved or deleted without the check.
 	 * @return bool false = the hook reported an error (nuDisplayError …) or set $error (text in NuPhp::$error)
 	 */
 	public static function hook(string $code, array $hash, array $vars = []): bool
@@ -37,8 +39,11 @@ final class NuProcedure
 		try {
 			if (!nu_db()->tableExists('zzzzsys_php')) return true;
 			$php = nu_db()->value('SELECT sph_php FROM zzzzsys_php WHERE sph_code = ?', [$code]);
-		} catch (Throwable) {
-			return true;
+		} catch (Throwable $e) {
+			error_log('nuBuilder Next hook ' . $code . ': ' . $e->getMessage());
+			if (!str_starts_with($code, 'nu_before_') && $code !== 'nu_check_password_policy') return true;
+			NuPhp::$error = t('proc_hook_unreadable', $code);
+			return false;
 		}
 		if ($php === null || trim((string)$php) === '') return true;
 		$running[$code] = true;

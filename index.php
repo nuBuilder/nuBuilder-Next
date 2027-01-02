@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+$nuStart = error_get_last();                                 // what PHP says about a form it has cut (NuPostData)
 require __DIR__ . '/core/nuapp.php';
 
 // nuBuilder's Font Awesome files: served without session (parallel, cacheable)
@@ -83,6 +84,7 @@ $routes = [
 	'ipaccess'    => [],   // IP access (pages/nuipaccess.php)
 	'externalapps' => [],  // External PHP programs (pages/nuexternalapps.php)
 	'sso'         => ['public' => true],   // single sign-on (pages/nusso.php: settings, start, return from the provider)
+	'alive'       => ['json' => true],                      // can an edit form be sent now? (pages/nualive.php)
 	'passkey'     => ['public' => true, 'json' => true],   // passkeys (pages/nupasskey.php): add, second factor, sign-in, confirmation
 	'pwpolicy'    => [],   // password policy (pages/nupwpolicy.php)
 	'reauth'      => [],
@@ -234,9 +236,21 @@ if (!is_string($p) || !isset($routes[$p])) {
 
 nu_clean_query($p);
 
+// a posted form is complete or refused: many fields come as one (nuapp.js), a form PHP has cut is not worked with
+if (nu_is_post()) {
+	NuPostData::unpack();
+	if (($nuCut = NuPostData::problem($nuStart)) !== '') {
+		if (nu_wants_json() || !empty($routes[$p]['json'])) nu_json(['ok' => false, 'error' => $nuCut, 'message' => $nuCut, 'errors' => [['message' => $nuCut, 'field' => '']]], 413);
+		http_response_code(413);
+		nu_fatal(t('post_cut_title'), $nuCut, true);
+	}
+}
+
 // page forms: a fetch / XHR of the page gets JSON answers (401 login, 400 csrf …) instead of HTML pages
 $pageJson = ($p === 'page' || $p === 'pageasset') && NuPage::wantsJson();
-if ($pageJson || (!empty($routes[$p]['json']) && empty($routes[$p]['public']))) nu_session_keep_cookie();
+// a background request: a JSON route, or a page's own script that asks for JSON (NuUtil.post – report designer, start page, dashboards …)
+$nuJson = !empty($routes[$p]['json']) || nu_wants_json();
+if ($pageJson || ($nuJson && empty($routes[$p]['public']))) nu_session_keep_cookie();
 if ($pageJson && nu_is_post()) {
 	$sent = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
 	if (!nu_csrf_valid($sent)) NuPage::fail(400, 'csrf', t('err_csrf'), t('err_csrf_hint'));
@@ -247,9 +261,9 @@ if ($p === 'upload' && nu_is_post() && !nu_csrf_valid($_POST['_csrf'] ?? ($_SERV
 	header('Content-Type: application/json; charset=utf-8');
 	exit(json_encode(['error' => t('err_csrf'), 'message' => t('err_csrf') . ' ' . t('err_csrf_hint')], JSON_UNESCAPED_UNICODE));
 }
-// a background request without a session (it ended meanwhile) carries an old form token: the answer below says "sign in again" (401)
-$gone = !empty($routes[$p]['json']) && empty($routes[$p]['public']) && nu_is_post() && !NuAuth::user();
-if (nu_is_post() && !$gone) nu_csrf_verify(!empty($routes[$p]['json']));
+// without a session (it ended meanwhile) it carries an old form token: the answer below says "sign in again" (401)
+$gone = $nuJson && empty($routes[$p]['public']) && nu_is_post() && !NuAuth::user();
+if (nu_is_post() && !$gone) nu_csrf_verify($nuJson);
 // Browsers post the lines of a <textarea> with CRLF; nuBuilder saves what its JavaScript reads (LF). Same line ends as nuBuilder,
 // so code, SQL and texts saved here are not changed by a save without a change (dev/tests/compat.js meta:sqlbuilder)
 if (nu_is_post()) array_walk_recursive($_POST, static function (&$v): void { if (is_string($v) && str_contains($v, "\r")) $v = str_replace(["\r\n", "\r"], "\n", $v); });
@@ -264,14 +278,13 @@ if (empty($routes[$p]['public'])) {
 	$user = NuAuth::user();
 	if (!$user) {
 		// back here after the login – for a form post or a background request: the page it came from
-		$next = nu_is_post() || !empty($routes[$p]['json']) || $pageJson ? NuAuth::nextFromReferer() : NuAuth::validNext('index.php?' . (string)($_SERVER['QUERY_STRING'] ?? ''));
+		$next = nu_is_post() || $nuJson || $pageJson ? NuAuth::nextFromReferer() : NuAuth::validNext('index.php?' . (string)($_SERVER['QUERY_STRING'] ?? ''));
 		if ($next !== null) NuAuth::setNext($next);
 		if (array_key_exists('redirect', $_GET) && !nu_is_post()) NuAuth::keepReturn((string)($_SERVER['HTTP_REFERER'] ?? ''));   // opened from another website: back there after the sign-in
 		if ($pageJson) NuPage::fail(401, 'login', t('login_session_timeout'), '', ['login' => NuAuth::loginUrl($next)]);
-		if (!empty($routes[$p]['json'])) {
-			http_response_code(401);
-			header('Content-Type: application/json');
-			exit(json_encode(['ok' => false, 'login' => NuAuth::loginUrl($next), 'errors' => [['message' => t('login_session_timeout') . ($p === 'formapi' ? ' ' . t('login_session_keep') : ''), 'field' => '']]]));
+		if ($nuJson) {
+			$nuGone = t('login_session_timeout') . (nu_is_post() ? ' ' . t('login_session_keep') : '');
+			nu_json(['ok' => false, 'login' => NuAuth::loginUrl($next), 'error' => $nuGone, 'message' => $nuGone, 'errors' => [['message' => $nuGone, 'field' => '']]], 401);
 		}
 		nu_redirect(NuAuth::loginUrl($next));
 	}

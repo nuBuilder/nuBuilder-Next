@@ -37,7 +37,7 @@ function nu_head(string $title, string $extraHead = ''): void
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<?php if (session_status() === PHP_SESSION_ACTIVE): // the form token for page scripts (assets/js/nuutil.js NuUtil.csrf) ?><meta name="nu-csrf" content="<?= h(nu_csrf_token()) ?>"><?php endif; ?>
+	<?php if (session_status() === PHP_SESSION_ACTIVE): // the form token for page scripts (assets/js/nuutil.js NuUtil.csrf) ?><meta name="nu-csrf" content="<?= h(nu_csrf_token()) ?>" data-user="<?= h((string)(NuAuth::user()['id'] ?? '')) ?>"><?php endif; ?>
 	<title><?= $env !== '' ? '[' . h($env) . '] ' : '' ?><?= h($title) ?> · <?= h(nu_app_title()) ?></title>
 	<script src="<?= nu_asset('assets/js/nutheme.js') ?>"></script>
 	<link rel="stylesheet" href="<?= nu_asset(NU_BS . (nu_lang_rtl() ? '/css/bootstrap.rtl.min.css' : '/css/bootstrap.min.css')) ?>">
@@ -106,7 +106,7 @@ function nu_theme_menu(string $btnClass = 'btn btn-sm btn-outline-secondary', st
 			<li><form method="post" action="<?= h(nu_url('themes')) ?>" class="m-0"><?= nu_csrf_field() ?><input type="hidden" name="action"
 				value="pick"><input type="hidden" name="theme" value="<?= h((string)$tid) ?>"><input type="hidden" name="back"
 				value="<?= h('index.php?' . nu_return_query()) ?>">
-				<button class="dropdown-item<?= $pick === (string)$tid ? ' active' : '' ?>" type="submit"
+				<button class="dropdown-item<?= $pick === (string)$tid ? ' active' : '' ?>" type="submit" aria-pressed="<?= $pick === (string)$tid ? 'true' : 'false' ?>"
 					data-nu-theme-pick="<?= h((string)$tid) ?>"><i class="bi bi-brush me-2"></i><?= h($tname) ?></button></form></li>
 			<?php endforeach; endif; ?>
 		</ul>
@@ -447,7 +447,7 @@ function nu_sidebar(): void
 		. '<span class="nuSbTitle"><i class="bi bi-compass" aria-hidden="true"></i><span class="nuSbText">' . h(t('sb_title')) . '</span></span>'
 		// pin: keep it open next to the page – the button is shown from 992 px only (CSS), the state is the user's (POST action pin)
 		. '<button type="button" class="nuSbPin" id="nuSbPin" data-url="' . h(nu_url('sidebar')) . '" data-csrf="' . h(nu_csrf_token()) . '" data-t-pin="'
-			. h(t('sb_pin')) . '" data-t-unpin="' . h(t('sb_unpin')) . '"'
+			. h(t('sb_pin')) . '" data-t-unpin="' . h(t('sb_unpin')) . '" data-t-failed="' . h(t('sb_pin_failed')) . '"'
 		. ' title="' . h(t($pinned ? 'sb_unpin' : 'sb_pin')) . '" aria-label="' . h(t($pinned ? 'sb_unpin' : 'sb_pin')) . '" aria-pressed="'
 			. ($pinned ? 'true' : 'false') . '"><i class="bi ' . ($pinned ? 'bi-pin-angle-fill' : 'bi-pin-angle') . '" aria-hidden="true"></i></button></div>'
 		. '<nav class="nuSbBody" aria-label="' . h(t('sb_title')) . '">'
@@ -528,7 +528,11 @@ function nu_layout_end(string $extraBody = '', bool $bare = false): void
 	</div>
 </div>
 <?php endif; ?>
-<div class="modal fade nuKeyDlg" id="nuLeave" tabindex="-1" aria-labelledby="nuLeaveTitle" aria-hidden="true" data-text-nosave="<?= h(t('leave_text_nosave')) ?>" data-text="<?= h(t('leave_text')) ?>">
+<div class="modal fade nuKeyDlg" id="nuLeave" tabindex="-1" aria-labelledby="nuLeaveTitle" aria-hidden="true" data-text-nosave="<?= h(t('leave_text_nosave')) ?>" data-text="<?= h(t('leave_text')) ?>"
+	data-ended="<?= h(t('login_session_timeout') . ' ' . t('login_session_keep')) ?>" data-ended-title="<?= h(t('alive_title')) ?>" data-signin="<?= h(t('login_submit')) ?>"
+	data-other="<?= h(t('alive_other')) ?>" data-net-title="<?= h(t('form_net_title')) ?>" data-net="<?= h(t('form_net_error') . ' ' . t('form_net_kept')) ?>" data-net-retry="<?= h(t('form_net_retry')) ?>" data-kept="<?= h(t('alive_kept')) ?>" data-kept-big="<?= h(t('alive_kept_big')) ?>"<?php if (NuSecurity::reauthForms()): ?>
+	data-reauth="<?= h(t('alive_reauth')) ?>" data-confirm="<?= h(t('reauth_submit')) ?>"<?php endif; ?>
+	data-text-action="<?= h(t('leave_text_action')) ?>" data-go="<?= h(t('leave_discard_leave')) ?>" data-go-action="<?= h(t('leave_discard_go')) ?>">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header">
@@ -564,7 +568,7 @@ function nu_layout_end(string $extraBody = '', bool $bare = false): void
 <script src="<?= nu_asset('assets/js/nubs.js') ?>"></script>
 <script src="<?= nu_asset('assets/js/nuutil.js') ?>"></script>
 <script src="<?= nu_asset('assets/js/nuapp.js') ?>"<?= !$bare && NuAuth::user() ? ' data-nu-tour="' . h(nu_asset('assets/js/nutour.js')) . '" data-nu-tour-t="' . h((string)json_encode(['step' => t('tour_step'), 'next' => t('tour_next'),
-	'back' => t('tour_back'), 'finish' => t('tour_finish'), 'end' => t('tour_end'), 'paused' => t('tour_paused'), 'continue' => t('tour_continue')], JSON_UNESCAPED_UNICODE)) . '"' : '' /* guided tours: nutour.js is loaded when one runs */ ?>></script>
+	'back' => t('tour_back'), 'finish' => t('tour_finish'), 'end' => t('tour_end'), 'paused' => t('tour_paused'), 'continue' => t('tour_continue'), 'missing' => t('tour_missing'), 'retry' => t('tour_retry')], JSON_UNESCAPED_UNICODE)) . '"' : '' /* guided tours: nutour.js is loaded when one runs */ ?>></script>
 <?= NuCustomCode::page() !== 'form' ? nu_plugin_tags('js') . NuCustomCode::jsTag() : '' /* plugins + Global JS – form pages load them in pages/nuform.php before Setup → Header */ ?>
 <?php if (!$bare && NuAuth::user()): ?><script src="<?= nu_asset('assets/js/nupalette.js') ?>"></script><?php endif; ?>
 <?php if (!$bare && !empty($GLOBALS['nu_bell_on'])): ?><script src="<?= nu_asset('assets/js/nunotify.js') ?>"></script><?php endif; ?>

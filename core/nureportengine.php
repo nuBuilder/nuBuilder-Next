@@ -140,6 +140,43 @@ final class NuReportEngine
 
 	// ----------------------------------------------------------------- values
 
+	/** @var array<string, array<string, array{0: float, 1: float, 2: bool}>> sums per expression and group, see sumOf() */
+	private array $sums = [];
+
+	/**
+	 * The sums of $x (and $y) over the rows of one group, $filter = group field => value. All groups are added up in one pass over the
+	 * rows at the first use – once per group and field took minutes on large reports. nuBuilder: WHERE <group field> = '<value>' – a NULL
+	 * group value is '', a NULL row never matches. @return array{0: float, 1: float, 2: bool} [sum x, sum y, x has a value that is not
+	 * NULL (SQL SUM() of none is NULL)]
+	 */
+	private function sumOf(string $x, ?string $y, array $filter): array
+	{
+		$fields = array_map('strval', array_keys($filter));
+		$k = (string)json_encode([$x, $y, $fields]);
+		if (!isset($this->sums[$k])) {
+			$all = [];
+			foreach ($this->rows as $r) {
+				$g = '';
+				foreach ($fields as $f) {
+					if (($r[$f] ?? null) === null) continue 2;
+					$g .= self::groupKey($r[$f]) . "\0";
+				}
+				$all[$g] ??= [0.0, 0.0, false];
+				if (($r[$x] ?? null) !== null) $all[$g][2] = true;
+				$all[$g][0] += (float)($r[$x] ?? 0);
+				if ($y !== null) $all[$g][1] += (float)($r[$y] ?? 0);
+			}
+			$this->sums[$k] = $all;
+		}
+		return $this->sums[$k][implode('', array_map(static fn($v) => self::groupKey($v ?? '') . "\0", $filter))] ?? [0.0, 0.0, false];
+	}
+
+	/** Equal exactly for values that are the same group (same()). */
+	private static function groupKey(mixed $v): string
+	{
+		return is_numeric($v) ? 'n' . json_encode((float)$v + 0.0, JSON_PARTIAL_OUTPUT_ON_ERROR) . (is_infinite((float)$v) ? ((float)$v > 0 ? 'inf' : '-inf') : '') : 's' . mb_strtolower((string)$v);
+	}
+
 	/** nuGetFieldValue: a column, SUM(field) or AVERAGE(a,b) – sums over the rows of the current group, then the format. */
 	public function fieldValue(object $o, array $row, int $group): string
 	{
@@ -153,17 +190,7 @@ final class NuReportEngine
 				$f = (string)$this->lay->groups[$i]->sortField;
 				if ($f !== '') $filter[$f] = $row[$f] ?? null;
 			}
-			$a = $b = 0.0;
-			$n = 0;
-			$seen = false;                                                     // a value that is not NULL (SQL SUM() of none is NULL)
-			foreach ($this->rows as $r) {
-				// nuBuilder: WHERE <group field> = '<value>' – a NULL group value is '', a NULL row never matches
-				foreach ($filter as $f => $v) if (($r[$f] ?? null) === null || !self::same($r[$f], $v ?? '')) continue 2;
-				$n++;
-				if (($r[$args[0]] ?? null) !== null) $seen = true;
-				$a += (float)($r[$args[0]] ?? 0);
-				if ($isAvg) $b += (float)($r[$args[1] ?? ''] ?? 0);
-			}
+			[$a, $b, $seen] = $this->sumOf($args[0], $isAvg ? $args[1] ?? '' : null, $filter);
 			if ($isAvg) $value = $b == 0 ? 0 : $a / $b;
 			elseif (!$seen) $value = '';                                       // nuBuilder: blank, not 0.00
 			else $value = $a;

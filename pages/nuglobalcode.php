@@ -115,7 +115,9 @@ nu_layout_start(t('scode_title'), 'home', ['container' => 'nuContainer', 'settin
 									for="<?= $sid ?>" data-bs-toggle="tooltip" data-bs-custom-class="nuTipWide"
 									title="<?= h(t('scode_scope_' . $sc . '_tip')) ?>"><?= h(t('scode_scope_' . $sc)) ?></label></span>
 						<?php endforeach; ?>
-						<?php if ($k === 'gjs'): ?><input type="hidden" name="scope_sent" value="1"><?php endif; ?>
+						<?php if ($k === 'gjs'): ?><input type="hidden" name="scope_sent" value="1">
+							<?php foreach (array_keys(NuCustomCode::SCOPES) as $sc): // as it was when the page was opened ?><input type="hidden" name="scope_was[<?= $sc ?>]" value="<?= !empty($scope[$sc]) ? '1' : '0' ?>"><?php endforeach; ?>
+						<?php endif; ?>
 						<span class="text-body-secondary"><?= h(t('scode_scope_never')) ?></span>
 					</fieldset>
 				<?php endif; ?>

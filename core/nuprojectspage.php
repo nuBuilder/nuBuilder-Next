@@ -75,6 +75,7 @@ final class NuProjectsPage
 				foreach ($r['deleted'] as $k => $n) $gone[] = $n . ' × ' . t('prj_kind_' . $k);
 				if ($gone) nu_flash('info', t('prj_imp_deleted', implode(', ', $gone)));
 				foreach (array_slice($r['errors'], 0, 10) as $e) nu_flash('danger', $e);
+				if ($r['restore_failed']) nu_flash('warning', t('prj_imp_restore_failed'));
 				if ($r['restore'] !== '') {
 					nu_flash('info', t('prj_imp_restore_done', $r['restore']), false, [nu_url('projects', ['restorefile' => $r['restore']]), t('prj_restore_download')]);
 				}
@@ -82,8 +83,10 @@ final class NuProjectsPage
 			}
 			if (!$canChange) { nu_flash('danger', t('prj_err_rights')); nu_redirect(nu_url('projects')); }
 			if ($action === 'save') {
-				[$newId, $errors] = NuProject::save($pid, $_POST);
+				if ($pid !== '' && ($rev = NuRev::error('project', (string)$pid)) !== '') [$newId, $errors] = ['', ['rev' => $rev]];       // somebody else saved it since the page was opened
+				else [$newId, $errors] = NuProject::save($pid, $_POST);
 				if ($errors) {
+					if (isset($errors['rev'])) nu_flash('danger', $errors['rev']);
 					$_SESSION[NuSess::PROJECT_FORM] = ['in' => $_POST, 'errors' => $errors];
 					nu_redirect($pid !== '' ? $back($pid, 'settings') : nu_url('projects', ['id' => 'new']));
 				}

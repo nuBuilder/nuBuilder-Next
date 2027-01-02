@@ -113,15 +113,43 @@ final class NuFormat
 			. ($places > 0 ? (string)(($s['dec'] ?? '.') ?: '.') . str_repeat('0', $places) : '') . (string)($s['suffix'] ?? '');
 	}
 
+	/**
+	 * The digits of a number without its sign, rounded half up to $places as on paper – on the text, so long numbers keep every digit
+	 * (the same as fixed() in assets/js/nu/nuformat.js). $digits: '1234.5'.
+	 */
+	public static function fixed(string $digits, int $places): string
+	{
+		[$whole, $frac] = explode('.', $digits . '.', 3);
+		$whole = ltrim($whole, '0');
+		if ($whole === '') $whole = '0';
+		// the rest of a calculation in binary numbers (3.4499999999999997): first back to the 15 digits such a number holds
+		if (strlen($frac) > 10 && strlen($whole) + strlen($frac) > 15 && 15 - strlen($whole) > $places) return self::fixed(self::up($whole, $frac, 15 - strlen($whole)), $places);
+		return self::up($whole, $frac, $places);
+	}
+
+	private static function up(string $whole, string $frac, int $places): string
+	{
+		$all = $whole . substr(str_pad($frac, $places, '0'), 0, $places);
+		if (($frac[$places] ?? '0') >= '5') {
+			for ($i = strlen($all) - 1; $i >= 0 && $all[$i] === '9'; $i--) $all[$i] = '0';
+			if ($i >= 0) $all[$i] = (string)((int)$all[$i] + 1); else $all = '1' . $all;
+		}
+		return $places > 0 ? substr($all, 0, -$places) . '.' . substr($all, -$places) : $all;
+	}
+
 	private static function number(string $value, string $pattern, string $negative = 'minus'): string
 	{
 		if (!is_numeric($value)) return $value;
 		$s = self::numberSpec($pattern);
 		$n = (float)$value;
-		$body = $s['prefix'] . number_format(abs($n), $s['places'], $s['dec'], $s['sep']) . $s['suffix'];
+		$digits = preg_match('/^\s*[+-]?(\d*\.?\d*)\s*$/', $value, $m) ? $m[1] : sprintf('%.20F', abs($n));      // 1e-7
+		$txt = self::fixed($digits, $s['places']);
+		[$whole, $frac] = explode('.', $txt . '.', 3);
+		$body = $s['prefix'] . ($s['sep'] === '' ? $whole : (string)preg_replace('/\B(?=(\d{3})+(?!\d))/', strtr($s['sep'], ['\\' => '\\\\', '$' => '\\$']), $whole))
+			. ($s['places'] > 0 ? $s['dec'] . $frac : '') . $s['suffix'];
 		// a negative value that rounds to 0 keeps its minus ("-0.0") as nuBuilder Forte's formatting (toFixed) shows it;
 		// brackets (nuBuilder Next's saved formats) only for values that are not 0 after rounding
-		if ($n >= 0 || (str_ends_with($negative, 'brackets') && round(abs($n), $s['places']) == 0)) return $body;
+		if ($n >= 0 || (str_ends_with($negative, 'brackets') && strpbrk($txt, '123456789') === false)) return $body;
 		// minus after the prefix, as nuBuilder's addFormatting (€ -99,95); brackets around the whole value
 		return str_ends_with($negative, 'brackets') ? "($body)" : $s['prefix'] . '-' . substr($body, strlen($s['prefix']));
 	}
@@ -141,12 +169,28 @@ final class NuFormat
 		return $out;
 	}
 
+	/**
+	 * One place of a mask takes a letter together with its marks (an accent stored on its own, Thai tone marks and vowels above, Arabic
+	 * vowels). @return list<string>
+	 */
+	private static function letters(string $value): array
+	{
+		return preg_match_all('/\P{M}\p{M}*|\p{M}+/su', $value, $m) ? $m[0] : mb_str_split($value);
+	}
+
+	/** Upper case where it is still one letter: ß stays ß (not SS). */
+	private static function upper(string $c): string
+	{
+		$u = mb_strtoupper($c);
+		return mb_strlen($u) > mb_strlen($c) ? $c : $u;
+	}
+
 	private static function fits(string $kind, string $c): bool
 	{
 		return match ($kind) {
 			'9' => ctype_digit($c),
-			'a', 'A' => (bool)preg_match('/^\p{L}$/u', $c),
-			'*' => (bool)preg_match('/^[\p{L}\p{N}]$/u', $c),
+			'a', 'A' => (bool)preg_match('/^\p{L}\p{M}*$/u', $c),
+			'*' => (bool)preg_match('/^(\p{L}\p{M}*|\p{N})$/u', $c),
 			default => false,
 		};
 	}
@@ -154,12 +198,12 @@ final class NuFormat
 	/**
 	 * Applies a mask to a value (raw or already masked).
 	 * @return array{0:string,1:string,2:bool,3:bool}  [masked, raw (placeholder characters only), complete, fits]
-	 *         fits = complete and no letter/digit of the value was dropped (the value really matches the mask)
+	 *         fits = complete and no letter / digit / mark of the value was dropped (the value really matches the mask)
 	 */
 	public static function mask(string $value, string $mask): array
 	{
 		$tokens = self::maskTokens($mask);
-		$in = mb_str_split($value);
+		$in = self::letters($value);
 		$i = 0; $n = count($in);
 		$out = ''; $raw = ''; $pending = ''; $filled = 0; $slots = 0; $dropped = 0;
 		foreach ($tokens as [$kind, $lit]) {
@@ -170,11 +214,11 @@ final class NuFormat
 			}
 			$slots++;
 			while ($i < $n && !self::fits($kind, $in[$i])) {        // skip separators the user typed
-				if (preg_match('/^[\p{L}\p{N}]$/u', $in[$i])) $dropped++;
+				if (preg_match('/[\p{L}\p{N}\p{M}]/u', $in[$i])) $dropped++;
 				$i++;
 			}
 			if ($i >= $n) continue;
-			$c = $kind === 'A' ? mb_strtoupper($in[$i]) : $in[$i];
+			$c = $kind === 'A' ? self::upper($in[$i]) : $in[$i];
 			$out .= $pending . $c;
 			$pending = '';
 			$raw .= $c;
@@ -182,7 +226,7 @@ final class NuFormat
 			$i++;
 		}
 		if ($filled === $slots) $out .= $pending;                    // trailing literals once complete
-		for (; $i < $n; $i++) if (preg_match('/^[\p{L}\p{N}]$/u', $in[$i])) $dropped++;
+		for (; $i < $n; $i++) if (preg_match('/[\p{L}\p{N}\p{M}]/u', $in[$i])) $dropped++;
 		return [$filled ? $out : $value, $raw, $filled === $slots, $filled === $slots && $dropped === 0];
 	}
 

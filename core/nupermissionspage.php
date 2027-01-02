@@ -26,6 +26,7 @@ final class NuPermissionsPage
 				$pset = NuPermType::clean($ptype,
 					['tables' => is_array($_POST['ptype_tables'] ?? null) ? $_POST['ptype_tables'] : [], 'add' => nu_check('ptype_add') === '1', 'update' => nu_check('ptype_update') === '1']);
 				$errors = NuPermType::errors($ptype, $pset);
+				if ($item && ($rev = NuRev::error('permission', (string)$id)) !== '') $errors['rev'] = $rev;
 				$newId = '';
 				if (!$errors) [$newId, $errors] = NuPermission::save($in, $item ? $id : '');
 				if (!$errors) {
@@ -45,7 +46,7 @@ final class NuPermissionsPage
 					nu_flash('success', t('saved'));
 					nu_redirect(nu_url('permissions', ['id' => $newId]));
 				}
-				nu_flash('danger', t('err_check_form'));
+				nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 			}
 			if ($action === 'delete' && $item) {
 				NuAcl::require(NuAcl::FORM_PERMISSION, 'delete');

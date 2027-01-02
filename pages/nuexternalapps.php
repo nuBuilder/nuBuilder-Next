@@ -27,6 +27,7 @@ $name = $form ? (string)($form['name'] ?? '') : $s['name'];
 $hours = $form ? (int)($form['hours'] ?? 0) : $s['hours'];
 $count = NuExternalApps::count();
 
+NuSecurity::reauthForms(true);                          // Save asks for the password when it was entered too long ago (nuapp.js)
 nu_layout_start(t('xapp_title'), 'home', ['container' => 'nuContainer', 'settings' => 'security', 'settings_page' => 'externalapps']);
 ?>
 <?= nu_page_header(t('xapp_title'), ['icon' => 'bi-box-arrow-in-right', 'sub' => t('xapp_hint'), 'buttons' => '<button class="btn nuBtnAct nuBtnSave" type="submit" form="xaForm" data-nu-save>'

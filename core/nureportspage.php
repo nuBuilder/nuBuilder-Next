@@ -22,7 +22,11 @@ final class NuReportsPage
 				NuAcl::require(NuAcl::FORM_REPORT, $report ? 'save' : ($src ? 'clone' : 'create'));
 				$in = [];
 				foreach (['sre_code', 'sre_description', 'sre_group', 'sre_zzzzsys_form_id', 'sre_zzzzsys_php_id'] as $f) $in[$f] = $_POST[$f] ?? '';
-				[$newId, $errors] = NuReport::save($in, $report ? $id : '');
+				if ($report && ($rev = NuRev::error('report', (string)$id)) !== '') {
+					[$newId, $errors] = ['', ['_' => $rev]];       // somebody else saved it since the page was opened
+				} else {
+					[$newId, $errors] = NuReport::save($in, $report ? $id : '');
+				}
 				if (!$errors) {
 					// a clone takes the layout of its source as stored (as nuBuilder Forte copies the field)
 					if (!$report && $src) $db->update($T, ['sre_layout' => $src['sre_layout']], 'zzzzsys_report_id', (string)$newId);

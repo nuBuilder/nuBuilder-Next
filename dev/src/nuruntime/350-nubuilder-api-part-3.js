@@ -214,6 +214,7 @@
 			document.querySelectorAll('body > .tooltip').forEach(function (t) { t.remove(); });
 			var node = document.importNode(fresh, true);
 			cur.replaceWith(node);
+			nuBs.drop(cur);
 			N.browse = data.browse;
 			N.adv = data.adv;
 			if (data.ps) N.ps = data.ps;                           // the new page's scope of hash variables (nuSetProperty …)

@@ -7,7 +7,7 @@ final class NuRecord
 {
 	private const QUIET = 'record:quiet';      // NuMemo: nothing was written since (afterCode)
 	/** Object types whose value is written to the table column with the same name. */
-	private const SAVED_TYPES = ['input', 'select', 'textarea', 'calc', 'lookup', 'editor'];
+	public const SAVED_TYPES = ['input', 'select', 'textarea', 'calc', 'lookup', 'editor'];
 
 	public static function load(NuFormMeta $meta, string $id): ?array
 	{
@@ -164,7 +164,7 @@ final class NuRecord
 		$recordId = (string)($p['record_id'] ?? '-1');
 		$isNew    = $recordId === '' || $recordId === '-1';
 		$values   = is_array($p['values'] ?? null) ? $p['values'] : [];
-		$edited   = array_flip(array_map('strval', is_array($p['edited'] ?? null) ? $p['edited'] : []));
+		$edited   = array_flip(array_map('nu_scalar', is_array($p['edited'] ?? null) ? $p['edited'] : []));
 		$props    = is_array($p['props'] ?? null) ? $p['props'] : [];
 		$posted   = is_array($p['subforms'] ?? null) ? $p['subforms'] : [];
 
@@ -469,6 +469,16 @@ final class NuRecord
 		$want = is_string($in['row_hash'] ?? null) ? $in['row_hash'] : (is_string($in['cc_h'] ?? null) && $in['cc_h'] !== '' && empty($in['cc_force']) && NuConflict::enabled() ? NuConflict::rowHash($row) : null);
 		if ($want !== null && NuConflict::rowHash($row) !== $want) return ['ok' => false, 'conflict' => NuConflict::changed($meta, $recordId, $row) + ['delete' => true]];
 
+		$children = self::childTables($meta);
+		// recycle bin: a copy of the record + sub-form rows. Too big for it: nothing happens (no code of the form either) before the user said so
+		$recycle = NuRecycle::days($meta) > 0 && !NuDemo::active();
+		$skip = $recycle && !empty($in['recycle_skip']);
+		if ($recycle) NuSchema::ensure();                                      // no DDL inside the transaction
+		if ($recycle && ($big = NuRecycle::tooBig($row, $children, $recordId)) !== null) {
+			if (!$skip) return ['ok' => false, 'too_big' => $big];
+			nu_time_limit(0);
+		}
+
 		NuPhp::reset();
 		$hash = NuHash::forForm($meta, $recordId, $row, $props);
 		if ($want !== null) NuMemo::put(self::QUIET, ['*'], true);              // gone with the first statement that writes
@@ -480,42 +490,35 @@ final class NuRecord
 
 		NuAudit::begin();
 		$recycleId = null;
-		$recycle = NuRecycle::days($meta) > 0 && !NuDemo::active();             // recycle bin: a copy of the record + sub-form rows
-		if ($recycle) NuSchema::ensure();                                      // no DDL inside the transaction
+		$copy = $recycle && !$skip;
 		try {
-		nu_db()->transaction(function (NuDB $db) use ($meta, $recordId, &$row, $recycle, &$recycleId, $want) {
+		nu_db()->transaction(function (NuDB $db) use ($meta, $recordId, &$row, $copy, $children, &$recycleId, $want) {
 			$row = self::stillThere($meta, $recordId, $want) ?? $row;      // what is really deleted: audit trail, recycle bin and webhooks keep this
 			$ctx = ['form_id' => $meta->id, 'form_code' => $meta->code(), 'source' => 'form'];
 			$kept = [];
-			foreach ($meta->objects as $o) {
-				if ($o['sob_all_type'] !== 'subform') continue;
-				$sub = NuFormMeta::load((string)$o['sob_subform_zzzzsys_form_id']);
-				$t   = trim((string)$o['sob_subform_table']) ?: ($sub?->table() ?? '');
-				$fk  = trim((string)$o['sob_subform_foreign_key']);
-				if ($t !== '' && $fk !== '' && self::column($db->columns($t), $fk) !== null) {
-					$spk = $sub ? self::column($db->columns($t), $sub->primaryKey()) : null;
-					$audit = $spk !== null && NuAudit::on() && NuAudit::audited($t);
-					if ($audit || $recycle) {          // audit trail / recycle bin: the sub-form rows go with the record
-						$srs = $db->all('SELECT * FROM ' . NuDB::ident($t) . ' WHERE ' . NuDB::ident($fk) . ' = ?', [$recordId]);
-						if ($recycle) $kept[] = [$t, $fk, (string)($spk ?? ''), $srs];
-						if ($audit) foreach ($srs as $sr) {
-							NuAudit::record('delete', $t, (string)$sr[$spk], $sr, [], $ctx + ['source' => 'subform', 'parent_table' => $meta->table(), 'parent_id' => $recordId]);
-						}
-					}
-					$db->run('DELETE FROM ' . NuDB::ident($t) . ' WHERE ' . NuDB::ident($fk) . ' = ?', [$recordId]);
+			foreach ($children as [$t, $fk, $spk]) {
+				$audit = $spk !== null && NuAudit::on() && NuAudit::audited($t);
+				if ($audit || $copy) {                 // audit trail / recycle bin: the sub-form rows go with the record
+					$srs = $db->all('SELECT * FROM ' . NuDB::ident($t) . ' WHERE ' . NuDB::ident($fk) . ' = ?', [$recordId]);
+					if ($copy) $kept[] = [$t, $fk, (string)($spk ?? ''), $srs];
+					if ($audit) NuAudit::recordDeleted($t, $spk, $srs, ['source' => 'subform', 'parent_table' => $meta->table(), 'parent_id' => $recordId] + $ctx);
 				}
+				$db->run('DELETE FROM ' . NuDB::ident($t) . ' WHERE ' . NuDB::ident($fk) . ' = ?', [$recordId]);
 			}
-			if ($recycle) $recycleId = NuRecycle::keep($meta, $recordId, $row, $kept);
+			if ($copy) $recycleId = NuRecycle::keep($meta, $recordId, $row, $kept);
 			$db->delete(NuDB::ident($meta->table()), NuDB::ident($meta->primaryKey()), $recordId);
 			NuAudit::record('delete', $meta->table(), $recordId, $row, [], $ctx);
 			NuWebhook::queue($meta->id, $meta->code(), $meta->table(), 'delete', $recordId, $row);   // webhooks
 		});
 		} catch (NuConflictFound $cf) {
 			return ['ok' => false, 'conflict' => $cf->conflict + ['delete' => true]];
+		} catch (NuRecycleTooBig $tb) {                 // the exact copy, or rows added since it was measured
+			return ['ok' => false, 'too_big' => $tb->answer];
 		} finally {
 			NuAudit::end();
 		}
 		NuBrowse::forgetValues();
+		if ($skip) NuLog::write('recycle_too_big', $meta->code(), $recordId, ['table' => $meta->table()]);
 
 		if (nu_cfg('nuConfigLogRecordChanges') && !(NuAudit::on() && NuAudit::audited($meta->table()))) {
 			NuLog::write('record_deleted', $meta->code(), $recordId, ['table' => $meta->table(), 'fields' => NuLog::diff([], $row)]);
@@ -525,6 +528,28 @@ final class NuRecord
 		NuPhp::$stoppedAnswer = null;
 		NuPlugin::emit('record.after_delete', ['form' => $meta->code(), 'form_id' => $meta->id, 'table' => $meta->table(), 'record_id' => $recordId]);
 		return ['ok' => true] + ($recycleId !== null ? ['recycle' => $recycleId] : []) + NuPhp::result();
+	}
+
+	/**
+	 * Tables whose rows are deleted with a record: the sub-forms with a link column. @return list<array{0: string, 1: string, 2: ?string}> [table, link
+	 * column, primary key column]
+	 */
+	private static function childTables(NuFormMeta $meta): array
+	{
+		$out = [];
+		foreach ($meta->objects as $o) {
+			if ($o['sob_all_type'] !== 'subform') continue;
+			$sub = NuFormMeta::load((string)$o['sob_subform_zzzzsys_form_id']);
+			$t   = trim((string)$o['sob_subform_table']) ?: ($sub?->table() ?? '');
+			$fk  = trim((string)$o['sob_subform_foreign_key']);
+			if ($t === '' || $fk === '') continue;
+			$cols = nu_db()->columns($t);
+			if (self::column($cols, $fk) === null) continue;
+			$k = strtolower($t . '|' . $fk);                        // two sub-forms on the same rows: once
+			$pk = $sub ? self::column($cols, $sub->primaryKey()) : null;
+			$out[$k] = [$t, $fk, $out[$k][2] ?? $pk];
+		}
+		return array_values($out);
 	}
 
 	/**
@@ -628,7 +653,7 @@ final class NuRecord
 			$f = (string)$o['sob_all_id'];
 			$label = self::label($o);
 			$val = $values[$f] ?? '';
-			$val = is_array($val) ? implode(',', $val) : trim((string)$val);
+			$val = is_array($val) ? implode(',', array_map('nu_scalar', $val)) : trim((string)$val);
 			if (($v === '1' || $v === '3') && $val === '') {
 				$errors[] = ['message' => t('form_err_blank', $label), 'field' => $f];
 			}

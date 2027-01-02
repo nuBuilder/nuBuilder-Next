@@ -428,7 +428,8 @@ final class NuLibs
 				if ($old !== '') @rename($old, $final);
 				throw new RuntimeException(t('lp_err_write', basename($final)));
 			}
-			if ($old !== '') self::rmTree($old);
+			if ($old !== '' && self::$keepOld) self::$oldDir = [$final, $old];      // installTested(): until the test has passed
+			elseif ($old !== '') self::rmTree($old);
 		} catch (Throwable $e) {
 			self::rmTree($tmp);
 			throw $e;
@@ -750,21 +751,49 @@ final class NuLibs
 
 	/**
 	 * installCandidate() and then the self-test. When it fails, the version used before comes back (the pack before, or the copy in an old
-	 * place once the pack is gone); without one the library is removed. The same version installed again stays: there is nothing better.
+	 * place once the pack is gone); without one the library is removed. The same version installed again (repair): the files it replaced
+	 * come back, they are kept until the test has passed.
 	 * @return array{version: string, test: string, text: string, back: ?string} test 'fail' with back = the version in use again ('' = none, null = nothing changed)
 	 */
 	public static function installTested(string $slot, array $c, string $before): array
 	{
 		$had = self::activeVersion($slot);
-		$ver = (string)self::installCandidate($c)['version'];
-		[$test, $text] = self::selfTest($slot);
+		self::$keepOld = true;
+		self::$oldDir = null;
+		try {
+			$ver = (string)self::installCandidate($c)['version'];
+			try { [$test, $text] = self::selfTest($slot); } catch (Throwable $e) { [$test, $text] = ['fail', $e->getMessage()]; }
+		} finally {
+			self::$keepOld = false;
+		}
 		$back = null;
+		if ($kept = self::takeOld()) {
+			[$final, $old] = $kept;
+			$drop = true;
+			if ($test === 'fail' && $had === $ver) {
+				$bad = dirname($old) . '/.nunext-bad-' . bin2hex(random_bytes(6));
+				if (@rename($final, $bad)) {
+					if (@rename($old, $final)) { $back = $before; self::rmTree($bad); }
+					else @rename($bad, $final);
+				}
+				$drop = $back !== null;                                  // could not be put back: the files that worked stay on the disk
+			}
+			if ($drop && is_dir($old)) self::rmTree($old);
+		}
 		if ($test === 'fail' && $had !== $ver) {
 			if ((string)(self::state()[$slot]['prev'] ?? '') === '') self::remove($slot);
 			else self::rollback($slot);
 			$back = $before;
 		}
 		return ['version' => $ver, 'test' => (string)$test, 'text' => (string)$text, 'back' => $back];
+	}
+
+	/** The files a repair replaced: [folder in use, where they are kept], or null – asked once. @return array{0: string, 1: string}|null */
+	private static function takeOld(): ?array
+	{
+		$o = self::$oldDir;
+		self::$oldDir = null;
+		return $o;
 	}
 
 	/** Was $version installed and is no longer the one in use (rolled back)? "Update all" and the scheduled update leave it alone. @param array $x row of overview() */
@@ -784,6 +813,10 @@ final class NuLibs
 		}
 		return $out;
 	}
+
+	private static bool $keepOld = false;
+	/** @var array{0: string, 1: string}|null folder in use, the files it replaced (repair) */
+	private static ?array $oldDir = null;
 
 	// ================================================================== overview
 

@@ -29,6 +29,7 @@ $when = static fn(?string $d): string => (string)$d === '' ? '' : date(nu_dfmt('
 $link = $_SESSION[NuSess::SIGNUP_LINK] ?? '';
 unset($_SESSION[NuSess::SIGNUP_LINK]);
 
+NuSecurity::reauthForms(true);                          // Save asks for the password when it was entered too long ago (nuapp.js)
 nu_layout_start(t('su_title'), 'home', ['container' => 'nuContainer', 'settings' => 'security', 'settings_page' => 'signups']);
 echo nu_page_header(t('su_title'), ['icon' => 'bi-person-plus', 'sub' => t('su_hint'),
 	'buttons' => $tab === 'settings' ? '<button class="btn nuBtnAct nuBtnSave" type="submit" form="suSet" data-nu-save><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button>' : '']);

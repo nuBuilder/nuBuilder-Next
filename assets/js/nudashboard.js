@@ -153,7 +153,7 @@
 				body.appendChild(el('div', 'nuDashLoading placeholder-glow', '')).appendChild(el('span', 'placeholder col-8'));
 				card.append(ch, body); col.appendChild(card); grid.appendChild(col);
 				this.cards[w.id] = { w: w, body: body, chart: null, titleEl: ch.firstChild };
-				if (w.opt.refresh > 0) this.timers.push(setInterval(() => { if (!document.hidden) this.load(w.id, true); }, w.opt.refresh * 1000));
+				if (w.opt.refresh > 0) this.timers.push(setInterval(() => { if (!document.hidden && !this.cards[w.id].busy) this.load(w.id, true); }, w.opt.refresh * 1000));
 			});
 			this.host.appendChild(grid);
 		}
@@ -165,14 +165,18 @@
 			if (c.w.wait) { this.message(c, this.msgs.after_save, 'nuDashWait'); return; }
 			const body = Object.assign({ action: 'data', code: this.code, widget: id, force: !!force, range: this.range.range, from: this.range.from, to: this.range.to },
 				this.ctx, this.ctx.form_id ? { values: values() } : {});
+			const my = c.seq = (c.seq || 0) + 1;                      // only the newest request counts: another period was chosen meanwhile
+			c.busy = true;
 			c.body.classList.add('nuDashBusy');
 			post(body).then((r) => {
+				if (c.seq !== my) return;
+				c.busy = false;
 				c.body.classList.remove('nuDashBusy');
 				if (!r.ok) { this.message(c, r.error || this.msgs.error, 'nuDashErr'); return; }
 				if (r.wait) { this.message(c, this.msgs.after_save, 'nuDashWait'); return; }
 				if (typeof r.title === 'string' && c.titleEl) c.titleEl.textContent = r.title;
 				render(c, r.data, this.msgs);
-			}, (e) => { c.body.classList.remove('nuDashBusy'); this.message(c, e.message, 'nuDashErr'); });
+			}, (e) => { if (c.seq !== my) return; c.busy = false; c.body.classList.remove('nuDashBusy'); this.message(c, e.message, 'nuDashErr'); });
 		}
 
 		message(c, text, cls) {

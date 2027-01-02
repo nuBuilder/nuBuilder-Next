@@ -142,7 +142,7 @@ if ($id === '') {
 	if ($w !== '' && ($wp = NuProject::load($w))) {
 		$above = '<div class="alert alert-primary small py-2 mx-3 mt-3 d-flex flex-wrap gap-2 align-items-center" id="prjWorkingNote"><i class="bi bi-pin-angle-fill"></i><span>'
 			. h(t('prj_working_on', (string)$wp['name'])) . '</span>'
-			. '<a class="ms-auto" href="' . h(nu_url('projects', ['id' => $w])) . '">' . h(t('open')) . '</a></div>';
+			. '<a class="ms-auto" href="' . h(nu_url('projects', ['id' => $w])) . '">' . h(t('cs_open')) . '</a></div>';
 	}
 	$mine = NuProject::myTasks();
 	if ($mine) {
@@ -188,7 +188,7 @@ $settingsForm = static function () use ($p, $fv, $fe, $canChange): string {
 	$err = static fn(string $k) => isset($fe[$k]) ? '<div class="invalid-feedback d-block">' . h($fe[$k]) . '</div>' : '';
 	$inv = static fn(string $k) => isset($fe[$k]) ? ' is-invalid' : '';
 	return '<form method="post" action="' . h(nu_url('projects')) . '" id="prjForm" data-nu-focus-first data-nu-guard class="card shadow-sm"><div class="card-body">' . nu_csrf_field()
-		. '<input type="hidden" name="action" value="save"><input type="hidden" name="project" value="' . h((string)($p['zzzzsys_nunext_project_id'] ?? '')) . '">'
+		. NuRev::field('project', (string)($p['zzzzsys_nunext_project_id'] ?? '')) . '<input type="hidden" name="action" value="save"><input type="hidden" name="project" value="' . h((string)($p['zzzzsys_nunext_project_id'] ?? '')) . '">'
 		. '<div class="row g-3"><div class="col-md-6"><label class="form-label" for="prjName">' . h(t('prj_f_name')) . '</label><input class="form-control'
 			. $inv('name') . '" id="prjName" name="name" maxlength="200" required value="' . h($fv('name')) . '"' . $dis . '>' . $err('name') . '</div>'
 		. '<div class="col-md-4"><label class="form-label" for="prjCode">' . h(t('prj_f_code')) . '</label>' . NuListView::infoTip(t('prj_f_code_tip'))
@@ -421,7 +421,7 @@ echo nu_page_header((string)$p['name'], ['icon' => 'bi-kanban', 'crumbs' => [[t(
 <div class="tab-pane fade<?= $tab === 'settings' ? ' show active' : '' ?>" id="prjPane-settings" role="tabpanel" aria-labelledby="prjTab-settings">
 	<?= $settingsForm() ?>
 	<?php if ($canChange): ?>
-	<form method="post" action="<?= h(nu_url('projects')) ?>" class="mt-3" data-confirm="<?= h(t('prj_delete_confirm', (string)$p['name'])) ?>"
+	<form method="post" action="<?= h(nu_url('projects')) ?>" class="mt-3" data-nu-drops-edits data-confirm="<?= h(t('prj_delete_confirm', (string)$p['name'])) ?>"
 		data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger"><?= nu_csrf_field() ?><input type="hidden" name="action"
 		value="delete"><input type="hidden" name="project" value="<?= h($pid) ?>">
 		<button type="submit" class="btn btn-outline-danger"

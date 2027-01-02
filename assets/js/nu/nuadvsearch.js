@@ -34,7 +34,7 @@
 	}
 
 	var state = {m: (A.cur && A.cur.m) || 'all', rows: ((A.cur && A.cur.c) || []).map(function (c) { return {i: c[0], o: c[1], v: c[2], v2: c[3]}; })};
-	var rowsBox = null, saveName = null;
+	var rowsBox = null, saveName = null, addBtn = null, problem = null;
 
 	function valueInputs(r, c, n) {
 		var box = el('div', 'd-flex gap-1 flex-grow-1 nuAdvVals');
@@ -87,25 +87,45 @@
 			del.appendChild(el('i', 'bi bi-x-lg'));
 			del.addEventListener('click', function () { state.rows.splice(k, 1); if (!state.rows.length) addRow(); else drawRows(); });
 			row.appendChild(fs); row.appendChild(os); row.appendChild(valueInputs(r, c, need(c, r.o))); row.appendChild(del);
+			if (r.bad) row.querySelectorAll('.nuAdvVal').forEach(function (x) { x.classList.add('is-invalid'); x.setAttribute('aria-invalid', 'true'); });
 			rowsBox.appendChild(row);
 		});
+		if (addBtn) addBtn.disabled = state.rows.length >= A.max;
+		if (problem) {
+			problem.textContent = state.rows.some(function (r) { return r.bad; }) ? t('as_incomplete') : (state.rows.length >= A.max ? t('as_max').replace('%d', A.max) : '');
+			problem.hidden = !problem.textContent;
+		}
 	}
 	function addRow() {
+		if (state.rows.length >= A.max) return;
 		var c = cols[0];
 		state.rows.push({i: c.i, o: Object.keys(A.ops[c.y])[0], v: '', v2: ''});
 		drawRows();
 		var last = rowsBox.lastElementChild, f = last && last.querySelector('.nuAdvVal');
 		if (f) f.focus();
 	}
+	/** The conditions; rows left blank do not count. null = one is filled in by half or is no number: marked, nothing is sent –
+	 *  left out without a word the list would show other rows than the search asks for. */
 	function collect() {
-		return {m: state.m, c: state.rows.filter(function (r) {
-			var n = need(col(r.i), r.o);
-			if (n === '' ) return true;
+		var bad = false;
+		var c = state.rows.filter(function (r) {
+			var x = col(r.i), n = need(x, r.o);
+			r.bad = false;
+			if (n === '') return true;
 			if (n === 'list') return Array.isArray(r.v) ? r.v.length > 0 : String(r.v || '').trim() !== '';
-			return String(r.v || '').trim() !== '' && (n !== '2' || String(r.v2 || '').trim() !== '');
-		}).map(function (r) { return [r.i, r.o, r.v, r.v2 || '']; })};
+			var vals = (n === '2' ? [r.v, r.v2] : [r.v]).map(function (v) { return String(v || '').trim(); });
+			if (!vals.join('')) return false;
+			r.bad = vals.some(function (v) { return v === '' || (x.y === 'number' && !/^[+-]?[\d.,'\u2019\s]*\d[\d.,'\u2019\s]*$/.test(v)); });
+			bad = bad || r.bad;
+			return true;
+		}).map(function (r) { return [r.i, r.o, r.v, r.v2 || '']; });
+		if (!bad) return {m: state.m, c: c};
+		drawRows();
+		var f = rowsBox.querySelector('.is-invalid');
+		if (f) f.focus();
+		return null;
 	}
-	function apply() { go(collect()); }
+	function apply() { var adv = collect(); if (adv) go(adv); }
 
 	function post(body) {
 		return NuUtil.post(A.url, Object.assign({f: A.form}, body), {csrf: A.csrf || N.csrf, strict: true});
@@ -134,6 +154,7 @@
 		var msg = el('div', 'small text-danger w-100 mt-1'); msg.hidden = true;
 		b.addEventListener('click', function () {
 			var adv = collect();
+			if (!adv) return;
 			if (!saveName.value.trim()) { msg.textContent = t('as_err_name'); msg.hidden = false; saveName.focus(); return; }
 			post({action: 'save', name: saveName.value, adv: JSON.stringify(adv)}).then(function (j) {
 				if (!j.ok) { msg.textContent = j.error || ''; msg.hidden = false; return; }
@@ -162,7 +183,9 @@
 		var add = el('button', 'btn btn-sm btn-link p-0 mb-2 nuAdvAdd'); add.type = 'button';
 		add.appendChild(el('i', 'bi bi-plus-lg me-1')); add.appendChild(document.createTextNode(t('as_add')));
 		add.addEventListener('click', addRow);
-		panel.appendChild(add);
+		addBtn = add;
+		problem = el('div', 'small text-danger mb-2 nuAdvProblem'); problem.setAttribute('role', 'alert'); problem.hidden = true;
+		panel.appendChild(add); panel.appendChild(problem);
 		var foot = el('div', 'd-flex justify-content-end gap-2 border-top pt-2');
 		var clr = el('button', 'btn btn-sm btn-outline-secondary nuAdvClear', t('as_clear')); clr.type = 'button'; clr.addEventListener('click', function () { go(null); });
 		var ap = el('button', 'btn btn-sm btn-primary nuAdvApply', t('as_apply')); ap.type = 'button'; ap.addEventListener('click', apply);

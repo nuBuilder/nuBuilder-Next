@@ -71,6 +71,11 @@ final class NuPivot
 	/** The SQL of one dimension on nuT. Keys are text: year "2020", quarter "2020-Q1", month "2020-03", monthnum "03", week "2020-W09", weekday "1" (Monday) … "7", day "2020-03-01". */
 	public static function dimExpr(string $x, string $g, string $type): string
 	{
+		return 'COALESCE(' . self::dimText($x, $g, $type) . ", '')";    // NULL and '' are one group – as two, one replaced the other in the table
+	}
+
+	private static function dimText(string $x, string $g, string $type): string
+	{
 		$my = $type !== 'sqlsrv';
 		$d = $my ? "CAST($x AS DATE)" : "TRY_CAST($x AS date)";
 		switch ($g) {
@@ -94,14 +99,14 @@ final class NuPivot
 		return strtoupper($v['fn']) . "($n)";
 	}
 
-	/** One aggregate query: GROUP BY $dims. @return list<array> rows with nu_d<i> and nu_v<j> */
-	private static function grouped(array $src, string $inner, array $where, array $params, array $dims, array $aggs): array
+	/** One aggregate query: GROUP BY $dims ($max > 0: at most so many groups). @return list<array> rows with nu_d<i> and nu_v<j> */
+	private static function grouped(array $src, string $inner, array $where, array $params, array $dims, array $aggs, int $max = 0): array
 	{
 		$sel = []; $grp = [];
 		foreach ($dims as $i => $e) { $sel[] = "$e AS nu_d$i"; $grp[] = $e; }
 		foreach ($aggs as $j => $e) $sel[] = "$e AS nu_v$j";
 		$sql = 'SELECT ' . implode(', ', $sel) . " FROM ($inner) nuT" . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ($grp ? ' GROUP BY ' . implode(', ', $grp) : '');
-		return nu_db()->all($sql, $params);
+		return nu_db()->all($max > 0 ? nu_db()->firstRows($sql, $max) : $sql, $params);
 	}
 
 	/**
@@ -137,7 +142,12 @@ final class NuPivot
 		$nv = count($aggs); $nr = count($rd); $nc = count($cd);
 		$res = ['fields' => $fields, 'spec' => $spec, 'rows' => [], 'cols' => [], 'cells' => [], 'rowTotals' => [], 'colTotals' => [], 'grand' => [], 'sub' => []];
 
-		$main = self::grouped($F, $F['inner'], $where, $params, array_merge($rd, $cd), $aggs);
+		// the groups of each axis first, no more than are shown: a layout that is too large ends here, not after all its cells were read
+		$rt = $nc && $nr ? self::grouped($F, $F['inner'], $where, $params, $rd, $aggs, self::MAX_ROWS + 1) : [];
+		$ct = $nc && $nr ? self::grouped($F, $F['inner'], $where, $params, $cd, $aggs, self::MAX_COLS + 1) : [];
+		if (count($rt) > self::MAX_ROWS) return ['error' => t('pv_err_rows', self::MAX_ROWS)] + $res;
+		if (count($ct) > self::MAX_COLS) return ['error' => t('pv_err_cols', self::MAX_COLS)] + $res;
+		$main = self::grouped($F, $F['inner'], $where, $params, array_merge($rd, $cd), $aggs, $nc && $nr ? 0 : ($nr ? self::MAX_ROWS : self::MAX_COLS) + 1);
 		$rk = []; $ck = [];
 		foreach ($main as $r) {
 			$a = $nr ? $key($r, 'nu_d', 0, $nr) : [];
@@ -151,8 +161,8 @@ final class NuPivot
 		$res['rows'] = array_values($rk); usort($res['rows'], $cmp);
 		$res['cols'] = array_values($ck); usort($res['cols'], $cmp);
 		// totals as the database works them out (an average of averages would be wrong): per row, per column, overall, and per row prefix
-		if ($nc) foreach (self::grouped($F, $F['inner'], $where, $params, $rd, $aggs) as $r) $res['rowTotals'][json_encode($nr ? $key($r, 'nu_d', 0, $nr) : [])] = $vals($r, $nv);
-		if ($nr) foreach (self::grouped($F, $F['inner'], $where, $params, $cd, $aggs) as $r) $res['colTotals'][json_encode($nc ? $key($r, 'nu_d', 0, $nc) : [])] = $vals($r, $nv);
+		if ($nc) foreach ($nr ? $rt : self::grouped($F, $F['inner'], $where, $params, [], $aggs) as $r) $res['rowTotals'][json_encode($nr ? $key($r, 'nu_d', 0, $nr) : [])] = $vals($r, $nv);
+		if ($nr) foreach ($nc ? $ct : self::grouped($F, $F['inner'], $where, $params, [], $aggs) as $r) $res['colTotals'][json_encode($nc ? $key($r, 'nu_d', 0, $nc) : [])] = $vals($r, $nv);
 		$g = self::grouped($F, $F['inner'], $where, $params, [], $aggs);
 		$res['grand'] = $g ? $vals($g[0], $nv) : array_fill(0, $nv, null);
 		for ($k = 1; $k < $nr; $k++) {                                  // subtotals of the outer row fields

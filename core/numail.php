@@ -692,6 +692,11 @@ final class NuMail
 		$args = ['to' => $to, 'subject' => $subject, 'body' => $html, 'html' => true];
 		if ($cc) $args['cc'] = $cc;
 		if ($bcc) $args['bcc'] = $bcc;
+		// copies alone would look like success: the person it is for would not get it
+		if (!array_filter(NuMailer::addressList($to), static fn($a) => NuMailer::validAddress($a[0]))) {
+			NuMailer::log(['body' => '[' . $tag . ']'] + $args, [false, 'Message sending failed', 'Invalid address: ' . $to, '', [$to]], ['tag' => $tag]);
+			return t('mail_failed') . ' ' . t('mail_rejected') . ': ' . $to;
+		}
 		NuMailRedirect::$tag = $tag;                              // sign-in e-mails are never redirected (NuMailRedirect::EXEMPT)
 		try { $r = nuEmail([$to], '', '', $html, $subject, [], true, $cc, $bcc); } finally { NuMailRedirect::$tag = ''; }
 		$s = NuMailer::settings();
@@ -1328,6 +1333,16 @@ final class NuEmailTemplate
 	}
 
 	/**
+	 * The body as it is sent – one way for the preview, the test e-mail and nuSendEmailFromTemplate(): line ends of the template become <br>,
+	 * as in nuBuilder Forte, and so do those of a plain text value (an address); a value with HTML tags stays as it is.
+	 */
+	public static function body(string $tpl, array $hash): string
+	{
+		foreach ($hash as $k => $v) if (is_string($v) && str_contains($v, "\n") && !preg_match('/<[a-z!\/][^>]*>/i', $v)) $hash[$k] = nl2br(trim($v));
+		return NuHash::replace(trim(nl2br($tpl)), $hash, NuHash::RAW);
+	}
+
+	/**
 	 * Template with placeholders replaced for a record of its form (preview / test mail), like nuSendEmailFromTemplate():
 	 * the body gets nl2br(). Unknown placeholders stay visible.
 	 */
@@ -1347,7 +1362,7 @@ final class NuEmailTemplate
 		$r = static fn(string $s) => NuHash::replace($s, $hash, NuHash::RAW);
 		return [
 			'to' => $r((string)($tpl['emt_to'] ?? '')), 'cc' => $r((string)($tpl['emt_cc'] ?? '')), 'bcc' => $r((string)($tpl['emt_bcc'] ?? '')),
-			'subject' => $r((string)($tpl['emt_subject'] ?? '')), 'body' => nl2br($r((string)($tpl['emt_body'] ?? ''))), 'found' => (bool)$row,
+			'subject' => $r((string)($tpl['emt_subject'] ?? '')), 'body' => self::body((string)($tpl['emt_body'] ?? ''), $hash), 'found' => (bool)$row,
 		];
 	}
 }

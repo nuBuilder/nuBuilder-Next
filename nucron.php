@@ -32,10 +32,11 @@ declare(strict_types=1);
  *   Exit code: 0 = done / checked / already up to date (--github), 1 = failed, 2 = wrong call (also an unknown or misspelled option: nothing runs).
  *
  * Run a procedure – the crontab decides when, e.g. every day at 6:00:  0 6 * * *  php /var/www/html/nunext/nucron.php run my_procedure
- *     php nucron.php run <procedure code> [--user=<login name>] [--mail=<address>] [--quiet] [name=value …]
+ *     php nucron.php run <procedure code> [--user=<login name>] [--mail=<address>] [--quiet] [--single] [name=value …]
  *   --user   the user it runs as (rights, #USER_ID#; default: the globeadmin)      name=value  hash variables of the run (#name#)
  *   --mail   where the e-mail goes when the run fails (default: the address of Settings → Data & logs; --mail= sends none)
- *   --quiet  no output unless it fails. One log entry per run. Exit code: 0 = done, 1 = failed, 2 = wrong call.
+ *   --single only one run of this procedure at a time on this server: while the one before still works, this one is left out (log entry)
+ *   --quiet  no output unless it fails. One log entry per run. Exit code: 0 = done, 1 = failed, 2 = wrong call, 3 = left out (--single).
  *
  * Secrets at rest (NuSecret – SMTP copy, 2FA, OAuth mail, single sign-on, webhooks, AI providers; encrypted with $nuConfigSecretKey):
  *     php nucron.php secrets status [--json]       what is encrypted, stored as plain text or cannot be decrypted with the key
@@ -186,8 +187,13 @@ if (($args[0] ?? '') === 'restore') {
 }
 if (($args[0] ?? '') === 'run') {
 	$ro = NuCronRun::parse(array_slice($args, 1));
-	if (is_string($ro)) { fwrite(STDERR, $ro . "\nUsage: php nucron.php run <procedure code> [--user=<login name>] [--mail=<address>] [--quiet] [name=value …]\n"); exit(2); }
+	if (is_string($ro)) { fwrite(STDERR, $ro . "\nUsage: php nucron.php run <procedure code> [--user=<login name>] [--mail=<address>] [--quiet] [--single] [name=value …]\n"); exit(2); }
 	$rr = NuCronRun::run($ro);
+	if ($rr['log_error'] !== '') fwrite(STDERR, 'The run is not in the log: ' . $rr['log_error'] . "\n");
+	if ($rr['skipped']) {
+		if (!$ro['quiet']) echo $ro['code'] . " is still running – left out this time\n";
+		exit(3);
+	}
 	if ($rr['output'] !== '' && (!$ro['quiet'] || !$rr['ok'])) echo rtrim($rr['output'], "\n") . "\n";
 	if (!$rr['ok']) {
 		fwrite(STDERR, $ro['code'] . ' failed: ' . $rr['error'] . "\n");

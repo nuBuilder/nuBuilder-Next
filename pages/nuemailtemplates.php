@@ -120,7 +120,7 @@ nu_layout_start(t('emt_title'), 'email', ['head' => $id !== '' ? nu_ts_head() : 
 	if ($emtNotes !== ''): ?><details class="mb-3 nuMoreHint emtNotes" open data-nu-phone-fold><summary class="small mb-2"><?= h(t('more_info')) ?></summary><?= $emtNotes ?></details><?php endif; ?>
 	<form method="post" data-nu-focus-first data-nu-guard id="emtForm"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> novalidate>
 		<?= nu_csrf_field() ?>
-		<input type="hidden" name="action" value="save">
+		<input type="hidden" name="action" value="save"><?= NuRev::field('template', $tpl ? (string)$id : '') ?>
 		<div class="nuTitleBar mb-3">
 			<?php // the code is in the field below (and in the folded line) – only screen readers get it as heading ?>
 			<h2 class="h5 mb-0<?= $tpl ? ' visually-hidden' : '' ?>"><?= h($tpl ? (string)$tpl['emt_code'] : t('emt_new')) ?></h2>

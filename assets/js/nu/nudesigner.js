@@ -240,11 +240,12 @@
 				showGuides(g);
 				fitCanvas();                                              // the canvas grows with objects dragged below its end
 				tabTo = tabUnder(ev, w);
-			}, function () {
+			}, function (ev, cancelled) {
 				showGuides(null); markTab(null);
 				if (!moved) return;
+				if (cancelled || tabTo) group.forEach(function (x, i) { x.style.top = start[i][0] + 'px'; x.style.left = start[i][1] + 'px'; });
+				if (cancelled) { fitCanvas(); return; }
 				if (tabTo) {                                              // dropped on another tab's title: moved there
-					group.forEach(function (x, i) { x.style.top = start[i][0] + 'px'; x.style.left = start[i][1] + 'px'; });
 					send({nuDesignerTab: {ids: group.map(idOf), tab: tabTo}});
 					return;
 				}
@@ -279,10 +280,11 @@
 				side = isBox && ev.clientY > r.top + 30 ? 'into' : (ev.clientY > r.bottom - r.height * 0.25 ? 'below' : (ev.clientX < r.left + r.width / 2 ? 'before' : 'after'));
 				t.classList.add('nuDrop-' + side);
 			}
-		}, function () {
+		}, function (ev, cancelled) {
 			clearMarks(); markTab(null);
 			w.classList.remove('nuDesignDragging');
 			if (ghost) ghost.remove();
+			if (cancelled) return;
 			if (moved && overTab) send({nuDesignerTab: {ids: [idOf(w)], tab: overTab}});
 			else if (moved && target) send({nuDesignerMove: {id: idOf(w), target: idOf(target), side: side}});
 		});
@@ -368,7 +370,8 @@
 				var l = Math.min(sx, ev.clientX), t = Math.min(sy, ev.clientY);
 				box.style.left = l + 'px'; box.style.top = t + 'px';
 				box.style.width = Math.abs(ev.clientX - sx) + 'px'; box.style.height = Math.abs(ev.clientY - sy) + 'px';
-			}, function (ev) {
+			}, function (ev, cancelled) {
+				if (cancelled) { if (box) box.remove(); return; }
 				if (!box) { if (!keep.length) select(null, false); return; }
 				var r = {l: Math.min(sx, ev.clientX), t: Math.min(sy, ev.clientY), r: Math.max(sx, ev.clientX), b: Math.max(sy, ev.clientY)};
 				box.remove();
@@ -397,7 +400,8 @@
 			drag(function (ev) {
 				setSize(w, Math.max(10, w0 + snap(ev.clientX - sx, ev)), hasHeight ? Math.max(10, h0 + snap(ev.clientY - sy, ev)) : null);
 				fitCanvas();
-			}, function () {
+			}, function (ev, cancelled) {
+				if (cancelled) { setSize(w, w0, hasHeight ? h0 : null); fitCanvas(); return; }
 				var msg = {id: idOf(w), width: parseInt(w.style.width, 10)};
 				if (hasHeight) msg.height = parseInt(w.style.height, 10);
 				send({nuDesigner: msg});
@@ -411,7 +415,8 @@
 			span = Math.max(1, Math.min(12, span0 + Math.round((ev.clientX - sx) / colW)));
 			w.className = w.className.replace(/\bcol-md-\d+\b/, 'col-md-' + span);
 			w.setAttribute('data-span', span);
-		}, function () {
+		}, function (ev, cancelled) {
+			if (cancelled) { w.className = w.className.replace(/\bcol-md-\d+\b/, 'col-md-' + span0); w.setAttribute('data-span', span0); return; }
 			if (span !== span0) send({nuDesignerSpan: {id: idOf(w), span: span}});
 		});
 	}
@@ -429,15 +434,26 @@
 		});
 	}
 
+	/** One gesture: only the finger / mouse that began it counts. A gesture the browser takes away (scrolling, a call, a second finger)
+	 *  ends with onEnd(event, true): back to where it began, nothing is saved. */
+	var downId = null;
+	document.addEventListener('pointerdown', function (e) { if (!dragging) downId = e.pointerId; }, true);
+	var dragging = false;
 	function drag(onMove, onEnd) {
-		function mv(ev) { onMove(ev); }
-		function up(ev) {
+		var id = downId;
+		function mv(ev) { if (ev.pointerId === id) onMove(ev); }
+		function end(ev) {
+			if (ev.pointerId !== id) return;
+			dragging = false;
 			document.removeEventListener('pointermove', mv);
-			document.removeEventListener('pointerup', up);
-			onEnd(ev);
+			document.removeEventListener('pointerup', end);
+			document.removeEventListener('pointercancel', end);
+			onEnd(ev, ev.type === 'pointercancel');
 		}
+		dragging = true;
 		document.addEventListener('pointermove', mv);
-		document.addEventListener('pointerup', up);
+		document.addEventListener('pointerup', end);
+		document.addEventListener('pointercancel', end);
 	}
 
 	// ----------------------------------------------------------------- keyboard (absolute layout)

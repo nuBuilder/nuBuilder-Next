@@ -1102,10 +1102,13 @@ final class NuRender
 			? fn(string $row, ?array $data) => $this->subformFormRow($sub, $sf, $cols, $row, $data, $canDelete, $sfEvents)
 			: fn(string $row, ?array $data) => $this->subformRow($sub, $sf, $cols, $row, $data, $canDelete, $sfEvents);
 
+		$failed = '';
 		try {
 			$rows = NuRecord::subformRows($o, $this->recordId);
-		} catch (Throwable $e) {                                         // as nuBuilder Forte: the query fails, only the blank row is shown
+		} catch (Throwable $e) {                                         // as nuBuilder Forte: only the blank row is shown – with a message that rows are missing
 			$rows = [];
+			$failed = '<div class="alert alert-danger d-flex flex-wrap align-items-center gap-2 py-2 mb-2 nuSfFailed" role="alert"><span><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>'
+				. h(t('form_sf_failed')) . '</span><button type="button" class="btn btn-sm btn-outline-danger nuSfRetry">' . h(t('form_sf_retry')) . '</button></div>';
 			error_log('nuBuilder Next sub-form ' . $o['sob_all_id'] . ': ' . $e->getMessage());
 			if (class_exists('NuDebugLog')) NuDebugLog::write('Subform ' . $o['sob_all_id'] . ":\n" . $e->getMessage());
 		}
@@ -1128,7 +1131,7 @@ final class NuRender
 
 		$fields = $formats = [];
 		foreach ($cols as $c) {
-			if (in_array($c['sob_all_type'], ['input', 'select', 'textarea', 'calc', 'lookup', 'display'], true) && $c['sob_input_type'] !== 'button') {
+			if (($c['sob_all_type'] === 'display' || in_array($c['sob_all_type'], NuRecord::SAVED_TYPES, true)) && $c['sob_input_type'] !== 'button') {
 				$fields[] = (string)$c['sob_all_id'];
 				$formats[(string)$c['sob_all_id']] = $this->formatOf($c);
 			}
@@ -1139,10 +1142,12 @@ final class NuRender
 			'table' => trim((string)$o['sob_subform_table']) ?: $sub->table(), 'events' => array_keys($sfEvents),
 		];
 
+		if ($failed !== '') $this->clientSubforms[$sf]['failed'] = 1;        // totals of its rows are not calculated (and not saved)
+
 		$h = (int)$o['sob_all_height'];
 		if ($isForm) {
 			return '<div class="nuSubform nuSubformForm" id="' . h($sf) . '"' . $this->tabAttr($o) . ' data-nu-subform="' . h($sf) . '" data-nu-object-id="'
-				. h($o['zzzzsys_object_id']) . '" style="width:100%">'
+				. h($o['zzzzsys_object_id']) . '" style="width:100%">' . $failed
 				. '<div class="nuSubformScroll" id="' . h($sf) . 'scrollDiv"' . ($h > 0 ? ' style="max-height:' . max(120, $h) . 'px"' : '') . '>'
 				. '<div class="nuSubformBody">' . $body . '</div></div>' . $template . '</div>';
 		}
@@ -1151,7 +1156,7 @@ final class NuRender
 		// width / height inline (100 % of the wrapper = the object's size) as nuBuilder Forte sets them on its sub-form div: a style of the
 		// application for .nuSubform (display, width …) must not shrink the box to its columns
 		return '<div class="nuSubform" id="' . h($sf) . '"' . $this->tabAttr($o) . ' data-nu-subform="' . h($sf) . '" data-nu-object-id="' . h($o['zzzzsys_object_id'])
-			. '" style="width:100%">'
+			. '" style="width:100%">' . $failed
 			. '<div class="nuSubformScroll" id="' . h($sf) . 'scrollDiv"' . ($h > 0 ? ' style="max-height:' . max(80, $h) . 'px"' : '') . '>'
 			. '<table class="table table-sm align-middle mb-0 nuSubformTable' . $phCards . ($fit ? ' nuSubformFit" style="min-width:' . $fitMin . 'px' : '')
 				. '"><thead><tr>' . $head . '</tr></thead><tbody class="nuSubformBody">' . $body . '</tbody></table></div>'
@@ -1191,7 +1196,7 @@ final class NuRender
 			// selectors such as [id^="<sub-form>"][id*="<field>"] find only the field itself (was <prefix><field>_nucell)
 			$html  .= '<td class="nuSubformCell" id="' . h($prefix) . 'nuRECORD" data-nu-primary-key="' . h($pk) . '" data-nu-label="'
 				. h(NuHtmlClean::cellText((string)$c['sob_all_label'])) . '"' . ($hidden ? ' style="display:none"' : '') . '>'
-				. $this->control($c, $prefix, $value, $c['sob_all_type'] === 'textarea' ? 'height:' . max(30, (int)$c['sob_all_height']) . 'px;' : '', $events) . '</td>';
+				. $this->control($c, $prefix, $value, in_array($c['sob_all_type'], ['textarea', 'editor'], true) ? 'height:' . max(30, (int)$c['sob_all_height']) . 'px;' : '', $events) . '</td>';
 		}
 		if ($canDelete) {
 			$click = isset($sfEvents['clickdelete']) ? ' onclick="' . h($sfEvents['clickdelete']) . '"' : '';
@@ -1586,8 +1591,12 @@ final class LayoutSize
 		$type = $o['sob_all_type'];
 		$h    = (int)$o['sob_all_height'];
 		if ($type === 'editor') return 'height:' . max(200, $h) . 'px;';
-		// a run BUTTON keeps its own height (it was at least 60 px – the size meant for a run iframe)
-		if ($type === 'run' && (string)($o['sob_run_method'] ?? '') !== 'i') return $h > 0 ? 'height:' . max(26, $h) . 'px;' : '';
+		// a button keeps its own width, as in the absolute layout (nuform.css --nu-btn-own: a style or class of the form, or the width
+		// in a box, goes first) – and a run button its height (it was at least 60 px – the size meant for a run iframe)
+		$w = (int)($o['sob_all_width'] ?? 0);
+		$own = $w > 0 ? '--nu-btn-own:' . max(26, $w) . 'px;' : '';
+		if ($type === 'input' && ($o['sob_input_type'] ?? '') === 'button') return $own;
+		if ($type === 'run' && (string)($o['sob_run_method'] ?? '') !== 'i') return $own . ($h > 0 ? 'height:' . max(26, $h) . 'px;' : '');
 		if ($type === 'textarea' || $type === 'run' || ($type === 'select' && $h > 40)) return 'height:' . max(60, $h) . 'px;';
 		if (($type === 'html' || NuRender::isUppy($o)) && $h > 0) return 'min-height:' . $h . 'px;';
 		return '';

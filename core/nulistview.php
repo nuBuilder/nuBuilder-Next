@@ -58,10 +58,24 @@ final class NuListView
 		$db = nu_db();
 		$me = NuAuth::ownerId();
 		$row = ['definition' => $definition, 'updated_at' => date('Y-m-d H:i:s'), 'updated_by' => $me];
-		$id = $db->value('SELECT zzzzsys_nunext_list_view_id FROM ' . self::TABLE . " WHERE list_key = ? AND scope = 'user' AND owner = ? AND name = ?", [$key, $me, $name]);
-		if ($id) $db->update(self::TABLE, $row, 'zzzzsys_nunext_list_view_id', (string)$id);
-		else $db->insert(self::TABLE, ['zzzzsys_nunext_list_view_id' => nu_id(), 'list_key' => $key, 'scope' => 'user', 'owner' => $me, 'name' => $name,
-			'access_ids' => '[]', 'sort_order' => 0] + $row);
+		$find = static fn(): string => (string)$db->value('SELECT zzzzsys_nunext_list_view_id FROM ' . self::TABLE
+			. " WHERE list_key = ? AND scope = 'user' AND owner = ? AND name = ?", [$key, $me, $name]);
+		$id = $find();
+		if ($id === '') {
+			$new = ['list_key' => $key, 'scope' => 'user', 'owner' => $me, 'name' => $name, 'access_ids' => '[]', 'sort_order' => 0] + $row;
+			// the key follows from list, owner and name: of two sessions saving the same new name at once, the second finds the first one's entry
+			try {
+				$db->insert(self::TABLE, ['zzzzsys_nunext_list_view_id' => 'n' . substr(hash('sha256', $key . "\0" . $me . "\0" . mb_strtolower($name)), 0, 24)] + $new);
+				return;
+			} catch (PDOException $e) {
+				$id = $find();
+				if ($id === '') {                                   // the key belongs to a name this database tells apart ("Open" / "open"), or a real error
+					$db->insert(self::TABLE, ['zzzzsys_nunext_list_view_id' => nu_id()] + $new);
+					return;
+				}
+			}
+		}
+		$db->update(self::TABLE, $row, 'zzzzsys_nunext_list_view_id', $id);
 	}
 
 	/** Deletes a named entry – only one of the signed-in user under this key. */
@@ -641,12 +655,11 @@ final class NuListView
 					. '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(t('lv_empty_reset')) . '</a></div>';
 		}
 		$key = 'lv_empty_' . $L['key'];
-		$text = t($key);
-		if ($text === $key) return '<div class="text-center text-body-secondary py-5 nuLvEmpty"><i class="bi bi-inbox fs-3 d-block mb-2" aria-hidden="true"></i>' . h(t('no_records')) . '</div>';
+		if (!nu_text_has($key)) return '<div class="text-center text-body-secondary py-5 nuLvEmpty"><i class="bi bi-inbox fs-3 d-block mb-2" aria-hidden="true"></i>' . h(t('no_records')) . '</div>';
 		$add = $opt['empty_add'] ?? null;
 		if ($add === null && !empty($L['new_url']) && NuAcl::can($L['form'], 'add')) $add = [(string)$L['new_url'], t('lv_empty_first')];
 		return '<div class="text-center py-5 px-3 nuLvEmpty nuLvEmptyIntro"><i class="bi ' . h((string)($L['empty_icon'] ?? 'bi-stars')) . ' fs-2 d-block mb-2 text-body-secondary" aria-hidden="true"></i>'
-			. '<p class="mb-3 mx-auto nuLvEmptyText">' . h($text) . '</p>'
+			. '<p class="mb-3 mx-auto nuLvEmptyText">' . h(t($key)) . '</p>'
 			. ($add ? '<a class="btn btn-primary" href="' . h((string)$add[0]) . '"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . h((string)$add[1]) . '</a>' : '') . '</div>';
 	}
 
@@ -837,6 +850,7 @@ final class NuListView
 			$chips .= '<a class="badge rounded-pill text-bg-light border text-decoration-none fw-normal nuLvChip nuAdvChip" href="' . h(nu_url($route, $off)) . '" title="' . h(t('as_remove')) . '">'
 				. h($chipText) . ' <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden"> ' . h(t('as_remove')) . '</span></a>';
 		}
+		if (($_GET['adv'] ?? '') !== '') $chips .= NuAdvSearch::droppedNote(NuListDefs::advColumns($L), NuAdvSearch::parse($_GET['adv']));
 		return $chips;
 	}
 

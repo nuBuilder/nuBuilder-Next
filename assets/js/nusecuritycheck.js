@@ -8,7 +8,7 @@
 	try { urls = JSON.parse(card.getAttribute('data-urls') || '[]'); } catch (e) { urls = []; }
 	try { marks = JSON.parse(card.getAttribute('data-marks') || '{}'); } catch (e) { marks = {}; }
 	var list = card.querySelector('.js-probe-list'), sum = card.querySelector('.js-probe-summary'), help = card.querySelector('.js-probe-help');
-	var open = 0, done = 0;
+	var open = 0, done = 0, unknown = 0;
 
 	var row = function (url, state, detail) {
 		var li = document.createElement('li');
@@ -32,15 +32,17 @@
 
 	var finish = function () {
 		if (done < urls.length) return;
-		sum.className = 'badge ' + (open ? 'text-bg-danger' : 'text-bg-success');
-		sum.textContent = open ? String(open) : '✓';
+		// green only when every address gave a clear answer
+		sum.className = 'badge js-probe-summary ' + (open ? 'text-bg-danger' : unknown ? 'text-bg-warning' : 'text-bg-success');
+		sum.textContent = (open ? String(open) : unknown ? '' : '✓') + (unknown ? (open ? ' · ' : '') + (card.getAttribute('data-unknown-n') || '%d ?').replace('%d', unknown) : '');
 		if (help) help.hidden = !open;
 	};
 
 	if (!urls.length) { sum.textContent = '–'; return; }
 	urls.forEach(function (u) {
 		// with the browser's cookies: hosts with a bot protection (InfinityFree …) answer cookie-less requests with their own page
-		fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'probe=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' })
+		// a redirect is followed: it says nothing about the file, its target does (another host = not checked)
+		fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'probe=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
 			.then(function (r) {
 				return r.text().then(function (body) {
 					// readable = HTTP 200 AND the answer is the file itself: it contains the file's first characters (an empty file: an
@@ -49,12 +51,18 @@
 					var b = body.replace(/\r/g, ''), mark = Object.prototype.hasOwnProperty.call(marks, u) ? marks[u] : null;
 					var isFile = mark === null ? b.trim() !== '' : (mark === '' ? b.trim() === '' : b.indexOf(mark) >= 0);
 					var served = r.status === 200 && isFile;
+					// too many requests, a server error: nothing is known about the file
+					if (r.status === 408 || r.status === 425 || r.status === 429 || r.status >= 500) {
+						unknown++;
+						row(u, 'unknown', card.getAttribute('data-unknown') + ' (HTTP ' + r.status + ')');
+						return;
+					}
 					if (served) open++;
 					var label = served ? 'data-open' : (r.status !== 200 ? 'data-ok' : (b.trim() === '' ? 'data-empty' : 'data-other'));
 					row(u, served ? 'open' : 'ok', card.getAttribute(label) + ' (HTTP ' + r.status + ')');
 				});
 			})
-			.catch(function () { row(u, 'error', card.getAttribute('data-error')); })
+			.catch(function () { unknown++; row(u, 'error', card.getAttribute('data-error')); })
 			.then(function () { done++; finish(); });
 	});
 })();

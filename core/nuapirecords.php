@@ -380,14 +380,15 @@ final class NuApiRecords
 		return [200, self::full($meta, $row, self::includes($meta, true), [], null), ['ETag' => self::etagOf($meta, $row)]];
 	}
 
-	/** DELETE /v1/forms/{form}/records/{id} – 204 (the recycle bin keeps a copy when the form has one). */
+	/** DELETE /v1/forms/{form}/records/{id} – 204 (the recycle bin keeps a copy when the form has one; too big for it: 409, ?permanent=1 deletes for good). */
 	public static function recordDelete(string $ref, string $id): array
 	{
 		$meta = self::form($ref);
 		self::need($meta, 'delete');
 		$row = self::row($meta, $id);
 		NuApi::ifMatchTag(self::etagOf($meta, $row));
-		$res = NuRecord::delete($meta, (string)rawurldecode($id), [], self::asRead($row));
+		$res = NuRecord::delete($meta, (string)rawurldecode($id), [], self::asRead($row)
+			+ (in_array(nu_scalar($_GET['permanent'] ?? ''), ['1', 'true'], true) ? ['recycle_skip' => 1] : []));
 		if (empty($res['ok'])) self::refused($res);
 		return [204, null, []];
 	}
@@ -494,6 +495,8 @@ final class NuApiRecords
 			$m = (string)($e['message'] ?? '');
 			$errors[$f] = isset($errors[$f]) ? $errors[$f] . ' ' . $m : $m;
 		}
+		if (!empty($res['too_big'])) throw new NuApiError(409, 'The record is too big for the recycle bin (' . $res['too_big']['size'] . ', at most ' . $res['too_big']['max']
+			. ') – nothing was deleted. Send ?permanent=1 to delete it for good.');
 		if (!empty($res['conflict'])) throw new NuApiError(412, 'The record was changed meanwhile (ETag does not match).');
 		$warnOnly = empty($res['errors']) && !empty($res['rules_warn']);
 		throw new NuApiError(422, $warnOnly ? 'Warnings of the validation rules – send ?accept_warnings=1 to save anyway.' : 'The record was not saved.', $errors ?: ['' => 'refused']);
@@ -565,7 +568,9 @@ final class NuApiRecords
 				if ($write && $rt['update']) $paths[$base . '/{id}']['patch'] = ['summary' => 'Change – ' . $meta->description(), 'tags' => $tag, 'parameters' => [...$idp, $etag],
 					'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => $refIn]]], 'responses' => $one];
 				if ($write && $rt['delete']) $paths[$base . '/{id}']['delete'] = ['summary' => 'Delete – ' . $meta->description(), 'tags' => $tag,
-					'parameters' => [...$idp, $etag], 'responses' => ['204' => ['description' => 'Deleted'], 'default' => $err]];
+					'parameters' => [...$idp, $etag, ['name' => 'permanent', 'in' => 'query', 'schema' => ['type' => 'integer', 'enum' => [1]],
+						'description' => 'Delete for good when the record is too big for the recycle bin (409 without it)']],
+					'responses' => ['204' => ['description' => 'Deleted'], 'default' => $err]];
 			}
 		}
 		$base = nu_base_url() . '/api.php';

@@ -4,7 +4,13 @@
 		return code ? {object: code.getAttribute('data-nu-object-id'), form: code.getAttribute('data-nu-lookup-form'), prefix: code.getAttribute('data-nu-prefix') || ''} : null;
 	}
 
+	// Only the latest choice of a lookup counts: each one (typed, picked, cleared, set by code) gets a number – an answer that arrives
+	// after a later one is left alone.
+	var lkSeq = {};
+	function lkNext(target) { lkSeq[target] = (lkSeq[target] || 0) + 1; return lkSeq[target]; }
+
 	function setLookup(target, res) {
+		lkNext(target);
 		var info = lookupInfo(target) || {prefix: ''};
 		var hidden = g(target);
 		if (!hidden) return;
@@ -15,7 +21,7 @@
 		$(hidden).trigger('change');
 		applyResult(res, info.prefix);
 		var field = hidden.getAttribute('data-nu-field');
-		var key = info.prefix ? info.prefix.replace(/\d{3}$/, '') + '.' + field : field;
+		var key = info.prefix ? rowAt(info.prefix).sf + '.' + field : field;
 		var js = ((N.events || {})[key] || {}).lookup;
 		if (res.pk && js) runSnippet(js, {target: hidden}, hidden);
 		calculate();
@@ -28,7 +34,9 @@
 		var info = lookupInfo(target);
 		if (!info) return;
 		window.nuLOOKUPSTATE[info.object] = 'looking';
+		var mine = lkNext(target);
 		return call('lookupid', {object_id: info.object, pk: pk, values: mainValues()}).then(function (res) {
+			if (lkSeq[target] !== mine) return;
 			window.nuLOOKUPSTATE[info.object] = 'found';
 			if (res.ok === false) { nuDisplayError(res); return; }
 			// no such record: the value set by code stays (e.g. 'N/A' of an After Browse), code and description are empty – as nuBuilder Forte
@@ -57,7 +65,10 @@
 		last.code = e.target.value;
 		last.hash = nuHashFromEditForm();
 		window.nuLOOKUPSTATE[last.object_id] = 'looking';
+		var mine = lkNext(t), field = e.target;
 		nuAjax(last, function (data) {
+			// a later choice, or the code is being typed anew: its own request follows when the field is left
+			if (lkSeq[t] !== mine || (field === document.activeElement && field.value !== last.code)) return;
 			window.nuSERVERRESPONSELU = data;
 			if (!nuDisplayError(data)) nuChooseOneLookupRecord(e, data);
 		});

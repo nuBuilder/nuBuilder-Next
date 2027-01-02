@@ -41,7 +41,7 @@ nu_layout_start($meta->description() . ' · ' . t('builder_title'), 'forms', ['h
 		<button class="btn nuBtnAct pgNeedsSaved" type="button" id="pgPrompt" data-done="<?= h(t('page_prompt_copied')) ?>"
 			data-fail="<?= h(t('page_prompt_failed')) ?>"><i class="bi bi-robot me-1"></i><?= h(t('page_prompt')) ?></button>
 		<?php if ($canDeleteForm): ?>
-			<form method="post" class="d-inline" data-confirm="<?= h(t('page_delete_confirm', NuPage::shownFolder($meta->code()))) ?>"
+			<form method="post" class="d-inline" data-nu-drops-edits data-confirm="<?= h(t('page_delete_confirm', NuPage::shownFolder($meta->code()))) ?>"
 				data-confirm-ok="<?= h(t('builder_delete_form')) ?>" data-confirm-class="btn btn-danger">
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 				<button class="btn nuBtnAct nuBtnDel" type="submit"><i class="bi bi-trash me-1"></i><?= h(t('builder_delete_form')) ?></button>

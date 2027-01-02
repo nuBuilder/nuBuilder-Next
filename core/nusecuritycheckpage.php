@@ -13,7 +13,7 @@ final class NuSecuritycheckPage
 			NuSecurity::requireRecentAuth(nu_url('securitycheck'));
 			$n = NuLoginToken::clearAll();
 			nu_flash('success', t('secchk_logintoken_cleared', $n));
-			nu_redirect(nu_url('securitycheck') . '#sec_logintoken');
+			nu_redirect(nu_url('securitycheck') . '#secChk_logintoken');
 		}
 
 		// secrets stored as plain text: encrypt them with $nuConfigSecretKey
@@ -22,7 +22,7 @@ final class NuSecuritycheckPage
 			$n = NuSecret::sealPlain();
 			NuLog::write('secrets_sealed', 'zzzzsys_nunext_setting', '', ['count' => $n]);
 			nu_flash('success', t('secchk_secrets_sealed', $n));
-			nu_redirect(nu_url('securitycheck') . '#sec_secrets');
+			nu_redirect(nu_url('securitycheck') . '#secChk_secrets');
 		}
 
 		if (nu_is_post() && nu_post('action') === 'save') {

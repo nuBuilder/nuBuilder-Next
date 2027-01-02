@@ -44,7 +44,11 @@ final class NuSqlbuilderPage
 				if ($locked) NuAcl::require('__globeadmin_only__');
 				$in = ['sse_code' => $_POST['sse_code'] ?? '', 'sse_description' => $_POST['sse_description'] ?? '', 'sse_json' => $_POST['sse_json'] ?? '',
 					'sse_sql' => $_POST['sse_sql'] ?? '', 'sse_edit' => nu_check('sse_edit'), 'clauses' => json_decode((string)($_POST['clauses'] ?? '[]'), true) ?: []];
-				[$newId, $errors] = NuSqlSelect::save($in, $q ? $id : '');
+				if ($q && ($rev = NuRev::error('query', (string)$id)) !== '') {
+					[$newId, $errors] = ['', ['_' => $rev]];       // somebody else saved it since the page was opened
+				} else {
+					[$newId, $errors] = NuSqlSelect::save($in, $q ? $id : '');
+				}
 				if (!$errors) {
 					NuLog::write($q ? 'sql_changed' : 'sql_created', $T, $newId, ['code' => (string)$in['sse_code'], 'description' => (string)$in['sse_description']]
 						+ ($src ? ['clone_of' => (string)$db->value("SELECT sse_code FROM $T WHERE zzzzsys_select_id = ?", [$cloneId])] : []));

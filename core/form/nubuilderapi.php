@@ -274,6 +274,9 @@ final class NuBuilderApi
 	public const BATCH_FIELDS = ['sob_all_id', 'sob_all_label', 'sob_all_zzzzsys_tab_id', 'sob_all_order', 'sob_all_top', 'sob_all_left', 'sob_all_width',
 		'sob_all_height', 'sob_all_cloneable', 'sob_all_align', 'sob_all_validate', 'sob_all_access'];
 
+	/** Most objects of one objects.batch. */
+	public const BATCH_MAX = 2000;
+
 	/**
 	 * objects.batch: [{object_id, fields}] → [object id => checked fields] (numbers as integers, choices from their lists).
 	 * @return array<string, array<string, mixed>>
@@ -284,7 +287,8 @@ final class NuBuilderApi
 		$int = ['sob_all_order', 'sob_all_top', 'sob_all_left', 'sob_all_width', 'sob_all_height'];
 		$pick = ['sob_all_align' => ['left', 'center', 'right'], 'sob_all_validate' => ['0', '1', '2', '3'], 'sob_all_access' => ['0', '1', '2', '3', '4', '9'],
 			'sob_all_cloneable' => ['0', '1']];
-		foreach (array_slice($items, 0, 2000) as $it) {
+		if (count($items) > self::BATCH_MAX) self::err(t('og_err_many', count($items), self::BATCH_MAX));   // nothing is written, not the first 2000
+		foreach ($items as $it) {
 			if (!is_array($it) || !is_array($it['fields'] ?? null)) continue;
 			$oid = (string)($it['object_id'] ?? '');
 			if ($oid === '') continue;

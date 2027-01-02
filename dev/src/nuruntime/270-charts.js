@@ -51,6 +51,15 @@
 		m.textContent = text;
 		m.hidden = false;
 	}
+	/** The chart of an element is replaced or gone: no late redraw of it. */
+	function chartEnd(el) {
+		var st = el._nuChart;
+		if (!st) return;
+		if (st.ro) st.ro.disconnect();
+		clearTimeout(st.timer);
+		el._nuChart = null;
+		el.textContent = '';
+	}
 	function chartColours() {
 		var cs = getComputedStyle(document.body);
 		var fg = cs.color, muted = cs.getPropertyValue('--bs-secondary-color').trim() || fg, grid = cs.getPropertyValue('--bs-border-color').trim() || '#dee2e6';
@@ -67,17 +76,20 @@
 		var data;
 		try { data = chartData(dataArray); } catch (e) { reportError(e.message, 'nuChart ' + id); data = null; }
 		var isTable = data && typeof data.getNumberOfRows === 'function';
+		var turn = el._nuChartTurn || 0;
 		if (!isTable && (!Array.isArray(data) || data.length < 2)) {
+			chartEnd(el);                                            // not the old chart above "no data", nor one that still waits for the library
+			el._nuChartTurn = turn + 1;
 			chartMessage(el, (M.chart_no_data || 'No data for the chart') + (typeof dataArray === 'string' && dataArray.trim() ? ': ' + dataArray.trim() : ''), 'muted');
 			return Promise.resolve(null);
 		}
 		return loadGoogleCharts().then(function () {
+			if ((el._nuChartTurn || 0) !== turn) return null;
 			var base = {title: chartTitle || '', hAxis: {title: xAxisTitle || ''}, vAxis: {title: yAxisTitle || ''}, isStacked: !!isStacked && isStacked !== 'false'};
 			if (seriesType) base.seriesType = seriesType;
 			var opts = $.extend(true, chartColours(), base, options || {});
 			var table = isTable ? data : google.visualization.arrayToDataTable(data);
-			var st = el._nuChart;
-			if (st && st.ro) st.ro.disconnect();
+			chartEnd(el);
 			el.textContent = '';
 			var wrapper = new google.visualization.ChartWrapper({chartType: chartType || 'ColumnChart', dataTable: table, containerId: id, options: opts});
 			var first = true;
@@ -85,9 +97,10 @@
 				if (first && typeof window.nuChartOnReady === 'function') { first = false; try { window.nuChartOnReady(id, wrapper); } catch (x) { reportError(x.message, 'nuChartOnReady'); } }
 			});
 			google.visualization.events.addListener(wrapper, 'error', function (e) { reportError(e.message, 'nuChart ' + id); });
-			if (chartEls.indexOf(el) < 0) chartEls.push(el);
-			st = el._nuChart = {wrapper: wrapper, base: $.extend(true, {}, base, options || {}), w: 0, h: 0, timer: null};
+			chartEls = chartEls.filter(function (x) { return x !== el && x.isConnected; }).concat(el);   // removed charts are not kept in memory
+			var st = el._nuChart = {wrapper: wrapper, base: $.extend(true, {}, base, options || {}), w: 0, h: 0, timer: null};
 			var draw = function () {
+				if (el._nuChart !== st) return;                          // replaced meanwhile
 				var r = el.getBoundingClientRect();
 				if (!r.width || !r.height) return;                       // hidden tab: drawn when it is shown
 				if (Math.abs(r.width - st.w) < 2 && Math.abs(r.height - st.h) < 2) return;

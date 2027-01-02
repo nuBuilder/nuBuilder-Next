@@ -657,8 +657,8 @@
 	api('nuSubformMoveFocus', function (active, d) {
 		var $a = $(active), p = $a.attr('data-nu-prefix');
 		if (!p) return false;
-		var sf = p.slice(0, -3), f = $a.attr('data-nu-field');
-		var next = $('#' + sf + nuPad3(Number(p.slice(-3)) + d) + f);
+		var at = N.rowAt(p), f = $a.attr('data-nu-field');
+		var next = $('#' + at.sf + nuPad3(at.n + d) + f);
 		if (next.length === 1 && !next.prop('disabled')) next.trigger('focus');
 		return true;
 	});
@@ -675,9 +675,11 @@
 			return v === '' || isNaN(v) ? String(v).toLowerCase() : Number(v);
 		};
 		rows.sort(function (a, b) { var x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
-		var last = body.children('.nuNewRow');
+		var last = body.children('.nuNewRow'), eds = window.tinymce ? body.find('textarea.nuEditor').get() : [];
+		if (eds.length) nuSaveEditor();
 		rows.forEach(function (r) { body.append(r); });
 		body.append(last);
+		eds.forEach(function (t) { nuInitTinyMCE(t.id); });              // a moved editor frame is empty: start it again
 		body.data('nu-sort', f + (dir === 1 ? 'asc' : 'desc'));
 	});
 	// paste tab separated cells (e.g. from Excel) into the subform, starting at the focused cell
@@ -698,7 +700,7 @@
 	api('nuSubformPaste', function (e, json) {
 		var $t = $(e.target), p = $t.attr('data-nu-prefix');
 		if (!p || !json.length) return [];
-		var sf = p.slice(0, -3), r0 = Number(p.slice(-3)), o = nuSubformObject(sf), c0 = o.fields.indexOf($t.attr('data-nu-field'));
+		var at = N.rowAt(p), sf = at.sf, r0 = at.n, o = nuSubformObject(sf), c0 = o.fields.indexOf($t.attr('data-nu-field'));
 		var cols = Object.keys(json[0]).length, changed = [];
 		for (var r = 0; r < json.length; r++) {
 			while (!g(sf + nuPad3(r0 + r) + o.fields[c0]) && nuAddRow(sf, false)) { /* add rows as needed */ }
@@ -1035,6 +1037,14 @@
 		var uppy = new window.Uppy.Uppy();
 		uppy.setMeta({form_id: N.form ? N.form.id : ''});      // the template adds procedure, session_id and record_id on 'upload'
 		window.nuUppySetLanguage(uppy, language, languageFallback);
+		// some files went through, others did not: the template tells its caller only the first success
+		uppy.on('complete', function (r) {
+			var ok = (r && r.successful) || [], bad = (r && r.failed) || [];
+			if (!ok.length || !bad.length || !window.nuMessage) return;
+			var esc = NuUtil.esc, why = function (f) { return (f.response && f.response.body && f.response.body.message) || (f.error && f.error.message) || f.error || ''; };
+			nuMessage(esc(String((N.messages || {}).upload_mixed || '%1 / %2').replace('%1', ok.length).replace('%2', bad.length)),
+				bad.map(function (f) { return esc(f.name) + (why(f) ? ' – ' + esc(String(why(f))) : ''); }));
+		});
 		return uppy;
 	});
 })();

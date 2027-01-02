@@ -116,15 +116,33 @@ final class NuAudit
 		return $v;
 	}
 
-	/** Same value? (numbers / dates as the database returns them: "5" = "5.00", "2026-01-01" = "2026-01-01 00:00:00") */
-	private static function same(mixed $a, mixed $b): bool
+	/** Same value? In number and date columns as the database returns them ("5" = "5.00", "2026-01-01" = "2026-01-01 00:00:00"); text exactly:
+	 *  "007" is not "7". $col: the column (NuDB::columns()), null = not known, then as text. */
+	private static function same(mixed $a, mixed $b, ?array $col = null): bool
 	{
 		if ($a === null || $b === null) return $a === $b || ((string)$a === '' && (string)$b === '');
 		$a = (string)$a; $b = (string)$b;
 		if ($a === $b) return true;
-		if (is_numeric($a) && is_numeric($b)) return (float)$a === (float)$b;
-		if (preg_match('/^\d{4}-\d{2}-\d{2}/', $a) && preg_match('/^\d{4}-\d{2}-\d{2}/', $b)) return strtotime(str_replace('T', ' ', $a)) === strtotime(str_replace('T', ' ', $b));
+		if (!empty($col['numeric']) && is_numeric($a) && is_numeric($b)) return self::plainNumber($a) === self::plainNumber($b);
+		if (!empty($col['temporal']) && preg_match('/^\d{4}-\d{2}-\d{2}/', $a) && preg_match('/^\d{4}-\d{2}-\d{2}/', $b)) return strtotime(str_replace('T', ' ', $a)) === strtotime(str_replace('T', ' ', $b));
 		return false;
+	}
+
+	/** "007.50" → "7.5" – digits kept, a large id is not rounded. */
+	private static function plainNumber(string $n): string
+	{
+		$n = trim($n);
+		if (!preg_match('/^([+-]?)0*(\d*)(?:\.(\d*))?$/', $n, $m)) return (string)(float)$n;       // 1e3
+		$int = $m[2] === '' ? '0' : $m[2];
+		$dec = rtrim($m[3] ?? '', '0');
+		return ($m[1] === '-' && ($int !== '0' || $dec !== '') ? '-' : '') . $int . ($dec !== '' ? '.' . $dec : '');
+	}
+
+	/** The column of a table by name, upper / lower case as it comes. */
+	private static function column(string $table, string $column): ?array
+	{
+		try { return array_change_key_case(nu_db()->columns($table), CASE_LOWER)[strtolower($column)] ?? null; }
+		catch (Throwable $ig) { nu_ignored($ig, 'audit: columns'); return null; }
 	}
 
 	/**
@@ -136,38 +154,93 @@ final class NuAudit
 	{
 		if (!self::on() || !self::audited($table)) return 0;
 		try {
-			$db = nu_db();
-			if (!$db->tableExists(self::TABLE)) return 0;
-			$u = NuAuth::user();
-			$base = [
-				'change_id' => self::$changeId !== '' ? self::$changeId : nu_id(), 'changed_at' => date('Y-m-d H:i:s'),
-				'user_id' => mb_substr((string)($u['id'] ?? ''), 0, 25), 'login' => mb_substr((string)($u['login'] ?? ''), 0, 50), 'ip' => mb_substr(nu_client_ip(), 0, 45),
-				'action' => (string)($ctx['action'] ?? $action), 'source' => (string)($ctx['source'] ?? 'form'), 'table_name' => mb_substr($table, 0, 100),
-				'record_id' => mb_substr($recordId, 0, 100), 'form_id' => mb_substr((string)($ctx['form_id'] ?? ''), 0, 25), 'form_code' => mb_substr((string)($ctx['form_code'] ?? ''), 0, 100),
-				'parent_table' => mb_substr((string)($ctx['parent_table'] ?? ''), 0, 100), 'parent_id' => mb_substr((string)($ctx['parent_id'] ?? ''), 0, 100),
-			];
-			$cols = $action === 'delete' ? array_keys($old) : array_keys($new);
-			$n = 0;
-			foreach ($cols as $c) {
-				$c = (string)$c;
-				if (!self::audited($table, $c) || str_ends_with(strtolower($c), '_nulog') || isset(NuDDL::AUDIT[strtolower($c)])) continue;
-				$o = $action === 'insert' ? null : ($old[$c] ?? null);
-				$v = $action === 'delete' ? null : ($new[$c] ?? null);
-				if ($action === 'update' && self::same($o, $v)) continue;
-				if ($action !== 'update' && ($action === 'delete' ? $o : $v) === null) continue;
-				$db->insert(self::TABLE, ['zzzzsys_nunext_audit_id' => nu_id(), 'column_name' => mb_substr($c, 0, 100),
-					'old_value' => self::value($c, $o), 'new_value' => self::value($c, $v)] + $base);
-				$n++;
-			}
-			if ($n === 0 && $action === 'delete') {                   // a deleted row without values: still one row
-				$db->insert(self::TABLE, ['zzzzsys_nunext_audit_id' => nu_id(), 'column_name' => '', 'old_value' => null, 'new_value' => null] + $base);
-				$n = 1;
-			}
-			return $n;
+			if (!nu_db()->tableExists(self::TABLE)) return 0;
+			$cols = self::auditedOf($table, array_keys($action === 'delete' ? $old : $new));
+			return self::store(self::rowsOf($cols, $action, $table, $recordId, $old, $new, self::base($action, $table, $ctx)));
 		} catch (Throwable $e) {
 			error_log('nuBuilder Next audit: ' . $e->getMessage());   // the audit must never stop a save
 			return 0;
 		}
+	}
+
+	/** Many deleted rows of one table (the sub-form rows of a deleted record), written in blocks. $pk: column with the key of a row. */
+	public static function recordDeleted(string $table, string $pk, array $rows, array $ctx = []): int
+	{
+		if (!$rows || !self::on() || !self::audited($table)) return 0;
+		try {
+			if (!nu_db()->tableExists(self::TABLE)) return 0;
+			$base = self::base('delete', $table, $ctx);
+			$cols = self::auditedOf($table, array_keys(reset($rows)));
+			$n = 0;
+			$buf = [];
+			foreach ($rows as $r) {
+				foreach (self::rowsOf($cols, 'delete', $table, (string)$r[$pk], $r, [], $base) as $x) $buf[] = $x;
+				if (count($buf) >= 1000) { $n += self::store($buf); $buf = []; }
+			}
+			return $n + self::store($buf);
+		} catch (Throwable $e) {
+			error_log('nuBuilder Next audit: ' . $e->getMessage());
+			return 0;
+		}
+	}
+
+	/** What all rows of one change have in common. */
+	private static function base(string $action, string $table, array $ctx): array
+	{
+		$u = NuAuth::user();
+		return [
+			'change_id' => self::$changeId !== '' ? self::$changeId : nu_id(), 'changed_at' => date('Y-m-d H:i:s'),
+			'user_id' => mb_substr((string)($u['id'] ?? ''), 0, 25), 'login' => mb_substr((string)($u['login'] ?? ''), 0, 50), 'ip' => mb_substr(nu_client_ip(), 0, 45),
+			'action' => (string)($ctx['action'] ?? $action), 'source' => (string)($ctx['source'] ?? 'form'), 'table_name' => mb_substr($table, 0, 100),
+			'form_id' => mb_substr((string)($ctx['form_id'] ?? ''), 0, 25), 'form_code' => mb_substr((string)($ctx['form_code'] ?? ''), 0, 100),
+			'parent_table' => mb_substr((string)($ctx['parent_table'] ?? ''), 0, 100), 'parent_id' => mb_substr((string)($ctx['parent_id'] ?? ''), 0, 100),
+		];
+	}
+
+	/** The columns that are written: not excluded, not nuBuilder's log columns. @param list<int|string> $columns @return list<string> */
+	private static function auditedOf(string $table, array $columns): array
+	{
+		$out = [];
+		foreach ($columns as $c) {
+			$c = (string)$c;
+			if (self::audited($table, $c) && !str_ends_with(strtolower($c), '_nulog') && !isset(NuDDL::AUDIT[strtolower($c)])) $out[] = $c;
+		}
+		return $out;
+	}
+
+	/** The audit rows of one changed row. @param list<string> $cols @return list<array<string, ?string>> */
+	private static function rowsOf(array $cols, string $action, string $table, string $recordId, array $old, array $new, array $base): array
+	{
+		$base['record_id'] = mb_substr($recordId, 0, 100);
+		$out = [];
+		foreach ($cols as $c) {
+			$o = $action === 'insert' ? null : ($old[$c] ?? null);
+			$v = $action === 'delete' ? null : ($new[$c] ?? null);
+			if ($action === 'update' && self::same($o, $v, self::column($table, $c))) continue;
+			if ($action !== 'update' && ($action === 'delete' ? $o : $v) === null) continue;
+			$out[] = ['zzzzsys_nunext_audit_id' => nu_id(), 'column_name' => mb_substr($c, 0, 100), 'old_value' => self::value($c, $o), 'new_value' => self::value($c, $v)] + $base;
+		}
+		// a deleted row without values: still one row
+		if (!$out && $action === 'delete') $out[] = ['zzzzsys_nunext_audit_id' => nu_id(), 'column_name' => '', 'old_value' => null, 'new_value' => null] + $base;
+		return $out;
+	}
+
+	/** Writes them in blocks; a block the database refuses (one value it cannot store) row by row, so only that value is missing. */
+	private static function store(array $rows): int
+	{
+		if (!$rows) return 0;
+		$n = 0;
+		foreach (NuDB::blocks($rows) as $block) {
+			if (count($block) > 1) {
+				try { nu_db()->insertMany(self::TABLE, $block); $n += count($block); continue; }
+				catch (Throwable $ig) { nu_ignored($ig, 'audit: a block, now row by row'); }
+			}
+			foreach ($block as $r) {
+				try { nu_db()->insert(self::TABLE, $r); $n++; }
+				catch (Throwable $e) { error_log('nuBuilder Next audit: ' . $e->getMessage()); }
+			}
+		}
+		return $n;
 	}
 
 	// ================================================================= reading
@@ -325,7 +398,7 @@ final class NuAudit
 		if ($c === null || $c === $pk) throw new RuntimeException(t('aud_err_table'));
 		$cur = $db->one('SELECT ' . NuDB::ident($c) . ' AS v FROM ' . NuDB::ident($table) . ' WHERE ' . NuDB::ident($pk) . ' = ?', [$rid]);
 		if (!$cur) throw new RuntimeException(t('aud_err_record'));
-		if (!self::same($cur['v'], $a['new_value'])) throw new RuntimeException(t('aud_err_changed'));
+		if (!self::same($cur['v'], $a['new_value'], $columns[$c] ?? null)) throw new RuntimeException(t('aud_err_changed'));
 		self::begin();
 		try {
 			$db->update($table, [$c => $a['old_value']], $pk, $rid);

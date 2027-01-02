@@ -17,6 +17,8 @@ if (!nu_is_post()) NuFormApiPage::error('POST required', 405);
 
 $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) NuFormApiPage::error('Invalid request');
+// one value each: anything else (a tampered request) counts as not sent
+foreach (['action', 'form_id', 'record_id', 'object_id', 'object', 'object_form', 'code', 'scope', 'target', 'term', 'ps', 'pk', 'row_pk'] as $nuK) if (isset($in[$nuK])) $in[$nuK] = nu_scalar($in[$nuK]);
 
 NuTranslate::activate();   // texts in the reader's language (zzzzsys_translate)
 NuPhp::$pageGuard = NuPhp::$guardJson = true;   // code that ends with die('…'): its message in the answer

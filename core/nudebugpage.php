@@ -63,9 +63,21 @@ final class NuDebugPage
 			$undo = self::keep($rows);
 			NuLog::write('debug_deleted', $T, '', ['rows' => $n]);
 		} else {
+			if (nu_post('force') !== '1' && self::size($db, $T, (array)($_POST['ids'] ?? [])) > self::UNDO_MAX) nu_json(['ok' => false, 'confirm' => true, 'message' => t('debug_delete_noundo')]);
 			[$n, $undo] = self::remove($db, $T, (array)($_POST['ids'] ?? []));
 		}
 		nu_json(['ok' => true, 'n' => $n, 'undo' => $undo, 'message' => t('debug_deleted', $n)]);
+	}
+
+	/** Bytes of the messages of these rows. */
+	private static function size(NuDB $db, string $T, array $ids): int
+	{
+		$len = $db->type === 'sqlsrv' ? 'DATALENGTH' : 'LENGTH';
+		$n = 0;
+		foreach (array_chunk(array_values(array_filter($ids, 'is_string')), 200) as $c) {
+			$n += (int)$db->value("SELECT COALESCE(SUM($len(deb_message)), 0) FROM $T WHERE zzzzsys_debug_id IN (" . implode(',', array_fill(0, count($c), '?')) . ')', $c);
+		}
+		return $n;
 	}
 
 	/** Deletes these rows and keeps them for Undo. @param array<mixed> $ids @return array{0: int, 1: bool} deleted rows, Undo possible */

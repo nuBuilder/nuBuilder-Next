@@ -64,6 +64,12 @@ that supports it.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>nuFORM.addFormatting()</code>, number formats</td>
+<td>Rounds the computer's binary number: 1.005 → 1.00, 2.675 → 2.67.</td>
+<td>Rounds the digits half up: 1.005 → 1.01, 2.675 → 2.68.</td>
+<td>The form then shows the same as the list and the database. Only numbers with more places than their format, ending in 5, can differ.</td>
+</tr>
+<tr>
 <td>Select with a stored value that is no longer an option</td>
 <td>Nothing chosen (<code>nuGetValue()</code> gives '')</td>
 <td>A greyed, disabled entry "&lt;value&gt; (no longer in the list)"; <code>nuGetValue()</code> gives the stored value</td>

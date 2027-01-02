@@ -28,7 +28,11 @@ final class NuProceduresPage
 				$in = [];
 				foreach (NuProcedure::FIELDS as $f) $in[$f] = $_POST[$f] ?? '';
 				foreach (['sph_javascript_active', 'sph_global', 'sph_demo'] as $f) $in[$f] = nu_check($f) === '1';
-				[$newId, $errors] = NuProcedure::save($in, $proc ? $id : '');
+				if ($proc && ($rev = NuRev::error('procedure', (string)$id)) !== '') {
+					[$newId, $errors] = ['', ['_' => $rev]];       // somebody else saved it since the page was opened
+				} else {
+					[$newId, $errors] = NuProcedure::save($in, $proc ? $id : '');
+				}
 				if (!$errors) {
 					$after = $db->one("SELECT * FROM $T WHERE zzzzsys_php_id = ?", [$newId]) ?? [];
 					$acc = isset($_POST['access_sent']) ? NuProcedure::setAccess($newId, array_filter((array)($_POST['access'] ?? []), 'is_string')) : ['added' => [], 'removed' => []];

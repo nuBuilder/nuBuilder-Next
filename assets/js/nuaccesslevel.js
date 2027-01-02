@@ -8,9 +8,9 @@
 	var uf = document.getElementById('accUserFilter'), ul = document.getElementById('accUserList'), us = document.getElementById('accUserSearch');
 	var apply = function () {
 		var v = (uf.querySelector('input:checked') || {}).value || 'active', n = 0;
-		var words = us ? us.value.toLowerCase().trim().split(/\s+/).filter(Boolean) : [];
+		var words = us ? NuUtil.fold(us.value).trim().split(/\s+/).filter(Boolean) : [];
 		Array.prototype.forEach.call(ul.querySelectorAll('li[data-st]'), function (li) {
-			var q = li.getAttribute('data-q') || '';
+			var q = NuUtil.fold(li.getAttribute('data-q'));
 			li.hidden = (v !== 'all' && li.getAttribute('data-st') !== v) || words.some(function (w) { return q.indexOf(w) < 0; });
 			if (!li.hidden) n++;
 		});

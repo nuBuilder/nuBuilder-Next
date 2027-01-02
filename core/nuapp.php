@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('NU_ROOT', dirname(__DIR__));
-define('NU_VERSION', '0.8.1752');
+define('NU_VERSION', '0.8.1758');
 const NU_PHP_MIN = '8.3';                                            // oldest PHP this version runs on (installer, update page, Security check; the package: nunext-manifest.json "requires")
 // third-party code: vendor/bundled/ comes with nunext.zip (an update replaces it), vendor/packs/ = library packs (NuLibs,
 // an update never touches them). Bundled paths only through these constants.
@@ -93,10 +93,10 @@ const NU_AUTOLOAD = [
 		'NuEmailTemplatesPage' => 'core/nuemailtemplatespage.php', 'NuFormatApiPage' => 'core/nuformatapipage.php',
 		'NuFormatsPage' => 'core/nuformatspage.php', 'NuNotifyApiPage' => 'core/nunotifyapipage.php', 'NuSessionsPage' => 'core/nusessionspage.php',
 		'NuUploadPage' => 'core/nuuploadpage.php', 'NuUserPage' => 'core/nuuserpage.php', 'NuFormPage' => 'core/form/nuformpage.php',
-		'NuSample' => 'core/nusample.php', 'NuSampleSet' => 'core/nusampleset.php', 'NuListExport' => 'core/nulistexport.php',
+		'NuSample' => 'core/nusample.php', 'NuSampleSet' => 'core/nusampleset.php', 'NuSampleOwn' => 'core/nusampleown.php', 'NuListExport' => 'core/nulistexport.php',
 		'NuProcedure' => 'core/nuprocedure.php', 'NuProcUse' => 'core/nuprocuse.php',
 	'NuReport' => 'core/nureport.php', 'NuRunPhp' => 'core/nurunphp.php', 'NuTicket' => 'core/nuticket.php', 'NuMailRedirect' => 'core/numailredirect.php', 'NuReportSpec' => 'core/nureportspec.php', 'NuReportEngine' => 'core/nureportengine.php',
-		'NuReportXlsx' => 'core/nureportxlsx.php', 'NuRecycle' => 'core/nurecycle.php', 'NuRecordView' => 'core/nurecordview.php', 'NuReportSection' => 'core/nureportengine.php',
+		'NuReportXlsx' => 'core/nureportxlsx.php', 'NuRecycle' => 'core/nurecycle.php', 'NuRev' => 'core/nurev.php', 'NuPostData' => 'core/nupostdata.php', 'NuRecycleTooBig' => 'core/nurecycle.php', 'NuRecordView' => 'core/nurecordview.php', 'NuReportSection' => 'core/nureportengine.php',
 		'NuMarkdown' => 'core/numarkdown.php', 'NuPasskey' => 'core/nupasskey.php', 'NuCbor' => 'core/nupasskey.php',
 	'NuPwReset' => 'core/nupwreset.php', 'NuSqlSelect' => 'core/nusqlselect.php', 'NuPrompt' => 'core/nuprompt.php', 'NuImport' => 'core/nuimport.php',
 	'NuPermission' => 'core/nupermission.php', 'NuAppCloner' => 'core/nuappcloner.php', 'NuAppClonerConfig' => 'core/nuappclonerconfig.php',
@@ -768,6 +768,13 @@ function nu_clean_query(string $route): void
 	}
 }
 
+/** The caller is a script that reads JSON (NuUtil.post / get), not a browser that shows a page. */
+function nu_wants_json(): bool
+{
+	$a = (string)($_SERVER['HTTP_ACCEPT'] ?? '');
+	return str_contains($a, 'application/json') && !str_contains($a, 'text/html');
+}
+
 /** Text of a value from outside (JSON body, form field): anything that is not a single value counts as empty. */
 function nu_scalar(mixed $v): string
 {
@@ -846,8 +853,8 @@ function nu_csrf_verify(bool $json = false): void
 			nu_redirect(NuAuth::loginUrl(is_string($_POST['next'] ?? null) ? $_POST['next'] : (is_string($_GET['next'] ?? null) ? $_GET['next'] : null)));
 		}
 		if ($json) {
-			// a form that stayed open over a new sign-in: with the new token the same user saves without typing again (nuruntime.js)
-			$u = ($_GET['p'] ?? '') === 'formapi' ? NuAuth::user() : null;
+			// a page that stayed open over a new sign-in: with the new token the same user saves without typing again (nuruntime.js, nuutil.js)
+			$u = NuAuth::user();
 			nu_json(['ok' => false, 'errors' => [['message' => t('err_csrf') . '. ' . t('err_csrf_hint'), 'field' => '']], 'error' => t('err_csrf')]
 				+ ($u ? ['csrf' => nu_csrf_token(), 'user' => (string)$u['id']] : []), 400);
 		}
@@ -1115,8 +1122,20 @@ function nu_text(string $key, array $args = []): string
 		$dict[$var] ??= is_file(NU_ROOT . "/lang/$var.php") ? (require NU_ROOT . "/lang/$var.php") : [];
 		if (isset($dict[$var][$key])) return $args ? vsprintf($dict[$var][$key], $args) : $dict[$var][$key];
 	}
-	$s = $dict[$lang][$key] ?? $dict['en'][$key] ?? $key;
+	$s = $dict[$lang][$key] ?? $dict['en'][$key] ?? null;
+	if ($s === null) {                                      // the key itself is shown; developer mode notes it (a name put together in the code, a removed text)
+		nu_ignored(new RuntimeException($key), 'no text for');
+		$s = $key;
+	}
 	return $args ? vsprintf($s, $args) : $s;
+}
+
+/** Is there a text with this name? (names put together in the code: a list without an own text for "empty" …) */
+function nu_text_has(string $key): bool
+{
+	static $en = null;
+	$en ??= require NU_ROOT . '/lang/en.php';
+	return isset($en[$key]);
 }
 
 /** Text keys of the user fields that nuBuilder Forte lets you rename (Setup → Settings, category Form) → the setting. */

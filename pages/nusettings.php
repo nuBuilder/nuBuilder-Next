@@ -238,12 +238,12 @@ nu_layout_start($title, 'home', ['container' => 'nuContainer', 'settings' => $se
 				name="key_op" value="remove"><?= h(t('hc_key_remove')) ?></button><?php endif; ?>
 		</div>
 		<div class="row g-3">
-			<div class="col-sm-4"><label class="form-label small mb-1" for="shHealthBackup"><?= h(t('hc_backup_hours')) ?></label><?= $tip(t('hc_zero_off')) ?>
-				<input type="number" class="form-control form-control-sm" name="hc_backup_hours" id="shHealthBackup" min="0" max="8760" value="<?= $hs['backup_hours'] ?>"></div>
-			<div class="col-sm-4"><label class="form-label small mb-1" for="shHealthCron"><?= h(t('hc_cron_hours')) ?></label><?= $tip(t('hc_zero_off')) ?>
-				<input type="number" class="form-control form-control-sm" name="hc_cron_hours" id="shHealthCron" min="0" max="8760" value="<?= $hs['cron_hours'] ?>"></div>
-			<div class="col-sm-4"><label class="form-label small mb-1" for="shHealthDisk"><?= h(t('hc_disk_mb')) ?></label><?= $tip(t('hc_zero_off')) ?>
-				<input type="number" class="form-control form-control-sm" name="hc_disk_mb" id="shHealthDisk" min="0" max="10000000" value="<?= $hs['disk_mb'] ?>"></div>
+			<div class="col-sm-4 d-flex flex-column"><div class="form-label small mb-1"><label for="shHealthBackup"><?= h(t('hc_backup_hours')) ?></label><?= $tip(t('hc_zero_off')) ?></div>
+				<input type="number" class="form-control form-control-sm mt-auto" name="hc_backup_hours" id="shHealthBackup" min="0" max="8760" value="<?= $hs['backup_hours'] ?>"></div>
+			<div class="col-sm-4 d-flex flex-column"><div class="form-label small mb-1"><label for="shHealthCron"><?= h(t('hc_cron_hours')) ?></label><?= $tip(t('hc_zero_off')) ?></div>
+				<input type="number" class="form-control form-control-sm mt-auto" name="hc_cron_hours" id="shHealthCron" min="0" max="8760" value="<?= $hs['cron_hours'] ?>"></div>
+			<div class="col-sm-4 d-flex flex-column"><div class="form-label small mb-1"><label for="shHealthDisk"><?= h(t('hc_disk_mb')) ?></label><?= $tip(t('hc_zero_off')) ?></div>
+				<input type="number" class="form-control form-control-sm mt-auto" name="hc_disk_mb" id="shHealthDisk" min="0" max="10000000" value="<?= $hs['disk_mb'] ?>"></div>
 		</div>
 		<?= $card('shHealth', 'bi-heart-pulse', t('hc_title'), (string)ob_get_clean(), t('hc_tip')) ?>
 	<?php endif; ?>

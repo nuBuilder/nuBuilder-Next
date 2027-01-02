@@ -26,6 +26,8 @@ $form = null;              // posted values shown again after an error
 
 $mine = NuIpAccess::ip();
 $test = isset($_GET['test']) ? NuIpAccess::test(trim((string)$_GET['test'])) : null;
+$testLogin = trim((string)($_GET['user'] ?? ''));
+$testUser = $test && $test['valid'] && $testLogin !== '' ? NuIpAccess::testUser($testLogin, $test['ip']) : null;
 $proxyHint = !nu_cfg('nuConfigTrustProxy') && !empty($_SERVER['HTTP_X_FORWARDED_FOR']);
 $tip = static fn(string $text): string => nu_info_tip($text, 'ms-1', true, '', 'ip-access-rules');
 $err = static fn(string $k): string => isset($errors[$k]) ? '<div class="invalid-feedback d-block">' . h($errors[$k]) . '</div>' : '';
@@ -40,6 +42,7 @@ $lvMode = static fn(string $id): string => $form ? (string)($form['lv_mode'][$id
 $lvText = static fn(string $id): string => $form ? (string)($form['lv_ranges'][$id] ?? '') : $val($s['levels'][$id]['ranges'] ?? []);
 $nExc = count(array_filter($levelIds, static fn($id) => $lvMode($id) !== 'default'));
 
+NuSecurity::reauthForms(true);                          // Save asks for the password when it was entered too long ago (nuapp.js)
 nu_layout_start(t('ipa_title'), 'home', ['container' => 'nuContainer', 'settings' => 'security', 'settings_page' => 'ipaccess']);
 ?>
 <?= nu_page_header(t('ipa_title'), ['icon' => 'bi-router', 'sub' => t('ipa_hint'), 'buttons' => '<button class="btn nuBtnAct nuBtnSave" type="submit" form="ipaForm" data-nu-save><i class="bi bi-floppy me-1"></i>' . h(t('save')) . '</button>']) ?>
@@ -129,6 +132,8 @@ nu_layout_start(t('ipa_title'), 'home', ['container' => 'nuContainer', 'settings
 			<input type="hidden" name="p" value="ipaccess">
 			<label class="visually-hidden" for="ipaTestIp"><?= h(t('ipa_test')) ?></label>
 			<input class="form-control font-monospace nuIpaTestIp" id="ipaTestIp" name="test" value="<?= h($test['ip'] ?? $mine) ?>" spellcheck="false">
+			<label class="visually-hidden" for="ipaTestUser"><?= h(t('ipa_test_user')) ?></label>
+			<input class="form-control nuIpaTestUser" id="ipaTestUser" name="user" value="<?= h($testLogin) ?>" placeholder="<?= h(t('ipa_test_user')) ?>" spellcheck="false" autocomplete="off">
 			<button class="btn nuBtnAct" type="submit" id="ipaTestBtn"><i class="bi bi-play me-1"></i><?= h(t('ipa_test_run')) ?></button>
 		</form>
 		<?php if ($test): ?>
@@ -143,6 +148,14 @@ nu_layout_start(t('ipa_title'), 'home', ['container' => 'nuContainer', 'settings
 					<span class="small text-body-secondary" id="ipaTestAllowed"><?= h(implode(', ', array_column($test['allowed'], 'code'))) ?></span></div>
 				<div><i class="bi bi-x-octagon-fill text-danger me-1" aria-hidden="true"></i><?= h(t('ipa_test_refused', count($test['refused']))) ?>
 					<span class="small text-body-secondary" id="ipaTestRefused"><?= h(implode(', ', array_column($test['refused'], 'code'))) ?></span></div>
+				<?php if ($testLogin !== '' && !$testUser): ?><div class="text-danger small mt-2" id="ipaTestUserNone"><?= h(t('ipa_test_user_none', $testLogin)) ?></div><?php endif; ?>
+				<?php if ($testUser): ?>
+				<div class="border-top mt-2 pt-2" id="ipaTestUserRes" data-ok="<?= $testUser['allowed'] ? '1' : '0' ?>">
+					<i class="bi <?= $testUser['allowed'] ? 'bi-check-circle-fill text-success' : 'bi-x-octagon-fill text-danger' ?> me-1" aria-hidden="true"></i>
+					<strong><?= h($testUser['login']) ?></strong>: <?= h(t($testUser['allowed'] ? 'ipa_allowed' : 'ipa_refused')) ?>
+					<div class="small text-body-secondary"><?= h(implode(', ', array_map(static fn($l) => $l['code'] . ' – ' . t($l['ok'] ? 'ipa_allowed' : 'ipa_refused'), $testUser['levels']))) ?></div>
+				</div>
+				<?php endif; ?>
 				<div class="small text-body-secondary mt-1"><?= h(t('ipa_test_note')) ?></div>
 			<?php endif; ?>
 			</div>

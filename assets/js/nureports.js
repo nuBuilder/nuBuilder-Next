@@ -10,8 +10,8 @@
 	function update() { if (count) count.textContent = String(boxes().filter(function (b) { return b.checked; }).length); }
 	list.addEventListener('change', update);
 	if (search) search.addEventListener('input', function () {
-		var q = search.value.trim().toLowerCase();
-		Array.prototype.forEach.call(list.querySelectorAll('[data-text]'), function (row) { row.classList.toggle('d-none', q !== '' && row.getAttribute('data-text').indexOf(q) < 0); });
+		var q = NuUtil.fold(search.value.trim());
+		Array.prototype.forEach.call(list.querySelectorAll('[data-text]'), function (row) { row.classList.toggle('d-none', q !== '' && NuUtil.fold(row.getAttribute('data-text')).indexOf(q) < 0); });
 	});
 	Array.prototype.forEach.call(document.querySelectorAll('[data-access-all]'), function (b) {
 		b.addEventListener('click', function () {

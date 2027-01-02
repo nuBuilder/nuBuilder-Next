@@ -1162,6 +1162,7 @@ final class NuMigrate
 			'0043-code-replace' => ['Search and replace of the code search: undo data (zzzzsys_nunext_code_replace)', static fn() => NuSchema::create()],
 			'0044-start-page-forte' => ['Start page of access levels: on a database from nuBuilder Forte every level with a Home form starts on it, as in Forte', static fn() => NuHome::startFromForte()],
 			'0045-recycle' => ['Recycle bin for records (zzzzsys_nunext_recycle): forms that keep their deleted records for a number of days', static fn() => NuSchema::create()],
+			'0046-upload-template-name' => ['Upload template (procedure nu_upload_file_template): two files of the same name at the same moment get two names', static fn() => NuUpload::replaceOldProcedure()],
 			'0046-user-created' => ['Users without a created date get it from the log (sus_json NUNEXT_CREATED) – for sorting the users list by Created', static function (): void { NuUserJson::fillCreated(); }],
 			'0047-signup' => ['Registration on the sign-in page: requests and invitation links (zzzzsys_nunext_signup, _signup_invite); off until switched on', static fn() => NuSchema::create()],
 			'0048-push' => ['Notifications on phones and computers while closed (zzzzsys_nunext_push); off until switched on', static fn() => NuSchema::create()],
@@ -1225,6 +1226,7 @@ final class NuMigrate
 		'0043-code-replace' => [['zzzzsys_nunext_code_replace', 'table', 'created when missing']],
 		'0044-start-page-forte' => [['zzzzsys_nunext_setting', 'data', 'row start_page: access levels with a Home form start on it (database from nuBuilder Forte only)']],
 		'0045-recycle' => [['zzzzsys_nunext_recycle', 'table', 'created when missing']],
+		'0046-upload-template-name' => [['zzzzsys_php', 'data', 'row nu_upload_file_template: the current text when it was not edited']],
 		'0046-user-created' => [['zzzzsys_user', 'data', 'sus_json NUNEXT_CREATED of users without one, from the log\'s creation entry']],
 		'0047-signup' => [['zzzzsys_nunext_signup', 'table', 'created when missing'], ['zzzzsys_nunext_signup_invite', 'table', 'created when missing']],
 		'0048-push' => [['zzzzsys_nunext_push', 'table', 'created when missing'], ['zzzzsys_nunext_notification', 'column', 'sent_push_at added']],
@@ -1340,15 +1342,22 @@ final class NuMigrate
 		return 'forte';
 	}
 
+	private static bool $running = false;
+
 	/** Runs the steps not applied yet. @return string[] ids applied now */
 	public static function run(): array
 	{
+		// a step, or the log entry about it, may ask for the own tables (NuSchema::ensure), which comes here again: this request is at it already –
+		// waiting for the lock would be waiting for itself
+		if (self::$running) return [];
+		self::$running = true;
 		// one request at a time: the update page and a user's page would both start the same step
 		$lock = @fopen(NuUpdate::backupDir() . '/.migrate.lock', 'c');
 		if ($lock) for ($i = 0; $i < 600 && !flock($lock, LOCK_EX | LOCK_NB); $i++) usleep(100000);
 		try {
 			return self::apply();
 		} finally {
+			self::$running = false;
 			if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
 		}
 	}

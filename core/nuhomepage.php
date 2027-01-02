@@ -86,7 +86,7 @@ final class NuHomePage
 				if (!$canLayout) { http_response_code(403); exit(json_encode(['ok' => false, 'message' => t('err_forbidden')])); }
 				if ($act === 'view_layout') {                         // View panel: the layout's own view (personal layout, or "for everyone")
 					if (!is_array($in['view'] ?? null)) { http_response_code(400); exit(json_encode(['ok' => false, 'message' => t('home_saved_err')], JSON_UNESCAPED_UNICODE)); }
-					$errors = NuHome::saveView($in['view'], (string)$u['login']);
+					$errors = empty($in['clear_me']) ? NuHome::saveView($in['view'], (string)$u['login']) : NuHome::promoteView($in['view'], (string)$u['login']);
 					exit(json_encode($errors ? ['ok' => false, 'errors' => $errors, 'message' => (string)reset($errors)] : ['ok' => true, 'view' => NuHome::layout()['view']], JSON_UNESCAPED_UNICODE));
 				}
 				if (($in['action'] ?? '') === 'pin' && !$userPage) {                // pin in a tile's ▾ menu: that page as a tile of its own

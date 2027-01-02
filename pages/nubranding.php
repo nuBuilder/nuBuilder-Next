@@ -35,7 +35,7 @@ $accent = $b['accent'] !== '' ? $b['accent'] : '#2f6fd6';
 
 nu_layout_start(t('brand_title'), 'home', ['settings' => 'look', 'settings_page' => 'branding']);
 ?>
-<form method="post" action="<?= h(nu_url('branding')) ?>" id="brandReset" data-confirm="<?= h(t('brand_reset_confirm')) ?>"
+<form method="post" action="<?= h(nu_url('branding')) ?>" id="brandReset" data-nu-drops-edits data-confirm="<?= h(t('brand_reset_confirm')) ?>"
 	data-confirm-ok="<?= h(t('brand_reset')) ?>" data-confirm-class="btn btn-danger">
 	<?= nu_csrf_field() ?><input type="hidden" name="action" value="reset">
 </form>
@@ -109,6 +109,9 @@ nu_layout_start(t('brand_title'), 'home', ['settings' => 'look', 'settings_page'
 							<input class="form-control form-control-color flex-shrink-0" type="color" id="env_color" name="env_color" value="<?= h($b['env_color']) ?>"
 								aria-label="<?= h(t('brand_env_color')) ?>" title="<?= h(t('brand_env_color')) ?>">
 						</div>
+						<div class="small mt-2 d-flex flex-wrap align-items-center gap-2" id="envContrast" aria-live="polite" data-ok="<?= h(t('brand_contrast')) ?>" data-low="<?= h(t('brand_contrast_low')) ?>"
+							data-use="<?= h(t('theme_use_shade')) ?>" hidden><span id="envRatio"></span>
+							<button type="button" class="btn btn-sm btn-outline-secondary py-0" id="envShade" hidden><span class="thShade me-1" id="envShadeSw" aria-hidden="true"></span><span id="envShadeText"></span></button></div>
 						<?php if ($envCfg): ?><div class="form-text"><i class="bi bi-filetype-php me-1"></i><?= h(t('brand_env_config')) ?></div><?php endif; ?>
 					</div>
 				</div>

@@ -458,9 +458,10 @@
 		e.preventDefault();
 		e.stopPropagation();
 		var btn = this, pk = btn.getAttribute('data-nu-pk');
-		var go = function () {
+		var go = function (permanent) {
 			btn.disabled = true;
-			call('delete', {record_id: pk}).then(function (res) {
+			call('delete', permanent === true ? {record_id: pk, recycle_skip: 1} : {record_id: pk}).then(function (res) {
+				if (!res.ok && res.too_big) { btn.disabled = false; askTooBig(res.too_big, function () { go(true); }); return; }
 				if (!res.ok) { btn.disabled = false; applyResult(res); return; }
 				try { sessionStorage.setItem('nuNextToast', JSON.stringify([M.deleted || 'Record deleted.', 'success', res.recycle ? {undo: res.recycle, t: Date.now()} : null])); } catch (x) { /* ignore */ }
 				window.location.reload();

@@ -26,6 +26,7 @@ if ($fields === false && !NuPlugin::get($id)) {
 	nu_redirect(nu_url('update', ['tab' => 'plugins']));
 }
 
+NuSecurity::reauthForms(true);                          // Save asks for the password when it was entered too long ago (nuapp.js)
 nu_layout_start(t('plg_settings_title', $api->name()));
 echo nu_page_header(t('plg_settings_title', $api->name()), ['icon' => 'bi-puzzle', 'back' => nu_url('update', ['tab' => 'plugins']),
 	'crumbs' => [[t('upd_title'), nu_url('update')], [t('plg_title'), nu_url('update', ['tab' => 'plugins'])]],

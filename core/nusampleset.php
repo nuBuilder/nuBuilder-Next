@@ -91,7 +91,8 @@ final class NuSampleSet
 			if ($t === 'zzzzsys_user') $list = array_column($d['users'] ?? [], 'zzzzsys_user_id');
 			if ($list && $db->tableExists($t)) $counts[$k] = (int)$db->value('SELECT COUNT(*) FROM ' . $t . ' WHERE ' . self::PK[$t] . ' IN (' . self::marks($list) . ')', $list);
 		}
-		$tables = array_values(array_filter(array_keys($d['tables'] ?? []), static fn($t) => $db->tableExists((string)$t)));
+		$there = $form || array_sum($counts) > 0;
+		$tables = NuSampleOwn::tables($key, $d['tables'] ?? [], $there);
 		$project = '';                                            // the sample's project, when it is there
 		foreach ($ids['zzzzsys_nunext_project'] ?? [] as $pid) if ($db->tableExists('zzzzsys_nunext_project')
 			&& $db->value('SELECT COUNT(*) FROM zzzzsys_nunext_project WHERE zzzzsys_nunext_project_id = ?', [$pid])) { $project = $pid; break; }
@@ -125,8 +126,12 @@ final class NuSampleSet
 		$d = self::definition($key);
 		$db = nu_db();
 		$st = self::status($key);
+		NuSampleOwn::foreign($d['tables'] ?? [], $st['tables']);               // somebody else's table or field: nothing is removed
+		$own = self::ownFields($d, $st['installed'] || $st['leftovers']);
+		foreach ($d['user_fields'] ?? [] as $f) {
+			if (isset(NuUserFields::all()[(string)$f['code']]) && !in_array((string)$f['code'], $own, true)) throw new RuntimeException(t('smp_err_field_exists', $f['code']));
+		}
 		if ($st['installed'] || $st['leftovers']) self::remove($key, true);
-		foreach (array_keys($d['tables'] ?? []) as $t) if ($db->tableExists((string)$t)) throw new RuntimeException(t('smp_err_table_exists', $t));
 		NuFile::ensureTable();
 		NuFormat::ensureTable();
 		NuPermission::ensureTables();
@@ -134,8 +139,10 @@ final class NuSampleSet
 		NuSchema::create();
 		$created = [];
 		$passwords = [];
+		NuSampleOwn::add($key);
 		try {
 			foreach ($d['tables'] as $name => $spec) {
+				NuSampleOwn::add($key, 'tables', (string)$name);
 				NuDDL::createTable((string)$name, $name . '_id', $spec['columns'], !empty($spec['audit']));
 				$created[] = (string)$name;
 			}
@@ -165,7 +172,7 @@ final class NuSampleSet
 			self::addConnections($d);
 		} catch (Throwable $e) {
 			foreach (array_reverse($created) as $t) { try { NuDDL::dropTable($t); } catch (Throwable $ig) { nu_ignored($ig); } }
-			try { self::deleteRows($d); self::dropUserFields($d); } catch (Throwable $ig) { nu_ignored($ig); }
+			try { self::deleteRows($d); self::dropUserFields($d, self::ownFields($d, true)); NuSampleOwn::forget($key); } catch (Throwable $ig) { nu_ignored($ig); }
 			throw $e;
 		}
 		NuLog::write('sample_installed', 'sample', $key, ['version' => (int)$d['version']]);
@@ -177,14 +184,11 @@ final class NuSampleSet
 		$d = self::definition($key);
 		if (!$forRefresh && ($b = self::blockingUsers($key))) throw new RuntimeException(t('smp_err_blocking', implode(', ', $b)));
 		$known = self::status($key);
+		$fields = self::ownFields($d, $known['installed'] || $known['leftovers']);
 		self::deleteRows($d);
-		self::dropUserFields($d);
-		$db = nu_db();
-		if ($known['installed'] || $known['leftovers']) {
-			foreach (array_reverse(array_keys($d['tables'] ?? [])) as $t) {
-				if ($db->tableExists((string)$t) && isset($db->columns((string)$t)[$t . '_id'])) NuDDL::dropTable((string)$t);
-			}
-		}
+		self::dropUserFields($d, $fields);
+		foreach (array_reverse($known['tables']) as $t) if (nu_db()->tableExists($t)) NuDDL::dropTable($t);   // only what the sample made
+		NuSampleOwn::forget($key);
 		if (!$forRefresh) NuLog::write('sample_removed', 'sample', $key);
 	}
 
@@ -314,17 +318,29 @@ final class NuSampleSet
 			if (isset(NuUserFields::all()[(string)$f['code']])) continue;
 			[$row, $errors] = NuUserFields::check($f, null);
 			if ($errors) throw new RuntimeException($f['code'] . ': ' . implode(' ', $errors));
+			NuSampleOwn::add((string)$d['key'], 'fields', (string)$f['code']);
 			NuUserFields::add($row);
 		}
 	}
 
-	private static function dropUserFields(array $d): void
+	/** The user fields of the sample that it made itself (NuSampleOwn). @return list<string> */
+	private static function ownFields(array $d, bool $there): array
+	{
+		$out = [];
+		foreach ($d['user_fields'] ?? [] as $f) {
+			if (isset(NuUserFields::all()[(string)$f['code']]) && NuSampleOwn::field((string)$d['key'], (string)$f['code'], self::userIds($d), $there)) $out[] = (string)$f['code'];
+		}
+		return $out;
+	}
+
+	/** @param list<string> $own codes of the fields the sample made */
+	private static function dropUserFields(array $d, array $own): void
 	{
 		if (empty($d['user_fields'])) return;
 		foreach ($d['users'] ?? [] as $u) NuUserFields::forget((string)$u['zzzzsys_user_id']);
 		foreach ($d['user_fields'] as $f) {
 			$row = NuUserFields::all()[(string)$f['code']] ?? null;
-			if ($row && str_starts_with((string)$f['code'], (string)$d['prefix'])) NuUserFields::delete((string)$row['zzzzsys_nunext_user_field_id']);
+			if ($row && in_array((string)$f['code'], $own, true)) NuUserFields::delete((string)$row['zzzzsys_nunext_user_field_id']);
 		}
 	}
 

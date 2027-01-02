@@ -386,12 +386,12 @@ $client = [
 			'geo_top' => t('builder_top'), 'geo_left' => t('builder_left'), 'geo_width' => t('builder_width'), 'geo_height' => t('builder_height')],
 	] : null,
 	'messages' => [
-		'date_cleared' => t('form_date_cleared'), 'mask_incomplete' => t('fmt_err_incomplete'), 'saved' => t('saved'), 'deleted' => t('form_deleted'), 'cloned' => t('form_cloned'),
+		'date_cleared' => t('form_date_cleared'), 'time_cleared' => t('form_time_cleared'), 'mask_incomplete' => t('fmt_err_incomplete'), 'saved' => t('saved'), 'deleted' => t('form_deleted'), 'cloned' => t('form_cloned'),
 			'clone_badge' => t('form_clone_badge'), 'unsaved' => t('form_unsaved'), 'report_running' => t('rpt_running'), 'report_emailed' => t('rpt_emailed'),
 			'delete_confirm' => t('form_delete_confirm'), 'no_results' => t('eff_none'), 'delete_title' => t('form_delete_title'),
 			'delete_named' => t('form_delete_named'), 'delete_with' => t('form_delete_with'),
 			'delete_undo' => NuRecycle::days($meta) > 0 ? t('rb_delete_note', NuRecycle::days($meta)) : t('form_delete_undo'), 'rb_undo' => t('rb_undo'),
-			'rb_in_bin' => t('rb_in_bin'), 'error' => t('form_error'), 'php_warn' => t('php_warn'), 'php_warn_more' => t('php_warn_more'),
+			'rb_in_bin' => t('rb_in_bin'), 'rb_too_big' => t('rb_too_big'), 'rb_remove' => t('rb_remove'), 'rb_sub_rows' => t('rb_sub_rows'), 'error' => t('form_error'), 'php_warn' => t('php_warn'), 'php_warn_more' => t('php_warn_more'),
 		'net_error' => t('form_net_error'), 'net_title' => t('form_net_title'), 'net_kept' => t('form_net_kept'), 'net_back' => t('form_net_back'),
 			'net_retry' => t('form_net_retry'), 'net_stay' => t('form_net_stay'), 'net_arrived_title' => t('form_net_arrived_title'),
 			'net_arrived' => t('form_net_arrived'), 'net_open' => t('form_net_open'),
@@ -404,7 +404,7 @@ $client = [
 			'chart_no_data' => t('chart_no_data'), 'chart_load_failed' => t('chart_load_failed'), 'chart_no_type' => t('chart_no_type'),
 		'hash_name' => t('hash_name'), 'hash_value' => t('hash_value'), 'hash_source' => t('hash_source'), 'hash_filter' => t('hash_filter'), 'hash_locked' => t('hash_locked'),
 		'hash_src' => ['system' => t('hash_src_system'), 'user' => t('hash_src_user'), 'record' => t('hash_src_record'), 'property' => t('hash_src_property'), 'global' => t('hash_src_global'), 'caller' => t('hash_src_caller')],
-		'file_too_large' => t('file_too_large'), 'empty' => t('form_filter_empty'),
+		'file_too_large' => t('file_too_large'), 'file_read_failed' => t('file_read_failed'), 'upload_mixed' => t('form_upload_mixed'), 'calc_error' => t('form_calc_error'), 'sf_failed' => t('form_sf_failed'), 'empty' => t('form_filter_empty'),
 		// concurrent edits
 		'rd_show' => t('rd_show'), 'rd_hide' => t('rd_hide'), 'rd_open' => t('rd_open'), 'rd_more' => t('rd_more'), 'rd_empty' => t('rd_empty'),
 			'rd_loading' => t('uh_loading'), 'rd_error' => t('rd_error'), 'rd_none_rows' => t('rd_none_rows'), 'rd_form' => t('rd_form'),
@@ -519,7 +519,8 @@ if ($mode === 'browse' && is_array($client['browse'] ?? null) && isset(NuBrowse:
 }
 // WYSIWYG editor objects need TinyMCE (not bundled – a library pack, or the old hand copy in assets/vendor/tinymce)
 // – and form code that starts TinyMCE itself (tinymce.init on a textarea): nuBuilder Forte loads it on every form page
-$hasEditor = $mode === 'edit' && (array_filter($meta->objects, static fn($o) => $o['sob_all_type'] === 'editor')
+$hasEditor = $mode === 'edit' && (array_filter($meta->objects, static fn($o) => $o['sob_all_type'] === 'editor'
+		|| ($o['sob_all_type'] === 'subform' && ($sfm = NuFormMeta::load((string)$o['sob_subform_zzzzsys_form_id'])) && in_array('editor', array_column($sfm->objects, 'sob_all_type'), true)))
 	|| preg_match('/\btinymce\s*\.\s*(init|get|remove|activeEditor|EditorManager)\b/i', $meta->form['sfo_javascript'] . $meta->form['sfo_edit_javascript'] . ($meta->php('BE') ?? '')
 		. implode('', array_map(static fn($o) => (string)($o['sob_html_code'] ?? ''), $meta->objects))));
 $tinyDir   = $hasEditor ? NuLibs::tinymce() : '';            // library pack or assets/vendor/tinymce
@@ -607,8 +608,10 @@ $foot = '<script>window.nuNext = ' . json_encode($client, JSON_HEX_TAG | JSON_HE
 
 // labels of the form cannot be selected, as in nuBuilder Forte – except for those who may design the form (copy an object's label)
 if ($mode === 'edit' && !NuDesign::allowed($meta)) nu_body_class('nuLabelNoSelect');
+// an old link, a deleted record: the page says so – and no view mode, which would show an empty sheet
+$noRecord = $mode === 'edit' && !$isNew && !$dbRow && NuFormPage::savesOnlyRecord($meta);
 // view mode that opens by itself: the page stays hidden until the sheet covers it (no glimpse of the edit form)
-if ($mode === 'edit' && !$client['is_new'] && $meta->type() !== 'launch' && !$bare && !$design && empty($printMode) && NuRecordView::pending($meta->id)) {
+if ($mode === 'edit' && !$client['is_new'] && !$noRecord && $meta->type() !== 'launch' && !$bare && !$design && empty($printMode) && NuRecordView::pending($meta->id)) {
 	nu_body_class('nuRvPending');
 }
 nu_layout_start($title, $meta->id === 'nunotes' || $meta->id === 'nunotescategroy' ? 'notes' : 'forms',
@@ -711,7 +714,7 @@ nu_layout_start($title, $meta->id === 'nunotes' || $meta->id === 'nunotescategro
 			<?php if (!$client['is_new'] && $rights['delete'] && $meta->type() !== 'launch'): ?>
 				<button type="button" class="btn nuBtnAct nuBtnDel nuActionButton" id="nuDeleteButton"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button>
 			<?php endif; ?>
-			<?php if (!$client['is_new'] && $meta->type() !== 'launch' && !$bare && !$design && empty($printMode)): // view mode: the record as a read-only data sheet ?>
+			<?php if (!$client['is_new'] && !$noRecord && $meta->type() !== 'launch' && !$bare && !$design && empty($printMode)): // view mode: the record as a read-only data sheet ?>
 				<?= NuRecordView::button(['title' => (string)(end($breadcrumbs)['title'] ?? $title), 'kind' => $meta->description(), 'head' => NuRecordView::head($meta),
 					'list' => $meta->id, 'edit' => $rights['save']]) ?>
 			<?php endif; ?>
@@ -798,7 +801,7 @@ if (!$bare && in_array($formStatus, [NuFormStatus::MAINT, NuFormStatus::ARCHIVED
 </div>
 <?php endif; ?>
 <?php if (!$bare && NuFormStatus::canChange() && !$meta->isSystem() && ($design || $formStatus === NuFormStatus::MAINT)) echo NuFormStatus::clientHtml(); ?>
-<?php if ($mode === 'edit' && !$isNew && !$dbRow && !$design && NuFormPage::savesOnlyRecord($meta)): // an old link, a deleted record ?>
+<?php if ($noRecord && !$design): // an old link, a deleted record ?>
 <div class="alert alert-warning small py-2" id="nuNoSuchRecord" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><?= h(t('form_no_such_record')) ?></div><?php endif; ?>
 <?php if ($uppyNotice !== ''): ?><div class="alert alert-warning small py-2" id="nuUppyMissing"><i class="bi bi-exclamation-triangle me-1"></i><?= h($uppyNotice) ?></div><?php endif; ?>
 <?php if ($apexNotice !== ''): ?><div class="alert alert-warning small py-2 d-flex flex-wrap align-items-center gap-2"><span class="flex-grow-1"><i class="bi bi-exclamation-triangle me-1"></i><?= h($apexNotice) ?></span><?= NuSettings::fromDb() ? '<a href="' . h(nu_url('settings')) . '">' . h(t('access_2fa_cfg_settings')) . '</a>' : NuConfigFile::enableButton('nuConfigIncludeApexCharts', t('apex_on'), t('apex_on_confirm'), 'form', ['f' => $meta->id, 'r' => (string)($r ?? '')]) ?></div><?php endif; ?>
@@ -879,13 +882,15 @@ if (!$bare && in_array($formStatus, [NuFormStatus::MAINT, NuFormStatus::ARCHIVED
 			</div></div>
 			<?php endif; ?>
 			</div>
-			<?php if ($advOn): // the conditions as chips – ✕ removes one ?>
+			<?php $advNote = NuAdvSearch::droppedNote($data['columns'] ?? [], $state['adv']);
+			if ($advOn || $advNote !== ''): // the conditions as chips – ✕ removes one ?>
 				<div class="d-flex flex-wrap gap-1 mt-2 nuAdvChips" id="nuAdvChips">
 					<?php foreach (NuAdvSearch::chips($data['columns'], $state['adv']) as [$chip, $rest]): ?>
 						<a class="badge rounded-pill text-bg-light border text-decoration-none fw-normal nuAdvChip"
 							href="<?= h(nu_url('form', array_diff_key($keep, ['adv' => 1]) + ['adv' => $rest ?: null])) ?>"
 							title="<?= h(t('as_remove')) ?>"><?= h($chip) ?> <i class="bi bi-x" aria-hidden="true"></i></a>
 					<?php endforeach; ?>
+					<?= $advNote ?>
 				</div>
 			<?php endif; ?>
 		</form>

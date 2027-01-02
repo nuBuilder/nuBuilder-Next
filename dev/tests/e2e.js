@@ -9,7 +9,8 @@
  * nuBuilder 4.9 compatibility (nub49_app, nub49_js), notifications, list views, start page favourites and list in 2 columns, CSV import, update package check, the self-test (developer mode), CSRF and the
  * include guards. Exit code 1 when a test fails. Never run it against a database with real data.
  */
-const { chromium, devices } = require('playwright');
+const { devices } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium'];      // BROWSER=firefox | webkit: another engine (dev/tests/e2e/browsers.txt)
 const realExec = require('child_process').execSync;
 // SQLITE=1 (with SITE): the test installation runs on SQLite – the mysql / mysqldump commands of the tests go to dev/tests/sqlq.php,
 // which runs them through nuBuilder Next's own database layer (the tests' SQL is MySQL's, as the program's is)
@@ -54,6 +55,23 @@ const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 const sql = q => execSync('mysql -N ' + DB, { input: q }).toString().trim();
 const results = [];
 let browser;
+
+// An edit form asks the server whether the session is still there before it is sent (nuapp.js): the page change begins a moment after the click.
+// waitForLoadState() on every page of the run first lets a form that is being asked about, or on its way, leave the page.
+function settled(b) {
+	const make = b.newContext.bind(b);
+	b.newContext = async o => {
+		const c = await make(o);
+		c.on('page', p => {
+			const wait = p.waitForLoadState.bind(p);
+			p.waitForLoadState = async (...a) => {
+				await p.evaluate(async () => { for (let i = 0; i < 400 && [...document.forms].some(f => f.nuSend); i++) await new Promise(r => setTimeout(r, 20)); }).catch(() => {});   // the page left
+				return wait(...a);
+			};
+		});
+		return c;
+	};
+}
 
 async function login(user, pw, opt = {}) {
 	const ctx = await browser.newContext(Object.assign({ locale: 'en-GB', viewport: { width: 1300, height: 900 } }, opt));
@@ -268,7 +286,8 @@ const runOrder = () => {
 	const dump = path.join(os.tmpdir(), 'nunext-e2e-full-' + process.pid + '.sql');   // not nunext-e2e-<n>: tests name their own dumps like that (review_765)
 	const tablesBefore = sql('SHOW TABLES').split('\n');
 	execSync('mysqldump ' + DB + ' > ' + dump);
-	browser = await chromium.launch();
+	browser = await engine.launch();
+	settled(browser);
 	// page.waitForFunction polls through the page's own script engine in older Playwright versions (CI pins one) – the strict CSP
 	// (no 'unsafe-eval') refuses it there. Polled with evaluate() instead, which the CSP does not concern.
 	{

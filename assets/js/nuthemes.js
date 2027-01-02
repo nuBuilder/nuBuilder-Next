@@ -54,9 +54,20 @@
 			warn.textContent = '';
 			(j.warnings || []).forEach(function (w) {
 				var p = document.createElement('div');
-				p.className = 'text-warning-emphasis';
+				p.className = 'text-warning-emphasis d-flex flex-wrap align-items-center gap-1 mb-1';
+				p.title = warn.getAttribute('data-tip') || '';
 				var i = document.createElement('i'); i.className = 'bi bi-exclamation-triangle me-1';
 				p.appendChild(i); p.appendChild(document.createTextNode(w.text));
+				var field = w.field && w.color ? document.getElementById(w.field) : null;
+				if (field) {                                             // one click: the nearest shade that is easy to read
+					var sw = NuUtil.el('span', {'class': 'thShade me-1', 'aria-hidden': 'true'});
+					sw.style.backgroundColor = w.color;
+					p.appendChild(NuUtil.el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-secondary py-0 thUseShade', 'data-field': w.field, 'data-color': w.color, onclick: function () {
+						field.value = w.color;
+						field.dispatchEvent(new Event('input', {bubbles: true}));
+						field.focus({preventScroll: true});
+					}}, [sw, (warn.getAttribute('data-use') || '%s').replace('%s', w.color)]));
+				}
 				warn.appendChild(p);
 			});
 		}).catch(function () { /* the preview stays as it was */ });

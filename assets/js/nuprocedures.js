@@ -90,8 +90,8 @@
 	$$('#procAccessList input, #sph_global').forEach(function (i) { i.addEventListener('change', updateCount); });
 	var accSearch = $('#procAccessSearch');
 	if (accSearch) accSearch.addEventListener('input', function () {
-		var q = accSearch.value.trim().toLowerCase();
-		$$('#procAccessList [data-text]').forEach(function (l) { l.classList.toggle('d-none', q !== '' && l.getAttribute('data-text').indexOf(q) < 0); });
+		var q = NuUtil.fold(accSearch.value.trim());
+		$$('#procAccessList [data-text]').forEach(function (l) { l.classList.toggle('d-none', q !== '' && NuUtil.fold(l.getAttribute('data-text')).indexOf(q) < 0); });
 	});
 	$$('[data-access-all]').forEach(function (b) {
 		b.addEventListener('click', function () {

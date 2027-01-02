@@ -363,3 +363,50 @@ T.report_rich_keep_xlsx = async (s) => {
 		sql("DELETE FROM zzzzsys_nunext_report_version WHERE report_id = 'e2e_rk_rpt'");
 	}
 };
+
+T.dashboard_late_answer = async (s) => {
+	// two requests for one widget: the older answer arrives last and is not shown; the automatic refresh waits while one is running
+	const p = s.ga, re = /[?&]p=dashboardapi/;
+	const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+	const titles = () => p.evaluate(() => [...document.querySelectorAll('[data-nu-dashboard] .nuDashCardTitle')].map((x) => x.textContent));
+	let phase = 'first', old = 0;
+	const answer = async (r, title, ms) => {
+		const a = await (await r.fetch()).json().catch(() => ({}));
+		if (title) a.title = title;
+		if (ms) await pause(ms);
+		await r.fulfill({json: a}).catch(() => {});
+	};
+	try {
+		await p.route(re, async (r) => {
+			const b = JSON.parse(r.request().postData() || '{}');
+			if (b.action !== 'data' || phase === 'first') { await r.continue(); return; }
+			if (phase === 'old') { old++; await answer(r, 'old', 2000); } else await answer(r, 'new', 0);
+		});
+		await open(p, 'index.php?p=form&f=samplehome&r=-1');
+		const cards = (await titles()).length;
+		expect(cards > 0, 'no dashboard on the sample start form');
+		const again = p.locator('[data-nu-dashboard] .nuDashRefresh').first();
+		const mine = () => p.evaluate(() => [...document.querySelector('[data-nu-dashboard] .nuDashRefresh').closest('[data-nu-dashboard]').querySelectorAll('.nuDashCardTitle')].map((x) => x.textContent));
+		phase = 'old'; await again.click();
+		const want = (await mine()).length;
+		for (let i = 0; i < 100 && old < want; i++) await p.waitForTimeout(20);
+		phase = 'new'; await again.click();
+		await p.waitForFunction(() => [...document.querySelector('[data-nu-dashboard] .nuDashRefresh').closest('[data-nu-dashboard]').querySelectorAll('.nuDashCardTitle')].every((x) => x.textContent === 'new'), null, {timeout: 8000});
+		await p.waitForTimeout(2800);
+		expect((await mine()).every((x) => x === 'new'), 'an older answer replaced the newer one: ' + await mine());
+		expect(await p.locator('[data-nu-dashboard] .nuDashBusy').count() === 0, 'still marked as busy');
+		await p.unroute(re);
+		// refresh every second, each answer takes three: never two requests of one widget at the same time
+		const open2 = {}; let most = 0, calls = 0;
+		await p.route(re, async (r) => {
+			const b = JSON.parse(r.request().postData() || '{}');
+			if (b.action === 'meta') { const a = await (await r.fetch()).json(); (a.widgets || []).forEach((w) => { w.opt.refresh = 1; }); await r.fulfill({json: a}); return; }
+			calls++; open2[b.widget] = (open2[b.widget] || 0) + 1; most = Math.max(most, open2[b.widget]);
+			await answer(r, '', 3000);
+			open2[b.widget]--;
+		});
+		await p.goto(BASE + 'index.php?p=form&f=samplehome&r=-1', {waitUntil: 'load'});
+		await p.waitForTimeout(7500);
+		expect(calls > 0 && most === 1, 'requests of one widget at the same time: ' + most + ' (' + calls + ' calls)');
+	} finally { await p.unroute(re); await p.goto(BASE + 'index.php?p=home'); p.errors.length = 0; }
+};

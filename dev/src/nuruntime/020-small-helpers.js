@@ -1,5 +1,14 @@
 	// =================================================================== small helpers nuBuilder code uses
 	api('nuPad2', function (n, c) { return String(n).padStart(2, c === undefined || c === null ? '0' : String(c)); });
+	/** Sub-form id and row number of a row prefix (the row's own id): read from the row – its number has more than three digits from
+	 *  row 1000 on. Without that row the last three digits, as nuBuilder Forte. */
+	function rowAt(p) {
+		p = String(p || '');
+		var r = p ? document.getElementById(p) : null, n = r ? r.getAttribute('data-nu-row') : null;
+		if (n !== null && /^\d+$/.test(n)) return {sf: r.getAttribute('data-nu-subform') || p.slice(0, -n.length), n: parseInt(n, 10)};
+		return {sf: p.slice(0, -3), n: parseInt(p.slice(-3), 10)};
+	}
+	N.rowAt = rowAt;
 	api('nuPad3', function (n, c) { return String(n).padStart(3, c === undefined || c === null ? '0' : String(c)); });
 	api('nuPad4', function (n, c) { return String(n).padStart(4, c === undefined || c === null ? '0' : String(c)); });
 	// nuBuilder: texts in the user's language (zzzzsys_translate, sent with the page); "|text" is never translated

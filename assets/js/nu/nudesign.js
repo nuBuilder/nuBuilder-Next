@@ -1078,13 +1078,13 @@
 		if (allTabs.length < 2) fTab.disabled = true;
 		fly.appendChild(el('div', {'class': 'nuDsFlySearch'}, [q, el('div', {'class': 'nuDsFlyFilters'}, [fTab, fType])]));
 		var list = el('div', {'class': 'nuDsTree', id: 'nuDsTree'});
-		var needle = flyQ.trim().toLowerCase();
+		var needle = NuUtil.fold(flyQ.trim());
 		var filtering = !!(needle || flyType);
 		var drag = null;
 		allTabs.forEach(function (tb) {
 			if (flyTab && tb.zzzzsys_tab_id !== flyTab) return;
 			var items = sorted(tb.zzzzsys_tab_id).filter(function (o) {
-				return (!flyType || o.sob_all_type === flyType) && (!needle || o.sob_all_id.toLowerCase().indexOf(needle) >= 0 || plain(o.sob_all_label).toLowerCase().indexOf(needle) >= 0);
+				return (!flyType || o.sob_all_type === flyType) && (!needle || o.sob_all_id.toLowerCase().indexOf(needle) >= 0 || NuUtil.fold(plain(o.sob_all_label)).indexOf(needle) >= 0);
 			});
 			if (filtering && !items.length) return;
 			// container boxes of the absolute layout: their objects listed right below them, indented

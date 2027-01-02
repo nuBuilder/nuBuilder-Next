@@ -654,6 +654,21 @@ T.libpacks = async (s) => {
 		await p.click('tr[data-slot=phpmailer] [data-bs-toggle=dropdown]');
 		await Promise.all([p.waitForNavigation(), p.click('tr[data-slot=phpmailer] button[form="lpF-lp_test-phpmailer"]')]);
 		expect(await p.locator('tr[data-slot=phpmailer] .nuLpTest-ok').count() === 1, 'self-test: ' + await row());
+		// repair (the same version again) with files that fail the self-test: the files that worked come back
+		const bad = path.join(tmp, 'badsrc');
+		fs.cpSync(src, bad, {recursive: true});
+		fs.writeFileSync(path.join(bad, 'PHPMailer.php'), fs.readFileSync(path.join(bad, 'PHPMailer.php'), 'utf8').replace(/(public static function validateAddress\([^)]*\)[^{]*\{)/, '$1 return false; // e2e broken\n'));
+		execSync(`php dev/libpack.php ${JSON.stringify(tmp + '/c')} ${JSON.stringify(key)} phpmailer=${JSON.stringify(bad)}@99.0.2`, { cwd: path.resolve(__dirname, '../..') });
+		const good = fs.readFileSync(path.join(tp, 'phpmailer-99.0.2/PHPMailer.php'), 'utf8');
+		const rep = (zip) => JSON.parse(require('child_process').execFileSync('php', ['-r', 'chdir(' + JSON.stringify(SITE) + "); require 'core/nuapp.php'; echo \"\\n\" . json_encode(NuLibs::installTested('phpmailer', ['ok' => true, 'errors' => [], 'where' => 'local', 'folder' => 'folder', 'version' => '99.0.2', 'file' => $argv[1]], '99.0.2'));", zip], {stdio: ['ignore', 'pipe', 'pipe']}).toString().trim().split('\n').pop());
+		fs.copyFileSync(path.join(tmp, 'c/nunext-lib-phpmailer-99.0.2.zip'), path.join(tmp, 'rep1.zip'));
+		let rr = rep(path.join(tmp, 'rep1.zip'));
+		expect(rr.test === 'fail' && rr.back === '99.0.2', 'broken repair: ' + JSON.stringify(rr));
+		expect(fs.readFileSync(path.join(tp, 'phpmailer-99.0.2/PHPMailer.php'), 'utf8') === good && !good.includes('e2e broken'), 'the files that worked are gone');
+		fs.copyFileSync(path.join(tmp, 'b/nunext-lib-phpmailer-99.0.2.zip'), path.join(tmp, 'rep2.zip'));
+		rr = rep(path.join(tmp, 'rep2.zip'));
+		expect(rr.test === 'ok', 'good repair: ' + JSON.stringify(rr));
+		expect(!fs.readdirSync(tp).some(d => /^\.(nunext|old|tmp)/.test(d)), 'left over: ' + fs.readdirSync(tp).join(' '));
 		// a changed pack is refused (one byte of the manifest's signature)
 		execSync('python3 -', { input: `import zipfile, json\nsrc = zipfile.ZipFile(${JSON.stringify(path.join(tmp, 'nunext-lib-phpmailer-99.0.1.zip'))})\nout = zipfile.ZipFile(${JSON.stringify(path.join(tmp, 'bad.zip'))}, 'w', zipfile.ZIP_DEFLATED)\nfor n in src.namelist():\n    d = src.read(n)\n    if n == 'nunext-lib.json':\n        m = json.loads(d); m['version'] = '99.0.9'; d = json.dumps(m).encode()\n    out.writestr(n, d)\nout.close()\n` });
 		await p.setInputFiles('#lpUpload', path.join(tmp, 'bad.zip'));

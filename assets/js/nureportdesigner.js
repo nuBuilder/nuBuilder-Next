@@ -115,6 +115,11 @@
 	}
 	function setDirty(v) {
 		S.dirty = v;
+		if (v) S.rev = (S.rev || 0) + 1;
+		showDirty();
+	}
+	function showDirty() {
+		var v = !!S.dirty;
 		if (ui.dirty) ui.dirty.hidden = !v;
 		if (ui.save) ui.save.classList.toggle('nuSaveEdited', v);
 		if (ui.undo) ui.undo.disabled = !S.undo.length;
@@ -237,8 +242,8 @@
 		}
 		list.appendChild(el('div', {'class': 'small text-body-secondary mt-2 px-1', text: M.drop_hint}));
 		search.addEventListener('input', function () {
-			var q = search.value.trim().toLowerCase();
-			Array.prototype.forEach.call(list.querySelectorAll('.rdField'), function (r) { r.hidden = q !== '' && r.getAttribute('data-text').indexOf(q) < 0; });
+			var q = NuUtil.fold(search.value.trim());
+			Array.prototype.forEach.call(list.querySelectorAll('.rdField'), function (r) { r.hidden = q !== '' && NuUtil.fold(r.getAttribute('data-text')).indexOf(q) < 0; });
 		});
 	}
 	function loadFields() {
@@ -932,11 +937,20 @@
 	function toast(msg, type) { if (window.nuToast) window.nuToast(msg, type); else if (type === 'danger') alert(msg); }
 	function save() {
 		if (ro) return;
+		if (S.saving) { S.again = true; return; }                     // one save at a time: an older layout must not arrive last
+		S.saving = true;
 		ui.save.disabled = true;
-		post('save', {layout: JSON.stringify(L)}).then(function (r) {
+		var rev = S.rev;
+		post('save', {layout: JSON.stringify(L), seen: D.seen || ''}).then(function (r) {
+			var again = S.again;
+			if (r && r.seen) D.seen = r.seen;
+			S.saving = S.again = false;
 			ui.save.disabled = false;
-			if (r && r.ok) { setDirty(false); toast(M.saved, 'success'); }
-			else toast(M.save_failed + ' ' + ((r && r.message) || ''), 'danger');
+			if (r && r.ok) {
+				if (S.rev === rev) setDirty(false);                    // changed while it was saved: still to be saved
+				else if (again) { save(); return; }
+				toast(M.saved, 'success');
+			} else toast(M.save_failed + ' ' + ((r && r.message) || ''), 'danger');
 		});
 	}
 	function preview() {
@@ -1000,7 +1014,7 @@
 	window.addEventListener('beforeunload', function (e) { if (S.dirty) { e.preventDefault(); e.returnValue = M.leave || ''; } });
 
 	// ================================================================= start
-	function renderAll() { renderLeft(); renderCanvas(); renderProps(); setDirty(S.dirty); }
+	function renderAll() { renderLeft(); renderCanvas(); renderProps(); showDirty(); }
 	buildUI();
 	if (!S.zoom) {                     // first visit: the page width fits the canvas
 		var avail = ui.canvas.clientWidth - 56;
@@ -1010,5 +1024,14 @@
 	S.band = '0-0';
 	renderAll();
 	setDirty(false);
+	(function missingFonts() {                 // the PDF prints them in Helvetica without a word
+		if (!D.tcpdf) return;
+		var have = D.fonts.map(function (f) { return f.toLowerCase(); }), gone = [];
+		L.groups.forEach(function (g) { g.sections.forEach(function (s) { s.objects.forEach(function (o) {
+			var f = String(o.fontFamily || '');
+			if (f && o.objectType !== 'image' && have.indexOf(f.toLowerCase()) < 0 && gone.indexOf(f) < 0) gone.push(f);
+		}); }); });
+		if (gone.length) app.parentNode.insertBefore(el('div', {'class': 'alert alert-warning small py-2 mb-2', id: 'rdFontMissing', text: M.font_missing.replace('%s', gone.join(', '))}), app);
+	})();
 	loadFields();
 })();

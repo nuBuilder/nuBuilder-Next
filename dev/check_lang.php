@@ -1,13 +1,14 @@
 <?php
 /*
  * nuBuilder Next – check the eleven language files against lang/en.php (run from the nunext folder):  php dev/check_lang.php
- * Reports keys missing in a language, keys that only a language has, and texts whose number of %s / %d placeholders differs
- * (t() uses sprintf – a missing %s cuts the value, an extra one throws). Exit code 1 when something is wrong.
+ * Reports keys missing in a language, keys that only a language has, and texts whose placeholders differ: each
+ * argument must be used with the same type, in any order (%2$s … %1$d) – t() uses sprintf: a missing one cuts the value, an extra one throws, %d of a
+ * text shows 0. Exit code 1 when something is wrong.
  */
 define('NU_ROOT', dirname(__DIR__));                // the language files only load inside nuBuilder Next
 $dir = NU_ROOT . '/lang';
 $en = require $dir . '/en.php';
-$count = static fn(string $s) => preg_match_all('/%(?:\d+\$)?[sdfu]/', str_replace('%%', '', $s));
+$args = require __DIR__ . '/lang_args.php';
 $bad = 0;
 foreach (glob($dir . '/*.php') as $f) {
 	$code = basename($f, '.php');
@@ -16,7 +17,7 @@ foreach (glob($dir . '/*.php') as $f) {
 	$missing = array_diff_key($en, $l);
 	$extra = array_diff_key($l, $en);
 	$ph = [];
-	foreach ($en as $k => $v) if (isset($l[$k]) && $count((string)$v) !== $count((string)$l[$k])) $ph[] = $k;
+	foreach ($en as $k => $v) if (isset($l[$k]) && $args((string)$v) !== $args((string)$l[$k])) $ph[] = $k;
 	if ($missing || $extra || $ph) {
 		$bad++;
 		echo "$code:", $missing ? ' missing ' . implode(', ', array_keys($missing)) : '', $extra ? ' | only here ' . implode(', ', array_keys($extra)) : '', $ph ? ' | placeholders differ ' . implode(', ', $ph) : '', "\n";

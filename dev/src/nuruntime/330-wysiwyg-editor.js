@@ -12,6 +12,8 @@
 			if (!warned.tinymce) { warned.tinymce = true; console.warn('nuBuilder Next: TinyMCE not found – install its library pack (Update → Libraries)'); }
 			return;
 		}
+		var inRow = !!box.closest('.nuSubformRow');                         // narrow: one row of buttons, no menu bar
+		if (inRow && !toolbar) toolbar = 'minimal';
 		var plugins = typeof options === 'string' ? options : null;
 		if (plugins) options = undefined;
 		var ro = ta.readOnly || ta.getAttribute('data-nu-readonly') === '1';
@@ -19,7 +21,7 @@
 		$(ta).hide();
 		// height: the designed height; an editor that is the lowest object of its tab takes the free height of the
 		// window instead (below it only the form's legend, which stays visible), 250–800 px – e.g. the notes form
-		var wrap = box.closest('.nuWrap'), pane = box.closest('.nuTabPane') || document;
+		var wrap = box.closest('.nuSubformRow') ? null : box.closest('.nuWrap'), pane = box.closest('.nuTabPane') || document;
 		var prect = box.parentNode.getBoundingClientRect();
 		// designed height: the editor's own box, otherwise the space its wrapper reserves below the editor's top (absolute layout)
 		var inWrap = wrap ? Math.floor(wrap.getBoundingClientRect().bottom - prect.top) : 0;
@@ -59,7 +61,7 @@
 				? bar('undo redo | bold italic underline strikethrough | link | bullist numlist | blocks | alignleft aligncenter alignright | forecolor backcolor | fullscreen')
 				: (toolbar
 					|| bar('undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image table charmap emoticons | fullscreen preview code')),
-			toolbar_groups: toolbarGroups || {}, menubar: menubar || 'file edit view insert format tools table help', contextmenu: contextmenu || 'link image table',
+			toolbar_groups: toolbarGroups || {}, menubar: menubar || inRow ? menubar || false : 'file edit view insert format tools table help', contextmenu: contextmenu || 'link image table',
 			// phones (TinyMCE's own detection – tablets keep the desktop set): no menu bar, ONE toolbar row that scrolls sideways
 			// (a drawer of more rows took most of the editor's height), the most used buttons first.
 			// A toolbar or mobile set of the form's code is kept as given

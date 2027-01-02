@@ -310,10 +310,11 @@ final class NuReady
 			. '<li><hr class="dropdown-divider"></li><li><span class="dropdown-item-text small text-body-secondary">' . h(t('gr_hide_note')) . '</span></li></ul></div>';
 	}
 
-	/** The slim bar below the top bar (nu_layout_start). */
+	/** The slim bar below the top bar (nu_layout_start) – not on the start page (its card) and the checklist itself. Many pages are "home" in the menu. */
 	public static function bar(string $active): string
 	{
-		if ($active === 'gettingready' || $active === 'home') return '';
+		$p = (string)($_GET['p'] ?? '');
+		if ($active === 'gettingready' || $p === 'gettingready' || $p === '' || $p === 'home') return '';
 		try { if (!self::visible()) return ''; } catch (Throwable) { return ''; }
 		$s = self::summary();
 		return '<div class="nuGrBar" id="nuGrBar" role="status"><div class="nuGrBarIn">'

@@ -23,9 +23,9 @@
 	var ul = document.getElementById('permUserList'), q = document.getElementById('permUserSearch'), st = document.getElementById('permUserState');
 	if (!ul) return;
 	function apply() {
-		var s = q ? q.value.trim().toLowerCase() : '', v = st ? ((st.querySelector('input:checked') || {}).value || 'active') : 'all', n = 0;
+		var s = q ? NuUtil.fold(q.value.trim()) : '', v = st ? ((st.querySelector('input:checked') || {}).value || 'active') : 'all', n = 0;
 		Array.prototype.forEach.call(ul.querySelectorAll('li[data-st]'), function (li) {
-			li.hidden = (v !== 'all' && li.getAttribute('data-st') !== v) || (s !== '' && (li.getAttribute('data-q') || '').indexOf(s) < 0);
+			li.hidden = (v !== 'all' && li.getAttribute('data-st') !== v) || (s !== '' && NuUtil.fold(li.getAttribute('data-q')).indexOf(s) < 0);
 			if (!li.hidden) n++;
 		});
 		var none = ul.querySelector('.permUserNone');

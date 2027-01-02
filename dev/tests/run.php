@@ -348,6 +348,22 @@ foreach (['N|€ 1.000,00' => ['-99.95', '€ -99,95'], 'N|USD 1,000.00' => ['-1
 	check("number $f $v", $num === $want, $num);
 }
 
+// commercial rounding on the digits themselves – the same values in the browser: dev/tests/e2e/forms.js values_as_typed
+foreach ([['1.005', 2, '1.01'], ['2.675', 2, '2.68'], ['1.255', 2, '1.26'], ['0.994999', 2, '0.99'], ['999.995', 2, '1000.00'], ['9.5', 0, '10'], ['0.49', 0, '0'], ['.5', 1, '0.5'], ['007', 2, '7.00'],
+	['9007199254740993', 2, '9007199254740993.00'], ['12345678901234567.895', 2, '12345678901234567.90'], ['3.4499999999999997', 1, '3.5'], ['12345678901234.56', 2, '12345678901234.56'],
+	['0.30000000000000004', 2, '0.30']] as [$v, $pl, $want]) check("rounded $v to $pl", NuFormat::fixed($v, $pl) === $want, NuFormat::fixed($v, $pl));
+$num = static fn(string $v, string $f): string => (new ReflectionMethod('NuFormat', 'number'))->invoke(null, $v, $f, 'minus');
+check('number: long ones keep every digit', $num('12345678901234567.89', "1'000.00") === "12'345'678'901'234'567.89" && $num('9007199254740993', '1,000') === '9,007,199,254,740,993');
+check('number: 1e-7, not a number', $num('1e-7', '1000.00') === '0.00' && $num('-1e-7', '1000.0') === '-0.0' && $num('abc', '1000.00') === 'abc');
+
+// text masks: a letter and its marks are one place, ß stays ß
+foreach ([["e\u{301}", 'A', "E\u{301}"], ["\u{e01}\u{e49}", 'A', "\u{e01}\u{e49}"], ["\u{df}", 'A', "\u{df}"], ["Ame\u{301}lie", 'aaaaaa', "Ame\u{301}lie"], ["\u{628}\u{64e}", 'a', "\u{628}\u{64e}"],
+	['ab12', 'AA-99', 'AB-12'], ["\u{e9}", 'A', "\u{c9}"]] as [$v, $mk, $want]) check("mask $mk " . bin2hex($v), NuFormat::mask($v, $mk) === [$want, str_replace('-', '', $want), true, true], NuFormat::mask($v, $mk)[0]);
+check('mask: a mark that finds no place is not dropped silently', NuFormat::mask("12\u{301}", '99')[3] === false && NuFormat::maskDisplay("12\u{301}", '99') === "12\u{301}");
+
+// nucron.php run: --single
+check('cron run: --single', NuCronRun::parse(['x', '--single'])['single'] === true && NuCronRun::parse(['x'])['single'] === false && is_string(NuCronRun::parse(['x', '--singel'])));
+
 // ---------------------------------------------------------------- nuBuilder Forte's functions of 27 Dec 2026
 require_once NU_ROOT . '/core/form/nuphp_api.php';
 $hKeep = NuPhp::$hash;
@@ -1183,6 +1199,33 @@ check('unmet: missing needed', isset(NuLibs::unmet($rq, ['tcpdf' => ''], [])['tc
 check('required: release file valid', NuLibs::required() !== [] && isset(NuLibs::required()['tcpdf']));
 check('required: no manifest entry = nothing', NuLibs::required(['version' => '0.8.400']) === []);
 // Custom code templates (0.8.524): every template has a title and a description in English, a known tab and category, unique ids
+// a form sent as one field (NuPostData, nuapp.js) reads as PHP reads its fields one by one
+$pdPairs = [['a', '1'], ['a', '2'], ['l[]', 'x'], ['l[]', 'y'], ['r[n1][id]', ''], ['r[n1][add]', '1'], ['r[2][form]', 'ä & =+%'], ['x.y', 'dot'], ['x z', 'sp'], ['k[a][]', '1'], ['k[a][]', '2'],
+	['k[a][z]', '3'], ['m[0][0][0]', 'd'], ['t', "l1\nl2"], ['n[5]', 'five'], ['n[]', 'six'], ['s', 'text'], ['s[k]', 'over']];
+parse_str(implode('&', array_map(static fn($p) => rawurlencode($p[0]) . '=' . rawurlencode($p[1]), $pdPairs)), $pdPhp);
+check('form in one field: the same $_POST as PHP makes', NuPostData::read($pdPairs) === $pdPhp, json_encode([NuPostData::read($pdPairs), $pdPhp]));
+check('form in one field: nonsense is left out', NuPostData::read([['a'], 'x', [1, 2], ['b[', '1'], ['c', ['x']], ['[d]', '1'], ['e', 'ok']]) === ['e' => 'ok']);
+check('a cut form is recognised', NuPostData::problem(null) === '' && NuPostData::problem(['message' => 'Undefined variable']) === ''
+	&& str_contains(NuPostData::problem(['message' => 'PHP Request Startup: Input variables exceeded 1000. To increase the limit change max_input_vars in php.ini.']), 'max_input_vars')
+	&& str_contains(NuPostData::problem(['message' => 'PHP Request Startup: POST Content-Length of 9 bytes exceeds the limit of 8 bytes']), 'post_max_size'));
+$pdHuge = [];
+for ($i = 0; $i < 3000; $i++) $pdHuge[] = ["rights[$i][id]", (string)$i];
+check('form in one field: more fields than PHP takes', count(NuPostData::read($pdHuge)['rights']) === 3000);
+
+// REST API: a list where one value belongs is refused (it was saved as the text "Array")
+$apiF = Closure::bind(static function (array $in, array $ok): array { try { return ['ok' => self::fields($in, $ok)]; } catch (NuApiError $e) { return ['no' => $e->errors ?? [], 'msg' => $e->getMessage()]; } }, null, NuApi::class);
+check('API: a list as a code is refused, lists where they belong and single values pass', isset($apiF(['code' => ['a']], ['code'])['no']) && isset($apiF(['code' => []], ['code'])['no'])
+	&& isset($apiF(['code' => 'a', 'forms' => [['form' => 'x']], 'use_2fa' => true, 'group' => null], ['code', 'forms', 'use_2fa', 'group'])['ok']), json_encode($apiF(['code' => ['a']], ['code'])));
+
+// every text the code names has one (a wrong name is shown as it is: "csv_separator" instead of "Delimiter")
+$noText = [];
+foreach (array_merge(glob(NU_ROOT . '/*.php') ?: [], glob(NU_ROOT . '/core/*.php') ?: [], glob(NU_ROOT . '/core/*/*.php') ?: [], glob(NU_ROOT . '/pages/*.php') ?: []) as $f) {
+	preg_match_all("/(?<![\\w\$>:])t\\(\\s*(?:\$[\\w\\[\\]'>-]+(?:\\s*[!=]==?\\s*(?:'[^']*'|\\d+|null|true|false))?\\s*\\?\\s*)?'([a-z][a-z0-9_]*)'(?:\\s*:\\s*'([a-z][a-z0-9_]*)')?\\s*[,)]/",
+		(string)file_get_contents($f), $m);
+	foreach (array_filter(array_merge($m[1], $m[2])) as $k) if (!nu_text_has($k)) $noText[$k] = $k . ' (' . basename($f) . ')';
+}
+check('texts: every name used in t(…) has a text', $noText === [], implode(', ', $noText));
+
 $tplEn = require NU_ROOT . '/lang/en.php';
 $tplIds = [];
 $tplOk = true;
@@ -1207,6 +1250,28 @@ check('NuSnippets::pick: scope wins, unscoped by language, sorted, no empty code
 	&& $snNames(0, 'JS') === ['a_both', 'd_js'] && $snNames(1, 'JS') === ['d_js'] && $snNames(1, 'CSS') === []);
 
 // 0.8.722: IP access rules
+// placeholders of translations: same argument, same type, any order; a % in the text is none
+$la = require NU_ROOT . '/dev/lang_args.php';
+check('Language check: placeholders by argument and type', $la('%s has %d rows') === [1 => 's', 2 => 'd'] && $la('%2$d rows: %1$s') === [1 => 's', 2 => 'd']
+	&& $la('%d of %s') !== $la('%s of %d') && $la('%1$s %1$s') === [1 => 's'] && $la('40 % of it, 100 %% sure, % de la') === [] && $la('%05.2f') === [1 => 'f'], json_encode($la('%s has %d rows')));
+// themes: text on a colour that is hard to read, with the nearest shade that is readable
+$tw = NuTheme::warnings(['accent' => '#007bff', 'nav_bg' => '#ffffff', 'nav_text' => '#999999'], ['fbtn_bg' => '#888888']);
+check('Themes: contrast warnings with a shade', array_map(static fn($w) => [$w[0], $w[1], $w[3], $w[4]], $tw) === [['text', 'accent', 'light', 'accent'], ['nav_text', 'nav_bg', 'light', 'nav_text'], ['fbtn_text', 'fbtn_bg', 'dark', 'fbtn_bg']]
+	&& $tw[0][2] === 3.9 && NuBranding::contrast($tw[0][5], '#ffffff') >= 4.5 && NuBranding::contrast($tw[1][5], '#ffffff') >= 4.5 && NuBranding::contrast($tw[2][5], '#ffffff') >= 4.5
+	&& NuTheme::warnings(['accent' => $tw[0][5]], []) === [], json_encode($tw));
+check('Themes: own text against the default page, light and dark apart', array_map(static fn($w) => [$w[0], $w[1], $w[3]], NuTheme::warnings(['text' => '#999999'], ['page_bg' => '#eeeeee']))
+	=== [['text', 'page_bg', 'light'], ['text', 'surface', 'light'], ['text', 'page_bg', 'dark']], json_encode(NuTheme::warnings(['text' => '#999999'], ['page_bg' => '#eeeeee'])));
+check('Themes: dark text on a light accent is fine', NuTheme::warnings(['accent' => '#ffc107'], []) === []);
+// the body of an e-mail template: preview, test e-mail and nuSendEmailFromTemplate() go through the same function
+$mb = NuEmailTemplate::body("Hello #name#\nAddress:\n#adr#\n#html#\n#logo#", ['name' => 'Ann', 'adr' => "Street 1\nTown", 'html' => "<p>one</p>\n<p>two</p>", 'logo' => "a < b\nc"]);
+check('E-mail template: line ends of the text and of plain values become <br>, a value with HTML stays',
+	$mb === "Hello Ann<br />\nAddress:<br />\nStreet 1<br />\nTown<br />\n<p>one</p>\n<p>two</p><br />\na < b<br />\nc", $mb);
+// code search: a match over several lines is shown in each of them
+$csH = NuCodeSearch::hits("one\nfoo(1,\n  2);\nthree\nfour\nfive\nsix", ['~foo\(1,\s+2\)~u'], 100);
+$csL = []; foreach ($csH['blocks'] as $b) foreach ($b as $l) if ($l['hit']) $csL[$l['n']] = $l['html'];
+check('Code search: a match over two lines', $csH['hits'] === 2 && array_keys($csL) === [2, 3] && str_contains($csL[2], '<mark>foo(1,</mark>') && str_contains($csL[3], '<mark>  2)</mark>'), json_encode($csL));
+check('Code search: windows line ends, room respected', NuCodeSearch::hits("a\r\nb\r\na\r\nb", ['~a\s+b~u'], 1)['hits'] === 1 && NuCodeSearch::hits("a\r\nb", ['~a\s+b~u'], 9)['hits'] === 2
+	&& NuCodeSearch::hits("x a b y", ['~a\s+b~u'], 9)['hits'] === 1);
 [$ipOk, $ipBad] = NuIpAccess::parse("10.0.0.0/8, 203.0.113.7 # office\n2001:db8::/32;nope 10.0.0.0/33\n");
 check('NuIpAccess::parse: lists, comments, invalid entries', $ipOk === ['10.0.0.0/8', '203.0.113.7', '2001:db8::/32'] && $ipBad === ['nope', '10.0.0.0/33']);
 $ipS = NuIpAccess::clean(['on' => true, 'default' => ['10.0.0.0/8', 'bad'], 'levels' => ['lvA' => ['mode' => 'any'], 'lvR' => ['mode' => 'ranges', 'ranges' => ['192.168.1.0/24']], 'lvD' => ['mode' => 'default']], 'ga' => ['mode' => 'ranges', 'ranges' => ['127.0.0.1']]]);
@@ -1537,6 +1602,25 @@ $liReal = realpath($liDir);
 $li = NuReportEngine::localImages('<p><img src="/fotos/a%20b.jpg?v=1" width="5"><img src=\'fotos/a b.jpg\'><img src="/fotos/none.jpg"><img src="/secret.php"><img src="../x.jpg"><img src="https://h/x.jpg"><img src="data:image/png;base64,AA"></p>', [$liDir]);
 check('localImages: root-relative and relative paths resolved', substr_count($li, 'src="' . $liReal . '/fotos/a b.jpg"') === 2 && str_contains($li, 'width="5"'));
 check('localImages: missing files, other types, .., addresses and data URLs untouched', str_contains($li, 'src="/fotos/none.jpg"') && str_contains($li, 'src="/secret.php"') && str_contains($li, 'src="../x.jpg"') && str_contains($li, 'src="https://h/x.jpg"') && str_contains($li, 'src="data:image/png;base64,AA"'));
+// sums of report groups: one pass for all groups gives what a pass per group gave (same() decides which rows are one group)
+$rsVals = [null, '', 'a', 'A', 'Ä', 'ä', '1', '01', '1.0', '0', '-0', '1e1', '10', ' 2', '2', 'x1', '9007199254740993'];
+$rsRows = [];
+for ($i = 0; $i < 400; $i++) $rsRows[] = ['g' => $rsVals[($i * 7) % count($rsVals)], 'h' => $rsVals[intdiv($i, 3) % count($rsVals)], 'a' => $i % 11 === 0 ? null : ($i % 13) / 10, 'b' => $i % 5];
+$rsCls = new ReflectionClass('NuReportEngine');
+$rsEng = $rsCls->newInstanceWithoutConstructor();
+$rsCls->getProperty('rows')->setValue($rsEng, $rsRows);
+$rsBad = 0;
+foreach ([[], ['g'], ['g', 'h']] as $rsF) foreach ($rsRows as $rsRow) {
+	$flt = array_intersect_key($rsRow, array_flip($rsF));
+	$a = $b = 0.0; $seen = false;
+	foreach ($rsRows as $r) {
+		foreach ($flt as $f => $v) if ($r[$f] === null || !NuReportEngine::same($r[$f], $v ?? '')) continue 2;
+		if ($r['a'] !== null) $seen = true;
+		$a += (float)$r['a']; $b += (float)$r['b'];
+	}
+	if ($rsCls->getMethod('sumOf')->invoke($rsEng, 'a', 'b', $flt) !== [$a, $b, $seen]) $rsBad++;
+}
+check('report sums: one pass over the rows = a pass per group', $rsBad === 0);
 check('localImages: text without pictures unchanged', NuReportEngine::localImages('a < b', [$liDir]) === 'a < b');
 @unlink($liDir . '/fotos/a b.jpg'); @unlink($liDir . '/secret.php'); @rmdir($liDir . '/fotos'); @rmdir($liDir);
 $sh = NuReportEngine::safeHtml('<link rel="stylesheet" href="http://x/a.css"><img src="/p.jpg"><img src="phar://a.jpg"><img src="../x.png"><img src="data:image/png;base64,AA"><img src=\'/a.png\' src="file:///b"><a href="javascript:x">j</a><script>s()</script><style>b{color:red}</style>');

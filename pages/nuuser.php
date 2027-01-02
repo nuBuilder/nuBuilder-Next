@@ -118,7 +118,7 @@ if (nu_is_post() && nu_post('action') === 'save') {
 		'xaSel' => $xaSel, 'ufVals' => $ufVals,
 		'ufErr' => $ufErr] = NuUserPage::save(compact('v', 'errors', 'langVariant', 'admRoleSel', 'welcome', 'permSel', 'xaSel', 'ufVals', 'ufErr'),
 		compact('text', 'existing', 'id', 'me', 'isNew', 'canSave', 'mailOk', 'source', 'cloneId', 'admRoleMay', 'admRoleCur', 'xaOld', 'permItems', 'ufAll', 'ufEdit', 'langVariantOld', 'min'));
-	nu_flash('danger', t('err_check_form'));
+	nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 }
 
 // ------------------------------------------------------------------ view data
@@ -259,7 +259,7 @@ nu_layout_start($title, 'users', ['head' => '<link rel="stylesheet" href="' . nu
 <form method="post" data-nu-focus-first data-nu-guard id="nuRecordForm" data-nu-view-root
 	action="<?= h(nu_url('user', $isNew ? ($cloneId !== '' ? ['clone' => $cloneId] : []) : ['id' => $id])) ?>"<?= $isNew && $cloneId !== '' ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?>
 	data-nu-new="<?= $isNew ? '1' : '0' ?>" novalidate>
-	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('user', $isNew ? '' : (string)$id) ?>
 	<fieldset<?= $ro ?>>
 	<?php // tabs General / Permission items: one form, one Save; ?tab=perm opens the second tab (also after saving there)
 	$userTab = (string)($_GET['tab'] ?? '');

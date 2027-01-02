@@ -23,13 +23,22 @@
 			builderCall('object.save', {object_id: o.object_id, fields: fields}).then(function () { N.edited = false; window.location.reload(); })
 				.catch(function (e) { nuMessage([esc(e.message)]); });
 		}
-		function close() {
+		/** A changed position / size is kept when the menu closes (click outside, scrolling, another window); undo = true (Esc): given up. */
+		function close(undo) {
 			if (menu) {
-				var c = menu.find('.nuOmGeo').data('nuOmGeoCommit');            // a changed position / size is not lost when the menu closes
+				var geo = menu.find('.nuOmGeo'), c = geo.data(undo === true ? 'nuOmGeoCancel' : 'nuOmGeoCommit');
 				if (c) c();
 				$(document).off('pointerup.nuOmGeo');
+				var back = undo === true && (menu[0].contains(document.activeElement) || document.activeElement === document.body) ? menu.data('nuOmFrom') : null;
 				menu.remove(); menu = null;
+				if (back && document.contains(back)) back.focus({preventScroll: true});
 			}
+		}
+		/** Where the keyboard goes on after Esc: the element that had the focus, else the object itself (a button, the field of a label). */
+		function from(el) {
+			var a = document.activeElement;
+			if (a && a !== document.body && !$(a).closest('.nuObjMenu').length) return a;
+			return el && /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(el.tagName) && !el.disabled ? el : null;
 		}
 
 		function item(icon, text, onClick, opt) {
@@ -65,7 +74,7 @@
 			var wrap = document.getElementById('nuw_' + id);
 			if (o.top === undefined || !wrap || !wrap.classList.contains('nuAbs')) return $();
 			var el = document.getElementById(id);
-			var saved = {top: o.top, left: o.left, width: o.width, height: o.height}, pending = null, down = false;
+			var saved = {top: o.top, left: o.left, width: o.width, height: o.height}, pending = null, down = false, sent = 0;
 			var apply = function (k, v) {
 				if (k === 'height') {
 					wrap.style.height = v + 'px';
@@ -78,9 +87,16 @@
 				var same = Object.keys(f).every(function (k) { return f[k] === saved[k]; });
 				if (same) return;
 				if (N.objMenuHook) { N.objMenuHook('save', o, {sob_all_top: f.top, sob_all_left: f.left, sob_all_width: f.width, sob_all_height: f.height}); return; }
+				var my = ++sent;
 				builderCall('objects.geometry', {items: [$.extend({object_id: o.object_id}, f)]}).then(function () {
 					Object.keys(f).forEach(function (k) { saved[k] = o[k] = f[k]; });   // no message: a series of clicks would show one per click
-				}).catch(function (e) { nuMessage([esc(e.message)]); });
+				}).catch(function (e) {
+					if (my === sent && !pending) restore();                       // not saved: the form shows what is stored
+					nuMessage([esc(e.message)]);
+				});
+			};
+			var restore = function () {
+				Object.keys(saved).forEach(function (k) { apply(k, saved[k]); li.find('[data-geo="' + k + '"]').val(saved[k]); });
 			};
 			// several clicks on a spin arrow in a row: one save 700 ms after the last release
 			var timer = null;
@@ -105,6 +121,7 @@
 			});
 			$(document).on('pointerup.nuOmGeo', function () { if (down) { down = false; later(); } });
 			li.data('nuOmGeoCommit', function () { clearTimeout(timer); commit(); });
+			li.data('nuOmGeoCancel', function () { clearTimeout(timer); if (pending) { pending = null; restore(); } });
 			return $().add(divider()).add(li);
 		}
 
@@ -334,9 +351,10 @@
 				divider(), actions[1],
 				geoRows(id, o)
 			).appendTo('body');
-			placeMenu(x, y);
+			placeMenu(x, y, document.getElementById(id));
 		}
-		function placeMenu(x, y) {
+		function placeMenu(x, y, el) {
+			menu.data('nuOmFrom', from(el));
 			// inside the window
 			// phones: the long press selected a word – the browser's search sheet then covers the bottom; drop the selection
 			// and fit the menu into the visible part of the window (visualViewport), not the layout height
@@ -552,7 +570,7 @@
 			var list = menu.find('button:visible').toArray(), i = list.indexOf(act);
 			if (e.key === 'Escape') {
 				var sub = inMenu ? $(act).closest('.nuOmSubWrap.nuOmOpen') : $();
-				if (sub.length) { sub.removeClass('nuOmOpen'); sub.find('> button').attr('aria-expanded', 'false').trigger('focus'); } else close();
+				if (sub.length) { sub.removeClass('nuOmOpen'); sub.find('> button').attr('aria-expanded', 'false').trigger('focus'); } else close(true);
 			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 				if (list.length) list[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
 			} else if (e.key === 'ArrowRight' && $(act).hasClass('nuOmHasSub')) {
@@ -562,7 +580,7 @@
 				if (w.length) { w.removeClass('nuOmOpen'); w.find('> button').attr('aria-expanded', 'false').trigger('focus'); }
 			}
 		}, true);
-		$(window).on('scroll resize blur', close);
+		$(window).on('scroll resize blur', function () { close(); });
 		$('body').addClass('nuObjMenuOn');
 	})();
 

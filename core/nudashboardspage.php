@@ -12,8 +12,10 @@ final class NuDashboardsPage
 		if (nu_is_post()) {
 			$action = nu_post('action');
 			if ($action === 'save') {
-				[$newId, $errors] = NuDashboard::save(['code' => nu_post('code'), 'title' => nu_post('title'), 'description' => nu_post('dash_description'),
+				if ($d && ($rev = NuRev::error('dashboard', (string)$id)) !== '') [$newId, $errors] = ['', ['rev' => $rev]];       // somebody else saved it since the page was opened
+				else [$newId, $errors] = NuDashboard::save(['code' => nu_post('code'), 'title' => nu_post('title'), 'description' => nu_post('dash_description'),
 					'on_home' => nu_check('on_home') === '1', 'access' => (array)($_POST['access'] ?? []), 'date_range' => nu_post('date_range'), 'sort_order' => nu_post('sort_order')], $d ? $id : '');
+				if (isset($errors['rev'])) nu_flash('danger', $errors['rev']);
 				if (!$errors) { nu_flash('success', t('dash_saved')); nu_redirect(nu_url('dashboards', ['id' => $newId, 'tab' => nu_post('tab') === 'access' ? 'access' : null])); }
 			} elseif ($action === 'copy' && $d) {
 				$new = NuDashboard::copy($id);
@@ -26,7 +28,9 @@ final class NuDashboardsPage
 			} elseif ($action === 'wsave' && $d) {
 				$in = ['type' => nu_post('type'), 'title' => nu_post('title'), 'source' => nu_post('source'), 'sql' => (string)($_POST['sql'] ?? ''),
 					'select_id' => nu_post('select_id'), 'php_id' => nu_post('php_id'), 'opt' => is_array($_POST['opt'] ?? null) ? $_POST['opt'] : []];
-				[$newW, $errors] = NuDashboard::saveWidget($id, $in, $w ? $wid : '');
+				if ($w && ($rev = NuRev::error('widget', (string)$wid)) !== '') [$newW, $errors] = ['', ['rev' => $rev]];       // somebody else saved it since the page was opened
+				else [$newW, $errors] = NuDashboard::saveWidget($id, $in, $w ? $wid : '');
+				if (isset($errors['rev'])) nu_flash('danger', $errors['rev']);
 				if (!$errors) { nu_flash('success', t('dash_w_saved')); nu_redirect(nu_url('dashboards', ['id' => $id])); }
 			} elseif ($action === 'wdelete' && $d) {
 				NuDashboard::deleteWidget($id, nu_post('widget'));

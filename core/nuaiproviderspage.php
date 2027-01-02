@@ -33,7 +33,8 @@ final class NuAiprovidersPage
 					'temperature' => nu_post('temperature'), 'max_tokens' => nu_post('max_tokens'), 'timeout' => nu_post('timeout'), 'system' => nu_post('system'), 'params' => nu_post('params'),
 					'active' => nu_check('active') === '1', 'access' => nu_post('access'), 'levels' => (array)($_POST['levels'] ?? []), 'password' => (string)($_POST['password'] ?? ''),
 					'month_limit' => nu_post('month_limit')];
-				[$newId, $errors] = NuAiProvider::save($in, $prov ? $id : '');
+				if ($prov && ($rev = NuRev::error('ai', (string)$id)) !== '') [$newId, $errors] = ['', ['rev' => $rev]];       // somebody else saved it since the page was opened
+				else [$newId, $errors] = NuAiProvider::save($in, $prov ? $id : '');
 				if (!$errors) {
 					if (nu_post('do_test') === '1') {
 						$r = NuAiProvider::test((array)NuAiProvider::get($newId));
@@ -43,7 +44,7 @@ final class NuAiprovidersPage
 					}
 					nu_redirect(nu_url('aiproviders', ['id' => $newId]));
 				}
-				nu_flash('danger', t('err_check_form'));
+				nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 			}
 			if ($prov && $action === 'unlock') {                              // the password of a protected configuration, for this session
 				$e = NuAiProvider::unlock($id, (string)($_POST['unlock_password'] ?? ''), true);

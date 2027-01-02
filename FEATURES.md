@@ -153,7 +153,7 @@ page) for how to use it.
   favourites as shortcuts, a faster start and a clear page when offline.
 - **Unattended updates** – `php nucron.php update --github --quiet` as a scheduled task installs a new release with backup and signature check, and is silent and successful while the newest one is installed; `--libs` also updates the library packs, with a self-test and automatic roll back; also through the REST API.
 - **Procedures by cron** – one command runs a procedure from the server's cron, as a chosen user, with a log entry and an
-  e-mail when it fails.
+  e-mail when it fails; `--single` never runs the same one twice at once.
 - **Health check** – `?p=health` answers monitoring tools in JSON: database, free disk space, age of the newest backup and of the last cron run; details only with a key, limits in Settings → Data & logs, also `php nucron.php health`.
 - **Procedures list searches the code** – tick *Code* in the search field to find procedures by their PHP or JavaScript.
 - **Guided tours** – `nuNextTour()` explains an application step by step: a card frames one element after the other and goes on over several pages.
@@ -183,7 +183,8 @@ page) for how to use it.
   access per user group, records reachable only through a form's list (switchable per form), and a built-in Security check.
 - **One save at a time** – the form takes no input while it saves, and a second Save never adds a second record.
 - **Saving without a connection** – the entries stay in the open form, *Try again* sends them; a save whose answer got lost is not
-  carried out twice; when the session ended meanwhile, sign in in another tab and save again.
+  carried out twice; when the session ended meanwhile, sign in in another tab and save again. The pages of the administration do
+  the same, and nothing that somebody else saved meanwhile is overwritten unseen.
 - **Audit trail and log** – every change per field, with history and restore; a log of logins, exports and admin changes (older entries can be deleted).
 - **Registration** – people create their own account from the sign-in page (off by default): by e-mail domain, open or by invitation link; access level per rule, optional approval by notification, expiry date
 - **Encrypted secrets** – stored secrets (2FA, OAuth mail, single sign-on, webhooks, AI keys, SMTP password copy) encrypted with the key of nuconfig.php; the SMTP password can be kept only encrypted; key rotation on the command line.

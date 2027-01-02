@@ -89,8 +89,8 @@ if (nu_is_post()) {
 		[$v, $d] = NuTheme::clean((array)($in['v'] ?? []), (array)($in['d'] ?? []));
 		$_SESSION[NuSess::THEME_DRAFT] = ['v' => $v, 'd' => $d];
 		header('Content-Type: application/json; charset=utf-8');
-		$names = static fn(array $w) => ['text' => t('theme_warn', t('theme_k_' . $w[0]), t('theme_k_' . $w[1]), str_replace('.', ',', (string)$w[2]) . ' : 1')
-			. ($w[3] === 'dark' ? ' (' . t('theme_dark') . ')' : '')];
+		$names = static fn(array $w) => ['text' => t('theme_warn', t('theme_k_' . $w[0]), t('theme_k_' . $w[1]), number_format($w[2], 1, in_array(nu_lang(), ['en', 'zh', 'ar'], true) ? '.' : ',', '') . ' : 1')
+			. ($w[3] === 'dark' ? ' (' . t('theme_dark') . ')' : ''), 'field' => ($w[3] === 'dark' ? 'd_' : 'v_') . $w[4], 'color' => $w[5]];
 		exit(json_encode(['ok' => true, 'warnings' => array_map($names, NuTheme::warnings($v, $d))], JSON_UNESCAPED_UNICODE));
 	}
 	if ($action === 'export') {
@@ -225,7 +225,7 @@ if (isset($_GET['edit'])) {
 						</div>
 					</div>
 					<iframe class="thPreview" id="thPreview" src="<?= h(nu_url('themes', ['preview' => 1])) ?>" title="<?= h(t('brand_preview')) ?>"></iframe>
-					<div id="thWarn" class="small mt-2" role="status" aria-live="polite"></div>
+					<div id="thWarn" class="small mt-2" role="status" aria-live="polite" data-use="<?= h(t('theme_use_shade')) ?>" data-tip="<?= h(t('theme_contrast_tip')) ?>"></div>
 				</div>
 			</div>
 		</div>

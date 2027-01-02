@@ -1,6 +1,6 @@
 {
     "format": 1,
-    "version": "0.8.1752",
+    "version": "0.8.1758",
     "steps": [
         {
             "id": "0001-own-tables",
@@ -588,6 +588,17 @@
                     "table": "zzzzsys_nunext_recycle",
                     "kind": "table",
                     "what": "created when missing"
+                }
+            ]
+        },
+        {
+            "id": "0046-upload-template-name",
+            "description": "Upload template (procedure nu_upload_file_template): two files of the same name at the same moment get two names",
+            "changes": [
+                {
+                    "table": "zzzzsys_php",
+                    "kind": "data",
+                    "what": "row nu_upload_file_template: the current text when it was not edited"
                 }
             ]
         },

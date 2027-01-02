@@ -25,6 +25,33 @@
 		set($('prevCheck'), { backgroundColor: c, borderColor: c });
 	}
 
+	const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+	// the nearest darker shade on which white text reaches 4.5 : 1 (as NuBranding::readable())
+	const darker = (hex) => {
+		for (let p = 0; p <= 1; p += 0.05) {
+			const c = '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('');
+			if (ratio(c, '#ffffff') >= 4.5) return c;
+		}
+		return '#000000';
+	};
+	/** Contrast of the label's text, and a darker shade while it is hard to read. */
+	function envContrast() {
+		const box = $('envContrast'), c = $('env_color').value, on = onColor(c) === '#fff' ? '#ffffff' : '#000000', r = ratio(c, on);
+		if (!box) return;
+		box.hidden = $('env_label').value.trim() === '';
+		const low = r < 4.5, use = $('envShade');
+		$('envRatio').textContent = (low ? box.dataset.low : box.dataset.ok).replace('%s', (Math.floor(r * 10) / 10).toLocaleString(document.documentElement.lang || 'en', {minimumFractionDigits: 1}) + ' : 1');
+		box.classList.toggle('text-warning-emphasis', low);
+		box.classList.toggle('text-body-secondary', !low);
+		use.hidden = !low;
+		if (low) { const d = darker(c); use.dataset.color = d; $('envShadeText').textContent = box.dataset.use.replace('%s', d); $('envShadeSw').style.backgroundColor = d; }
+	}
+	if ($('envShade')) $('envShade').addEventListener('click', () => {
+		$('env_color').value = $('envShade').dataset.color;
+		$('env_color').dispatchEvent(new Event('input', {bubbles: true}));
+		$('env_color').focus();
+	});
+
 	function env() {
 		const label = $('env_label').value.trim();
 		const badge = $('prevEnv');
@@ -32,6 +59,7 @@
 		badge.hidden = label === '';
 		badge.style.backgroundColor = $('env_color').value;
 		badge.style.color = onColor($('env_color').value);
+		envContrast();
 	}
 
 	function logo() {

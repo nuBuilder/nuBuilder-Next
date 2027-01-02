@@ -432,8 +432,8 @@ T.sec_quick_wins = async (s) => {
 	// nuBuilder Forte of 27 Dec 2026 on brings a template of its own that stores files in nuUploadDirectory() – it stays
 	expect(/nu_uploads|nuUploadDirectory\(\)/.test(sql("SELECT sph_php FROM zzzzsys_php WHERE sph_code = 'nu_upload_file_template'")), 'upload template not replaced');
 	await open(p, 'index.php?p=securitycheck');
-	const ids = await p.$$eval('[id^="sec_"]', els => els.map(e => e.id + ':' + (e.className.match(/sec-(\w+)/) || [])[1]));
-	expect(ids.includes('sec_uploadtpl:ok') && ids.some(i => i.startsWith('sec_recordcheck:')) && ids.some(i => i.startsWith('sec_protectfields:')), 'Security check points: ' + ids.join(' '));
+	const ids = await p.$$eval('[id^="secChk_"]', els => els.map(e => e.id + ':' + (e.className.match(/sec-(\w+)/) || [])[1]));
+	expect(ids.includes('secChk_uploadtpl:ok') && ids.some(i => i.startsWith('secChk_recordcheck:')) && ids.some(i => i.startsWith('secChk_protectfields:')), 'Security check points: ' + ids.join(' '));
 };
 
 // segmented controls (0.8.783): the chosen choice on a light background with a thin accent line – no filled grey button
@@ -1432,4 +1432,189 @@ T.a11y_keyboard = async (s) => {
 	const bad = await p.evaluate(async () => { const out = []; for (const a of document.querySelectorAll('#main tbody a')) { a.focus(); await new Promise(r => setTimeout(r, 120)); const r = a.getBoundingClientRect(), t = document.elementFromPoint(r.left + 4, r.top + r.height / 2); if (!t || !(a.contains(t) || t.contains(a))) out.push(a.textContent.trim()); } return out.slice(0, 5).join(', '); });
 	expect(bad === '', 'focus hidden below a sticky bar: ' + bad);
 	expect(await p.evaluate(() => document.querySelectorAll('.tab-pane[tabindex="0"]').length) === 0, 'tab contents are no Tab stops');
+};
+
+// the same record open in two tabs (two administrators): the second Save does not overwrite the first one unseen – the entries stay, a second Save is the user's decision
+T.record_two_tabs = async (s) => {
+	const p = s.ga, q = await p.context().newPage(), errs = [];
+	q.on('pageerror', e => errs.push(e.message));
+	const text = pg => pg.evaluate(() => [...document.querySelectorAll('.alert, .toast')].filter(x => x.getClientRects().length).map(x => x.innerText).join(' '));
+	const press = pg => pg.evaluate(() => [...document.querySelectorAll('.nuBtnSave, [data-nu-save]')].find(x => x.offsetParent).click());
+	const one = (table, id) => sql('SELECT ' + id + ' FROM ' + table + ' LIMIT 1');
+	sql("INSERT INTO zzzzsys_nunext_help (zzzzsys_nunext_help_id, code, title, body, format, active) VALUES ('e2e_two_help', 'e2e_two', 'e2e two', 'x', 'md', '1')");
+	const list = [
+		['user', 'user&id=sample_carla', '#sus_name', 'zzzzsys_user', 'sus_name'],
+		['access level', 'accesslevel&id=' + one('zzzzsys_access', 'zzzzsys_access_id'), '[name="sal_description"]', 'zzzzsys_access', 'sal_description'],
+		['procedure', 'procedures&id=sample_proc_hello', '[name="sph_description"]', 'zzzzsys_php', 'sph_description'],
+		['report', 'reports&id=sample_rpt_customers', '[name="sre_description"]', 'zzzzsys_report', 'sre_description'],
+		['help page', 'helppages&id=e2e_two_help', '[name="title"]', 'zzzzsys_nunext_help', 'title'],
+	];
+	try {
+		for (const [name, url, field, table, column] of list) {
+			const id = (/id=([^&]+)/.exec(url) || [])[1], now = () => sql('SELECT ' + column + ' FROM ' + table + ' WHERE ' + table + "_id = '" + id + "'");
+			if (name === 'user') expect(now() !== '', 'sample user missing');
+			const before = now(), put = (pg, v) => pg.evaluate(([f, v]) => { const e = document.querySelector(f); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [field, v]);
+			await open(p, 'index.php?p=' + url); await open(q, 'index.php?p=' + url);
+			await put(p, 'e2e first'); await Promise.all([p.waitForNavigation(), press(p)]); await p.waitForLoadState('networkidle');
+			expect(now() === 'e2e first', name + ': first save ' + now() + ' ' + await text(p));
+			await put(q, 'e2e second'); await Promise.all([q.waitForNavigation(), press(q)]); await q.waitForLoadState('networkidle');
+			expect(now() === 'e2e first' && /saved this while the page was open/.test(await text(q)), name + ' overwritten unseen: ' + now() + ' | ' + await text(q));
+			expect(await q.inputValue(field) === 'e2e second', name + ': the entry is gone');
+			await Promise.all([q.waitForNavigation(), press(q)]); await q.waitForLoadState('networkidle');
+			expect(now() === 'e2e second', name + ': second save ' + now() + ' ' + await text(q));
+			sql('UPDATE ' + table + ' SET ' + column + " = '" + before.replace(/'/g, "''") + "' WHERE " + table + "_id = '" + id + "'");
+		}
+		// the report designer saves in the background
+		const lay = sql("SELECT HEX(sre_layout) FROM zzzzsys_report WHERE zzzzsys_report_id = 'sample_rpt_customers'");
+		await open(q, 'index.php?p=reportdesigner&id=sample_rpt_customers');
+		const post = seen => q.evaluate(async seen => { const D = JSON.parse(document.getElementById('rdData').textContent); D.layout.top = 47; return NuUtil.post(D.url, NuUtil.form({ action: 'save', layout: JSON.stringify(D.layout), seen: seen || D.seen }), { csrf: D.csrf }); }, seen);
+		sql("UPDATE zzzzsys_report SET sre_layout = REPLACE(sre_layout, '\"top\"', ' \"top\"') WHERE zzzzsys_report_id = 'sample_rpt_customers'");
+		const no = await post();
+		expect(no.ok === false && /saved this while/.test(no.message) && no.seen, 'layout overwritten unseen: ' + JSON.stringify(no).slice(0, 200));
+		expect((await post(no.seen)).ok === true, 'second save of the layout');
+		sql("UPDATE zzzzsys_report SET sre_layout = CONVERT(UNHEX('" + lay + "') USING utf8mb4) WHERE zzzzsys_report_id = 'sample_rpt_customers'");
+		expect(errs.length === 0, 'script errors: ' + errs.join(' | '));
+	} finally { sql("DELETE FROM zzzzsys_nunext_help WHERE zzzzsys_nunext_help_id = 'e2e_two_help'"); await q.close(); }
+};
+
+// an edit form whose session ended meanwhile (or without a connection): nothing is sent, the entries stay, after a new sign-in in another tab Save works –
+// and a double click sends it once
+T.form_keeps_entries = async () => {
+	const p = await login(...GA), ctx = p.context(), posts = [];
+	p.on('request', r => { if (r.method() === 'POST' && r.isNavigationRequest()) posts.push(r.url()); });
+	const name = () => sql("SELECT sph_description FROM zzzzsys_php WHERE zzzzsys_php_id = 'sample_proc_hello'"), before = name();
+	const put = v => p.evaluate(v => { const e = document.querySelector('[name="sph_description"]'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+	const press = (n = 1) => p.evaluate(n => { const b = [...document.querySelectorAll('.nuBtnSave')].find(x => x.offsetParent); for (let i = 0; i < n; i++) b.click(); }, n);
+	const ask = async () => { await p.waitForSelector('#nuConfirm.show'); await p.waitForTimeout(400); return p.innerText('#nuConfirm'); };
+	const shut = async () => { await p.click('#nuConfirm .modal-footer [data-bs-dismiss]'); await p.waitForSelector('#nuConfirm', { state: 'hidden' }); await p.waitForTimeout(300); };
+	try {
+		await open(p, 'index.php?p=procedures&id=sample_proc_hello');
+		// no connection
+		await put('e2e kept'); await ctx.setOffline(true); await press();
+		expect(/No connection/.test(await ask()), 'offline: ' + await p.innerText('#nuConfirm'));
+		await ctx.setOffline(false); await shut();
+		// an update in progress: its message, and Try again asks the server again
+		let busy = 2; await p.route('**/index.php?p=alive', r => busy-- > 0 ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false,"errors":[{"message":"Being updated"}]}' }) : r.continue());
+		await press(); expect(/Being updated/.test(await ask()) && /stay in this form/.test(await p.innerText('#nuConfirm')), 'update in progress: ' + await p.innerText('#nuConfirm'));
+		await p.click('#nuConfirm .modal-footer .btn-primary'); await p.waitForTimeout(900);
+		expect(/Being updated/.test(await ask()) && posts.length === 0, 'Try again does not ask again'); await shut(); await p.unroute('**/index.php?p=alive');
+		// signed out
+		const old = await ctx.cookies(); await ctx.clearCookies(); await press();
+		expect(/session has expired/.test(await ask()) && posts.length === 0, 'signed out: ' + await p.innerText('#nuConfirm') + ' posts ' + posts.length);
+		const [tab] = await Promise.all([ctx.waitForEvent('page'), p.click('#nuConfirm .modal-footer .btn-primary')]); await tab.waitForLoadState('networkidle');
+		expect(await tab.locator('#username').count() === 1, 'Sign in does not open the sign-in page');
+		// somebody else signs in there
+		await tab.fill('#username', 'sample_anna'); await tab.fill('#password', 'Test1234!'); await Promise.all([tab.waitForNavigation(), tab.press('#password', 'Enter')]);
+		await p.waitForTimeout(600); await press(); expect(/sample_anna/.test(await ask()) && posts.length === 0, 'other user: ' + await p.innerText('#nuConfirm')); await shut();
+		// the same user again: saved, without typing it again – and two clicks are one save
+		await ctx.clearCookies(); await open(tab, 'index.php?p=login');
+		await tab.fill('#username', GA[0]); await tab.fill('#password', GA[1]); await Promise.all([tab.waitForNavigation(), tab.press('#password', 'Enter')]); await tab.close();
+		expect(await p.inputValue('[name="sph_description"]') === 'e2e kept', 'entry gone');
+		await Promise.all([p.waitForNavigation(), press(2)]); await p.waitForLoadState('networkidle');
+		expect(name() === 'e2e kept' && posts.length === 1, 'after the new sign-in: ' + name() + ', sent ' + posts.length + ' times');
+		// the password was entered too long ago: a page that asks for it says so before the form is sent – other pages just save
+		const late = r => r.fetch().then(async x => r.fulfill({ response: x, json: Object.assign(await x.json(), { reauth: true }) }));
+		await p.route('**/index.php?p=alive', late);
+		expect(await p.evaluate(async () => typeof (await (await fetch('index.php?p=alive')).json()).reauth) === 'boolean', 'the server does not say whether the password is needed');
+		await open(p, 'index.php?p=ipaccess'); const n = posts.length;
+		await p.evaluate(() => { const e = document.querySelector('#ipaForm textarea'); e.value = '10.9.9.9'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+		await press(); expect(/needs the password again/.test(await ask()) && posts.length === n && await p.inputValue('#ipaForm textarea') === '10.9.9.9', 'password asked again: ' + await p.innerText('#nuConfirm')); await shut();
+		await open(p, 'index.php?p=procedures&id=sample_proc_hello'); await put('e2e kept two');
+		await Promise.all([p.waitForNavigation(), press()]); await p.waitForLoadState('networkidle'); expect(name() === 'e2e kept two', 'a page that does not need it asks: ' + name());
+		await p.unroute('**/index.php?p=alive');
+		// a page's own script (start page, report designer): a message instead of "[object Object]", and the new token is taken over
+		await ctx.clearCookies();
+		const gone = await p.evaluate(() => NuUtil.post('index.php?p=home', { action: 'layout', layout: {} }));
+		expect(gone.ok === false && typeof gone.errors[0] === 'string' && /session has expired/.test(gone.message), 'JSON answer: ' + JSON.stringify(gone).slice(0, 200));
+		const t2 = await ctx.newPage(); await open(t2, 'index.php?p=login'); await t2.fill('#username', GA[0]); await t2.fill('#password', GA[1]);
+		await Promise.all([t2.waitForNavigation(), t2.press('#password', 'Enter')]); await t2.close();
+		const again = await p.evaluate(() => NuUtil.post('index.php?p=codecheck', NuUtil.form({ lang: 'php', code: '$a = 1;', _csrf: 'old' })));
+		expect(!/Form expired/.test(JSON.stringify(again)), 'old token not replaced: ' + JSON.stringify(again).slice(0, 200));
+		expect(old.length > 0, 'no cookies');
+	} finally {
+		await ctx.setOffline(false).catch(() => {});
+		sql("UPDATE zzzzsys_php SET sph_description = '" + before.replace(/'/g, "''") + "' WHERE zzzzsys_php_id = 'sample_proc_hello'");
+		await ctx.close();
+	}
+};
+
+// a list drawn again in place and a closed dialogue do not stay in memory (Bootstrap's instances, searchable selects, column widths)
+T.memory_released = async (s) => {
+	const p = s.ga;
+	await open(p, 'index.php?p=users');
+	await p.evaluate(() => {
+		window.e2eCard = document.querySelector('.nuListCard'); window.e2eTip = window.e2eCard.querySelector('th'); nuBs.tooltip(window.e2eTip, { title: 'x' });
+		window.e2eDoc = 0; const on = document.addEventListener.bind(document); document.addEventListener = (...a) => { window.e2eDoc++; return on(...a); };
+	});
+	expect(await p.evaluate(() => !!window.e2eTip && !!nuBs.tooltipOf(window.e2eTip)), 'no tooltip');
+	await p.evaluate(() => nuListGo('index.php?p=users&q=a')); await p.waitForFunction(() => document.documentElement.getAttribute('data-nu-lv-swaps') === '1');
+	expect(await p.evaluate(() => !window.e2eCard.isConnected && !nuBs.tooltipOf(window.e2eTip)), 'the old list keeps its tooltips');
+	const drag = async () => p.evaluate(() => { window.e2eDoc = 0; const th = document.querySelector('.nuListCard th[data-nu-col]'), r = th.getBoundingClientRect(); th.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 7, clientX: r.left + 9, clientY: r.top + 5 })); const n = window.e2eDoc; document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 })); return n; });
+	expect(await drag() === 3, 'the width listeners are not put on the page by the drag');
+	// a dialogue taken out of the page: let go after two looks
+	expect(await p.evaluate(() => {
+		const d = document.createElement('div'); d.className = 'modal'; d.innerHTML = '<div class="modal-dialog"></div>'; document.body.appendChild(d); nuBs.modal(d); d.remove();
+		nuBs.sweep(); const first = !!bootstrap.Modal.getInstance(d); nuBs.sweep(); return first && !bootstrap.Modal.getInstance(d);
+	}), 'a removed dialogue is kept');
+};
+
+// small points of the application-wide review
+T.review_wide_small = async (s) => {
+	const p = s.ga;
+	// view mode of a record that is not there: no empty sheet, the page says it
+	await open(p, 'index.php?p=form&f=samplecustomer&r=e2e_not_there');
+	expect(await p.isVisible('#nuNoSuchRecord') && await p.locator('#nuViewButton').count() === 0, 'view mode offered for a record that does not exist');
+	// Security check: one id per element, a link to a setting opens the setting
+	await open(p, 'index.php?p=securitycheck');
+	const twice = await p.evaluate(() => { const n = {}; document.querySelectorAll('[id]').forEach(e => { n[e.id] = (n[e.id] || 0) + 1; }); return Object.keys(n).filter(k => n[k] > 1).join(' '); });
+	expect(twice === '', 'ids used twice: ' + twice);
+	await open(p, 'index.php?p=securitycheck#sec_passkeys'); await p.waitForTimeout(500);
+	expect(await p.isVisible('input#sec_passkeys'), 'link to the passkey setting');
+	// the information icon stays on the line of its switch label
+	await p.setViewportSize({ width: 390, height: 800 });
+	await open(p, 'index.php?p=webhooks');
+	expect(await p.evaluate(() => { const l = document.querySelector('label[for="whAllowPrivate"]'), t = l.parentElement.querySelector('.nuInfoTip'); return t && t.getBoundingClientRect().top < [...l.getClientRects()].pop().bottom - 2; }), 'icon alone on its line');
+	await p.setViewportSize({ width: 1300, height: 900 });
+	// Getting ready: the bar is on every page but the start page and the checklist (many pages are "home" in the menu)
+	const had = await p.evaluate(async () => (await (await fetch('index.php?p=users')).text()).includes('id="nuGrBar"'));
+	for (const r of ['settings', 'adminroles', 'codesearch']) {
+		expect(await p.evaluate(async r => (await (await fetch('index.php?p=' + r)).text()).includes('id="nuGrBar"'), r) === had, 'Getting ready bar on ' + r);
+	}
+};
+
+// an access level with rights on more forms than PHP reads fields (max_input_vars): all of them are saved; a form PHP has cut, or one that is too large, is refused
+T.many_fields = async (s) => {
+	const p = s.ga, N = 150, lv = 'sample_viewer';
+	const all = () => sql(`SELECT CONCAT(COUNT(*), '/', SUM(slf_add_button), '/', SUM(slf_print_button)) FROM zzzzsys_access_form WHERE slf_zzzzsys_access_id = '${lv}' AND slf_zzzzsys_form_id LIKE 'e2emf%'`);
+	const desc = sql(`SELECT sal_description FROM zzzzsys_access WHERE zzzzsys_access_id = '${lv}'`);
+	try {
+		for (let i = 0; i < N; i++) {
+			const k = 'e2emf' + String(i).padStart(3, '0');
+			sql(`INSERT INTO zzzzsys_form (zzzzsys_form_id, sfo_code, sfo_description, sfo_type, sfo_table) VALUES ('${k}', '${k}', 'x', 'browseedit', 'sample_customer');`
+				+ `INSERT INTO zzzzsys_access_form (zzzzsys_access_form_id, slf_zzzzsys_access_id, slf_zzzzsys_form_id, slf_add_button, slf_save_button, slf_delete_button, slf_clone_button, slf_new_button, slf_print_button) VALUES ('${k}', '${lv}', '${k}', '1', '1', '1', '1', '1', '1')`);
+		}
+		const want = N + '/' + N + '/' + N;
+		await open(p, 'index.php?p=accesslevel&id=' + lv + '&tab=rights');
+		const post = new Promise(r => p.once('request', function f(q) { if (q.method() === 'POST' && q.isNavigationRequest()) r(q.postData() || ''); else p.once('request', f); }));
+		await p.evaluate(() => { const e = document.querySelector('[name=sal_description]'); e.value += ' e2e'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+		await Promise.all([p.waitForNavigation(), p.evaluate(() => [...document.querySelectorAll('.nuBtnSave')].find(x => x.offsetParent).click())]); await p.waitForLoadState('networkidle');
+		expect(all() === want, 'rights after a save without a change to them: ' + all() + ' instead of ' + want);
+		expect(/ e2e$/.test(sql(`SELECT sal_description FROM zzzzsys_access WHERE zzzzsys_access_id = '${lv}'`)), 'not saved');
+		expect(/^nu_packed=|&nu_packed=|name="nu_packed"/.test(await post), 'sent as single fields');
+		// without the packing (an old browser, a script): refused as a whole, nothing changed
+		const cut = await p.evaluate(async () => {
+			const d = new URLSearchParams(); d.append('_csrf', NuUtil.csrf()); d.append('action', 'save'); for (let i = 0; i < 1100; i++) d.append('rights[' + i + '][id]', 'x');
+			const r = await fetch('index.php?p=accesslevel&id=sample_viewer', { method: 'POST', body: d.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); return [r.status, await r.text()];
+		});
+		expect(cut[0] === 413 && /max_input_vars/.test(cut[1]) && all() === want, 'a cut form: ' + cut[0] + ' ' + all());
+		// larger than the server takes: said before it is sent
+		await p.route('**/index.php?p=alive', r => r.fetch().then(async x => r.fulfill({ response: x, json: Object.assign(await x.json(), { max: 2000 }) })));
+		await open(p, 'index.php?p=accesslevel&id=' + lv);
+		await p.evaluate(() => { const e = document.querySelector('[name=sal_description]'); e.value = 'e2e big'; e.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('.nuBtnSave')].find(x => x.offsetParent).click(); });
+		await p.waitForSelector('#nuConfirm.show'); await p.waitForTimeout(400);
+		expect(/post_max_size/.test(await p.innerText('#nuConfirm')) && await p.inputValue('[name=sal_description]') === 'e2e big', 'too large: ' + await p.innerText('#nuConfirm'));
+		await p.click('#nuConfirm .js-confirm-ok'); await p.unroute('**/index.php?p=alive');
+	} finally {
+		sql(`DELETE FROM zzzzsys_access_form WHERE slf_zzzzsys_form_id LIKE 'e2emf%'; DELETE FROM zzzzsys_form WHERE zzzzsys_form_id LIKE 'e2emf%'; UPDATE zzzzsys_access SET sal_description = '${desc.replace(/'/g, "''")}' WHERE zzzzsys_access_id = '${lv}'`);
+	}
 };

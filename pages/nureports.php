@@ -126,7 +126,7 @@ $tcpdf = NuReport::tcpdfDir();
 		<?php endif; ?>
 		<?php if ($report && $rights['delete']): ?>
 			<form method="post" action="<?= h(nu_url('reports', ['id' => $id])) ?>"
-				data-confirm="<?= h(t('rpt_delete_confirm', (string)$report['sre_code'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
+				data-nu-drops-edits data-confirm="<?= h(t('rpt_delete_confirm', (string)$report['sre_code'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
 				data-confirm-class="btn btn-danger">
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 				<button class="btn nuBtnAct nuBtnDel" type="submit" id="rptDelete"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button></form>
@@ -137,7 +137,7 @@ $tcpdf = NuReport::tcpdfDir();
 
 	<form method="post" action="<?= h(nu_url('reports', ['id' => $id, 'clone' => $cloneId])) ?>"
 		id="nuRecordForm"<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> data-nu-focus-first data-nu-guard novalidate>
-		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="access_sent" value="1">
+		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="access_sent" value="1"><?= NuRev::field('report', $report ? (string)$id : '') ?>
 		<ul class="nav nav-tabs" role="tablist" id="rptTabs">
 			<li class="nav-item" role="presentation"><button class="nav-link active" type="button" data-bs-toggle="tab" data-bs-target="#rptTabMain" role="tab"><?= h(t('rpt_tab_report')) ?></button></li>
 			<li class="nav-item" role="presentation"><button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#rptTabAccess"

@@ -2585,7 +2585,7 @@ T.secrets_at_rest = async (s) => {
 		sql("UPDATE zzzzsys_setup SET set_smtp_host='127.0.0.1', set_smtp_port=" + port + ", set_smtp_username='u', set_smtp_password='p', set_smtp_from_address='noreply@example.com', set_smtp_use_ssl='0', set_smtp_use_authentication='1'");
 		await new Promise(r => setTimeout(r, 3500));
 		await open(p, 'index.php?p=securitycheck');
-		const st0 = await p.evaluate(() => { const li = document.getElementById('sec_secrets'); return li ? li.className : ''; });
+		const st0 = await p.evaluate(() => { const li = document.getElementById('secChk_secrets'); return li ? li.className : ''; });
 		expect(/sec-warn/.test(st0), 'Security check: plain shared SMTP password is a warning: ' + st0);
 		await save(true);
 		expect(sql('SELECT IFNULL(set_smtp_password, \'\') FROM zzzzsys_setup LIMIT 1') === '', 'shared column emptied');
@@ -2593,7 +2593,7 @@ T.secrets_at_rest = async (s) => {
 		expect(/"pw":"enc:/.test(own) && !own.includes('"p"') && /"only":true/.test(own), 'own copy encrypted: ' + own);
 		expect(await checkLogin() === '1', 'login works with the encrypted copy');
 		await open(p, 'index.php?p=securitycheck');
-		expect(/sec-ok/.test(await p.evaluate(() => document.getElementById('sec_secrets').className)), 'Security check ok after moving the password');
+		expect(/sec-ok/.test(await p.evaluate(() => document.getElementById('secChk_secrets').className)), 'Security check ok after moving the password');
 		const dry = cron('secrets rekey --new=generate --dry-run');
 		expect(dry.code === 0 && /Check passed/.test(dry.out), 'dry run: ' + dry.out);
 		expect(fs.readFileSync(cfg, 'utf8').includes(key0), 'dry run leaves the key');
@@ -3051,7 +3051,7 @@ T.assign_own_levels = async (s) => {
 		expect(o.includes(mine) && o.includes(held) && o.includes(evaLv) && !o.includes(other), 'setting on: own levels + the current one only (' + o.join(',') + ')');
 		// a level not held, sent anyway → refused
 		await u.evaluate((lv) => { const s = document.getElementById('sus_zzzzsys_access_id'); if (s.tomselect) s.tomselect.destroy(); const op = document.createElement('option'); op.value = lv; op.textContent = lv; s.appendChild(op); s.value = lv; }, other);
-		await Promise.all([u.waitForLoadState('load'), u.click('[data-nu-save]')]);
+		await Promise.all([u.waitForNavigation(), u.click('[data-nu-save]')]);
 		await u.waitForTimeout(300);
 		expect(sql(`SELECT sus_zzzzsys_access_id FROM zzzzsys_user WHERE zzzzsys_user_id = '${eva}'`) === evaLv, 'not saved');
 		const msg = await u.textContent('body');
@@ -3631,4 +3631,141 @@ T.login_local = async (s) => {
 		await c.close().catch(() => {});
 		await put(orig);
 	}
+};
+
+T.pw_max_bytes = async (s) => {
+	// the upper limit (72 bytes) is shown as soon as it is passed – counted in bytes, not in characters
+	const p = s.ga;
+	await open(p, 'index.php?p=user&id=' + sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_ben'"));
+	const li = p.locator('.nuPwRules[data-for="password"] li[data-rule="max"]');
+	await p.fill('#password', 'Aa1!' + 'x'.repeat(68));
+	expect(await li.count() === 1 && !(await li.isVisible()), '72 bytes: no message');
+	await p.fill('#password', 'Aa1!' + 'x'.repeat(69));
+	expect(await li.isVisible() && /72/.test(await li.innerText()) && await li.evaluate((e) => e.classList.contains('nuPwBad')), '73 bytes: limit shown');
+	await p.fill('#password', 'Aa1!' + 'é'.repeat(35));            // 39 characters, 74 bytes
+	expect(await li.isVisible(), '39 characters of 74 bytes: limit shown');
+	await p.fill('#password', '');
+};
+
+T.ip_access_user = async (s) => {
+	// Test an address: for one user with all her levels
+	const p = s.ga, lvl = sql("SELECT sus_zzzzsys_access_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
+	const was = sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'ip_access'");
+	const set = (v) => { sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'ip_access'"); if (v) sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('ip_access', '" + v + "')"); };
+	const ask = async (ip, user) => { await p.fill('#ipaTestIp', ip); await p.fill('#ipaTestUser', user); await Promise.all([p.waitForNavigation(), p.click('#ipaTestBtn')]); };
+	try {
+		set(JSON.stringify({on: true, default: [], levels: {[lvl]: {mode: 'ranges', ranges: ['10.0.0.0/8']}}, ga: {mode: 'any', ranges: []}}));
+		await open(p, 'index.php?p=ipaccess');
+		await ask('8.8.8.8', 'sample_anna');
+		expect(await p.getAttribute('#ipaTestUserRes', 'data-ok') === '0', 'refused from outside');
+		await ask('10.1.2.3', 'sample_anna');
+		expect(await p.getAttribute('#ipaTestUserRes', 'data-ok') === '1' && await p.inputValue('#ipaTestUser') === 'sample_anna', 'allowed from the range');
+		await ask('10.1.2.3', 'nobody_here');
+		expect(await p.locator('#ipaTestUserNone').count() === 1 && await p.locator('#ipaTestUserRes').count() === 0, 'no such user');
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally { set(was); }
+};
+
+T.user_save_whole = async (s) => {
+	// an error in a later step of Save (additional access level): nothing of the user is changed, and a new user is not half created
+	const dario = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_dario'");
+	if (!dario) { s.skip = 'no sample users'; return; }
+	const p = s.ga, X = 'zzzzsys_nunext_user_access';
+	const name = sql(`SELECT COALESCE(sus_name, '') FROM zzzzsys_user WHERE zzzzsys_user_id = '${dario}'`);
+	const extra = async () => {
+		await p.click('#xaAdd');
+		await p.evaluate(() => { const q = document.querySelector('#xaRows .xaRow:last-child select'); if (q.tomselect) q.tomselect.setValue('sample_editor'); else { q.value = 'sample_editor'; q.dispatchEvent(new Event('change', {bubbles: true})); } });
+	};
+	const save = () => Promise.all([p.waitForNavigation(), p.click('[data-nu-save]')]);
+	try {
+		sql(`DELETE FROM ${X} WHERE user_id = '${dario}'`);
+		sql(`CREATE TRIGGER e2e_xa_trg BEFORE INSERT ON ${X} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'e2e stop'`);
+		await open(p, 'index.php?p=user&id=' + dario);
+		await p.fill('#sus_name', 'Changed by e2e'); await extra(); await save();
+		expect(/nothing was changed/.test(await p.textContent('body')), 'message');
+		expect(sql(`SELECT COALESCE(sus_name, '') FROM zzzzsys_user WHERE zzzzsys_user_id = '${dario}'`) === name, 'the name was changed all the same');
+		expect(await p.inputValue('#sus_name') === 'Changed by e2e', 'what was typed is still in the form');
+		await open(p, 'index.php?p=user&id=new');
+		await p.fill('#sus_login_name', 'e2e_whole'); await p.fill('#sus_name', 'E2E whole');
+		await p.evaluate(() => { const q = document.getElementById('sus_zzzzsys_access_id'); if (q.tomselect) q.tomselect.setValue('sample_viewer'); else q.value = 'sample_viewer'; });
+		await p.fill('#password', 'Test1234!xyz'); await p.fill('#password_confirm', 'Test1234!xyz');
+		await extra(); await save();
+		expect(/nothing was changed/.test(await p.textContent('body')), 'new user: message – ' + (await p.locator('.alert-danger, .invalid-feedback:visible').allInnerTexts()).join(' | '));
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_user WHERE sus_login_name = 'e2e_whole'") === '0', 'a half user was created');
+		sql('DROP TRIGGER e2e_xa_trg');
+		await p.fill('#password', 'Test1234!xyz'); await p.fill('#password_confirm', 'Test1234!xyz');      // passwords are never written into the page
+		await save();                                          // the same form again
+		expect(sql("SELECT COUNT(*) FROM zzzzsys_user WHERE sus_login_name = 'e2e_whole'") === '1' && sql(`SELECT COUNT(*) FROM ${X} x JOIN zzzzsys_user u ON BINARY u.zzzzsys_user_id = BINARY x.user_id WHERE u.sus_login_name = 'e2e_whole'`) === '1', 'saved on the second try');
+	} finally {
+		sql('DROP TRIGGER IF EXISTS e2e_xa_trg');
+		sql(`DELETE FROM ${X} WHERE BINARY user_id IN (SELECT BINARY zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'e2e_whole') OR user_id = '${dario}'`);
+		sql("DELETE FROM zzzzsys_user WHERE sus_login_name = 'e2e_whole'");
+		p.errors.length = 0;
+	}
+};
+
+T.confirm_keeps_edits = async (s) => {
+	// a confirmed action of the page while the form has unsaved changes: asked first; the button that was pressed is the one that is sent, once
+	const p = s.ga, id = sql("SELECT zzzzsys_user_id FROM zzzzsys_user WHERE sus_login_name = 'sample_anna'");
+	const token = () => /LOGIN_TOKEN/.test(sql("SELECT COALESCE(sus_json, '') FROM zzzzsys_user WHERE zzzzsys_user_id = '" + id + "'"));
+	let sent = 0; const count = (r) => { if (r.method() === 'POST' && /logintoken_clear/.test(r.postData() || '')) sent++; };
+	const json = sql("SELECT HEX(COALESCE(sus_json, '')) FROM zzzzsys_user WHERE zzzzsys_user_id = '" + id + "'");
+	const clear = async () => {
+		await p.evaluate(() => { let b = document.getElementById('e2eTok'); if (!b) { b = document.createElement('button'); b.id = 'e2eTok'; b.setAttribute('form', 'loginTokenClearForm'); document.body.appendChild(b); } b.click(); });
+		await p.waitForSelector('#nuConfirm.show');
+		await p.waitForTimeout(300);
+	};
+	sql("UPDATE zzzzsys_user SET sus_json = '{\"LOGIN_TOKEN\":\"" + 'a'.repeat(64) + "\",\"LOGIN_TOKEN_EXPIRES\":\"2040-01-01 00:00:00\"}' WHERE zzzzsys_user_id = '" + id + "'");
+	p.on('request', count);
+	try {
+	await open(p, 'index.php?p=user&id=' + id);
+	const was = await p.inputValue('#sus_first_name');
+	await p.fill('#sus_first_name', 'Typed, not saved');
+	await clear(); await p.click('#nuConfirm .js-confirm-ok');
+	await p.waitForSelector('#nuLeave.show', {timeout: 5000});
+	await p.waitForTimeout(400);
+	expect(await p.locator('.modal-backdrop').count() === 1 && /unsaved changes/.test(await p.textContent('#nuLeave .js-leave-text')) && /go on/.test(await p.textContent('#nuLeave [data-nu-leave=discard]')), 'the question');
+	expect(!(await p.isVisible('#nuLeave [data-nu-leave=save]')), 'no Save here');
+	await p.click('#nuLeave [data-nu-leave=stay]'); await p.waitForTimeout(500);
+	expect(await p.inputValue('#sus_first_name') === 'Typed, not saved' && await p.evaluate(() => nuLeaveGuard.isDirty()) && sent === 0 && token(), 'Keep editing: nothing was sent, the text is there');
+	await clear(); await p.click('#nuConfirm .js-confirm-ok'); await p.waitForSelector('#nuLeave.show'); await p.waitForTimeout(400);
+	await Promise.all([p.waitForNavigation(), p.click('#nuLeave [data-nu-leave=discard]')]);
+	expect(sent === 1 && !token() && await p.inputValue('#sus_first_name') === was, 'Discard: the action ran once: ' + sent);
+	// without changes: as before, no second question
+	await clear(); await Promise.all([p.waitForNavigation(), p.click('#nuConfirm .js-confirm-ok')]);
+	expect(sent === 2, 'without changes: ' + sent);
+	// deleting the record itself: what was typed in it does not matter
+	const q = await p.evaluate(async () => (await (await fetch('index.php?p=procedures&id=sample_proc_hello')).text()));
+	expect(/<form[^>]*data-nu-drops-edits data-confirm=/.test(q), 'Delete of the record itself asks once');
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally { p.off('request', count); sql("UPDATE zzzzsys_user SET sus_json = NULLIF(UNHEX('" + json + "'), '') WHERE zzzzsys_user_id = '" + id + "'"); }
+};
+
+T.confirm_button = async (s) => {
+	// the pressed button counts after a confirmation (its name and value), and one confirmation is good for one sending
+	const p = s.ga;
+	await open(p, 'index.php?p=users');
+	const r = await p.evaluate(async () => {
+		const f = document.createElement('form'), sent = [], wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+		f.method = 'post'; f.setAttribute('data-confirm', 'Sure?');
+		f.innerHTML = '<input name="x" value="1"><button name="act" value="save">S</button><button name="act" value="archive" data-nu-busy="…">A</button>';
+		document.body.appendChild(f); nuBindConfirm(document);
+		f.addEventListener('submit', (e) => { if (!e.defaultPrevented) { e.preventDefault(); sent.push(new URLSearchParams(new FormData(f, e.submitter)).toString()); } });
+		const b = f.querySelectorAll('button'), shown = () => document.getElementById('nuConfirm').classList.contains('show');
+		for (const i of [0, 1]) { b[i].click(); await wait(600); document.querySelector('#nuConfirm .js-confirm-ok').click(); await wait(600); }
+		b[0].click(); await wait(600); const again = shown(), n = sent.length;
+		document.querySelector('#nuConfirm [data-bs-dismiss=modal]').click(); await wait(600);
+		return {sent, again, n, after: sent.length};
+	});
+	expect(r.sent.join(' / ') === 'x=1&act=save / x=1&act=archive' && r.again && r.n === 2 && r.after === 2, JSON.stringify(r));
+	// tutorial: Reset progress (a named button without a hidden field)
+	const was = sql("SELECT COALESCE(MAX(setting_value), '') FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'tutorial_ga'");
+	const put = (v) => { sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'tutorial_ga'"); if (v) sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('tutorial_ga', '" + v + "')"); };
+	try {
+		put('{"done":["welcome"],"hidden":false,"track":"basic"}');
+		await open(p, 'index.php?p=tutorial');
+		await p.click('form[data-confirm] button[value=reset]'); await p.waitForSelector('#nuConfirm.show'); await p.waitForTimeout(300);
+		await Promise.all([p.waitForNavigation(), p.click('#nuConfirm .js-confirm-ok')]);
+		expect(!/welcome/.test(sql("SELECT COALESCE(MAX(setting_value), '') FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'tutorial_ga'")), 'Reset progress did nothing');
+	} finally { put(was); }
 };

@@ -99,7 +99,7 @@ final class NuPwPolicy
 			. ($onType ? ' data-on-type="1" hidden' : '') . '><span>' . h(t('pw_rules_title')) . '</span><ul class="list-unstyled mb-0 mt-1">';
 		foreach ($items as $k => $txt) $html .= '<li data-rule="' . h($k) . '"><i class="bi bi-dot" aria-hidden="true"></i> ' . h($txt) . '</li>';
 		foreach ($server as $txt) $html .= '<li class="nuPwRuleServer"><i class="bi bi-dot" aria-hidden="true"></i> ' . h($txt) . '</li>';
-		$html .= '</ul></div>';
+		$html .= '<li data-rule="max" data-max="' . self::MAX_LEN . '" class="nuPwMax" hidden><i class="bi bi-dot" aria-hidden="true"></i> ' . h(t('pw_pol_max', self::MAX_LEN)) . '</li></ul></div>';
 		if (!self::$jsDone) { self::$jsDone = true; $html .= '<script src="' . h(nu_asset('assets/js/nupwrules.js')) . '"></script>'; }
 		return $html;
 	}

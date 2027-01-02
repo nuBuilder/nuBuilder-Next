@@ -19,7 +19,7 @@
 	<div class="doc-sub" id="code-search-how"><h3 id="code-search-how-h">Searching</h3>
 	<ul>
 	<li><em>Exact text</em> finds the text as typed. <em>All words</em> finds the parts that contain all of the words, <em>Any word</em> those with at least one; <code>"words in quotes"</code> stay together.</li>
-	<li><em>Whole word</em> does not match inside a longer name (<code>nuGetValue</code> does not find <code>nuGetValues</code>). <em>Match case</em> and <em>Regular expression</em> work as in a code editor.</li>
+	<li><em>Whole word</em> does not match inside a longer name (<code>nuGetValue</code> does not find <code>nuGetValues</code>). <em>Match case</em> and <em>Regular expression</em> work as in a code editor; a match that goes over several lines (<code>\s+</code>) is shown in each of them.</li>
 	<li><em>Without</em> leaves out every part that contains that text.</li>
 	<li><em>Filters</em>: language, where (procedures, form events, object SQL …), forms, form group, department, team and project.</li>
 	<li><em>Where is … used?</em> fills the search with a documented function, a table or a hash variable. <em>Functions nuBuilder Next lacks</em> finds calls of nuBuilder Forte functions that are listed under <a href="#porting-missing">Not ported</a>.</li>
@@ -33,7 +33,7 @@
 	<div class="doc-sub" id="code-search-replace"><h3 id="code-search-replace-h">Search and replace</h3>
 	<p>For the globeadmin: the <em>Replace</em> button <i class="bi bi-arrow-left-right"></i> next to the search field (on phones only its icon, next to Options and Filters) opens a field for the new text, <em>Preview</em> shows every hit with the line as it will read afterwards (password confirmed first). Untick the lines that should stay, then <em>Replace in … ticked lines</em>.</p>
 	<ul>
-	<li>Replace needs <em>Exact text</em> or a <em>Regular expression</em>; in a regular expression <code>$1</code>, <code>$2</code> … insert its groups. <em>Whole word</em> and <em>Match case</em> apply.</li>
+	<li>Replace needs <em>Exact text</em> or a <em>Regular expression</em>; in a regular expression <code>$1</code>, <code>$2</code> … insert its groups. <em>Whole word</em> and <em>Match case</em> apply. It works line by line: a match over several lines is found, but not replaced.</li>
 	<li>Only the ticked lines change; the other hits of the same part stay. A part that changed since the preview is left alone (search again), and PHP that would no longer be valid afterwards is not written.</li>
 	<li>Not replaced here: forms with an open <a href="#form-drafts">draft</a> (change them in design mode or publish first), drafts, files of custom pages, data export queries, validation rules, SQL builder queries and nuBuilder Forte's own code – the preview says why next to such a part.</li>
 	<li>Every form that changes gets a version in its history first (design mode → History). <em>Recent replacements</em> lists the last runs; <em>Undo</em> puts each part back while it still holds what the run wrote.</li>

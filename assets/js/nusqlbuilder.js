@@ -169,6 +169,7 @@
 	function drawJoins() {
 		while (svg.firstChild) svg.removeChild(svg.firstChild);
 		Array.prototype.slice.call(board.querySelectorAll('.sqbJoinTag')).forEach(function (b) { b.remove(); });
+		var plan = joinPlan();
 		Object.keys(state.joins).forEach(function (k) {
 			var p = k.split('--');
 			var a0 = anchor(p[0]), b0 = anchor(p[1]);
@@ -181,10 +182,12 @@
 			path.setAttribute('class', 'sqbLine' + (state.joins[k] === 'LEFT' ? ' sqbLineLeft' : ''));
 			svg.appendChild(path);
 			var tag = el('span', {'class': 'sqbJoinTag' + (state.joins[k] === 'LEFT' ? ' sqbJoinLeft' : '')});
-			var tb = el('button', {type: 'button', 'class': 'btn btn-sm sqbJoinBtn', title: M.join_toggle, text: state.joins[k] === 'LEFT' ? M.left_join : M.join});
+			var edge = state.joins[k] === 'LEFT' ? plan.keeps[pairOf(k)] : null;   // LEFT JOIN: the table whose rows all stay
+			var tb = el('button', {type: 'button', 'class': 'btn btn-sm sqbJoinBtn', text: edge ? M.left_join + ' · ' + name(edge.keep) : (state.joins[k] === 'LEFT' ? M.left_join : M.join),
+				title: (edge ? M.left_keeps.replace('%1$s', name(edge.keep)).replace('%2$s', name(edge.add)) + ' ' : '') + M.join_toggle});
 			var del = el('button', {type: 'button', 'class': 'btn btn-sm sqbJoinDel', title: M.join_delete, 'aria-label': M.join_delete}, [icon('x')]);
 			tb.disabled = del.disabled = ro;
-			tb.addEventListener('click', function () { state.joins[k] = state.joins[k] === 'LEFT' ? '' : 'LEFT'; changed(); });
+			tb.addEventListener('click', function () { nextJoin(k); });
 			del.addEventListener('click', function () { delete state.joins[k]; changed(); });
 			tag.appendChild(tb);
 			tag.appendChild(del);
@@ -195,6 +198,23 @@
 		var r = board.getBoundingClientRect();
 		svg.setAttribute('width', String(r.width));
 		svg.setAttribute('height', String(r.height));
+	}
+
+	/** The two tables of a join, whichever way it was drawn. */
+	function pairOf(k) { return k.split('--').map(function (f) { return f.split('_').slice(2).join('_'); }).sort().join('|'); }
+	/** JOIN → LEFT JOIN → LEFT JOIN that keeps the other table → JOIN. The order of the tables decides which one is kept (as in nuBuilder
+	 *  Forte, whose format has no other place for it): the other side = that table becomes the first one. */
+	var turned = {};
+	function nextJoin(k) {
+		var key = pairOf(k), edge = joinPlan().keeps[key], type = 'LEFT';
+		if (state.joins[k] === 'LEFT') {
+			if (edge && !turned[key]) {
+				turned[key] = true;
+				state.tables = [edge.add].concat(state.tables.filter(function (t) { return t !== edge.add; }));
+			} else { delete turned[key]; type = ''; }
+		}
+		Object.keys(state.joins).forEach(function (x) { if (pairOf(x) === key) state.joins[x] = type; });
+		changed();
 	}
 
 	function startMoveBox(e, t, box) {
@@ -300,6 +320,7 @@
 
 	// ----------------------------------------------------------------- SQL (as nuBuilder's nuSelectObject.buildSQL)
 	function buildSQL() {
+		var plan = joinPlan(), comps = plan.comps, extra = plan.extra;
 		var cols = [];
 		state.tables.forEach(function (t) {
 			var n = name(t);
@@ -310,48 +331,6 @@
 			});
 		});
 		var sql = 'SELECT\n ' + (cols.length ? cols.join(',\n    ') : '*') + '\n';
-		// joins grouped by table pair (several columns → AND)
-		var pairs = {};
-		Object.keys(state.joins).forEach(function (k) {
-			var p = k.split('--'), fa = p[0].split('_'), fb = p[1].split('_');
-			var A = boxOf(fa.slice(2).join('_')), B = boxOf(fb.slice(2).join('_'));
-			if (!A || !B) return;
-			var ca = (schema[A.tablename] || [])[+fa[1]], cb = (schema[B.tablename] || [])[+fb[1]];
-			if (ca === undefined || cb === undefined) return;
-			var key = [A.id, B.id].sort().join('|');
-			pairs[key] = pairs[key] || {a: A, b: B, conds: [], left: false};
-			pairs[key].conds.push(name(A) + '.' + ca + ' = ' + name(B) + '.' + cb);
-			if (state.joins[k] === 'LEFT') pairs[key].left = true;
-		});
-		var edges = Object.keys(pairs).map(function (k) { return pairs[k]; });
-		var count = {};
-		edges.forEach(function (e) { count[e.a.id] = (count[e.a.id] || 0) + 1; count[e.b.id] = (count[e.b.id] || 0) + 1; });
-		var placed = {}, comps = [], extra = [];
-		var order = state.tables.slice().sort(function (x, y) { return (count[y.id] || 0) - (count[x.id] || 0); });
-		order.forEach(function (start) {
-			if (placed[start.id]) return;
-			placed[start.id] = true;
-			var comp = {start: start, joins: []}, progress = true;
-			while (progress) {
-				progress = false;
-				edges.forEach(function (e) {
-					if (e.done) return;
-					var ina = placed[e.a.id], inb = placed[e.b.id];
-					if (!ina && !inb) return;
-					e.done = true;
-					if (ina && inb) {                                   // a second path between joined tables: more ON conditions
-						if (comp.joins.length) comp.joins[comp.joins.length - 1].conds.push.apply(comp.joins[comp.joins.length - 1].conds, e.conds);
-						else extra.push.apply(extra, e.conds);
-						return;
-					}
-					var add = ina ? e.b : e.a;
-					placed[add.id] = true;
-					comp.joins.push({table: add, left: e.left, conds: e.conds.slice()});
-					progress = true;
-				});
-			}
-			comps.push(comp);
-		});
 		var from = comps.map(function (c) {
 			return '\n    ' + fromAlias(c.start) + c.joins.map(function (j) { return '\n        ' + (j.left ? 'LEFT JOIN ' : 'JOIN ') + fromAlias(j.table) + ' ON ' + j.conds.join(' AND '); }).join('');
 		}).join(',');
@@ -372,6 +351,55 @@
 		if (having.length) cl += '\nHAVING\n    ' + having.join(' AND \n    ') + '\n';
 		if (orderBy.length) cl += '\nORDER BY\n    ' + orderBy.join(',\n    ') + '\n';
 		return sql + cl + '\n';
+	}
+
+	/**
+	 * The order of the joins: {comps: [{start, joins: [{table, left, conds}]}], extra: conditions for WHERE, keeps: {pair: {keep, add}}}.
+	 * It starts with the first table of the builder, as nuBuilder Forte – with a LEFT JOIN that table keeps all its rows. Starting with the
+	 * table that has the most joins lost them: customers ⟕ orders ⟕ items began with orders, customers without an order were gone.
+	 */
+	function joinPlan() {
+		// joins grouped by table pair (several columns → AND)
+		var pairs = {}, keeps = {};
+		Object.keys(state.joins).forEach(function (k) {
+			var p = k.split('--'), fa = p[0].split('_'), fb = p[1].split('_');
+			var A = boxOf(fa.slice(2).join('_')), B = boxOf(fb.slice(2).join('_'));
+			if (!A || !B) return;
+			var ca = (schema[A.tablename] || [])[+fa[1]], cb = (schema[B.tablename] || [])[+fb[1]];
+			if (ca === undefined || cb === undefined) return;
+			var key = [A.id, B.id].sort().join('|');
+			pairs[key] = pairs[key] || {a: A, b: B, conds: [], left: false};
+			pairs[key].conds.push(name(A) + '.' + ca + ' = ' + name(B) + '.' + cb);
+			if (state.joins[k] === 'LEFT') pairs[key].left = true;
+		});
+		var edges = Object.keys(pairs).map(function (k) { return pairs[k]; });
+		var placed = {}, comps = [], extra = [];
+		state.tables.forEach(function (start) {
+			if (placed[start.id]) return;
+			placed[start.id] = true;
+			var comp = {start: start, joins: []}, progress = true;
+			while (progress) {
+				progress = false;
+				edges.forEach(function (e) {
+					if (e.done) return;
+					var ina = placed[e.a.id], inb = placed[e.b.id];
+					if (!ina && !inb) return;
+					e.done = true;
+					if (ina && inb) {                                   // a second path between joined tables: more ON conditions
+						if (comp.joins.length) comp.joins[comp.joins.length - 1].conds.push.apply(comp.joins[comp.joins.length - 1].conds, e.conds);
+						else extra.push.apply(extra, e.conds);
+						return;
+					}
+					var add = ina ? e.b : e.a;
+					keeps[[e.a.id, e.b.id].sort().join('|')] = {keep: ina ? e.a : e.b, add: add};
+					placed[add.id] = true;
+					comp.joins.push({table: add, left: e.left, conds: e.conds.slice()});
+					progress = true;
+				});
+			}
+			comps.push(comp);
+		});
+		return {comps: comps, extra: extra, keeps: keeps};
 	}
 	function buildJSON() {
 		return JSON.stringify({tables: state.tables.map(function (t) {
@@ -411,8 +439,19 @@
 		}).catch(function (e) { result.innerHTML = ''; result.appendChild(el('div', {'class': 'alert alert-danger small', text: M.run_failed + ' ' + e})); });
 	});
 
+	/** SQL made earlier by this builder may start with another table than it does now – with a LEFT JOIN that loses rows. Said, not changed. */
+	function oldOrder() {
+		var first = joinPlan().comps[0], m = /\bFROM\s+([^\s,]+)/i.exec(sqlInput.value);
+		if (ro || manual.checked || touched || !first || !first.joins.some(function (j) { return j.left; }) || !m || m[1] === first.start.tablename) return;
+		var b = el('button', {type: 'button', 'class': 'btn btn-sm btn-outline-secondary ms-2', text: M.left_again});
+		var box = el('div', {'class': 'alert alert-warning small py-2', id: 'sqbOldOrder', role: 'status'}, [el('span', {text: M.left_old.replace('%s', name(first.start))}), b]);
+		b.addEventListener('click', function () { box.remove(); changed(); });
+		root.insertBefore(box, root.firstChild);
+	}
+
 	renderTableList();
 	render();
 	sync();
+	oldOrder();
 	if (form) form.addEventListener('submit', sync);
 })();

@@ -79,7 +79,7 @@
 					if (chosen[f.id] !== undefined || f.status === '2') { cb.checked = true; chosen[f.id] = label; }
 					if (f.status === '0' || f.status === '3') cb.disabled = true;     // Draft / Archived: users cannot open them anyway
 					cb.addEventListener('change', function () { if (cb.checked) chosen[f.id] = label; else delete chosen[f.id]; count(); });
-					var row = el('div', {'class': 'form-check nuFmsRow', 'data-q': label.toLowerCase()}, [cb, el('label', {'class': 'form-check-label', 'for': id}, [label,
+					var row = el('div', {'class': 'form-check nuFmsRow', 'data-q': NuUtil.fold(label)}, [cb, el('label', {'class': 'form-check-label', 'for': id}, [label,
 						f.status !== '1' ? el('span',
 							{'class': 'badge ms-2 ' + (f.status === '2' ? 'bg-danger-subtle text-danger-emphasis' : 'bg-secondary-subtle text-secondary-emphasis'), text: t('builder_status_' + f.status)}) : null])]);
 					listBox.appendChild(row);
@@ -87,7 +87,7 @@
 				count();
 			});
 			flt.addEventListener('input', function () {
-				var q = flt.value.trim().toLowerCase();
+				var q = NuUtil.fold(flt.value.trim());
 				Array.prototype.forEach.call(listBox.querySelectorAll('.nuFmsRow'), function (r) { r.hidden = q !== '' && r.getAttribute('data-q').indexOf(q) < 0; });
 			});
 		}

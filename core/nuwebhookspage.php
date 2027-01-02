@@ -24,7 +24,8 @@ final class NuWebhooksPage
 			if ($action === 'save') {
 				$in = ['name' => nu_post('name'), 'active' => nu_check('active') === '1', 'forms' => (array)($_POST['forms'] ?? []), 'events' => (array)($_POST['events'] ?? []),
 					'url' => nu_post('url'), 'fields' => nu_post('fields'), 'template' => nu_post('template'), 'new_secret' => nu_post('new_secret') === '1'];
-				[$newId, $errors, $secret] = NuWebhook::save($in, $hook ? $id : '');
+				if ($hook && ($rev = NuRev::error('webhook', (string)$id)) !== '') [$newId, $errors, $secret] = ['', ['rev' => $rev], ''];       // somebody else saved it since the page was opened
+				else [$newId, $errors, $secret] = NuWebhook::save($in, $hook ? $id : '');
 				if (!$errors) {
 					if ($secret !== null) $_SESSION[NuSess::WEBHOOK_SHOWN] = ['id' => $newId, 'secret' => $secret];
 					if (nu_post('do_test') === '1') {                       // "Send test": save, then one sample call now
@@ -35,7 +36,7 @@ final class NuWebhooksPage
 					}
 					nu_redirect(nu_url('webhooks', ['id' => $newId]));
 				}
-				nu_flash('danger', t('err_check_form'));
+				nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 			}
 			if ($hook && $action === 'delete') {
 				NuWebhook::delete($id);

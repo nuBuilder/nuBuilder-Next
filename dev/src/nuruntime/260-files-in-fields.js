@@ -16,20 +16,37 @@
 		box.prepend(parts).removeClass('d-none');
 	}
 
+	// only the file chosen last counts: a large one that is read more slowly must not replace it
+	var fileSeq = {};
+	function fileNext(id) { fileSeq[id] = (fileSeq[id] || 0) + 1; return fileSeq[id]; }
+
 	api('nuChangeFile', function (event) {
 		var input = event.target, dataId = input.id.replace(/_file$/, ''), data = g(dataId);
 		var file = input.files && input.files[0];
 		if (!file || !data) return;
-		var maxKB = +(N.fileMaxKB || 300);
+		var maxKB = +(N.fileMaxKB || 300), mine = fileNext(dataId);
+		if (!window.nuOnFileLoad && file.size > maxKB * 1024) {             // before it is read; code of the form sets its own limit
+			nuMessage(M.error || 'Error', [(M.file_too_large || 'File too large').replace('%d', maxKB)]);
+			input.value = '';
+			return;
+		}
 		var reader = new FileReader();
+		N.reading = (N.reading || 0) + 1;
+		var done = function () {                                            // a save asked for while the file was read goes on now
+			N.reading--;
+			var go2 = N.reading ? null : N.afterRead;
+			if (go2) { N.afterRead = null; setTimeout(go2, 0); }
+		};
+		reader.onerror = function () {
+			N.afterRead = null; done();                                      // not saved without the file – the message says why
+			if (fileSeq[dataId] === mine) { input.value = ''; nuMessage(M.error || 'Error', [esc(String(M.file_read_failed).replace('%s', file.name))]); }
+		};
 		reader.onload = function () {
+			done();
+			if (fileSeq[dataId] !== mine) return;                            // another file was chosen or the file removed meanwhile
 			var json = JSON.stringify({file: btoa(reader.result), name: file.name, size: file.size, type: file.type});
 			if (window.nuOnFileLoad) {
 				if (window.nuOnFileLoad(event, input.id, json) === false) return;
-			} else if (file.size > maxKB * 1024) {
-				nuMessage(M.error || 'Error', [(M.file_too_large || 'File too large').replace('%d', maxKB)]);
-				input.value = '';
-				return;
 			}
 			data.value = json;
 			markEdited(data);
@@ -44,6 +61,7 @@
 	$(document).on('click', '.nuFileRemove', function () {
 		var field = this.closest('.nuFileField'), data = g(field.getAttribute('data-nu-file-for'));
 		if (!data) return;
+		fileNext(data.id);
 		data.value = '';
 		markEdited(data);
 		$(data).trigger('change');

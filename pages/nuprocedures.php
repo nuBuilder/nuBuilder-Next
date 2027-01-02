@@ -141,7 +141,7 @@ nu_layout_start(t('proc_title'), 'forms', ['head' => $head]);
 		<?php endif; ?>
 		<?php if ($proc && $rights['delete'] && !NuProcedure::locked($proc)): ?>
 			<form method="post" action="<?= h(nu_url('procedures', ['id' => $id])) ?>"
-				data-confirm="<?= h(t('proc_delete_confirm', (string)$proc['sph_code'])
+				data-nu-drops-edits data-confirm="<?= h(t('proc_delete_confirm', (string)$proc['sph_code'])
 					. (($nCode = count(array_filter($usage, static fn($u) => $u['kind'] === 'code'))) ? ' ' . t('proc_delete_code_n', $nCode) : '')) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
 				data-confirm-class="btn btn-danger">
 				<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
@@ -154,7 +154,7 @@ nu_layout_start(t('proc_title'), 'forms', ['head' => $head]);
 
 	<form method="post" action="<?= h(nu_url('procedures', ['id' => $id, 'clone' => $cloneId])) ?>" id="nuRecordForm" data-nu-focus-first
 		data-nu-guard<?= $src ? ' data-nu-clone="' . h(t('form_clone_badge')) . '"' : '' ?> novalidate>
-		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="access_sent" value="1">
+		<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="access_sent" value="1"><?= NuRev::field('procedure', $proc ? (string)$id : '') ?>
 		<ul class="nav nav-tabs" role="tablist" id="procTabs" data-nu-tab-restore>
 			<li class="nav-item" role="presentation"><button class="nav-link active" type="button" data-bs-toggle="tab" data-bs-target="#procTabPhp" role="tab" data-tab="php">PHP</button></li>
 			<li class="nav-item" role="presentation"><button class="nav-link<?= trim($v('sph_javascript')) !== '' ? ' nuHasCode' : '' ?>" type="button"

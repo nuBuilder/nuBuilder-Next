@@ -12,7 +12,8 @@
 	/** A calculation whose result is not the stored value: saved with the record, as nuBuilder Forte (it writes every calculation) – the
 	 *  table then holds the total that the form shows. Not a reason to ask when leaving, and not in the blank row of a sub-form. */
 	function recalculated(el) {
-		return el.hasAttribute('data-nu-formula') && window.nuEnableCalculation !== false && el.value !== el.defaultValue && !el.closest('.nuNewRow');
+		return el.hasAttribute('data-nu-formula') && window.nuEnableCalculation !== false && el.value !== el.defaultValue && !el.closest('.nuNewRow')
+			&& !el.classList.contains('nuCalcError');
 	}
 
 	function subformPayload() {
@@ -24,9 +25,11 @@
 				info.fields.forEach(function (f) {
 					var el = g(p + f);
 					if (!el) return;
+					var noCalc = el.classList.contains('nuCalcError');                  // a calculation without a result: the stored value stays
+					if (newRow && noCalc) return;
 					if (newRow && untouchedNew(el)) return;                     // new row: as nuBuilder
 					values[f] = rawValue(el);
-					if (el.classList.contains('nuEdited') || (!newRow && recalculated(el))) edited.push(f);
+					if (!noCalc && el.classList.contains('nuEdited') || (!newRow && recalculated(el))) edited.push(f);
 				});
 				var del = g(p + 'nuDelete');
 				var pk = this.getAttribute('data-nu-primary-key') || '';
@@ -110,6 +113,7 @@
 	api('nuSaveAction', function (close) {      // nuBuilder: nuSaveAction(true) = Save & Close (back to the previous breadcrumb)
 		var then = N.afterSave; N.afterSave = null;       // set by the leave dialog: where to go after a successful save
 		if (N.saving) { if (close === true) N.saving.close = true; if (then) N.saving.then = then; return; }
+		if (N.reading) { N.afterRead = function () { if (then) N.afterSave = then; nuSaveAction(close); }; return; }   // a chosen file is still being read
 		syncEditors();
 		var incomplete = $('#nuEditForm input[data-nu-format^="T|"]').filter(function () {
 			if (this.closest('.nuSubformRow.nuRowDeleted')) return false;
@@ -146,6 +150,12 @@
 			if (!this.getAttribute('data-nu-prefix') && recalculated(this) && edited.indexOf(f) < 0) edited.push(f);
 		});
 		var values = mainValues(), untouched = [];
+		$('#nuEditForm .nuCalcError').each(function () {                    // a calculation without a result: the stored value stays
+			var f = this.getAttribute('data-nu-field');
+			if (this.getAttribute('data-nu-prefix')) return;
+			edited = edited.filter(function (x) { return x !== f; });
+			if (N.record_id === '-1' && !N.cloning) { delete values[f]; untouched.push(f); }
+		});
 		if (N.record_id === '-1' && !N.cloning) {                          // new record: untouched empty fields are not sent (as nuBuilder)
 			Object.keys(values).forEach(function (f) {
 				var el = g(f), o = (N.objects || {})[f];
@@ -288,12 +298,23 @@
 			buttons: {confirm: {text: M.delete, btnClass: 'btn-red', action: doDelete}, cancel: {text: M.cancel}}
 		});
 	}
-	function doDelete(force) {
-		if (force !== true && window.nuBeforeDelete && window.nuBeforeDelete() === false) return;
-		call('delete', N.cc ? (force === true ? {cc_force: 1} : {cc_h: N.cc.h}) : {}).then(function (res) {
+	/** Too big for the recycle bin: nothing was deleted – for good only after this question (again = the same request with recycle_skip). */
+	function askTooBig(big, again, cancelled) {
+		var text = ccFmt(M.rb_too_big, big.size, big.max), rows = big.rows ? [String(M.rb_sub_rows || '').replace('%d', big.rows)] : [];
+		if (typeof window.nuConfirmAsk === 'function') {
+			window.nuConfirmAsk(text, again, M.rb_remove, 'btn btn-danger', {title: M.delete_title, details: rows, cancelFirst: true, onCancel: cancelled});
+		} else if (window.confirm(text)) again();
+		else if (cancelled) cancelled();
+	}
+	function doDelete(force, permanent) {
+		if (force !== true && permanent !== true && window.nuBeforeDelete && window.nuBeforeDelete() === false) return;
+		var send = N.cc ? (force === true ? {cc_force: 1} : {cc_h: N.cc.h}) : {};
+		if (permanent === true) send.recycle_skip = 1;
+		call('delete', send).then(function (res) {
+			if (!res.ok && res.too_big) { askTooBig(res.too_big, function () { doDelete(force, true); }); return; }
 			if (!res.ok && res.conflict && res.conflict.delete) {            // changed since it was opened
 				var q = res.conflict.by ? ccFmt(M.cc_delete_by, res.conflict.by, res.conflict.at) : M.cc_delete_anon;
-				if (window.confirm(q)) doDelete(true);
+				if (window.confirm(q)) doDelete(true, permanent);
 				return;
 			}
 			if (!res.ok) { applyResult(res); return; }

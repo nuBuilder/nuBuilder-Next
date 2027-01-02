@@ -798,6 +798,21 @@ T.procedure_ai = async (s) => {
 		expect((await ga.evaluate(() => { const c = document.querySelectorAll('#procAiLog .nuPaiCardHead'); return c[c.length - 1].textContent; })).includes('whole'), 'pasted answer: diff of the whole procedure');
 		expect(lines().length === l.length, 'Copy prompt sent nothing');
 		expect(sql(`SELECT COUNT(*) FROM zzzzsys_nunext_ai_call WHERE provider_id = '${id}' AND feature = 'procedure'`).trim() === '2', 'two usage rows for the feature procedure');
+		// another provider: a new conversation – nothing of the one before is sent to it
+		sql(`INSERT INTO zzzzsys_nunext_ai_provider (zzzzsys_nunext_ai_provider_id, name, kind, base_url, api_key, model, active, access) SELECT 'e2e_pai_b', 'e2e second AI', kind, base_url, api_key, 'fake-second', active, access FROM zzzzsys_nunext_ai_provider WHERE zzzzsys_nunext_ai_provider_id = '${id}'`);
+		await ga.evaluate(() => { const c = document.getElementById('procAiClose'); if (c) c.click(); });
+		await open(ga, 'index.php?p=procedures&id=sample_proc_hello');
+		await ga.click('#procAiBtn'); await ga.waitForSelector('#procAi:not([hidden])');
+		await ga.selectOption('#procAiProvider', id);
+		const askNow = async (q, n) => { await ga.fill('#procAiReq', q); await ga.click('#procAiAsk'); await ga.waitForFunction((n) => document.querySelectorAll('#procAiLog .nuPaiAi:not(.nuPaiWait)').length >= n, n, {timeout: 20000}); };
+		fs.writeFileSync(answers, JSON.stringify(['first', 'second', 'third']));
+		await askNow('My secret first question', 1);
+		await ga.selectOption('#procAiProvider', 'e2e_pai_b');
+		expect(/e2e second AI/.test(await ga.textContent('#procAiLog .nuPaiNewConv')), 'new conversation announced');
+		await askNow('Question for the second', 2);
+		l = lines();
+		const other = JSON.parse(l[l.length - 1].body);
+		expect(other.model === 'fake-second' && other.messages.length === 1 && !l[l.length - 1].body.includes('My secret first question') && other.messages[0].content.includes('Question for the second'), 'sent to the second provider: ' + other.model + ' ' + other.messages.length);
 		await ga.keyboard.press('Escape');
 		expect(ga.errors.length === 0, ga.errors.slice(0, 2).join(' | '));
 	} finally {

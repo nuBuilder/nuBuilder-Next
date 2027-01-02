@@ -50,7 +50,7 @@ T.languages = async (s) => {
 		if (/p=reauth/.test(p.url())) { await p.fill('#reauthPassword', GA[1]); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelector('#reauthPassword').form.requestSubmit())]); await open(p, 'index.php?p=settings&s=general'); }
 		expect(await p.locator('#setLangs input[name="langs[]"]:checked').count() === 11, 'all languages before');
 		for (const c of ['it', 'es', 'pt', 'nl', 'pl', 'ru', 'zh', 'ar', 'fr']) await p.uncheck('#setLang_' + c);
-		await Promise.all([p.waitForLoadState('networkidle'), p.click('#setLangsSave')]);
+		await Promise.all([p.waitForNavigation(), p.click('#setLangsSave')]); await p.waitForLoadState('networkidle');
 		expect(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'languages'") === '["de","en"]', 'stored');
 		expect(sql("SELECT COUNT(*) FROM zzzzsys_email_template WHERE zzzzsys_email_template_id IN ('nx_welcome_fr', 'nx_welcome_it')") === '0', 'templates of removed languages gone');
 		const menu = await p.$$eval('a[href*="p=lang&l="], a[href*="p=lang&amp;l="]', a => [...new Set(a.map(x => new URL(x.href).searchParams.get('l')))]);
@@ -64,11 +64,11 @@ T.languages = async (s) => {
 		// add French again: its welcome template comes back
 		await open(p, 'index.php?p=settings&s=general');
 		await p.check('#setLang_fr');
-		await Promise.all([p.waitForLoadState('networkidle'), p.click('#setLangsSave')]);
+		await Promise.all([p.waitForNavigation(), p.click('#setLangsSave')]); await p.waitForLoadState('networkidle');
 		expect(sql("SELECT COUNT(*) FROM zzzzsys_email_template WHERE zzzzsys_email_template_id = 'nx_welcome_fr'") === '1', 'template of an added language');
 		// none ticked: refused
 		for (const c of ['de', 'en', 'fr']) await p.uncheck('#setLang_' + c);
-		await Promise.all([p.waitForLoadState('networkidle'), p.click('#setLangsSave')]);
+		await Promise.all([p.waitForNavigation(), p.click('#setLangsSave')]); await p.waitForLoadState('networkidle');
 		expect(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'languages'") === '["de","en","fr"]', 'none refused');
 		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
 	} finally {
@@ -316,7 +316,7 @@ T.start_page_form = async (s) => {
 		await open(p, 'index.php?p=accesslevel&id=sample_viewer&tab=start');
 		await p.evaluate((f) => { const e = document.getElementById('sal_zzzzsys_form_id'); if (e.tomselect) e.tomselect.setValue(f); else e.value = f; }, form);
 		await p.click('label[for=accStartForm]');
-		await Promise.all([p.waitForLoadState('load'), p.click('[data-nu-save]')]);
+		await Promise.all([p.waitForNavigation(), p.click('[data-nu-save]')]);
 		expect(JSON.parse(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'start_page'")).levels.sample_viewer === 'form', 'setting not stored');
 		expect(await p.isChecked('#accStartForm') && await p.locator('#accessTabStart.active').count() === 1 && !(await p.evaluate(() => document.getElementById('accStartFormNote').hidden)), 'Home form not kept after save / tab not kept');
 		// the user opens the form, the tiles stay in the user menu
@@ -354,7 +354,7 @@ T.start_page_form = async (s) => {
 		sql(`UPDATE zzzzsys_access SET sal_zzzzsys_form_id = '${form}' WHERE zzzzsys_access_id = 'sample_viewer'`);
 		await open(p, 'index.php?p=accesslevel&id=sample_viewer&tab=start');
 		await p.click('label[for=accStartTiles]');
-		await Promise.all([p.waitForLoadState('load'), p.click('[data-nu-save]')]);
+		await Promise.all([p.waitForNavigation(), p.click('[data-nu-save]')]); await p.waitForLoadState('load');
 		expect(!JSON.parse(sql("SELECT setting_value FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'start_page'")).levels.sample_viewer, 'entry not removed');
 	} finally {
 		sql(`UPDATE zzzzsys_access SET sal_zzzzsys_form_id = ${home0 === '' ? 'NULL' : "'" + home0 + "'"} WHERE zzzzsys_access_id = 'sample_viewer'`);
@@ -1315,12 +1315,12 @@ T.branding = async (s) => {                              // environment label of
 	const p = s.ga;
 	await open(p, 'index.php?p=branding');
 	await p.fill('input[name=env_label]', 'E2E-ENV');
-	await Promise.all([p.waitForLoadState('networkidle'), p.click('#brandSave')]);
+	await Promise.all([p.waitForNavigation(), p.click('#brandSave')]); await p.waitForLoadState('networkidle');
 	await open(p, 'index.php?p=home&tiles=1');
 	expect(/E2E-ENV/.test(await p.title() + await p.textContent('body')), 'the environment label is not shown');
 	await open(p, 'index.php?p=branding');
 	await p.fill('input[name=env_label]', '');
-	await Promise.all([p.waitForLoadState('networkidle'), p.click('#brandSave')]);
+	await Promise.all([p.waitForNavigation(), p.click('#brandSave')]); await p.waitForLoadState('networkidle');
 };
 
 // Branding → Show logo (0.8.630): everywhere / sign-in pages only / nowhere; the title stands in the top bar without a logo
@@ -1331,7 +1331,7 @@ T.branding_logo_show = async (s) => {
 		await open(p, 'index.php?p=branding');
 		await p.selectOption('#logo_show', w);
 		if (title !== undefined) { if (title) await p.check('#show_title'); else await p.uncheck('#show_title'); }
-		await Promise.all([p.waitForLoadState('networkidle'), p.click('#brandSave')]);
+		await Promise.all([p.waitForNavigation(), p.click('#brandSave')]); await p.waitForLoadState('networkidle');
 	};
 	const loginLogo = async () => { const c = await p.context().browser().newContext(); const q = await c.newPage(); await q.goto(BASE + 'index.php?p=login'); const n = await q.locator('.nu-brand').count(); await c.close(); return n; };
 	try {
@@ -3174,4 +3174,182 @@ T.pwa_neighbours = async (s) => {
 		expect(st[0].length === 1 && /neighbour/.test(st[0][0]), 'switched off: workers ' + st[0]);
 		expect(st[1].length === 3 && !st[1].some((k) => k.startsWith(own)), 'switched off: caches ' + st[1]);
 	} finally { await p.context().close(); fs.rmSync(sw, { force: true }); }
+};
+
+T.system_info_failed = async (s) => {
+	// the server's part could not be read: said on the page and in the copied text, not just a shorter list
+	const p = s.ga, re = /[?&]p=sysinfo/;
+	try {
+		await p.route(re, (r) => r.fulfill({status: 200, contentType: 'application/json', body: '{"ok":false}'}));
+		await open(p, 'index.php?p=home');
+		await p.click('.nuUserBtn'); await p.click('#nuSysInfoBtn');
+		await p.waitForSelector('#nuSysInfoDlg.show .nuSiSec[data-si="browser"]');
+		expect(await p.locator('#nuSysInfoDlg .alert-warning').count() === 1, 'warning shown');
+		const msg = (await p.textContent('#nuSysInfoDlg .alert-warning')).trim();
+		await p.click('#nuSysInfoCopy'); await p.waitForTimeout(200);
+		const copied = await p.getAttribute('#nuSysInfoDlg', 'data-copied');
+		expect((copied || '').includes(msg), 'copied text says it: ' + copied);
+		await p.keyboard.press('Escape');
+	} finally { await p.unroute(re); p.errors.length = 0; }
+};
+
+T.home_view_promote = async (s) => {
+	// "Make my view the layout's view": the own view goes only together with the saved layout; Undo brings both back
+	const p = s.ga, re = /[?&]p=home/;
+	const dump = path.join(os.tmpdir(), 'nunext-e2e-promote.sql');
+	execSync(`mysqldump ${DB} zzzzsys_nunext_setting zzzzsys_nunext_list_view > ${dump}`);
+	const own = () => /"recentStrip":true/.test(sql("SELECT COALESCE(MAX(setting_value), '') FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'home_view_ga'"));
+	const shared = () => +sql("SELECT COUNT(*) FROM zzzzsys_nunext_list_view WHERE list_key = 'home' AND definition LIKE '%\"recentStrip\":true%'");
+	const promote = async () => { await p.click('.nuHomeVpLink[data-f="mklayout"]'); await p.waitForTimeout(500); await p.click('#nuConfirm .js-confirm-ok'); await p.waitForTimeout(1200); };
+	try {
+		sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id = 'home_view_ga'");
+		sql("UPDATE zzzzsys_nunext_list_view SET definition = REPLACE(definition, '\"recentStrip\":true', '\"recentStrip\":false') WHERE list_key = 'home'");
+		await open(p, 'index.php?p=home'); await homeTab(p, 'appearance');
+		await p.click('label[for="nuHomeVp_recentStrip"]'); await p.waitForTimeout(900);
+		if (!(await p.locator('.nuHomeVpLink[data-f="mklayout"]').count())) { s.skip = 'layout not editable here'; return; }
+		expect(own() && shared() === 0, 'own view stored first');
+		const seq = []; let how = 'refuse';
+		await p.route(re, async (r) => {
+			const a = (/"action":"(\w+)"/.exec(r.request().postData() || '') || [])[1];
+			if (r.request().method() !== 'POST' || !a) { await r.continue(); return; }
+			seq.push(a);
+			if (a === 'view_layout' && how === 'refuse') { await r.fulfill({status: 400, json: {ok: false, message: 'refused'}}); return; }
+			if (a === 'view_layout' && how === 'offline') { await r.abort(); return; }
+			await r.continue();
+		});
+		for (how of ['refuse', 'offline']) {
+			seq.length = 0; await promote();
+			expect(seq.join() === 'view_layout', how + ': requests ' + seq);
+			expect(own() && shared() === 0 && await p.locator('.nuHomeVpLink[data-f="mklayout"]').count() === 1, how + ': the own view is gone');
+			expect(/unchanged/.test(await p.textContent('#nuHomeToast')), how + ': message');
+		}
+		await p.unroute(re);
+		await promote();
+		expect(!own() && shared() === 1, 'promoted: own ' + own() + ' shared ' + shared());
+		await p.locator('#nuHomeToast button', {hasText: /undo/i}).last().click(); await p.waitForTimeout(2000);
+		expect(own() && shared() === 0, 'Undo: own view back ' + own() + ', layout as before ' + (shared() === 0));
+	} finally { await p.unroute(re).catch(() => {}); execSync(`mysql ${DB} < ${dump}`); p.errors.length = 0; }
+};
+
+T.sidebar_focus = async (s) => {
+	// the drawer: focus goes in, stays in, comes back; the button tells what is shown – also after the window changed its width; a pin that is not saved says so
+	const p = s.ga, at = () => p.evaluate(() => { const a = document.activeElement; return [a.id || a.className, !!a.closest('#nuSidebar')]; });
+	const exp = () => p.getAttribute('#nuSbOpen', 'aria-expanded');
+	const clean = () => sql("DELETE FROM zzzzsys_nunext_setting WHERE zzzzsys_nunext_setting_id IN ('sidebar_ga', 'sidebar_pin_ga')");
+	clean();
+	try {
+		sql("INSERT INTO zzzzsys_nunext_setting (zzzzsys_nunext_setting_id, setting_value) VALUES ('sidebar_ga', '1')");
+		await open(p, 'index.php?p=users');
+		await p.focus('#nuSbOpen'); await p.keyboard.press('Enter');
+		await p.waitForTimeout(300);
+		expect((await at())[1], 'focus in the drawer: ' + await at());
+		expect(/nuSbLink/.test((await at())[0]), 'on an entry, not on ×: ' + await at());
+		for (let i = 0; i < 25; i++) { await p.keyboard.press('Tab'); expect((await at())[1], 'Tab ' + i + ' left the drawer: ' + await at()); }
+		for (let i = 0; i < 25; i++) { await p.keyboard.press('Shift+Tab'); expect((await at())[1], 'Shift+Tab ' + i + ' left the drawer'); }
+		await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+		expect((await at())[0] === 'nuSbOpen' && await exp() === 'false', 'back on the button: ' + await at());
+		await p.click('#nuSbOpen'); await p.click('#nuSbPin'); await p.waitForTimeout(300);
+		expect(await exp() === 'true', 'pinned');
+		await p.setViewportSize({width: 900, height: 900}); await p.waitForTimeout(300);
+		expect(await exp() === 'false', 'narrow window, no side bar: still "expanded"');
+		await p.setViewportSize({width: 1300, height: 900}); await p.waitForTimeout(300);
+		expect(await exp() === 'true', 'the column is back: "collapsed"');
+		await p.route(/[?&]p=sidebar/, (r) => r.fulfill({status: 500, body: ''}));
+		await p.click('#nuSbPin'); await p.waitForTimeout(400);
+		expect(/this page only/.test(await p.textContent('#nuToastStack').catch(() => '')), 'a pin that could not be saved');
+	} finally { await p.unroute(/[?&]p=sidebar/); await p.setViewportSize({width: 1300, height: 900}); clean(); p.errors.length = 0; }
+};
+
+T.theme_choice_told = async (s) => {
+	// the chosen mode is told to screen readers; a stored value this version does not know is light
+	const p = s.ga;
+	const on = () => p.evaluate(() => [...document.querySelectorAll('[data-theme-set]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('data-theme-set')).join());
+	const was = await p.evaluate(() => localStorage.getItem('nunext-theme'));
+	try {
+		await open(p, 'index.php?p=users');
+		for (const m of ['dark', 'auto', 'light']) { await p.evaluate((m) => document.querySelector('[data-theme-set=' + m + ']').click(), m); expect(new Set((await on()).split(',')).size === 1 && (await on()).startsWith(m), m + ': ' + await on()); }
+		expect(await p.evaluate(() => [...document.querySelectorAll('[data-theme-set]')].every((b) => b.hasAttribute('aria-pressed'))), 'every button has a state');
+		await p.evaluate(() => localStorage.setItem('nunext-theme', 'blue')); await open(p, 'index.php?p=users');
+		expect((await on()).startsWith('light') && await p.evaluate(() => !/undefined/.test(document.querySelector('.js-theme-icon').className) && document.documentElement.getAttribute('data-nu-theme') === 'light'), 'unknown value: ' + await on());
+	} finally { await p.evaluate((w) => { if (w === null) localStorage.removeItem('nunext-theme'); else localStorage.setItem('nunext-theme', w); }, was); await open(p, 'index.php?p=home'); }
+};
+
+T.contrast_shade = async (s) => {
+	// Branding and Themes: text that is hard to read is named with its contrast, one click takes the nearest readable shade
+	const p = s.ga, lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((v) => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+	const white = (h) => 1.05 / (lum(h) + .05);
+	await open(p, 'index.php?p=branding');
+	await p.fill('#env_label', 'TEST'); await p.fill('#env_color', '#007bff');
+	expect(/3\.9 : 1/.test(await p.textContent('#envRatio')) && await p.isVisible('#envShade'), 'label: ' + await p.textContent('#envContrast'));
+	await p.click('#envShade');
+	const c = await p.inputValue('#env_color');
+	expect(white(c) >= 4.5 && white(c) < 5.5 && !(await p.isVisible('#envShade')), 'shade of the label: ' + c);
+	await p.evaluate(() => { const g = document.querySelector('#brandForm'); g.nuGuardDirty = () => false; });
+	await open(p, 'index.php?p=themes');
+	const before = sql('SELECT COUNT(*) FROM zzzzsys_nunext_theme');
+	try {
+		await Promise.all([p.waitForNavigation(), p.locator('.thDup').first().click()]);
+		if (!/edit=/.test(p.url())) await Promise.all([p.waitForNavigation(), p.locator('.thEdit').last().click()]);
+		await p.waitForTimeout(700);
+		await p.fill('#v_accent', '#007bff');
+		await p.waitForSelector('.thUseShade[data-field="v_accent"]', {timeout: 8000});
+		expect(/3\.9 : 1/.test(await p.textContent('#thWarn')), 'theme: ' + await p.textContent('#thWarn'));
+		await p.click('.thUseShade[data-field="v_accent"]');
+		await p.waitForFunction(() => !document.querySelector('.thUseShade[data-field="v_accent"]'), null, {timeout: 8000});
+		expect(white(await p.inputValue('#v_accent')) >= 4.5, 'accent: ' + await p.inputValue('#v_accent'));
+		expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+	} finally {
+		await p.evaluate(() => { const f = document.getElementById('thForm'); if (f) f.nuGuardDirty = () => false; });
+		if (sql('SELECT COUNT(*) FROM zzzzsys_nunext_theme') !== before) sql("DELETE FROM zzzzsys_nunext_theme WHERE name LIKE '%(copy)%'");
+	}
+};
+
+T.tour_target_missing = async (s) => {
+	// a step whose element does not come: said after a while, with Try again; Next goes on
+	const p = s.ga;
+	await open(p, 'index.php?p=home');
+	await p.evaluate(() => { const o = document.querySelector('script[data-nu-tour-t]'), x = document.createElement('script'); x.src = o.getAttribute('data-nu-tour'); x.setAttribute('data-nu-tour', '1'); x.setAttribute('data-nu-tour-t', o.getAttribute('data-nu-tour-t')); return new Promise((ok) => { x.onload = ok; document.head.appendChild(x); }); });
+	await p.evaluate(() => window.nuTourStart([{title: 'One', text: 'Here.', el: '#e2eLate'}, {title: 'Two', text: 'No element.'}]));
+	await p.waitForSelector('.nuTourMissing', {timeout: 15000});
+	expect(/not on the page/.test(await p.textContent('.nuTourMissing')) && await p.locator('.nuTourRetry').count() === 1, 'message');
+	await p.evaluate(() => { const d = document.createElement('div'); d.id = 'e2eLate'; d.textContent = 'late'; document.getElementById('main').prepend(d); });
+	await p.click('.nuTourRetry');
+	await p.waitForFunction(() => { const r = document.querySelector('.nuTourRing'); return r && !r.hidden && !document.querySelector('.nuTourMissing'); }, null, {timeout: 4000});
+	await p.click('.nuTour .btn-primary'); await p.waitForTimeout(11000);
+	expect(/Two/.test(await p.textContent('.nuTour')) && await p.locator('.nuTourMissing').count() === 0, 'a step without an element needs none');
+	await p.keyboard.press('Escape'); await p.evaluate(() => sessionStorage.removeItem('nunext-tour'));
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.search_folds = async (s) => {
+	// one rule for what a person types: ß = ss, ł = l, accents do not matter – search box, start page, help with its marks
+	const p = s.ga;
+	await open(p, 'index.php?p=home');
+	const r = await p.evaluate(() => [['Straße', 'Łódź', 'Zürich', 'Æsir Øre', 'ไทย', 'PLAIN Text', null].map((x) => NuUtil.fold(x)).join('|'), window.nuPalette.norm('Straße'),
+		window.nuPalette.match([{id: 'a', label: 'Straßen', lab: NuUtil.fold('Straßen'), hay: NuUtil.fold('Straßen')}], 'strassen').length]);
+	expect(r[0] === 'strasse|lodz|zurich|aesir ore|ไทย|plain text|' && r[1] === 'strasse' && r[2] === 1, JSON.stringify(r));
+	await open(p, 'index.php?p=help');
+	await p.evaluate(() => { const x = document.createElement('p'); x.textContent = 'Muster: Straße in Łódź'; document.querySelector('#helpBody > section:last-of-type').appendChild(x); });
+	await p.fill('#helpSearch', 'strasse lodz'); await p.waitForTimeout(600);
+	const h = await p.evaluate(() => ({marks: [...document.querySelectorAll('#helpBody mark.nuHelpHit')].map((m) => m.textContent).join('|'), shown: [...document.querySelectorAll('#helpBody > section')].filter((x) => !x.hidden).length, count: document.getElementById('helpCount').textContent}));
+	expect(/Straße/.test(h.marks) && /Łódź/.test(h.marks) && h.shown >= 1, JSON.stringify(h));
+	await p.fill('#helpSearch', ''); await p.waitForTimeout(400);
+	expect(await p.locator('mark.nuHelpHit').count() === 0, 'marks stay');
+	expect(p.errors.length === 0, p.errors.slice(0, 2).join(' | '));
+};
+
+T.help_search_late = async (s) => {
+	// the code reference loads while the search is cleared: no old count, no marks, no other tab
+	const p = s.ga, re = /part=ref/;
+	try {
+		await p.route(re, async (r) => { const a = await r.fetch(); await new Promise((ok) => setTimeout(ok, 1800)); await r.fulfill({response: a}); });
+		await p.goto(BASE + 'index.php?p=help', {waitUntil: 'load'});
+		await p.check('#helpAll');
+		await p.fill('#helpSearch', 'nuGetValue'); await p.waitForTimeout(500);
+		await p.fill('#helpSearch', ''); await p.waitForTimeout(3200);
+		const r = await p.evaluate(() => ({count: document.getElementById('helpCount').textContent, tab: document.querySelector('[data-help-tab].active').getAttribute('data-help-tab'), marks: document.querySelectorAll('mark.nuHelpHit').length, loaded: !document.getElementById('helpRefLoading')}));
+		expect(r.loaded && r.count === '' && r.tab === 'guide' && r.marks === 0, JSON.stringify(r));
+		await p.fill('#helpSearch', 'nuGetValue'); await p.waitForTimeout(700);
+		expect(/\d/.test(await p.textContent('#helpCount')), 'a new search works');
+	} finally { await p.unroute(re); await p.fill('#helpSearch', ''); await p.uncheck('#helpAll').catch(() => {}); p.errors.length = 0; }
 };

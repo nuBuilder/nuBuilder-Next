@@ -33,6 +33,11 @@ final class NuGlobalcodePage
 				$gNew[$k] = $new;
 			}
 			$gScope = isset($_POST['scope_sent']) ? array_map(static fn($k) => isset($_POST['scope'][$k]), array_combine(array_keys(NuCustomCode::SCOPES), array_keys(NuCustomCode::SCOPES))) : null;
+			// only the switches changed here: what somebody else switched since this page was opened stays
+			if ($gScope !== null && is_array($_POST['scope_was'] ?? null)) {
+				$now = NuCustomCode::get()['scope'];
+				foreach ($gScope as $k => $on) if ($on === (($_POST['scope_was'][$k] ?? '') === '1')) $gScope[$k] = !empty($now[$k]);
+			}
 			foreach ($cols as $k => $c) {
 				if (!isset($_POST['code'][$k]) || !is_string($_POST['code'][$k])) continue;
 				$new = str_replace("\r\n", "\n", $_POST['code'][$k]);

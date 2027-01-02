@@ -9,7 +9,7 @@
 	var $ = function (id) { return document.getElementById(id); };
 	var t = function (k) { var s = T[k] || k, a = [].slice.call(arguments, 1); return s.replace(/%[sd]/g, function () { return a.length ? String(a.shift()) : ''; }); };
 	var el = NuUtil.el;
-	var draft = D.draft || null, objects = [], tabs = [], orig = {}, cur = {}, sel = {}, sort = {k: '', dir: 1};
+	var draft = D.draft || null, objects = [], tabs = [], orig = {}, cur = {}, sel = {}, sort = {k: '', dir: 1}, saving = false;
 	var COLS = [
 		{k: 'sob_all_zzzzsys_tab_id', l: 'builder_obj_tab', kind: 'tab'},
 		{k: 'sob_all_id', l: 'builder_obj_id', kind: 'text'},
@@ -49,7 +49,9 @@
 		m.classList.toggle('text-danger', !!bad);
 		if (text && !bad) NuUtil.toast(text, true);
 	}
-	function load(j) {
+	/** $sent: what the save held – a value typed since then is put back on top of the answer. */
+	function load(j, sent) {
+		var typed = sent ? cur : null;
 		objects = (j.objects || []).slice();
 		tabs = (j.tabs || []).slice();
 		orig = {}; cur = {};
@@ -58,6 +60,8 @@
 			COLS.forEach(function (c) { r[c.k] = norm(c, o[c.k]); });
 			orig[o.zzzzsys_object_id] = r;
 			cur[o.zzzzsys_object_id] = Object.assign({}, r);
+			var was = typed && typed[o.zzzzsys_object_id], had = sent && sent[o.zzzzsys_object_id];
+			if (was && had) COLS.forEach(function (c) { if (c.kind !== 'ro' && was[c.k] !== had[c.k]) cur[o.zzzzsys_object_id][c.k] = was[c.k]; });
 		});
 		filters();
 		render();
@@ -115,13 +119,13 @@
 		return inp;
 	}
 	function shown() {
-		var q = $('ogSearch').value.trim().toLowerCase(), ft = $('ogTab').value, fty = $('ogType').value, ch = $('ogChanged').checked;
+		var q = NuUtil.fold($('ogSearch').value.trim()), ft = $('ogTab').value, fty = $('ogType').value, ch = $('ogChanged').checked;
 		var list = objects.filter(function (o) {
 			var id = o.zzzzsys_object_id, r = cur[id];
 			if (ft && r.sob_all_zzzzsys_tab_id !== ft) return false;
 			if (fty && o.sob_all_type !== fty) return false;
 			if (ch && !COLS.some(function (c) { return r[c.k] !== orig[id][c.k]; })) return false;
-			if (q && (r.sob_all_id + ' ' + String(r.sob_all_label).replace(/<[^>]*>/g, '') + ' ' + o.sob_all_type).toLowerCase().indexOf(q) < 0) return false;
+			if (q && NuUtil.fold(r.sob_all_id + ' ' + String(r.sob_all_label).replace(/<[^>]*>/g, '') + ' ' + o.sob_all_type).indexOf(q) < 0) return false;
 			return true;
 		});
 		var key = function (o) {
@@ -176,7 +180,7 @@
 	}
 	function counts() {
 		var n = changes().length;
-		if ($('ogSave')) { $('ogSave').disabled = n === 0; $('ogCount').textContent = String(n); $('ogSave').classList.toggle('nuSaveEdited', n > 0); }
+		if ($('ogSave')) { $('ogSave').disabled = n === 0 || saving; $('ogCount').textContent = String(n); $('ogSave').classList.toggle('nuSaveEdited', n > 0); }
 	}
 	function bar() {
 		var b = $('ogDraftBar'), txt = $('ogDraftText');
@@ -192,9 +196,12 @@
 		}
 	}
 	function bulkBar() {
-		var n = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
+		var ids = Object.keys(sel).filter(function (k) { return sel[k] && cur[k]; }), n = ids.length, seen = {};
+		shown().forEach(function (o) { seen[o.zzzzsys_object_id] = 1; });
+		var away = ids.filter(function (k) { return !seen[k]; }).length;      // selected, but not in the rows the filter shows
 		$('ogBulk').hidden = n === 0 || !D.edit;
-		$('ogSelN').textContent = t('og_sel_n', n);
+		$('ogSelN').textContent = t('og_sel_n', n) + (away ? ' ' + t('og_sel_hidden', away) : '');
+		$('ogSelN').classList.toggle('text-warning-emphasis', away > 0);
 	}
 	function bulkValue() {
 		var c = COLS.filter(function (x) { return x.k === $('ogBulkField').value; })[0], box = $('ogBulkValueBox');
@@ -205,6 +212,13 @@
 		ctl.removeAttribute('data-og-f');
 		ctl.setAttribute('aria-label', t('og_bulk_value'));
 		box.appendChild(ctl);
+	}
+	/** A number field holds a whole number? (4.9 became 4, 2e2 became 2) $empty: may it be left blank = 0 */
+	function badNumber(c, inp, empty) {
+		if (c.kind !== 'num') return false;
+		var v = valueOf(inp).trim();
+		if (v === '') return !empty || (inp.validity && inp.validity.badInput);
+		return !/^-?\d{1,6}$/.test(v);
 	}
 	function valueOf(inp) { return inp.type === 'checkbox' ? (inp.checked ? '1' : '0') : String(inp.value); }
 
@@ -217,6 +231,7 @@
 		var f = inp.getAttribute('data-og-f');
 		if (!f) return;
 		var c = COLS.filter(function (x) { return x.k === f; })[0];
+		if (badNumber(c, inp, true)) { msg(t('og_err_number', t(c.l)), true); inp.value = cur[id][f]; return; }
 		cur[id][f] = norm(c, valueOf(inp));
 		inp.closest('td').classList.toggle('ogChanged', cur[id][f] !== orig[id][f]);
 		counts();
@@ -236,7 +251,9 @@
 	$('ogBulkApply').addEventListener('click', function () {
 		var f = $('ogBulkField').value, inp = $('ogBulkValue');
 		if (!inp) return;
-		var c = COLS.filter(function (x) { return x.k === f; })[0], v = norm(c, valueOf(inp));
+		var c = COLS.filter(function (x) { return x.k === f; })[0];
+		if (badNumber(c, inp, false)) { msg(t('og_err_number', t(c.l)), true); inp.focus(); return; }
+		var v = norm(c, valueOf(inp));
 		Object.keys(sel).forEach(function (id) { if (sel[id] && cur[id]) cur[id][f] = v; });
 		render();
 	});
@@ -248,13 +265,17 @@
 	}
 	function save() {
 		var items = changes();
-		if (!items.length) return;
+		if (!items.length || saving) return;
+		if (items.length > D.max) { msg(t('og_err_many', items.length, D.max), true); return; }
+		saving = true;
+		var sent = JSON.parse(JSON.stringify(cur));
 		$('ogSave').disabled = true;
 		ensureDraft().then(function () { return api('objects.batch', {items: items}); }).then(function (j) {
 			if (!j.ok) throw new Error(j.error || t('og_err_load'));
-			load(j);
+			saving = false;
+			load(j, sent);
 			msg(t('og_saved', items.length));
-		}).catch(function (e) { msg(e.message, true); counts(); });
+		}).catch(function (e) { saving = false; msg(e.message, true); counts(); });
 	}
 	if ($('ogSave')) $('ogSave').addEventListener('click', save);
 	document.addEventListener('keydown', function (e) {

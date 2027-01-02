@@ -13,7 +13,7 @@ const NU_BRUN_MAX_ROWS = 1000;
 session_write_close();
 $f    = nu_post('f');
 $meta = $f !== '' ? NuFormMeta::load($f) : null;
-if (!$meta || !NuDesign::allowed($meta) || NuDemo::active()) nu_json(['ok' => false, 'error' => t('access_denied')], 403);
+if (!$meta || !NuDesign::allowed($meta) || NuDemo::active()) nu_json(['ok' => false, 'error' => t('err_forbidden')], 403);
 $sql = NuBrowse::trimTrailingComments(trim(nu_post('sql')));
 if ($sql === '') $sql = 'SELECT * FROM ' . NuDB::ident($meta->table());
 if (strlen($sql) > 200_000) nu_json(['ok' => false, 'error' => 'too_long'], 400);

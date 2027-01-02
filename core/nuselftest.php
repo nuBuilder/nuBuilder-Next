@@ -15,6 +15,10 @@ final class NuSelfTest
 	public const GROUPS = ['system', 'data', 'forms', 'rights', 'features'];
 	private const MARK = 'ST-';
 
+	/** What runs have made and not yet removed: {run id: {at, customers, orders, notifications}} – an interrupted run is cleaned up by the next one. */
+	private const KEY = 'selftest_made';
+	private static string $run = '';
+
 	/** @var array<string, mixed> ids created during a run (cleaned up at the end) */
 	private static array $made = [];
 
@@ -54,6 +58,8 @@ final class NuSelfTest
 	{
 		nu_time_limit(300);
 		self::$made = ['customers' => [], 'orders' => [], 'notifications' => []];
+		self::$run = nu_id();
+		self::cleanOld();
 		$groups = $groups ?: self::GROUPS;
 		$out = [];
 		$skipForms = null;
@@ -178,7 +184,7 @@ final class NuSelfTest
 				$code = self::MARK . substr(bin2hex(random_bytes(3)), 0, 5);
 				$r = NuRecord::save($m, ['record_id' => '-1', 'values' => ['cus_code' => $code, 'cus_name' => 'Self-test customer', 'cus_country' => 'CH'], 'edited' => []]);
 				if (empty($r['ok'])) return $fail(json_encode($r['errors'] ?? $r, JSON_UNESCAPED_UNICODE));
-				self::$made['customers'][] = (string)$r['record_id'];
+				self::made('customers', (string)$r['record_id']);
 				self::$made['code'] = $code;
 				$row = nu_db()->one('SELECT cus_name FROM sample_customer WHERE sample_customer_id = ?', [$r['record_id']]);
 				return $row && $row['cus_name'] === 'Self-test customer' ? $ok('#' . $r['record_id']) : $fail(t('record_not_found'));
@@ -187,7 +193,7 @@ final class NuSelfTest
 				$m = NuFormMeta::load('samplecustomer');
 				$r1 = NuRecord::save($m, ['record_id' => '-1', 'values' => ['cus_code' => self::MARK . 'x' . random_int(100, 999), 'cus_name' => ''], 'edited' => []]);
 				$r2 = NuRecord::save($m, ['record_id' => '-1', 'values' => ['cus_code' => (string)(self::$made['code'] ?? 'C001'), 'cus_name' => 'Duplicate'], 'edited' => []]);
-				foreach ([$r1, $r2] as $r) if (!empty($r['ok'])) self::$made['customers'][] = (string)$r['record_id'];
+				foreach ([$r1, $r2] as $r) if (!empty($r['ok'])) self::made('customers', (string)$r['record_id']);
 				return empty($r1['ok']) && empty($r2['ok']) ? $ok(t('st_refused')) : $fail(t('st_saved_invalid'));
 			}],
 			['forms', 'update', static function () use ($ok, $fail) {
@@ -212,7 +218,7 @@ final class NuSelfTest
 						$row('', ['ori_sample_product_id' => $prod, 'ori_qty' => '1', 'ori_price' => '5'])]]]]);
 				if (empty($r['ok'])) return $fail(json_encode($r['errors'] ?? $r, JSON_UNESCAPED_UNICODE));
 				$oid = (string)$r['record_id'];
-				self::$made['orders'][] = $oid;
+				self::made('orders', $oid);
 				$items = nu_db()->all('SELECT sample_order_item_id AS id, ori_qty FROM sample_order_item WHERE ori_sample_order_id = ? ORDER BY ori_price DESC', [$oid]);
 				if (count($items) !== 2) return $fail(t('st_n_rows', count($items)));
 				// change the first row, delete the second
@@ -268,14 +274,14 @@ final class NuSelfTest
 			}],
 			['rights', 'admin_roles', static function () use ($ok, $fail) {
 				$bad = [];
-				foreach (NuAdmin::rights() as $k => $r) if (!isset(NuAdmin::GROUPS[$r[0]]) || ($r[0] !== 'plugins' && t($r[1]) === $r[1])) $bad[] = $k;   // plugins name their rights themselves
+				foreach (NuAdmin::rights() as $k => $r) if (!isset(NuAdmin::GROUPS[$r[0]]) || ($r[0] !== 'plugins' && !nu_text_has($r[1]))) $bad[] = $k;   // plugins name their rights themselves
 				return $bad ? $fail(implode(', ', $bad)) : $ok(t('st_n_rows', count(NuAdmin::RIGHTS)));
 			}],
 			// ------------------------------------------------------------ features
 			['features', 'notifications', static function () use ($ok, $fail) {
 				[$id, $e] = NuNotify::save('', ['title' => 'Self-test', 'body' => 'x', 'level' => 'info', 'audience' => ['users' => ['globeadmin']]], true, null, false);
 				if ($e) return $fail(json_encode($e, JSON_UNESCAPED_UNICODE));
-				self::$made['notifications'][] = $id;
+				self::made('notifications', (string)$id);
 				$before = NuNotify::summary()['unread'];
 				$got = in_array($id, NuNotify::summary()['unread_ids'], true);
 				NuNotify::setState($id, 'read');
@@ -304,25 +310,52 @@ final class NuSelfTest
 		];
 	}
 
+	private static function made(string $kind, string $id): void
+	{
+		self::$made[$kind][] = $id;
+		$all = nu_setting_json(self::KEY);
+		$all[self::$run] = ['at' => time()] + array_intersect_key(self::$made, ['customers' => 1, 'orders' => 1, 'notifications' => 1]);
+		nu_setting_json_save(self::KEY, $all);
+	}
+
+	/** Records of runs that were interrupted (more than an hour ago – another run may be at work now). */
+	private static function cleanOld(): void
+	{
+		$all = nu_setting_json(self::KEY);
+		foreach ($all as $id => $x) {
+			if (!is_array($x) || (int)($x['at'] ?? 0) > time() - 3600) continue;
+			try { self::removeMade($x); } catch (Throwable $e) { error_log('nuBuilder Next self-test: ' . $e->getMessage()); continue; }
+			unset($all[$id]);
+			nu_setting_json_save(self::KEY, $all);
+		}
+	}
+
+	/** Exactly the records a run made, with their audit rows – never by the look of a code. @return int rows */
+	private static function removeMade(array $made): int
+	{
+		$db = nu_db();
+		$n = 0;
+		$list = static fn(string $k): array => array_map('strval', array_values((array)($made[$k] ?? [])));
+		foreach ($list('orders') as $id) {
+			if ($db->tableExists('sample_order_item')) $n += $db->run('DELETE FROM sample_order_item WHERE ori_sample_order_id = ?', [$id])->rowCount();
+			if ($db->tableExists('sample_order')) $n += $db->run('DELETE FROM sample_order WHERE sample_order_id = ?', [$id])->rowCount();
+		}
+		if ($db->tableExists('sample_customer')) foreach ($list('customers') as $id) $n += $db->run('DELETE FROM sample_customer WHERE sample_customer_id = ?', [$id])->rowCount();
+		if ($db->tableExists(NuAudit::TABLE)) foreach (['sample_order' => 'orders', 'sample_customer' => 'customers'] as $t => $k) {
+			foreach ($list($k) as $id) $db->run('DELETE FROM ' . NuAudit::TABLE . ' WHERE (table_name = ? AND record_id = ?) OR (parent_table = ? AND parent_id = ?)', [$t, $id, $t, $id]);
+		}
+		foreach ($list('notifications') as $id) NuNotify::delete($id);
+		return $n;
+	}
+
 	/** Removes what a run left behind (also after an error in the middle). */
 	private static function cleanup(): array
 	{
 		$t = hrtime(true);
-		$db = nu_db();
-		$n = 0;
 		try {
-			foreach (self::$made['orders'] ?? [] as $oid) {
-				$n += $db->run('DELETE FROM sample_order_item WHERE ori_sample_order_id = ?', [$oid])->rowCount();
-				$n += $db->run('DELETE FROM sample_order WHERE sample_order_id = ?', [$oid])->rowCount();
-			}
-			foreach (self::$made['customers'] ?? [] as $cid) $n += $db->run('DELETE FROM sample_customer WHERE sample_customer_id = ?', [$cid])->rowCount();
-			if ($db->tableExists('sample_customer')) $n += $db->run('DELETE FROM sample_customer WHERE cus_code LIKE ?', [self::MARK . '%'])->rowCount();
-			$ids = array_merge(self::$made['orders'] ?? [], self::$made['customers'] ?? []);
-			if ($ids && $db->tableExists(NuAudit::TABLE)) {
-				$in = implode(',', array_fill(0, count($ids), '?'));
-				$db->run('DELETE FROM ' . NuAudit::TABLE . " WHERE record_id IN ($in) OR parent_id IN ($in)", [...$ids, ...$ids]);
-			}
-			foreach (self::$made['notifications'] ?? [] as $id) NuNotify::delete($id);
+			$n = self::removeMade(self::$made);
+			$all = nu_setting_json(self::KEY);
+			if (isset($all[self::$run])) { unset($all[self::$run]); nu_setting_json_save(self::KEY, $all); }
 			return ['group' => 'system', 'id' => 'cleanup', 'title' => t('st_cleanup'), 'status' => 'ok', 'detail' => t('st_n_rows', $n), 'ms' => (int)((hrtime(true) - $t) / 1e6)];
 		} catch (Throwable $e) {
 			return ['group' => 'system', 'id' => 'cleanup', 'title' => t('st_cleanup'), 'status' => 'fail', 'detail' => $e->getMessage(), 'ms' => 0];

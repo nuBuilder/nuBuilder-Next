@@ -50,7 +50,22 @@ final class NuAdvSearch
 			$v = is_array($v) ? array_values(array_map('strval', array_filter($v, 'is_scalar'))) : (is_scalar($v) ? (string)$v : '');
 			$c[] = [$col, $x[1], $v, is_scalar($x[3] ?? null) ? (string)$x[3] : ''];
 		}
-		return $c ? ['m' => ($j['m'] ?? '') === 'any' ? 'any' : 'all', 'c' => $c] : [];
+		$lost = (is_array($j['c'] ?? null) ? count($j['c']) : 0) - count($c);       // over the limit or broken: said in the list (droppedNote)
+		return $c ? ['m' => ($j['m'] ?? '') === 'any' ? 'any' : 'all', 'c' => $c] + ($lost > 0 ? ['lost' => $lost] : []) : [];
+	}
+
+	/** Number of conditions of $adv (parse()) that the list does not apply: over the limit, a column that is gone, a value that does not fit. */
+	public static function dropped(array $cols, array $adv): int
+	{
+		return $adv ? (int)($adv['lost'] ?? 0) + count($adv['c'] ?? []) - count(self::valid($cols, $adv)['c'] ?? []) : 0;
+	}
+
+	/** Badge next to the chips when conditions were left out – the list shows other rows than the search asked for. */
+	public static function droppedNote(array $cols, array $adv): string
+	{
+		$n = self::dropped($cols, $adv);
+		return $n < 1 ? '' : '<span class="badge rounded-pill text-bg-warning fw-normal text-wrap text-start nuAdvDropped" role="status"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>'
+			. h(t($n === 1 ? 'as_dropped_1' : 'as_dropped', $n, self::MAX)) . '</span>';
 	}
 
 	public static function encode(array $adv): string
@@ -192,9 +207,9 @@ final class NuAdvSearch
 		}
 		$texts = [];
 		foreach (['as_title', 'as_match', 'as_all', 'as_any', 'as_add', 'as_apply', 'as_clear', 'as_field', 'as_op', 'as_value', 'as_and', 'as_remove', 'as_saved',
-			'as_save', 'as_save_name', 'as_save_btn', 'as_none_saved', 'as_delete', 'as_list_hint', 'as_err_name'] as $k) $texts[$k] = t($k);
+			'as_save', 'as_save_name', 'as_save_btn', 'as_none_saved', 'as_delete', 'as_list_hint', 'as_err_name', 'as_max', 'as_incomplete'] as $k) $texts[$k] = t($k);
 		foreach (self::OPS as $ops) foreach (array_keys($ops) as $o) $texts['as_op_' . $o] = t('as_op_' . $o);
-		return ['cols' => $list, 'cur' => self::valid($cols, $adv) ?: (object)[], 'ops' => self::OPS, 'saved' => self::saved($id),
+		return ['cols' => $list, 'cur' => self::valid($cols, $adv) ?: (object)[], 'ops' => self::OPS, 'max' => self::MAX, 'saved' => self::saved($id),
 			'url' => nu_url('advsearch'), 'form' => $id, 'canSave' => !NuDemo::active(), 'texts' => $texts] + $extra;
 	}
 

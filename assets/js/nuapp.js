@@ -171,17 +171,20 @@
 		add: function (g) { guards.push(g); return g; },
 		isDirty: function () { return !leaving && guards.some(function (g) { return g.dirty(); }); },
 		leave: function () { leaving = true; setTimeout(function () { leaving = false; }, 1500); },   // next navigation without asking
-		/** go: URL or function. opt.nosave: no Save button (e.g. another form of the page is sent). */
+		/** go: URL or function. opt.nosave: no Save button; opt.action: another form of the page is sent (own text, no Save). */
 		ask: function (go, opt) {
 			opt = opt || {};
 			var d = leaving ? [] : guards.filter(function (g) { return g.dirty(); });
 			if (!d.length) { runGo(go); return; }
-			var m = $('#nuLeave'), canSave = !opt.nosave && d.length === 1 && typeof d[0].save === 'function';
+			var m = $('#nuLeave'), canSave = !opt.nosave && !opt.action && d.length === 1 && typeof d[0].save === 'function';
 			var discard = function () { d.forEach(function (g) { if (g.discard) g.discard(); }); runGo(go); };
-			if (!m || !nuBs.ready()) { if (window.confirm(m ? m.getAttribute('data-text-nosave') : 'Leave without saving?')) discard(); return; }
-			$('.js-leave-text', m).textContent = m.getAttribute(canSave ? 'data-text' : 'data-text-nosave');
+			var text = canSave ? 'data-text' : opt.action ? 'data-text-action' : 'data-text-nosave';
+			if (!m || !nuBs.ready()) { if (window.confirm(m ? m.getAttribute(opt.action ? text : 'data-text-nosave') : 'Leave without saving?')) discard(); return; }
+			$('.js-leave-text', m).textContent = m.getAttribute(text);
 			var sb = $('[data-nu-leave="save"]', m), db = $('[data-nu-leave="discard"]', m);
 			sb.hidden = !canSave;
+			while (db.lastChild && db.lastChild !== $('i.bi', db)) db.lastChild.remove();                    // the icon stays; its text as a plain text node (key letters below)
+			db.appendChild(document.createTextNode(m.getAttribute(opt.action ? 'data-go-action' : 'data-go')));
 			var modal = nuBs.modal(m);
 			sb.onclick = function () { modal.hide(); d[0].save(go); };
 			db.onclick = function () { modal.hide(); discard(); };
@@ -208,16 +211,32 @@
 	// sending a form leaves the page on purpose (also form.submit() from scripts, which fires no submit event)
 	var nativeSubmit = HTMLFormElement.prototype.submit;
 	HTMLFormElement.prototype.submit = function () { if ((this.getAttribute('target') || '_self') === '_self') window.nuLeaveGuard.leave(); return nativeSubmit.call(this); };
+	/** Would sending this form lose what was typed in another one? data-nu-drops-edits: it is meant to (Delete of the record itself, Reset). */
+	function losesEdits(f) {
+		return (f.getAttribute('target') || '_self') === '_self' && !f.hasAttribute('data-nu-guard') && !f.hasAttribute('data-nu-drops-edits') && window.nuLeaveGuard.isDirty();
+	}
+	/** Sends a confirmed form through the button that was pressed (its name and value count); the confirmation is good for this one time. */
+	function sendConfirmed(f, sub) {
+		if (!f.requestSubmit) {
+			if (sub && sub.name) f.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: sub.name, value: sub.value }));
+			f.submit();
+			return;
+		}
+		if (!sub || !sub.isConnected || sub.form !== f) sub = f.querySelector('[type="submit"][data-nu-busy]');
+		f.nuConfirmed = true;
+		try { f.requestSubmit(sub || undefined); } finally { f.nuConfirmed = false; }
+	}
 	document.addEventListener('submit', function (e) {
 		var f = e.target;
 		if (e.defaultPrevented || (f.getAttribute('target') || '_self') !== '_self' || (f.method || '').toLowerCase() === 'dialog') return;
-		if (!f.hasAttribute('data-nu-guard') && window.nuLeaveGuard.isDirty()) {   // e.g. Clone while the record has unsaved changes
+		if (losesEdits(f)) {                                            // e.g. Clone while the record has unsaved changes
 			e.preventDefault();
 			var sub = e.submitter;
 			window.nuLeaveGuard.ask(function () {
+				if (f.nuConfirmBound) { sendConfirmed(f, sub); return; }
 				if (sub && sub.name) { var i = document.createElement('input'); i.type = 'hidden'; i.name = sub.name; i.value = sub.value; f.appendChild(i); }
 				nativeSubmit.call(f);
-			}, { nosave: true });
+			}, { action: true });
 			return;
 		}
 		window.nuLeaveGuard.leave();
@@ -243,6 +262,80 @@
 			}
 		});
 	});
+
+	// ---------------------------------------------------------------- an edit form is sent once, and only while the session is there
+	// form[data-nu-guard]: before it leaves the page the server is asked whether the user is still signed in (NuUtil.alive). Sent without a session it
+	// would end on an error page and what was typed – code, a long text – would be gone. Signed in again in another tab: the form gets the new token.
+	// A second click on the same button while the first one is on its way does nothing. A button that opens another tab goes straight on.
+	var SENT_MS = 5000;
+	function editForm(f, sub) {
+		if (!f.requestSubmit || (sub && sub.formTarget && sub.formTarget !== '_self')) return false;      // an older browser sends it as it is
+		return f.hasAttribute && f.hasAttribute('data-nu-guard') && (f.getAttribute('method') || '').toLowerCase() === 'post' && (f.getAttribute('target') || '_self') === '_self';
+	}
+	window.addEventListener('submit', function (e) {
+		var f = e.target;
+		if (!editForm(f, e.submitter) || f.nuSend === 'go') return;
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		if (f.nuSend === 'ask' || (f.nuSend === 'sent' && f.nuSentBy === e.submitter)) return;
+		var sub = e.submitter, confirmed = f.nuConfirmed;
+		f.nuSend = 'ask';
+		NuUtil.alive().then(function (r) {
+			f.nuSend = '';
+			if (r.state === 'ok' && r.reauth && $('#nuLeave[data-reauth]')) r = { state: 'reauth', login: 'index.php?p=reauth' };      // the page asks for the password
+			if (r.state === 'ok' && r.max && formBytes(f) > r.max) r = { state: 'big', text: r.big };
+			if (r.state !== 'ok' && r.state !== 'unknown') {
+				tellGone(r, function () {                                      // "Try again" asks the server again
+					f.nuConfirmed = confirmed;
+					try { f.requestSubmit(sub || undefined); } finally { f.nuConfirmed = false; }
+				});
+				return;
+			}
+			send(f, sub, confirmed);
+		});
+	}, true);
+	function send(f, sub, confirmed) {
+		if (sub && (!sub.isConnected || sub.form !== f)) sub = null;
+		f.nuSend = 'go';
+		f.nuConfirmed = confirmed;
+		try { f.requestSubmit(sub || undefined); } finally { f.nuConfirmed = false; if (f.nuSend === 'go') f.nuSend = ''; }
+	}
+	/** About the bytes the form will have; exact enough to compare with the server's limit. */
+	function formBytes(f) {
+		var n = 0, multi = (f.enctype || '').indexOf('multipart') >= 0, text = [];
+		new FormData(f).forEach(function (v, k) {
+			if (typeof v !== 'string') n += multi ? v.size + 250 : 0;
+			else if (multi) { n += k.length + 100; text.push(v); }
+			else text.push(encodeURIComponent(k) + '=' + encodeURIComponent(v) + '&');
+		});
+		return n + new Blob(text).size;
+	}
+	// very many fields go as one (NuUtil.pack); only when the form leaves the page – a script that reads it gets the fields
+	window.addEventListener('formdata', function (e) {
+		if (!e.target.nuPack) return;
+		e.target.nuPack = false;
+		NuUtil.pack(e.formData);
+	});
+	// the last listener: nobody (the browser's checks, the page's own script, a question) held it back
+	window.addEventListener('submit', function (e) {
+		var f = e.target;
+		if (!e.defaultPrevented && (f.getAttribute('method') || '').toLowerCase() === 'post') f.nuPack = true;
+		if (!editForm(f, e.submitter) || e.defaultPrevented) return;
+		f.nuSend = 'sent';
+		f.nuSentBy = e.submitter;
+		setTimeout(function () { f.nuSend = ''; }, SENT_MS);          // a download, or the user stopped the page
+	});
+	window.addEventListener('pageshow', function (e) { if (e.persisted) $$('form[data-nu-guard]').forEach(function (f) { f.nuSend = ''; }); });
+	/** The session is gone, somebody else signed in, the password is asked again, no connection, an update runs: nothing was sent, the entries stay. */
+	function tellGone(r, again) {
+		var d = $('#nuLeave'), at = function (k) { return d ? d.getAttribute('data-' + k) || '' : ''; }, wait = r.state === 'offline' || r.state === 'busy';
+		if (r.state === 'big') { window.nuConfirmAsk ? window.nuConfirmAsk(r.text + ' ' + at('kept-big'), function () { /* only told */ }, 'OK', 'btn btn-primary', { title: at('ended-title') }) : window.alert(r.text); return; }
+		var text = r.state === 'offline' ? at('net') : r.state === 'busy' ? at('kept') : r.state === 'reauth' ? at('reauth') : r.state === 'other' ? at('other').replace('%s', function () { return r.name; }) : at('ended');
+		var go = wait ? again : function () { window.nuOpenTabFront(r.login || 'index.php?p=login'); };
+		if (!window.nuConfirmAsk) { window.alert(text); return; }
+		window.nuConfirmAsk(text, go, at(wait ? 'net-retry' : r.state === 'reauth' ? 'confirm' : 'signin'), 'btn btn-primary',
+			{ title: r.state === 'busy' ? r.text : at(r.state === 'offline' ? 'net-title' : 'ended-title') });
+	}
 
 	// ---------------------------------------------------------------- datalist inputs: the arrow (right padding area) opens the FULL list
 	// Browsers only list the options that match the current value, so with a value the list looked empty. As nuBuilder's
@@ -367,11 +460,16 @@
 	var THEME_ICONS = { light: 'bi-sun', dark: 'bi-moon-stars', auto: 'bi-circle-half' };
 
 	function applyTheme(mode) {
+		if (!THEME_ICONS[mode]) mode = 'light';                                            // a stored value this version does not know
 		var dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 		document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
 		document.documentElement.setAttribute('data-nu-theme', mode);
 		$$('.js-theme-icon').forEach(function (i) { i.className = 'bi ' + THEME_ICONS[mode] + ' js-theme-icon'; });
-		$$('[data-theme-set]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-theme-set') === mode); });
+		$$('[data-theme-set]').forEach(function (b) {
+			var on = b.getAttribute('data-theme-set') === mode;
+			b.classList.toggle('active', on);
+			b.setAttribute('aria-pressed', on ? 'true' : 'false');                     // Automatic is told apart from a chosen Dark that looks the same
+		});
 	}
 
 	$$('[data-theme-set]').forEach(function (btn) {
@@ -938,19 +1036,19 @@
 
 	// ---------------------------------------------------------------- confirm dialogs (form[data-confirm])
 	var modalEl = $('#nuConfirm');
-	var pending = null, askCancel = null;
+	var pending = null, pendingSub = null, askCancel = null;
 	if (modalEl && nuBs.ready()) {
 		var modal = nuBs.modal(modalEl);
 		var okBtn = $('.js-confirm-ok', modalEl), okText = okBtn.textContent, okClass = okBtn.className;
 		$('.js-confirm-ok', modalEl).addEventListener('click', function () {
-			var f = pending; pending = null;
+			var f = pending, sub = pendingSub; pending = pendingSub = null;
+			// the question about unsaved changes comes next: it opens when this dialogue has closed
+			if (f && typeof f !== 'function' && losesEdits(f)) modalEl.addEventListener('hidden.bs.modal', function () { sendConfirmed(f, sub); }, { once: true });
 			modal.hide();
 			if (!f) return;
 			if (typeof f === 'function') { f(); return; }   // nuConfirmAsk() below
-			f.dataset.confirmed = '1';
-			// send-once forms: requestSubmit fires the submit event again, so the button shows its spinner (form[data-nu-once] below)
-			if (f.hasAttribute('data-nu-once') && f.requestSubmit) f.requestSubmit(f.querySelector('[type="submit"][data-nu-busy]') || undefined);
-			else f.submit();
+			// the submit event comes again: the button's name and value are sent, a send-once form shows its spinner (form[data-nu-once] below)
+			if (!losesEdits(f)) sendConfirmed(f, sub);
 		});
 		window.nuBindConfirm = function (root) { $$('form[data-confirm]', root).forEach(bindConfirm); };   // lists refreshed in place
 		window.nuBindConfirm(document);
@@ -958,10 +1056,11 @@
 			if (f.nuConfirmBound) return;
 			f.nuConfirmBound = true;
 			f.addEventListener('submit', function (e) {
-				if (f.dataset.confirmed === '1') return;
+				if (f.nuConfirmed) return;
 				if (e.submitter && e.submitter.hasAttribute('data-no-confirm')) return;   // e.g. "Save rule" next to "Delete now"
 				e.preventDefault();
 				pending = f;
+				pendingSub = e.submitter;
 				askCancel = null;
 				$('.js-confirm-text', modalEl).textContent = f.getAttribute('data-confirm');
 				// optional own button text / style: data-confirm-ok="Refresh" data-confirm-class="btn btn-primary"
@@ -977,7 +1076,14 @@
 		/** The same dialog for a script: nuConfirmAsk(text, onOk[, okLabel, okClass]) – onOk runs after OK, nothing on Cancel. */
 		// extra (review E4): {title, details: [lines shown as a list below the text], note, cancelFirst: true = Cancel gets the focus}
 		var titleEl = $('#nuConfirmTitle', modalEl), titleText = titleEl ? titleEl.textContent : '';
+		var closing = false;
+		modalEl.addEventListener('hide.bs.modal', function () { closing = true; });
+		modalEl.addEventListener('hidden.bs.modal', function () { closing = false; });
 		window.nuConfirmAsk = function (text, onOk, okLabel, cls, extra) {
+			if (closing) {                                       // the question before is fading out: Bootstrap would not show this one
+				modalEl.addEventListener('hidden.bs.modal', function () { window.nuConfirmAsk(text, onOk, okLabel, cls, extra); }, { once: true });
+				return;
+			}
 			extra = extra || {};
 			pending = onOk;
 			askCancel = typeof extra.onCancel === 'function' ? extra.onCancel : null;   // extra.onCancel: after Cancel / Esc / ×
@@ -1153,13 +1259,13 @@
 				var amList = $('#amList'), amSel = {};
 				var inList = function (id) { return !!body.querySelector('tr[data-form="' + CSS.escape(id) + '"]'); };
 				var amMatches = function (all) {
-					var q = $('#amSearch').value.trim().toLowerCase(), gr = $('#amGroup').value, ty = $('#amType').value, kind = $('#amKind').value, hide = !all && $('#amHideUsed').checked;
+					var q = NuUtil.fold($('#amSearch').value.trim()), gr = $('#amGroup').value, ty = $('#amType').value, kind = $('#amKind').value, hide = !all && $('#amHideUsed').checked;
 					return amData.filter(function (f) {
 						if (gr !== '*' && f.group !== gr) return false;
 						if (ty !== '*' && f.type !== ty) return false;
 						if (kind !== '*' && f.system !== (kind === 'system')) return false;
 						if (hide && inList(f.id)) return false;
-						return q === '' || (f.code + ' ' + f.desc + ' ' + f.table + ' ' + f.id + ' ' + f.group).toLowerCase().indexOf(q) >= 0;
+						return q === '' || NuUtil.fold(f.code + ' ' + f.desc + ' ' + f.table + ' ' + f.id + ' ' + f.group).indexOf(q) >= 0;
 					});
 				};
 				var amRender = function () {
@@ -1258,12 +1364,12 @@
 			none: function (r) { return !$$('input[type=checkbox][data-col]', r).some(function (b) { return b.checked; }); }
 		};
 		var applyFilter = function () {
-			var q = filter ? filter.value.trim().toLowerCase() : '', sel = {}, active = q !== '' || chip !== '';
+			var q = filter ? NuUtil.fold(filter.value.trim()) : '', sel = {}, active = q !== '' || chip !== '';
 			if (flt) $$('.accFltSel', flt).forEach(function (s) { sel[s.getAttribute('data-flt')] = s.value; });
 			if ((sel.group || '') !== '' || (sel.dm || '*') !== '*' || (sel.ft || '*') !== '*') active = true;
 			var all = rows(), shown = 0;
 			all.forEach(function (r) {
-				var text = ($('.js-form-label', r).textContent + ' ' + r.getAttribute('data-form')).toLowerCase();
+				var text = NuUtil.fold($('.js-form-label', r).textContent + ' ' + r.getAttribute('data-form'));
 				var ok = q === '' || text.indexOf(q) !== -1;
 				if (ok && chip !== '' && CHIPS[chip]) ok = CHIPS[chip](r);
 				if (ok && sel.group) ok = sel.group === '-' ? (r.getAttribute('data-group') || '') === '' : r.getAttribute('data-group') === sel.group;
@@ -1680,9 +1786,8 @@
 	var SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|BUTTON|SVG|MARK)$/;
 	var MAX_NODES = 20000;                                        // a print view with thousands of rows stays fast
 	function fold(s, accents) {
-		s = s.toLowerCase();
-		if (accents === false) return s;
-		return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/ø/g, 'o').replace(/đ/g, 'd').replace(/ł/g, 'l');
+		if (accents === false) return s.toLowerCase();
+		return NuUtil.fold(s);
 	}
 	/** The folded text and, for every folded character, the index of its original character (+ the end as the last entry). */
 	function folded(text, accents) {
@@ -1727,10 +1832,12 @@
 			}
 			return NodeFilter.FILTER_ACCEPT;
 		}});
-		while (walker.nextNode() && nodes.length < MAX_NODES) nodes.push(walker.currentNode);
+		while (nodes.length < (opt.max || MAX_NODES) && walker.nextNode()) nodes.push(walker.currentNode);
 		var count = 0;
 		nodes.forEach(function (n) {
-			var text = n.data, rs = ranges(folded(text, accents), keys);
+			var text = n.data, whole = fold(text, accents);
+			if (!keys.some(function (k) { return whole.indexOf(k) >= 0; })) return;      // most texts: no need to look at every letter
+			var rs = ranges(folded(text, accents), keys);
 			if (!rs.length) return;
 			var frag = document.createDocumentFragment(), at = 0;
 			rs.forEach(function (r) {
@@ -2065,9 +2172,10 @@ window.nuColResize = function (table, opt) {
 		var th = e.target.closest && e.target.closest('th');
 		if (off || e.button !== 0 || !th || titles().indexOf(th) < 0 || e.target.closest('select, input, button')) return;
 		drag = {th: th, id: idOf(th), x: e.clientX, w: 0, on: false, pid: e.pointerId};
+		listen(true);
 	});
 	table.addEventListener('dragstart', function (e) { if (!off && e.target.closest && e.target.closest('thead')) e.preventDefault(); });   // the sort link would be dragged
-	document.addEventListener('pointermove', function (e) {
+	function move(e) {
 		var d = drag;
 		if (!d || e.pointerId !== d.pid) return;
 		if (!d.on) {
@@ -2082,11 +2190,12 @@ window.nuColResize = function (table, opt) {
 		var rtl = document.documentElement.dir === 'rtl';
 		set(d.id, Math.max(MIN, Math.round(d.w + (e.clientX - d.x) * (rtl ? -1 : 1))));
 		fit();
-	});
+	}
 	function end(e) {
 		var d = drag;
 		if (!d || (e && e.pointerId !== d.pid)) return;
 		drag = null;
+		listen(false);
 		d.th.classList.remove('nuColResizing');
 		document.body.classList.remove('nuColResizingBody');
 		if (!d.on) return;
@@ -2094,8 +2203,13 @@ window.nuColResize = function (table, opt) {
 		setTimeout(function () { swallow = false; }, 0);
 		save();
 	}
-	document.addEventListener('pointerup', end);
-	document.addEventListener('pointercancel', end);
+	// on the page only while a title is held: a list drawn again in place would leave its listeners, and with them the old table, behind
+	function listen(on) {
+		var f = on ? 'addEventListener' : 'removeEventListener';
+		document[f]('pointermove', move);
+		document[f]('pointerup', end);
+		document[f]('pointercancel', end);
+	}
 	table.addEventListener('click', function (e) {
 		if (swallow && e.target.closest && e.target.closest('thead')) { e.preventDefault(); e.stopPropagation(); swallow = false; }
 	}, true);
@@ -2103,7 +2217,7 @@ window.nuColResize = function (table, opt) {
 	return {
 		restore: restore, fit: fit, fixed: function () { return fixed; },
 		set: function (id, w) { if (fixed) set(id, Math.max(1, Math.round(+w))); },
-		off: function () { off = true; drag = null; table.classList.remove('nuColResize'); table.classList.add('nuNoResize'); }
+		off: function () { off = true; drag = null; listen(false); table.classList.remove('nuColResize'); table.classList.add('nuNoResize'); }
 	};
 };
 

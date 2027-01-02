@@ -138,11 +138,11 @@ curl -s -H 'Authorization: Bearer &lt;access_token&gt;' '<?= h($base) ?>/users?l
 		<button class="btn nuBtnAct nuBtnSave" type="submit" form="apiForm" data-nu-save><i class="bi bi-floppy me-1"></i><?= h(t('save')) ?></button>
 	</div>
 	<?= $keyNote ?>
-	<?php if ($errors): ?><div class="alert alert-danger small py-2 nuCheckForm" data-tip="<?= h(t('err_check_list')) ?>"><div><?= h(t('err_check_form')) ?></div></div><?php endif; ?>
+	<?php if ($errors): ?><div class="alert alert-danger small py-2 nuCheckForm" data-tip="<?= h(t('err_check_list')) ?>"><div><?= h($errors['rev'] ?? t('err_check_form')) ?></div></div><?php endif; ?>
 	<div class="row g-4">
 		<div class="col-lg-7">
 			<form method="post" action="<?= h(nu_url('apiclients', ['id' => $client ? $id : 'new'])) ?>" id="apiForm" class="card shadow-sm" novalidate data-nu-guard data-nu-focus-first>
-				<?= nu_csrf_field() ?><input type="hidden" name="action" value="save">
+				<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><?= NuRev::field('client', $client ? (string)$id : '') ?>
 				<div class="card-body">
 					<div class="row g-3">
 						<div class="col-sm-8"><label class="form-label" for="name"><?= h(t('api_name')) ?> <span class="text-danger">*</span></label>
@@ -240,7 +240,7 @@ curl -s -H 'Authorization: Bearer &lt;access_token&gt;' '<?= h($base) ?>/users?l
 						<a class="btn btn-sm btn-outline-secondary"
 							href="<?= h(nu_url('log', ['q' => (NuAuth::userLogin((string)$client['user_id']) ?: (string)$client['name'])])) ?>"><i class="bi bi-journal-text me-1"></i><?= h(t('api_log')) ?></a>
 						<form method="post" action="<?= h(nu_url('apiclients', ['id' => $id])) ?>"
-							data-confirm="<?= h(t('api_delete_confirm', (string)$client['name'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger">
+							data-nu-drops-edits data-confirm="<?= h(t('api_delete_confirm', (string)$client['name'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>" data-confirm-class="btn btn-danger">
 							<?= nu_csrf_field() ?><input type="hidden" name="action" value="delete">
 							<button class="btn btn-sm btn-outline-danger w-100" type="submit"><i class="bi bi-trash me-1"></i><?= h(t('delete')) ?></button>
 						</form>

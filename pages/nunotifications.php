@@ -241,7 +241,7 @@ if ($tab === 'manage' && $id !== '' && !isset($_GET['receipts'])) {
 </div>
 <?php if ($n): foreach (['delete' => 'ntfActDelete', 'copy' => 'ntfActCopy', 'withdraw' => 'ntfActWithdraw'] as $act => $fid): ?>
 <form method="post" id="<?= $fid ?>"
-	class="d-none"<?= $act === 'delete' ? ' data-confirm="' . h(t('ntf_delete_confirm')) . '" data-confirm-ok="' . h(t('delete')) . '" data-confirm-class="btn btn-danger"' : '' ?>><?= nu_csrf_field() ?><input type="hidden"
+	class="d-none"<?= $act === 'delete' ? ' data-nu-drops-edits data-confirm="' . h(t('ntf_delete_confirm')) . '" data-confirm-ok="' . h(t('delete')) . '" data-confirm-class="btn btn-danger"' : '' ?>><?= nu_csrf_field() ?><input type="hidden"
 	name="action" value="<?= $act ?>"><input type="hidden" name="id" value="<?= h($id) ?>"></form>
 <?php endforeach; endif; ?>
 	<?php

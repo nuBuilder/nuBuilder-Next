@@ -40,11 +40,16 @@ final class NuReportdesignerPage
 					case 'save':
 						if (!$canSave) $out(['ok' => false, 'message' => t('err_forbidden')], 403);
 						$layout = NuReport::keepTypes(NuReport::layoutJson($json['layout'] ?? null), (string)$report['sre_layout']);
+						// somebody else saved it since the designer was opened: refused once, with the new signature – the next Save is the user's decision
+						$seen = nu_post('seen');
+						if ($seen !== '' && $layout !== (string)$report['sre_layout'] && $seen !== NuRev::text((string)$report['sre_layout'])) {
+							$out(['ok' => false, 'message' => NuRev::message((string)$id), 'seen' => NuRev::text((string)$report['sre_layout'])], 409);
+						}
 						if ($layout !== (string)$report['sre_layout']) {
 							$db->update(NuReport::TABLE, ['sre_layout' => $layout], 'zzzzsys_report_id', $id);
 							NuLog::write('report_changed', NuReport::TABLE, $id, ['code' => (string)$report['sre_code'], 'fields' => ['sre_layout' => ['…', '…']]]);
 						}
-						$out(['ok' => true, 'layout' => json_decode($layout)]);
+						$out(['ok' => true, 'layout' => json_decode($layout), 'seen' => NuRev::text($layout)]);
 					case 'fields':
 						$out(['ok' => true] + NuReport::fields((string)$report['sre_zzzzsys_php_id'], trim((string)$report['sre_zzzzsys_form_id'])));
 				}

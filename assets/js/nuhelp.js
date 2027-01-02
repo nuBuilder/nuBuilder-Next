@@ -21,10 +21,9 @@
 	try { M = JSON.parse(document.getElementById('helpData').textContent); } catch (e) { /* ignore */ }
 
 	function matches(text, words) {
-		text = text.toLowerCase();
+		text = NuUtil.fold(text);
 		return words.every(function (w) { return text.indexOf(w) >= 0; });
 	}
-	function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
 	// ================================================================== one tab: index, search, function reference
 	function Pane(name, body, toc, wrap) {
@@ -123,31 +122,7 @@
 		});
 	};
 
-	Pane.prototype.clearMarks = function () {
-		Array.prototype.forEach.call(this.body.querySelectorAll('mark.nuHelpHit'), function (m) {
-			var p = m.parentNode;
-			p.replaceChild(document.createTextNode(m.textContent), m);
-			p.normalize();
-		});
-	};
-
-	function highlight(root, words) {
-		var re = new RegExp('(' + words.map(escapeRe).join('|') + ')', 'gi');
-		var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-		var nodes = [];
-		while (walker.nextNode()) nodes.push(walker.currentNode);
-		nodes.forEach(function (n) {
-			if (n.parentNode && n.parentNode.closest && n.parentNode.closest('svg')) return;   // diagrams: no <mark> inside SVG
-			if (!re.test(n.nodeValue)) return;
-			re.lastIndex = 0;
-			var frag = document.createDocumentFragment();
-			n.nodeValue.split(re).forEach(function (part, i) {
-				if (i % 2) { var m = document.createElement('mark'); m.className = 'nuHelpHit'; m.textContent = part; frag.appendChild(m); }
-				else if (part) frag.appendChild(document.createTextNode(part));
-			});
-			n.parentNode.replaceChild(frag, n);
-		});
-	}
+	Pane.prototype.clearMarks = function () { window.nuHighlightClear(this.body, 'nuHelpHit'); };
 
 	/** Text of a section without its sub-sections (heading and intro). */
 	function ownText(sec) {
@@ -195,7 +170,7 @@
 		});
 		this.toc.classList.toggle('nuHelpTocSearching', words.length > 0);
 		this.body.classList.toggle('nuHelpSearching', words.length > 0);   // both tabs of the function reference are shown
-		if (words.length) highlight(this.body, words);
+		if (words.length) window.nuHighlightText(this.body, words, {className: 'nuHelpHit', max: 200000});      // as the lists: also Straße for strasse
 		this.hits = hits;
 		return hits;
 	};
@@ -237,7 +212,7 @@
 		});
 		function shownQs() { return qs.filter(function (q) { return !q.classList.contains('doc-qOutL'); }); }
 		function draw() {
-			var words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+			var words = NuUtil.fold(find.value.trim()).split(/\s+/).filter(Boolean);
 			topics.forEach(function (t) {
 				var title = t.querySelector('h3').textContent, n = 0;
 				Array.prototype.forEach.call(t.querySelectorAll('.doc-q'), function (q) {
@@ -314,7 +289,7 @@
 			var sec = box.closest('.nuFnPane') || box.closest('section'), cnt = sec.querySelector('[data-nu-fn-count]'), noneEl = sec.querySelector('.nuFnNone');
 			var fns = Array.prototype.slice.call(sec.querySelectorAll('.nuFn')), tmr;
 			function filter() {
-				var words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+				var words = NuUtil.fold(box.value.trim()).split(/\s+/).filter(Boolean), shown = 0;
 				fns.forEach(function (f) {
 					var ok = !words.length || matches(f.getAttribute('data-nu-fn') + ' ' + f.textContent, words);
 					f.classList.toggle('nuFnOutL', !ok);
@@ -493,16 +468,18 @@
 	});
 
 	// ------------------------------------------------------------------ search (open tab, or both)
-	function currentWords() { return input.value.trim().toLowerCase().split(/\s+/).filter(Boolean); }
+	function currentWords() { return NuUtil.fold(input.value.trim()).split(/\s+/).filter(Boolean); }
 
+	var runNo = 0;
 	function run() {
+		var my = ++runNo;                                              // an answer that comes later counts only for the newest search
 		var q = input.value.trim(), words = currentWords(), both = !!(allBox && allBox.checked && words.length);
 		var hits = 0, other = 0;
 		var open = current === 'ref' ? ref : guide;
 		if (open) hits = open.search(words);
 		var closed = current === 'ref' ? guide : ref;
 		if (closed) other = closed.search(both ? words : []);
-		if (both && !ref) loadRef().then(function () { if (ref && current !== 'ref') { other = ref.search(words); report(hits, other, words); } });
+		if (both && !ref) loadRef().then(function () { if (my === runNo && ref && current !== 'ref') { other = ref.search(words); report(hits, other, words); } });
 		report(hits, both ? other : 0, words);
 		try {
 			var u = new URL(window.location.href);

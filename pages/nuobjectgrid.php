@@ -19,7 +19,7 @@ $title = trim((string)$meta->form['sfo_description']) !== '' ? (string)$meta->fo
 $forte = nu_form_exists('nuobjectgrid') && NuAcl::can('nuobjectgrid') ? nu_url('form', ['f' => 'nuobjectgrid', 'r' => $meta->id]) : '';
 $keys = ['og_title', 'og_search', 'og_all_tabs', 'og_all_types', 'og_changed_only', 'og_save', 'og_saved', 'og_none', 'og_shown',
 	'og_sel_n', 'og_select', 'og_bulk_field', 'og_bulk_value', 'og_bulk_apply', 'og_bulk_clear', 'og_properties', 'og_draft', 'og_draft_new', 'og_live', 'og_publish',
-	'og_discard', 'og_discard_ask', 'og_published', 'og_discarded', 'og_leave', 'og_readonly', 'og_no_tab', 'og_err_load',
+	'og_discard', 'og_discard_ask', 'og_published', 'og_discarded', 'og_leave', 'og_readonly', 'og_no_tab', 'og_err_load', 'og_err_number', 'og_err_many', 'og_sel_hidden',
 	'builder_obj_tab', 'builder_obj_id', 'builder_obj_type', 'builder_obj_label', 'ds_order', 'builder_top', 'builder_left', 'builder_width',
 	'builder_height', 'builder_obj_align', 'builder_obj_validate', 'builder_obj_access', 'builder_obj_cloneable', 'ds_align_left', 'ds_align_center',
 	'ds_align_right', 'yes', 'no', 'cancel'];
@@ -29,7 +29,7 @@ foreach ([0, 1, 2, 3] as $i) $texts['bf_validate_' . $i] = t('bf_validate_' . $i
 foreach ([0, 1, 2, 3, 4, 9] as $i) $texts['bf_access_' . $i] = t('bf_access_' . $i);
 foreach (['input', 'select', 'textarea', 'editor', 'display', 'calc', 'lookup', 'subform', 'html', 'chart', 'word', 'contentbox', 'run', 'image'] as $ty) $texts['bf_type_' . $ty] = t('bf_type_' . $ty);
 $data = [
-	'form_id' => $meta->id, 'edit' => $edit, 'draft' => $edit ? NuFormDraft::info(NuFormDraft::openFor($meta->id)) : null,
+	'max' => NuBuilderApi::BATCH_MAX, 'form_id' => $meta->id, 'edit' => $edit, 'draft' => $edit ? NuFormDraft::info(NuFormDraft::openFor($meta->id)) : null,
 	'unpublished' => (string)($meta->form['sfo_status'] ?? '') === '0', 'can_publish' => NuFormDraft::canPublish(),
 	'design' => nu_url('form', ['f' => $meta->id, 'design' => '1']), 'texts' => $texts,
 ];

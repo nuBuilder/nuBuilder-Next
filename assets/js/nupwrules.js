@@ -11,6 +11,7 @@
 			len: function (v) { return Array.from(v).length >= min; },
 			upper: function (v) { return /\p{Lu}/u.test(v); },
 			lower: function (v) { return /\p{Ll}/u.test(v); },
+			max: function (v) { return new TextEncoder().encode(v).length <= (+(box.querySelector('li[data-rule=max]') || box).getAttribute('data-max') || 72); },   // bytes: é counts as 2, ก as 3
 			digit: function (v) { return /\d/.test(v); },
 			symbol: function (v) { return /[^\p{L}\p{N}]/u.test(v); }
 		};
@@ -20,6 +21,7 @@
 			if (box.hasAttribute('data-on-type')) box.hidden = v === '';     // user form: only once something is typed
 			box.querySelectorAll('li[data-rule]').forEach(function (li) {
 				var ok = v !== '' && tests[li.getAttribute('data-rule')](v);
+				if (li.getAttribute('data-rule') === 'max') li.hidden = v === '' || ok;      // only when it is broken
 				li.classList.toggle('nuPwOk', ok);
 				li.classList.toggle('nuPwBad', v !== '' && !ok);
 				li.querySelector('i').className = 'bi ' + (v === '' ? 'bi-dot' : (ok ? 'bi-check-circle-fill' : 'bi-x-circle')) ;

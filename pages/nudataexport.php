@@ -82,12 +82,13 @@ if (nu_is_post()) {
 			'options' => ['csv' => ['sep' => nu_post('csv_sep'), 'eol' => nu_post('csv_eol'), 'bom' => nu_check('csv_bom') === '1', 'head' => nu_check('csv_head') === '1', 'null' => nu_post('csv_null'),
 				'date' => nu_post('csv_date'), 'datetime' => nu_post('csv_datetime'), 'decimal' => nu_post('csv_decimal'), 'protect' => nu_check('csv_protect') === '1', 'bool' => nu_post('csv_bool')]],
 			'datasets' => (string)($_POST['datasets'] ?? '[]')];
-		[$newId, $errors] = NuDataExport::save($in, $export ? $export['id'] : '');
+		if ($export && ($rev = NuRev::error('export', (string)$export['id'])) !== '') [$newId, $errors] = ['', ['rev' => $rev]];       // somebody else saved it since the page was opened
+		else [$newId, $errors] = NuDataExport::save($in, $export ? $export['id'] : '');
 		if (!$errors) {
 			nu_flash('success', t('saved'));
 			nu_redirect(nu_url('dataexport', ['id' => $newId]));
 		}
-		nu_flash('danger', t('err_check_form'));
+		nu_flash('danger', $errors['rev'] ?? t('err_check_form'));
 		$export = ['id' => $export ? $export['id'] : '', 'code' => (string)$in['code'], 'name' => (string)$in['name'],
 			'description' => (string)$in['description'], 'format' => (string)$in['format'] === 'csv' ? 'csv' : 'xlsx',
 			'filename' => (string)$in['filename'], 'options' => NuDataExport::cleanOptions($in['options']),
@@ -167,7 +168,7 @@ echo NuListView::crumbs([[t('dxp_title'), nu_url('dataexport')], [$export ? $e['
 $fieldErr = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedback d-block">' . h($errors[$f]) . '</div>' : '';
 ?>
 <form method="post" action="<?= h(nu_url('dataexport', ['id' => $id])) ?>" id="dxpForm" data-nu-focus-first data-nu-guard>
-	<?= nu_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="datasets" id="dxpDatasets"
+	<?= nu_csrf_field() ?><?= NuRev::field('export', (string)($export['id'] ?? '')) ?><input type="hidden" name="action" value="save"><input type="hidden" name="datasets" id="dxpDatasets"
 		value="<?= h((string)json_encode($e['datasets'], JSON_UNESCAPED_UNICODE)) ?>">
 	<div class="nuTitleBar nuRecHead mb-3" data-nu-ph-head="<?= h(t('sc_options')) ?>">
 		<h1 class="h4 mb-0"><i class="bi bi-file-earmark-arrow-down me-2"></i><?= h($export ? $e['name'] : t('dxp_new')) ?></h1>
@@ -231,7 +232,7 @@ $fieldErr = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-fe
 				<div class="card-body">
 					<h2 class="h6"><?= h(t('dxp_csv_options')) ?></h2>
 					<div class="row g-2">
-						<div class="col-6"><label class="form-label small" for="dxpCsvSep"><?= h(t('csv_separator')) ?></label>
+						<div class="col-6"><label class="form-label small" for="dxpCsvSep"><?= h(t('csv_sep')) ?></label>
 							<select class="form-select form-select-sm" id="dxpCsvSep"
 								name="csv_sep"<?= $ro ? ' disabled' : '' ?>><?php foreach (NuDataExport::CSV_SEPS as $k => $v): ?><option value="<?= h($k) ?>"<?= $csv['sep'] === $k ? ' selected' : '' ?>><?= h(t('csv_sep_' . $k)) ?></option><?php endforeach; ?></select></div>
 						<div class="col-6"><label class="form-label small" for="dxpCsvEol"><?= h(t('dxp_csv_eol')) ?></label>
@@ -255,7 +256,7 @@ $fieldErr = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-fe
 						<div class="col-12 pt-1">
 							<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="dxpCsvHead" name="csv_head"
 								value="1"<?= $csv['head'] ? ' checked' : '' ?><?= $ro ? ' disabled' : '' ?>><label class="form-check-label small"
-								for="dxpCsvHead"><?= h(t('csv_header')) ?></label></div>
+								for="dxpCsvHead"><?= h(t('csv_head')) ?></label></div>
 							<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="dxpCsvBom" name="csv_bom"
 								value="1"<?= $csv['bom'] ? ' checked' : '' ?><?= $ro ? ' disabled' : '' ?>><label class="form-check-label small"
 								for="dxpCsvBom"><?= h(t('csv_bom')) ?></label></div>
@@ -287,7 +288,7 @@ $fieldErr = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-fe
 <?php if ($export && !$ro): ?>
 <form method="post" action="<?= h(nu_url('dataexport', ['id' => $e['id']])) ?>" id="dxpDupForm" class="d-none"><?= nu_csrf_field() ?><input type="hidden" name="action" value="duplicate"></form>
 <form method="post" action="<?= h(nu_url('dataexport', ['id' => $e['id']])) ?>" id="dxpDelForm" class="d-none"
-	data-confirm="<?= h(t('dxp_delete_confirm', $e['name'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
+	data-nu-drops-edits data-confirm="<?= h(t('dxp_delete_confirm', $e['name'])) ?>" data-confirm-ok="<?= h(t('delete')) ?>"
 	data-confirm-class="btn btn-danger"><?= nu_csrf_field() ?><input type="hidden" name="action" value="delete"></form>
 <?php endif; ?>
 <div class="modal fade" id="dxpPreviewDlg" tabindex="-1" aria-labelledby="dxpPreviewTitle" aria-hidden="true">
